@@ -8,7 +8,7 @@ import { createMailDelivery } from "../providers/mail";
 import type { MailMessage, MailResult } from "../providers/mail";
 import type { ExpoFetch } from "../providers/expo-push";
 import type { TranslationFetch } from "../providers/translate";
-import { dispatchPush, pushNotificationEffect, sweepPushReceipts } from "./push";
+import { dispatchPush, pushNotificationEffect, pushPrefixes, remainingPush, sweepPushReceipts, terminalPushState } from "./push";
 import { chatTranslationEffect, dispatchTranslation, publishTranslationHints, recoverTranslations } from "./translate";
 import type { TranslationThread } from "./translate";
 
@@ -18,8 +18,8 @@ export interface EffectsWake {
 }
 
 export interface ClaimedEffect { id: string; kind: string; resource_ref: string }
-type ClaimedRow = ClaimedEffect & { lease_until: number };
-type MailOutcome = { id: string } & (MailResult | { state: "skipped" });
+type ClaimedRow = ClaimedEffect & { attempt: number; lease_until: number };
+type MailOutcome = { id: string; attempt: number } & (MailResult | { state: "released" });
 interface ClaimDefinition {
   readonly kind: string;
   // Trusted SQL fragments. `eligible` may reference the outbox alias `e`.
@@ -36,6 +36,7 @@ export interface EffectHandler extends ClaimDefinition {
 const mailHandlers: readonly EffectHandler[] = [otpEmailEffect, invitationMailEffect, commercialMailEffect];
 const mailKinds = mailHandlers.map(({ kind }) => `'${kind}'`).join(", ");
 const mailByKind = new Map(mailHandlers.map((handler) => [handler.kind, handler]));
+const mailEligible = `CASE e.kind ${mailHandlers.map((h) => `WHEN '${h.kind}' THEN (${h.eligible})`).join(" ")} ELSE 0 END`;
 const handlers: readonly ClaimDefinition[] = [...mailHandlers, pushNotificationEffect, chatTranslationEffect];
 const knownKinds = handlers.map(({ kind }) => `'${kind}'`).join(", ");
 const eligible = `CASE e.kind ${handlers.map((h) => `WHEN '${h.kind}' THEN (${h.eligible})`).join(" ")} ELSE 0 END`;
@@ -43,7 +44,11 @@ const scrub = `CASE kind ${handlers.map((h) => `WHEN '${h.kind}' THEN (${h.scrub
 const claimResource = `CASE e.kind ${handlers.filter((h) => h.claimResource)
   .map((h) => `WHEN '${h.kind}' THEN (${h.claimResource})`).join(" ")} ELSE e.resource_ref END`;
 const maxClaim = 32;
-const maxMailClaim = 16; // Each intent can make one SEND_EMAIL subrequest.
+const maxMailClaim = 16;
+// Per invocation, reserve 1 D1 claim, up to 16 D1 mail starts, 1 D1
+// result, up to 32 translation requests and 96 hints, plus 4 scheduled
+// receipt calls. Mail and Expo sends share the remaining 17 slots.
+const mailAndPushSlots = maxMailClaim + 1;
 const maxMailAttempts = 3;
 const mailRetryDelayMs = 60_000;
 const leaseMs = 60_000;
@@ -65,43 +70,55 @@ export async function runEffectBatch(env: Bindings, keys: readonly string[] | nu
   const claimResults = await db.batch([
     ...(keys === null ? [...completionSweepStatements(now), ...caseSweepStatements(now, env.CASE_STEWARD_ACCOUNT_ID)]
       .map(({ sql, params }) => db.prepare(sql).bind(...params ?? [])) : []),
-    db.prepare(`${claimClock} UPDATE effect_outbox SET state = 'skipped', resource_ref = ${scrub}
-      WHERE id IN (SELECT e.id FROM effect_outbox e WHERE e.state = 'pending' AND ${target}
-        AND e.due_at <= ? AND (e.expires_at <= ? OR NOT (${eligible})) ORDER BY e.due_at, e.id LIMIT ${maxClaim})`)
-      .bind(now, steward, ...keyArgs, now, now),
-    db.prepare(`UPDATE effect_outbox SET state = 'unknown', resource_ref = ${scrub}
-      WHERE id IN (SELECT e.id FROM effect_outbox e JOIN effect_claims c ON c.effect_id = e.id
-        WHERE e.state = 'claimed' AND ${target} AND c.result_code IS NULL AND c.lease_until <= ?
-        ORDER BY e.due_at, e.id LIMIT ${maxClaim})`)
-      .bind(...keyArgs, now),
-    db.prepare(`UPDATE effect_claims SET result_code = 'unknown'
-      WHERE result_code IS NULL AND lease_until <= ? AND effect_id IN (
-        SELECT id FROM effect_outbox WHERE state = 'unknown' AND kind IN (${knownKinds})
-      )`).bind(now),
-    recoverTranslations(db, target, keyArgs, 2 * maxClaim),
+    db.prepare(`${claimClock}, expired AS MATERIALIZED (
+        SELECT e.id, c.push_through,
+          CASE WHEN e.kind IN (${mailKinds}) AND c.started_at IS NULL THEN 'pending'
+            WHEN e.kind = '${pushNotificationEffect.kind}' AND e.expires_at > (SELECT at FROM clock)
+              AND ${remainingPush("c.push_through")} THEN 'pending'
+            ELSE 'unknown' END AS next_state
+        FROM effect_outbox e JOIN effect_claims c ON c.effect_id = e.id
+        WHERE e.state = 'claimed' AND ${target} AND c.result_code IS NULL AND c.lease_until <= (SELECT at FROM clock)
+        ORDER BY e.due_at, e.id LIMIT ${maxClaim})
+      UPDATE effect_outbox SET state = expired.next_state, push_cursor = coalesce(expired.push_through, push_cursor),
+        resource_ref = CASE WHEN expired.next_state = 'pending' THEN resource_ref ELSE ${scrub} END
+      FROM expired WHERE effect_outbox.id = expired.id`).bind(now, steward, ...keyArgs),
+    db.prepare(`UPDATE effect_claims SET result_code = CASE
+        WHEN e.kind IN (${mailKinds}) AND started_at IS NULL THEN 'released' ELSE 'unknown' END
+      FROM effect_outbox e WHERE effect_claims.effect_id = e.id AND e.state IN ('pending', 'unknown')
+        AND ${target} AND result_code IS NULL AND lease_until <= ?`).bind(...keyArgs, now),
+    db.prepare(`${claimClock}, skipped AS MATERIALIZED (
+        SELECT e.id, CASE WHEN e.kind = '${pushNotificationEffect.kind}' AND e.push_cursor IS NOT NULL
+          THEN ${terminalPushState("'skipped'")} ELSE 'skipped' END AS next_state
+        FROM effect_outbox e WHERE e.state = 'pending' AND ${target} AND e.due_at <= ?
+          AND (e.expires_at <= ? OR NOT (${eligible})) ORDER BY e.due_at, e.id LIMIT ${maxClaim})
+      UPDATE effect_outbox SET state = skipped.next_state, resource_ref = ${scrub}
+      FROM skipped WHERE effect_outbox.id = skipped.id`).bind(now, steward, ...keyArgs, now, now),
     db.prepare(`${claimClock}, due AS MATERIALIZED (
-        SELECT e.id, e.kind, e.due_at, e.expires_at FROM effect_outbox e
+        SELECT e.id, e.kind, e.due_at, e.expires_at, e.resource_ref, e.push_cursor FROM effect_outbox e
         WHERE e.state = 'pending' AND ${target} AND e.due_at <= ? AND e.expires_at > ? AND (${eligible})
         ORDER BY e.due_at, e.id LIMIT ${maxClaim}
       ), mail_due AS (
         SELECT id FROM due WHERE kind IN (${mailKinds}) ORDER BY due_at, id LIMIT ${maxMailClaim}
-      ), attempts AS MATERIALIZED (
-        SELECT d.id, d.expires_at, CASE WHEN d.kind IN (${mailKinds}) THEN coalesce((
+      ), ${pushPrefixes(mailAndPushSlots)}, attempts AS MATERIALIZED (
+        SELECT d.id, d.expires_at, coalesce((
           SELECT max(c.attempt) FROM effect_claims c WHERE c.effect_id = d.id
-        ), 0) + 1 ELSE 1 END AS attempt
-        FROM due d WHERE d.kind NOT IN (${mailKinds}) OR d.id IN (SELECT id FROM mail_due)
+        ), 0) + 1 AS attempt, p.through
+        FROM due d LEFT JOIN push_prefixes p ON p.effect_id = d.id
+        WHERE CASE d.kind WHEN '${pushNotificationEffect.kind}' THEN p.through IS NOT NULL
+          ELSE d.kind NOT IN (${mailKinds}) OR d.id IN (SELECT id FROM mail_due) END
       )
-      INSERT INTO effect_claims (effect_id, attempt, claim_id, fence, claimed_at, lease_until)
-      SELECT id, attempt, ?, attempt, ?, min(expires_at, ?) FROM attempts`)
+      INSERT INTO effect_claims (effect_id, attempt, claim_id, fence, claimed_at, lease_until, started_at, push_through)
+      SELECT id, attempt, ?, attempt, ?, min(expires_at, ?), CASE WHEN through IS NOT NULL THEN (SELECT at FROM clock) END, through FROM attempts`)
       .bind(now, steward, ...keyArgs, now, now, claim, now, now + leaseMs),
     db.prepare(`UPDATE effect_outbox SET state = 'claimed'
       WHERE state = 'pending' AND id IN (SELECT effect_id FROM effect_claims WHERE claim_id = ?)`).bind(claim),
-    db.prepare(`${effectClock} SELECT e.id, e.kind, c.lease_until, ${claimResource} AS resource_ref
+    recoverTranslations(db, target, keyArgs, 2 * maxClaim),
+    db.prepare(`${effectClock} SELECT e.id, e.kind, c.attempt, c.lease_until, ${claimResource} AS resource_ref
       FROM effect_claims c JOIN effect_outbox e ON e.id = c.effect_id
       WHERE c.claim_id = ? AND e.state = 'claimed' ORDER BY e.due_at, e.id`).bind(now, claim),
   ]);
   const claimed = claimResults.at(-1)?.results as ClaimedRow[] | undefined;
-  const recovered = claimResults.at(-4)?.results as TranslationThread[] ?? [];
+  const recovered = claimResults.at(-2)?.results as TranslationThread[] ?? [];
   if (!claimed?.length) {
     if (recovered.length) await publishTranslationHints(env, recovered);
     return;
@@ -113,58 +130,105 @@ export async function runEffectBatch(env: Bindings, keys: readonly string[] | nu
     else if (job.kind === pushNotificationEffect.kind) pushJobs.push(job);
     else mailJobs.push(job);
   }
-  const [mail, push, translation] = await Promise.all([
-    dispatchMail(env, mailJobs),
+  const [mailResult, pushResult, translationResult] = await Promise.allSettled([
+    dispatchMail(env, mailJobs, claim, steward),
     dispatchPush(env, pushJobs, claim, now, expoFetch),
     dispatchTranslation(env, translationJobs, claim, translationFetch),
   ]);
-  const results = JSON.stringify([...mail, ...push.outcomes, ...translation.outcomes]);
-  const retryAt = Date.now() + mailRetryDelayMs;
-  // Only a definite refusal may return to pending. A dead process's expired
-  // claim becomes unknown and cannot send again, even on queue redelivery.
+  // A provider lane that threw unexpectedly leaves its open claims for the
+  // expiry sweep. It must not discard the results from another lane.
+  const mail = mailResult.status === "fulfilled" ? mailResult.value : [];
+  const push = pushResult.status === "fulfilled" ? pushResult.value : undefined;
+  const translation = translationResult.status === "fulfilled" ? translationResult.value : undefined;
+  const outcomes = [...mail, ...push?.outcomes ?? [], ...translation?.outcomes ?? []];
+  if (outcomes.length === 0) {
+    if (recovered.length) await publishTranslationHints(env, recovered);
+    return;
+  }
+  const results = JSON.stringify(outcomes);
+  const settledAt = Math.max(now, Date.now());
+  const retryAt = settledAt + mailRetryDelayMs;
+  const outcomeRows = `SELECT value ->> 'id' AS id, value ->> 'state' AS state,
+    value ->> 'attempt' AS attempt, value ->> 'providerRef' AS provider_ref FROM json_each(?)`;
   const saved = await db.batch([
-    ...(translation.statement ? [translation.statement] : []),
-    ...push.statements,
-    db.prepare(`WITH outcomes AS (SELECT value ->> 'id' AS id, value ->> 'state' AS state FROM json_each(?)),
-      settled AS MATERIALIZED (
-        SELECT o.id, CASE WHEN o.state <> 'retryable' THEN o.state
-          WHEN c.attempt < ${maxMailAttempts} AND e.expires_at > ? THEN 'pending' ELSE 'failed' END AS next_state
+    ...(translation?.statement ? [translation.statement] : []),
+    ...push?.statements ?? [],
+    db.prepare(`${claimClock}, outcomes AS (${outcomeRows}), settled AS MATERIALIZED (
+        SELECT e.id, c.push_through, o.state, CASE
+          WHEN o.state = 'released' THEN 'pending'
+          WHEN o.state = 'retryable' THEN CASE WHEN e.expires_at > ? AND (
+            SELECT count(*) FROM effect_claims prior WHERE prior.effect_id = e.id AND prior.result_code = 'retryable'
+          ) < ${maxMailAttempts - 1} THEN 'pending' ELSE 'failed' END
+          WHEN e.kind = '${pushNotificationEffect.kind}' THEN CASE
+            WHEN e.expires_at > (SELECT at FROM clock) AND ${remainingPush("c.push_through")} THEN 'pending'
+            ELSE ${terminalPushState("o.state")} END
+          ELSE o.state END AS next_state
         FROM outcomes o JOIN effect_claims c ON c.effect_id = o.id AND c.claim_id = ? AND c.result_code IS NULL
-        JOIN effect_outbox e ON e.id = o.id AND e.state = 'claimed'
-      )
-      UPDATE effect_outbox SET state = settled.next_state,
-        due_at = CASE WHEN settled.next_state = 'pending' THEN ? ELSE due_at END,
+          AND (o.attempt IS NULL OR c.attempt = o.attempt)
+        JOIN effect_outbox e ON e.id = o.id AND e.state = 'claimed')
+      UPDATE effect_outbox SET state = settled.next_state, push_cursor = coalesce(settled.push_through, push_cursor),
+        due_at = CASE WHEN settled.state = 'retryable' AND settled.next_state = 'pending' THEN ? ELSE due_at END,
         resource_ref = CASE WHEN settled.next_state = 'pending' THEN resource_ref ELSE ${scrub} END
-      FROM settled WHERE effect_outbox.id = settled.id`).bind(results, retryAt, claim, retryAt),
-    db.prepare(`UPDATE effect_claims SET
-        result_code = CASE WHEN e.state = 'pending' THEN 'retryable' ELSE e.state END,
-        provider_ref = outcome.value ->> 'providerRef'
-      FROM json_each(?) outcome JOIN effect_outbox e ON e.id = outcome.value ->> 'id'
-      WHERE effect_claims.effect_id = e.id AND claim_id = ? AND result_code IS NULL`).bind(results, claim),
+      FROM settled WHERE effect_outbox.id = settled.id`).bind(settledAt, steward, results, retryAt, claim, retryAt),
+    db.prepare(`WITH outcomes AS (${outcomeRows}) UPDATE effect_claims SET
+        result_code = CASE WHEN o.state = 'retryable' AND e.state <> 'pending' THEN 'failed' ELSE o.state END,
+        provider_ref = o.provider_ref
+      FROM outcomes o JOIN effect_outbox e ON e.id = o.id
+      WHERE effect_claims.effect_id = e.id AND claim_id = ? AND result_code IS NULL
+        AND (o.attempt IS NULL OR effect_claims.attempt = o.attempt)`).bind(results, claim),
+    // A sweep may have won the lease race. Attach late evidence to that exact
+    // attempt without changing the terminal outbox or authorizing another send.
+    ...(mail.some((o) => o.state === "delivered" && o.providerRef) ? [
+      db.prepare(`WITH outcomes AS (${outcomeRows}) UPDATE effect_claims SET provider_ref = o.provider_ref
+        FROM outcomes o JOIN effect_outbox e ON e.id = o.id
+        WHERE effect_claims.effect_id = e.id AND claim_id = ? AND effect_claims.attempt = o.attempt
+          AND result_code = 'unknown' AND effect_claims.provider_ref IS NULL AND started_at IS NOT NULL
+          AND e.kind IN (${mailKinds}) AND e.state = 'unknown' AND o.state = 'delivered' AND o.provider_ref IS NOT NULL`).bind(results, claim),
+    ] : []),
   ]);
-  const translated = translation.statement ? saved[0]?.results as TranslationThread[] ?? [] : [];
+  const translated = translation?.statement ? saved[0]?.results as TranslationThread[] ?? [] : [];
   if (recovered.length || translated.length) await publishTranslationHints(env, [...recovered, ...translated]);
 }
 
-async function dispatchMail(env: Bindings, jobs: readonly ClaimedRow[]): Promise<MailOutcome[]> {
+async function dispatchMail(env: Bindings, jobs: readonly ClaimedRow[], claim: string, steward: string | null): Promise<MailOutcome[]> {
   if (!jobs.length) return [];
   const mail = createMailDelivery(env);
   const key = mail && await loadDeliveryKey(env.EFFECTS_ENCRYPTION_KEY);
-  if (!mail || !key) return jobs.map(({ id }) => ({ id, state: "failed" }));
   const outcomes: MailOutcome[] = [];
-  // Keep a single mail send in flight alongside the other effect providers.
+  let canStart = true;
+  const start = mail && key ? env.DB.prepare(`${claimClock} UPDATE effect_claims SET started_at = (SELECT at FROM clock)
+    WHERE effect_id = ? AND claim_id = ? AND attempt = ? AND result_code IS NULL AND started_at IS NULL
+      AND lease_until > (SELECT at FROM clock) AND EXISTS (
+        SELECT 1 FROM effect_outbox e WHERE e.id = effect_claims.effect_id AND e.state = 'claimed' AND (${mailEligible})
+      ) RETURNING effect_id`) : null;
+  // Keep one mail in flight. A reservation does not count as a send until its
+  // exact start fence is durable, so a slow predecessor cannot lose later mail.
   for (const job of jobs) {
-    const { id, lease_until: deadline } = job;
-    if (Date.now() >= deadline) { outcomes.push({ id, state: "skipped" }); continue; }
+    const { id, attempt, lease_until: deadline } = job;
+    if (!canStart || Date.now() >= deadline) { outcomes.push({ id, attempt, state: "released" }); continue; }
+    if (!mail || !key || !start) { outcomes.push({ id, attempt, state: "failed" }); continue; }
     let message: MailMessage | null;
     try {
       message = await mailByKind.get(job.kind)!.prepareMail(key, job);
     } catch {
       message = null;
     }
-    if (!message) outcomes.push({ id, state: "failed" });
-    else if (Date.now() >= deadline) outcomes.push({ id, state: "skipped" });
-    else outcomes.push({ id, ...await mail.send(message) });
+    const at = Date.now();
+    if (at >= deadline) { outcomes.push({ id, attempt, state: "released" }); continue; }
+    if (!message) { outcomes.push({ id, attempt, state: "failed" }); continue; }
+    let started = false;
+    try {
+      started = !!await start.bind(at, steward, id, claim, attempt).first();
+    } catch {
+      // No provider was called. Do not repeatedly hit D1 after a broken start.
+      canStart = false;
+    }
+    if (!started || Date.now() >= deadline) { outcomes.push({ id, attempt, state: "released" }); continue; }
+    try {
+      outcomes.push({ id, attempt, ...await mail.send(message) });
+    } catch {
+      outcomes.push({ id, attempt, state: "unknown" });
+    }
   }
   return outcomes;
 }
@@ -184,5 +248,11 @@ export async function consumeEffects(batch: MessageBatch<EffectsWake>, env: Bind
 
 export async function sweepDueWork(_controller: ScheduledController, env: Bindings): Promise<void> {
   const now = Date.now();
-  await Promise.all([runEffectBatch(env, null, now), sweepPushReceipts(env, now)]);
+  // Provider waves reserve the connection slots first; receipt checks run after
+  // them rather than competing with mail, push, and translation dispatch.
+  try {
+    await runEffectBatch(env, null, now);
+  } finally {
+    await sweepPushReceipts(env, now);
+  }
 }

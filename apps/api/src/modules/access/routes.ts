@@ -11,6 +11,7 @@ import { commitCommand, prepareCommand } from "../../db/commit";
 import type { CommandInput } from "../../db/commit";
 import { openRequestScope } from "../../db/scope";
 import type { RequestScope } from "../../db/scope";
+import { canSendMail } from "../../providers/mail";
 import { withCaseSteward } from "../aftercare/case-policy";
 import { resolveSession } from "../auth/session";
 import type { SessionAccess } from "../auth/session";
@@ -140,8 +141,8 @@ mountCommand(inviteBusinessMemberRoute, async (ctx, access, { params, body }, c)
   return keys && issueBusinessInvitation(ctx, access, keys, params.b, body);
 }, "active", "managed");
 mountCommand(reissueInvitationRoute, async (ctx, access, { params, body }, c) => {
-  const keys = await invitationMailKeys(c.env);
-  return keys && reissueInvitation(ctx, access, keys, params.id, body);
+  const keys = await invitationMailKeys(c.env, "in-app");
+  return keys && reissueInvitation(ctx, access, keys, params.id, body, canSendMail(c.env));
 }, "active", "managed");
 mountCommand(withdrawInvitationRoute, (ctx, access, { params, body }) => withdrawInvitation(ctx, access, params.id, body));
 mountCommand(acceptInvitationRoute, (ctx, access, { params, body }) => decideInvitation(ctx, access, params.id, body, "accepted"), "account", "accepted");

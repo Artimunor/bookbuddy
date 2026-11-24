@@ -22,20 +22,23 @@ export interface AccessCommandResult {
 
 // Reads the committed entity via the receipt in this batch, with the same authorization
 // used for replay. No result projection is built from a caller's uncommitted input.
-async function commandPlan(ctx: RequestScope, spec: OperationSpec, projection: string, retryAt?: CommandStatement): Promise<CommandInput<AccessCommandResult>> {
+async function commandPlan(ctx: RequestScope, spec: OperationSpec, projection: string,
+  retryAt?: CommandStatement, unavailable?: CommandStatement): Promise<CommandInput<AccessCommandResult>> {
   const operation = await planOperation(ctx, spec);
   const authorization = spec.authorize ?? { sql: "1" };
   const result = scopedStatement(spec.access as SessionAccess, `SELECT (SELECT value FROM (${projection})) AS value,
-    ${retryAt ? `CASE WHEN r.result_ref IS NULL THEN (${retryAt.sql}) END` : "NULL"} AS retry_at
+    ${retryAt ? `CASE WHEN r.result_ref IS NULL THEN (${retryAt.sql}) END` : "NULL"} AS retry_at,
+    ${unavailable ? `CASE WHEN r.result_ref IS NULL THEN (${unavailable.sql}) END` : "0"} AS unavailable
     FROM live_scope scope LEFT JOIN operation_receipts r ON r.account_id = scope.account_id
       AND r.context_id = scope.context_id AND r.operation_id = ? AND r.command = ? WHERE (${authorization.sql})`,
-  ...retryAt?.params ?? [], spec.operationId, spec.command, ...authorization.params ?? []);
+    ...retryAt?.params ?? [], ...unavailable?.params ?? [], spec.operationId, spec.command, ...authorization.params ?? []);
   const index = operation.statements.length;
   return { statements: [...operation.statements, result], decode(results) {
     const outcome = operation.decode(results);
-    const row = results[index]?.results[0] as { value: string | null; retry_at: number | null } | undefined;
+    const row = results[index]?.results[0] as { value: string | null; retry_at: number | null; unavailable: number | null } | undefined;
     if (outcome.outcome.status === "rejected") {
       const error = outcome.outcome.error;
+      if (error.code === "CONFLICT" && row?.unavailable) return { operation: outcome, value: null, error: { code: "UNAVAILABLE" } };
       return { operation: outcome, value: null,
         error: error.code === "CONFLICT" && row?.retry_at != null && row.retry_at > ctx.now ? { code: "RATE_LIMITED", retryAt: row.retry_at } : error };
     }
@@ -93,17 +96,20 @@ export async function issueBusinessInvitation(ctx: RequestScope, base: SessionAc
 }
 
 type InviteDecision = WireCommand<Record<string, never>>;
-export async function reissueInvitation(ctx: RequestScope, access: SessionAccess, keys: InvitationMailKeys, old: string, input: InviteDecision) {
+export async function reissueInvitation(ctx: RequestScope, access: SessionAccess, keys: InvitationMailKeys, old: string,
+  input: InviteDecision, mailAvailable: boolean) {
   const id = await mac(keys.lookup, "invitation-reissue-id", old, input.operationId);
   const link = await prepareInvitationLink(keys.encryption, keys.origin, id);
   const fromOld = `FROM invitations i WHERE i.id = ?`;
+  const transfer = transferKind("i");
   return commandPlan(ctx, {
     access, operationId: input.operationId, command: "access.reissue_invitation", input: [old, input.expectedRevision ?? null], resultRef: id,
     authorize: { sql: `EXISTS (${managerLookup})`, params: [old] },
     eligible: { sql: `NOT EXISTS (SELECT 1 FROM invitations WHERE id = ?)
       AND EXISTS (SELECT 1 ${fromOld} AND ${canReplaceInvite("i")} AND i.recipient_email_ciphertext IS NOT NULL
         AND ${reissueAt("i")} <= ${at} AND i.recipient_id IS NOT scope.account_id
-        AND (NOT (${transferKind("i")}) OR (${currentTransferMailbox("i")} IS NOT NULL AND ${mayGrantInvite("i")}))
+        ${mailAvailable ? "" : `AND (${transfer})`}
+        AND (NOT (${transfer}) OR (${currentTransferMailbox("i")} IS NOT NULL AND ${mayGrantInvite("i")}))
         AND (i.place_id IS NULL OR EXISTS (${freePlaceSlots("i")})))`, params: [id, old] },
     writes: (guard) => ({ statements: [
       scopedStatement(access, `UPDATE invitations SET state = CASE WHEN expires_at <= ${at} THEN 'expired' ELSE 'withdrawn' END,
@@ -123,7 +129,7 @@ export async function reissueInvitation(ctx: RequestScope, access: SessionAccess
     ], effects: invitationMailEffectSql(link) }),
   }, managedInvitationAt("r.result_ref"), {
     sql: `SELECT ${reissueAt("i")} ${fromOld} AND ${canReplaceInvite("i")}`, params: [old],
-  });
+  }, mailAvailable ? undefined : { sql: `SELECT NOT (${transfer}) ${fromOld}`, params: [old] });
 }
 
 export function withdrawInvitation(ctx: RequestScope, access: SessionAccess, id: string, input: InviteDecision) {

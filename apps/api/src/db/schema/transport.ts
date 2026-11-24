@@ -101,6 +101,7 @@ export const effectOutbox = sqliteTable("effect_outbox", {
   dueAt: integer("due_at").notNull(),
   state: text({ enum: EFFECT_STATES }).notNull(),
   expiresAt: integer("expires_at").notNull(),
+  pushCursor: text("push_cursor"),
 }, (t) => [
   check("effect_outbox_state", sql`${t.state} IN ('pending', 'claimed', 'delivered', 'failed', 'unknown', 'skipped')`),
   index("effect_outbox_due").on(t.state, t.dueAt, t.id),
@@ -113,11 +114,14 @@ export const effectClaims = sqliteTable("effect_claims", {
   fence: integer().notNull(),
   claimedAt: integer("claimed_at").notNull(),
   leaseUntil: integer("lease_until").notNull(),
+  startedAt: integer("started_at"),
+  pushThrough: text("push_through"),
   resultCode: text("result_code"),
   providerRef: text("provider_ref"),
 }, (t) => [
   primaryKey({ columns: [t.effectId, t.attempt] }),
   index("effect_claims_claim").on(t.claimId, t.effectId),
+  uniqueIndex("effect_claims_open").on(t.effectId).where(sql`${t.resultCode} IS NULL`),
 ]);
 
 export const pushTickets = sqliteTable("push_tickets", {

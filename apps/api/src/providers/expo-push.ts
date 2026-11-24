@@ -14,7 +14,7 @@ export type ExpoReceipt = { state: "delivered" } | Rejected | Unknown;
 export type ExpoFetch = (url: string, request: RequestInit) => Promise<Response>;
 
 const endpoint = "https://exp.host/--/api/v2/push";
-const maxNotices = 100;
+export const maxPushNotices = 100;
 export const maxReceiptIds = 1_000;
 const unknown: Unknown = { state: "unknown" };
 
@@ -57,8 +57,8 @@ export function createExpoPush(accessToken?: string, transport: ExpoFetch = fetc
   return {
     async send(messages: readonly ExpoMessage[]): Promise<ExpoTicket[]> {
       const pending: Promise<ExpoTicket[]>[] = [];
-      for (let i = 0; i < messages.length; i += maxNotices) {
-        const batch = messages.slice(i, i + maxNotices);
+      for (let i = 0; i < messages.length; i += maxPushNotices) {
+        const batch = messages.slice(i, i + maxPushNotices);
         pending.push(post("send", batch).then((data) => Array.isArray(data) && data.length === batch.length
           ? data.map(ticket) : batch.map(() => unknown)));
       }

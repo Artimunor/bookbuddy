@@ -5,6 +5,23 @@ const root = join(import.meta.dir, "..");
 const datePattern = /^\d{4}-\d{2}-\d{2}$/u;
 const placeholder = /^<[^<>]+>$/u;
 
+function object(value: unknown): Record<string, unknown> | undefined {
+  return typeof value === "object" && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
+}
+
+function checkApiMail(config: Record<string, unknown>, path: string, problems: string[]): void {
+  const production = object(object(config.env)?.production);
+  const email = production?.send_email;
+  if (!Array.isArray(email) || !email.some((binding: unknown) => object(binding)?.name === "SEND_EMAIL")) {
+    problems.push(`${path}.env.production.send_email: missing SEND_EMAIL binding`);
+  }
+  const sender = object(production?.vars)?.MAIL_FROM;
+  if (typeof sender !== "string" || !sender.trim()) problems.push(`${path}.env.production.vars: missing MAIL_FROM`);
+  if (config.send_email !== undefined || object(config.vars)?.MAIL_FROM !== undefined) {
+    problems.push(`${path}: mail must be configured only in env.production, never in local Wrangler`);
+  }
+}
+
 function checkPlaceholders(value: unknown, path: string, problems: string[]): void {
   if (typeof value === "string" && placeholder.test(value.trim())) {
     problems.push(`${path}: replace the deployment placeholder`);
@@ -30,20 +47,19 @@ async function run(args: string[]): Promise<void> {
   let accountId: string | undefined;
   let compatibilityDate: string | undefined;
   for (const path of paths) {
-    let config: unknown;
+    let config: Record<string, unknown> | undefined;
     try {
-      config = Bun.JSONC.parse(await Bun.file(join(root, path)).text());
+      config = object(Bun.JSONC.parse(await Bun.file(join(root, path)).text()));
     } catch {
       problems.push(`${path}: unable to read a valid JSONC config`);
       continue;
     }
-    if (typeof config !== "object" || config === null || Array.isArray(config)) {
+    if (!config) {
       problems.push(`${path}: expected a config object`);
       continue;
     }
 
-    const account_id = "account_id" in config ? config.account_id : undefined;
-    const compatibility_date = "compatibility_date" in config ? config.compatibility_date : undefined;
+    const { account_id, compatibility_date } = config;
     if (typeof account_id !== "string" || !account_id.trim()) {
       problems.push(`${path}: missing account_id`);
     } else if (accountId !== undefined && accountId !== account_id) {
@@ -58,6 +74,7 @@ async function run(args: string[]): Promise<void> {
     } else {
       compatibilityDate = compatibility_date;
     }
+    if (path === "apps/api/wrangler.jsonc") checkApiMail(config, path, problems);
     if (deploy) checkPlaceholders(config, path, problems);
   }
 

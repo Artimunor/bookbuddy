@@ -4,13 +4,13 @@ import type { Bindings } from "../bindings";
 import { at } from "../modules/access/policy";
 import { liveContextPredicate } from "../modules/auth/session";
 import { noticeLink, pushNoticeAllowed } from "../modules/notifications/policy";
-import { createExpoPush, maxReceiptIds } from "../providers/expo-push";
+import { createExpoPush, maxPushNotices, maxReceiptIds } from "../providers/expo-push";
 import type { ExpoFetch, ExpoMessage } from "../providers/expo-push";
 import type { ClaimedEffect } from ".";
 
 // Notifications are durable recipient intents, not a transport payload. An
 // orphaned, read or expired intent, or an installation without a live owner, needs no send.
-const input = `FROM notifications n JOIN (
+const input = `notifications n JOIN (
     SELECT c.id AS context_id, c.account_id, c.business_id, c.role, g.membership_id
     FROM account_contexts c JOIN accounts a ON a.id = c.account_id AND a.state = 'active'
     LEFT JOIN membership_roles g ON g.id = c.role_grant_id AND g.granted_at <= ${at}
@@ -18,20 +18,54 @@ const input = `FROM notifications n JOIN (
   ) scope ON scope.context_id = n.context_id
   JOIN link_targets l ON ${noticeLink}`;
 const eligible = `n.id = e.resource_ref AND n.read_at IS NULL AND (${pushNoticeAllowed})`;
-const liveInstallations = `FROM push_installations i JOIN sessions owner ON owner.id = i.session_id
-  WHERE i.account_id = scope.account_id AND i.state = 'active' AND owner.revoked_at IS NULL AND owner.expires_at > ${at}`;
+const liveInstallations = "push_installations i JOIN sessions owner ON owner.id = i.session_id";
+const liveInstallation = `i.account_id = scope.account_id AND i.state = 'active' AND owner.revoked_at IS NULL AND owner.expires_at > ${at}`;
+const afterCursor = (cursor: string) => `i.id > coalesce(${cursor}, '')`;
+
+export function remainingPush(cursor: string) {
+  return `EXISTS (SELECT 1 FROM ${input} WHERE ${eligible}
+    AND EXISTS (SELECT 1 FROM ${liveInstallations} WHERE ${liveInstallation} AND ${afterCursor(cursor)}))`;
+}
+
+const maxExpoSendCalls = 2;
+const maxExpoReceiptCalls = 2;
 export const pushNotificationEffect = {
   kind: "notification_push",
-  eligible: `EXISTS (SELECT 1 ${input} WHERE ${eligible} AND EXISTS (SELECT 1 ${liveInstallations}))`,
+  eligible: remainingPush("e.push_cursor"),
   scrub: "resource_ref", // Retain only the notification ID in the ledger, never a device token.
-  claimResource: `coalesce((SELECT json_object('kind', n.kind, 'token', l.token, 'locale', p.ui_locale,
+  claimResource: `(SELECT json_object('kind', n.kind, 'token', n.link_token, 'locale', p.ui_locale,
     'installations', json((SELECT json_group_array(json_object('id', i.id, 'epoch', i.token_epoch, 'token', i.token))
-      ${liveInstallations})))
-    ${input} LEFT JOIN account_preferences p ON p.account_id = scope.account_id WHERE n.id = e.resource_ref), '')`,
+      FROM ${liveInstallations} WHERE ${liveInstallation} AND ${afterCursor("e.push_cursor")} AND i.id <= c.push_through)))
+    FROM notifications n JOIN account_contexts scope ON scope.id = n.context_id
+    LEFT JOIN account_preferences p ON p.account_id = scope.account_id WHERE n.id = e.resource_ref)`,
 } as const;
 
+// Limit installation IDs before aggregating and fence only the admitted
+// prefixes. The claim projects tokens for those prefixes in the same batch.
+export function pushPrefixes(providerSlots: number) {
+  return `admitted_push AS MATERIALIZED (
+    SELECT e.id AS effect_id, installation.value AS installation_id
+    FROM due e JOIN notifications n ON n.id = e.resource_ref
+    JOIN account_contexts scope ON scope.id = n.context_id
+    CROSS JOIN json_each((SELECT json_group_array(id) FROM (
+      SELECT i.id FROM ${liveInstallations} WHERE ${liveInstallation} AND ${afterCursor("e.push_cursor")}
+      ORDER BY i.id LIMIT ${maxPushNotices * maxExpoSendCalls}
+    ))) installation
+    WHERE e.kind = '${pushNotificationEffect.kind}'
+    ORDER BY e.due_at, e.id, installation.value
+    LIMIT ${maxPushNotices} * max(0, min(${maxExpoSendCalls}, ${providerSlots} - (SELECT count(*) FROM mail_due)))
+  ), push_prefixes AS (SELECT effect_id, max(installation_id) AS through FROM admitted_push GROUP BY effect_id)`;
+}
+
+export function terminalPushState(current: string) {
+  const rank = (value: string) => `CASE ${value} WHEN 'unknown' THEN 3 WHEN 'delivered' THEN 2 WHEN 'failed' THEN 1 ELSE 0 END`;
+  return `CASE max(${rank(current)}, coalesce((SELECT max(${rank("result_code")})
+    FROM effect_claims WHERE effect_id = e.id AND push_through IS NOT NULL), 0))
+    WHEN 3 THEN 'unknown' WHEN 2 THEN 'delivered' WHEN 1 THEN 'failed' ELSE 'skipped' END`;
+}
+
 const receiptDelay = 15 * 60_000;
-const maxDueReceipts = 2 * maxReceiptIds;
+const maxDueReceipts = maxExpoReceiptCalls * maxReceiptIds;
 interface Installation { id: string; epoch: number; token: string }
 interface PushInput { kind: string; token: string; locale: string | null; installations: Installation[] }
 interface DeviceResult { id: string; epoch: number; effectId: string }

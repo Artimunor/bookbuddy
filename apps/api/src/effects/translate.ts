@@ -104,10 +104,9 @@ export async function dispatchTranslation(env: Bindings, jobs: readonly ClaimedE
       }
       if (current.length) batches.push({ pair, items: current });
     }
-    // A Worker can hold at most six outgoing connections in one invocation.
-    // Read each response completely before opening the next group of calls.
-    for (let offset = 0; offset < batches.length; offset += 4) {
-      const settled = await Promise.all(batches.slice(offset, offset + 4).map(async ({ pair, items }) => {
+    // Leave three outgoing connection slots for one mail start/send and two Expo batches.
+    for (let offset = 0; offset < batches.length; offset += 3) {
+      const settled = await Promise.all(batches.slice(offset, offset + 3).map(async ({ pair, items }) => {
         const result = await provider.translate(pair, items.map(({ text }) => text), credential);
         return items.map(({ id }, index): Result => result.state === "ready"
           ? { id, state: "delivered", text: result.texts[index]!, provider: translationProvider, model: translationModel }

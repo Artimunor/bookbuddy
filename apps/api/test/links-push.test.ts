@@ -192,7 +192,8 @@ test("push claims once, localizes opaque-only notices and batches Expo tickets a
         ('no-link','recipient-customer','Private linkless event','quote_ready',NULL,?),
         ('old-cover','recipient-customer','Old cover event','cover_offer','stale-cover',?),
         ('wrong-scope','recipient-customer','Wrong context event','bill_issued','other-link',?)`).bind(now, now, now, now, now),
-      db.prepare(`INSERT INTO effect_outbox SELECT 'effect-' || id, 'notification_push', event_key, id, ?, 'pending', ? FROM notifications`)
+      db.prepare(`INSERT INTO effect_outbox (id, kind, dedupe_key, resource_ref, due_at, state, expires_at)
+        SELECT 'effect-' || id, 'notification_push', event_key, id, ?, 'pending', ? FROM notifications`)
         .bind(now, expiry),
       db.prepare(`INSERT INTO sessions (id,account_id,secret_hash,device_id,issued_at,expires_at,revoked_at)
         SELECT 'push-' || value, 'recipient', 'test-hash-' || value, 'device-' || value, 1,
@@ -271,6 +272,124 @@ test("push claims once, localizes opaque-only notices and batches Expo tickets a
   } finally { db.close(); }
 });
 
+test("mail and Expo share the invocation budget; only the unstarted device suffix resumes", async () => {
+  const { db, env } = await fixture();
+  const clock = spyOn(Date, "now").mockReturnValue(now);
+  const expiry = now + 5 * minute;
+  const recipients: string[] = [];
+  env.OTP_HMAC_KEY = "test-only-mixed-effects-budget-key";
+  env.EFFECTS_ENCRYPTION_KEY = "A".repeat(43);
+  env.MAIL_FROM = "mail@example.test";
+  env.SEND_EMAIL = { async send({ to }: EmailMessageBuilder) {
+    recipients.push(String(to));
+    return { messageId: `mail-${to}` };
+  } } as Bindings["SEND_EMAIL"];
+  const app = createApp();
+  try {
+    await seedBillRecipient(db);
+    await db.batch([
+      db.prepare("INSERT INTO link_targets VALUES ('dest','bill_issued','bill','recipient-customer',?)").bind(expiry),
+      db.prepare("INSERT INTO notifications VALUES ('n','recipient-customer','event','bill_issued','dest',?,NULL)").bind(now),
+      db.prepare(`INSERT INTO effect_outbox (id, kind, dedupe_key, resource_ref, due_at, state, expires_at)
+        VALUES ('push-effect','notification_push','event','n',?,'pending',?)`).bind(now, expiry),
+      db.prepare(`INSERT INTO sessions (id,account_id,secret_hash,device_id,issued_at,expires_at)
+        SELECT printf('push-%03d', value), 'recipient', 'test-hash-' || value, 'device-' || value, 1, ?
+        FROM json_each(?)`).bind(expiry, JSON.stringify(Array.from({ length: 205 }, (_, i) => i))),
+      db.prepare(`INSERT INTO push_installations (id,account_id,device_id,session_id,token,token_epoch,platform,state,updated_at)
+        SELECT id, account_id, device_id, id, 'ExpoPushToken[' || id || ']', 1, 'ios', 'active', ?
+        FROM sessions WHERE account_id = 'recipient'`).bind(now),
+    ]);
+    for (let i = 0; i < 16; i++) {
+      const response = await app.request(`${origin}/api/v1/auth/email/start`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: `mixed-${i}@example.test`, deviceId: `mixed-install-${i}`, transport: "native" }),
+      }, env);
+      expect(response.status).toBe(200);
+    }
+    const sends: string[][] = [];
+    const send: ExpoFetch = async (_url, request) => {
+      const batch = (JSON.parse(request.body as string) as ExpoMessage[]).map(({ to }) => to);
+      sends.push(batch);
+      if (sends.length === 1) throw new Error("Connection lost after submission");
+      return Response.json({ data: batch.map((to) => ({ status: "ok", id: `ticket-${to}` })) });
+    };
+    const baseline = { ...db.calls };
+    await runEffectBatch(env, null, now, send);
+    expect(db.calls.batch - baseline.batch).toBe(2);
+    expect(db.calls.query - baseline.query).toBe(16);
+    expect(recipients).toHaveLength(16);
+    expect(sends.map((batch) => batch.length)).toEqual([100]);
+    expect(await db.prepare("SELECT count(*) FROM effect_claims WHERE provider_ref LIKE 'mail-%'").first("count(*)")).toBe(16);
+    expect(await db.prepare("SELECT state, push_cursor FROM effect_outbox WHERE id = 'push-effect'").first())
+      .toEqual({ state: "pending", push_cursor: "push-099" });
+
+    await db.batch([
+      db.prepare("UPDATE push_installations SET token = 'ExpoPushToken[rotated]', token_epoch = 2 WHERE id = 'push-100'"),
+      db.prepare("UPDATE sessions SET revoked_at = ? WHERE id = 'push-101'").bind(now),
+    ]);
+    await runEffectBatch(env, null, now, send);
+    expect(sends.map((batch) => batch.length)).toEqual([100, 100, 4]);
+    expect(new Set(sends.flat()).size).toBe(204);
+    expect(sends.flat()).toContain("ExpoPushToken[rotated]");
+    expect(sends.flat()).not.toContain("ExpoPushToken[push-100]");
+    expect(sends.flat()).not.toContain("ExpoPushToken[push-101]");
+    expect(await db.prepare("SELECT token_epoch FROM push_tickets WHERE installation_id = 'push-100'").first("token_epoch")).toBe(2);
+    expect(await db.prepare("SELECT state, push_cursor FROM effect_outbox WHERE id = 'push-effect'").first())
+      .toEqual({ state: "unknown", push_cursor: "push-204" });
+    await runEffectBatch(env, null, now, send);
+    expect(sends).toHaveLength(3);
+    expect(recipients).toHaveLength(16);
+  } finally { clock.mockRestore(); db.close(); }
+});
+
+test("an expired started Expo prefix is never replayed and does not drop its unsent suffix", async () => {
+  const { db, env } = await fixture();
+  const expiry = now + 5 * minute;
+  try {
+    await seedBillRecipient(db);
+    await db.batch([
+      db.prepare("INSERT INTO link_targets VALUES ('dest','bill_issued','bill','recipient-customer',?)").bind(expiry),
+      db.prepare("INSERT INTO notifications VALUES ('n','recipient-customer','event','bill_issued','dest',?,NULL)").bind(now),
+      db.prepare(`INSERT INTO effect_outbox (id, kind, dedupe_key, resource_ref, due_at, state, expires_at)
+        VALUES ('push-effect','notification_push','event','n',?,'pending',?)`).bind(now, expiry),
+      db.prepare(`INSERT INTO sessions (id,account_id,secret_hash,device_id,issued_at,expires_at)
+        SELECT printf('push-%03d', value), 'recipient', 'test-hash-' || value, 'device-' || value, 1, ?
+        FROM json_each(?)`).bind(expiry, JSON.stringify(Array.from({ length: 201 }, (_, i) => i))),
+      db.prepare(`INSERT INTO push_installations (id,account_id,device_id,session_id,token,token_epoch,platform,state,updated_at)
+        SELECT id, account_id, device_id, id, 'ExpoPushToken[' || id || ']', 1, 'ios', 'active', ?
+        FROM sessions WHERE account_id = 'recipient'`).bind(now),
+    ]);
+    const started = Promise.withResolvers<void>(), finish = Promise.withResolvers<void>();
+    const sends: string[][] = [];
+    const send: ExpoFetch = async (_url, request) => {
+      const batch = (JSON.parse(request.body as string) as ExpoMessage[]).map(({ to }) => to);
+      sends.push(batch);
+      if (sends.length <= 2) {
+        if (sends.length === 2) started.resolve();
+        await finish.promise;
+      }
+      return Response.json({ data: batch.map((to) => ({ status: "ok", id: `ticket-${to}` })) });
+    };
+    const keys = ["push-effect"];
+    const first = runEffectBatch(env, keys, now, send);
+    try {
+      await Promise.race([started.promise, first]);
+      await runEffectBatch(env, keys, now + minute, send);
+      expect(sends[2]).toEqual(["ExpoPushToken[push-200]"]);
+    } finally {
+      finish.resolve();
+      await first;
+    }
+    await runEffectBatch(env, keys, now + minute, send);
+    expect(sends.map((batch) => batch.length)).toEqual([100, 100, 1]);
+    expect(new Set(sends.flat()).size).toBe(201);
+    expect((await db.prepare("SELECT push_through, result_code FROM effect_claims ORDER BY attempt").all()).results).toEqual([
+      { push_through: "push-199", result_code: "unknown" }, { push_through: "push-200", result_code: "delivered" },
+    ]);
+    expect(await db.prepare("SELECT state FROM effect_outbox WHERE id = 'push-effect'").first("state")).toBe("unknown");
+  } finally { db.close(); }
+});
+
 test("a same-device login cannot receive a push until it takes ownership with a fresh PUT", async () => {
   const { db, env } = await fixture();
   const clock = spyOn(Date, "now").mockReturnValue(now);
@@ -306,7 +425,7 @@ test("a same-device login cannot receive a push until it takes ownership with a 
       db.prepare(`INSERT INTO notifications VALUES
         ('before','recipient-customer','before-opt-in','bill_issued','dest',?,NULL),
         ('after','recipient-customer','after-opt-in','bill_issued','dest',?,NULL)`).bind(now, now),
-      db.prepare(`INSERT INTO effect_outbox
+      db.prepare(`INSERT INTO effect_outbox (id, kind, dedupe_key, resource_ref, due_at, state, expires_at)
         SELECT 'effect-' || id, 'notification_push', event_key, id, ?, 'pending', ? FROM notifications`).bind(now, expiry),
     ]);
     const sends: string[] = [];
@@ -338,7 +457,8 @@ test("an ambiguous Expo send is not retried by a duplicate wake or due sweep", a
     await db.batch([
       db.prepare("INSERT INTO link_targets VALUES ('dest','bill_issued','bill','recipient-customer',?)").bind(now + minute),
       db.prepare("INSERT INTO notifications VALUES ('n','recipient-customer','event','bill_issued','dest',?,NULL)").bind(now),
-      db.prepare("INSERT INTO effect_outbox VALUES ('effect','notification_push','event','n',?,'pending',?)").bind(now, now + minute),
+      db.prepare(`INSERT INTO effect_outbox (id, kind, dedupe_key, resource_ref, due_at, state, expires_at)
+        VALUES ('effect','notification_push','event','n',?,'pending',?)`).bind(now, now + minute),
       db.prepare(`INSERT INTO sessions (id,account_id,secret_hash,device_id,issued_at,expires_at)
         VALUES ('push-session','recipient','test-hash','device',1,?)`).bind(now + minute),
       db.prepare(`INSERT INTO push_installations (id,account_id,device_id,session_id,token,token_epoch,platform,state,updated_at)
@@ -369,7 +489,8 @@ test("bill grant expiry suppresses queued push, online inbox and cached notice; 
       db.prepare("INSERT INTO link_targets VALUES ('bill-link','bill_paid','bill','recipient-customer',?)").bind(tokenExpiry),
       db.prepare(`INSERT INTO notifications VALUES ('paid','recipient-customer','payment','bill_paid','bill-link',?,NULL),
         ('unknown','recipient-customer','mystery','unrecognized_event','bill-link',?,NULL)`).bind(now, now),
-      db.prepare(`INSERT INTO effect_outbox SELECT 'effect-' || id, 'notification_push', event_key, id, ?, 'pending', ? FROM notifications`)
+      db.prepare(`INSERT INTO effect_outbox (id, kind, dedupe_key, resource_ref, due_at, state, expires_at)
+        SELECT 'effect-' || id, 'notification_push', event_key, id, ?, 'pending', ? FROM notifications`)
         .bind(now, tokenExpiry),
       db.prepare(`INSERT INTO push_installations (id,account_id,device_id,session_id,token,token_epoch,platform,state,updated_at)
         VALUES ('phone','recipient','device','session','ExpoPushToken[phone]',1,'ios','active',?)`).bind(now),

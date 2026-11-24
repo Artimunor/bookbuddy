@@ -1,8 +1,8 @@
 # Cloudflare account and Wrangler profile
 
-BookBuddy pins its Cloudflare account in `apps/api/wrangler.jsonc` and `apps/web/wrangler.jsonc`. For initial setup, replace `<CLOUDFLARE_ACCOUNT_ID>` in both files with the BookBuddy account ID. Replace `<D1_DATABASE_ID>` in the API config with the ID of `bookbuddy-db`. See [Secrets and environment](secrets-and-environment.md) for the remaining production values and resource names.
+BookBuddy pins its Cloudflare account in `apps/api/wrangler.jsonc` and `apps/web/wrangler.jsonc`. For initial setup, replace `<CLOUDFLARE_ACCOUNT_ID>` in both files with the BookBuddy account ID. Set the API's `database_id` for `bookbuddy-db` in `env.production.d1_databases`. See [Secrets and environment](secrets-and-environment.md) for the remaining production values and resource names.
 
-`bun run check:wrangler` checks that the Workers share an account ID and compatibility date. It accepts placeholders for local work. `bun run check:wrangler --deploy` rejects unresolved placeholders before any remote migration or deploy.
+`bun run check:wrangler` checks that the Workers share an account ID and compatibility date and that only the API's production environment configures mail. It accepts placeholders for local work. `bun run check:wrangler --deploy` rejects unresolved placeholders before any remote migration or deploy.
 
 ## Bind the profile once per machine
 
@@ -26,6 +26,6 @@ From the repository root:
 bun run --cwd apps/api deploy
 ```
 
-The script checks both Worker configs, warms the profile, applies remote D1 migrations, and deploys `bookbuddy-api`. To apply only the migrations, run `bun run --cwd apps/api db:migrate:remote`. The warm-up waits three seconds only if Wrangler refreshes the token; D1 can briefly reject a newly refreshed token with HTTP 403 (code 7403). If authentication fails, the script stops before migrating.
+The script checks both Worker configs, warms the profile, applies remote D1 migrations, and runs `wrangler deploy --env production` for `bookbuddy-api`. To apply only the migrations, run `bun run --cwd apps/api db:migrate:remote`; it targets the same environment. The warm-up waits three seconds only if Wrangler refreshes the token; D1 can briefly reject a newly refreshed token with HTTP 403 (code 7403). If authentication fails, the script stops before migrating.
 
 For the portal deployment, see [Hosting on Cloudflare](../../apps/web/README.md#hosting-on-cloudflare).

@@ -86,7 +86,7 @@ async function fixture() {
     const message = await invitationMailEffect.prepareMail((await loadDeliveryKey(delivery))!, effect);
     return new URL(message!.text.split(" ").at(-1)!).pathname.split("/").at(-1)!;
   }
-  return { db, owner, outside, account, request, verify, create, activate, issue, epoch, lastMailToken, wakes };
+  return { db, env, owner, outside, account, request, verify, create, activate, issue, epoch, lastMailToken, wakes };
 }
 
 function data<T extends ResponseSchema>(schema: T, response: { status: number; body: unknown }) {
@@ -354,6 +354,40 @@ test("place invite caps, safe link opening, and reissue timing use the live reci
     expect(accepted.currentAccess).toMatchObject({ capabilities: ["view"], historyFrom: start + 3 * cooldown });
     expect(await f.epoch("one")).toBe(1);
     expect((await f.issue(active, "six@example.test", "space-now")).status).toBe(200);
+  } finally { f.db.close(); clock.mockRestore(); }
+});
+
+test("authorized reissue without mail is available only for a stored place transfer", async () => {
+  const clock = spyOn(Date, "now").mockReturnValue(start);
+  const f = await fixture();
+  try {
+    const successor = await f.account("successor");
+    const place = await f.activate(await f.create());
+    await f.verify(place.id, "successor", "place_transfer");
+    const oldTransfer = data(transferPlaceRoute.output, await f.request(`/places/${place.id}/transfer`, f.owner, {
+      op: "transfer", revision: place.revision, payload: { successorAccountId: "successor" },
+    }));
+    const oldEmail = data(invitePlacePersonRoute.output, await f.issue(place, "email@example.test", "issue-email"));
+    delete f.env.SEND_EMAIL;
+    delete f.env.MAIL_FROM;
+    clock.mockReturnValue(start + INVITATION_POLICY.placeReissueCooldownMs);
+
+    const emailPath = `/invitations/${oldEmail.id}/reissue`;
+    expect(await f.request(emailPath, f.outside, { op: "outsider" })).toMatchObject({ status: 404, body: notFound });
+    expect(await f.request(emailPath, f.owner, { op: "reissue-email" })).toMatchObject({ status: 503, body: { error: { code: "UNAVAILABLE" } } });
+    expect(await f.db.prepare("SELECT state FROM invitations WHERE id = ?").bind(oldEmail.id).first("state")).toBe("pending");
+    expect(await f.db.prepare("SELECT count(*) FROM operation_receipts WHERE operation_id = 'reissue-email'").first("count(*)")).toBe(0);
+
+    const transferPath = `/invitations/${oldTransfer.id}/reissue`;
+    const fresh = data(reissueInvitationRoute.output, await f.request(transferPath, f.owner, { op: "reissue-transfer" }));
+    expect(fresh.id).not.toBe(oldTransfer.id);
+    expect(await f.db.prepare("SELECT state FROM invitations WHERE id = ?").bind(oldTransfer.id).first("state")).toBe("withdrawn");
+    const token = await f.db.prepare("SELECT link_token FROM notifications WHERE context_id = 'successor-context' AND id = ?")
+      .bind(fresh.id).first<string>("link_token");
+    expect(data(openLinkRoute.output, await f.request(`/links/${token}`, successor))).toMatchObject({
+      kind: "invitation", invitation: { id: fresh.id, status: "pending" },
+    });
+    expect(f.wakes).toHaveLength(1); // Only the original email invite needed a mail wake.
   } finally { f.db.close(); clock.mockRestore(); }
 });
 

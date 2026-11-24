@@ -416,9 +416,10 @@ test("OTP mail uses one structured send per intent and records acceptance receip
   const second = await data<EmailAttempt>(await req(start, "POST", { ...person, email: secondEmail }));
   provider.mockImplementation(async ({ to }) => ({ messageId: to === person.email ? "cloudflare-mail-id" : "" }));
 
-  const before = db.calls.batch;
+  const before = { ...db.calls };
   await runEffectBatch(env, wakes, now);
-  expect(db.calls.batch - before).toBe(2);
+  expect(db.calls.batch - before.batch).toBe(2);
+  expect(db.calls.query - before.query).toBe(2); // One exact durable start per send.
   for (const [i, to] of [person.email, secondEmail].entries()) {
     expect(provider).toHaveBeenCalledWith({
       from: { name: "BookBuddy", email: env.MAIL_FROM }, to, subject: "BookBuddy sign-in code",
@@ -480,9 +481,10 @@ test("each claim sends at most 16 messages and leaves excess for the scheduled s
   for (let i = 0; i < 18; i++) {
     await data<EmailAttempt>(await req(start, "POST", { ...person, email: `cap-${i}@example.test`, deviceId: `cap-install-${i}` }));
   }
-  const before = db.calls.batch;
+  const before = { ...db.calls };
   await runEffectBatch(env, wakes, now);
-  expect(db.calls.batch - before).toBe(2);
+  expect(db.calls.batch - before.batch).toBe(2);
+  expect(db.calls.query - before.query).toBe(16);
   expect(provider).toHaveBeenCalledTimes(16);
   expect(await db.prepare("SELECT count(*) FROM effect_claims").first<number>("count(*)")).toBe(16);
   expect(await db.prepare("SELECT count(*) FROM effect_outbox WHERE state = 'pending'").first<number>("count(*)")).toBe(2);
@@ -491,25 +493,110 @@ test("each claim sends at most 16 messages and leaves excess for the scheduled s
   expect(wakes).toHaveLength(18);
 });
 
-test("an expired mail lease fences late acceptance and prevents another send", async () => {
+test("the exact started attempts retain late acceptance evidence without reopening a swept mail intent", async () => {
   const { db, env, req, wakes, provider } = await fixture();
   await data<EmailAttempt>(await req(start, "POST", person));
-  await data<EmailAttempt>(await req(start, "POST", { ...person, email: "second@example.test" }));
+  now++;
+  await data<EmailAttempt>(await req(start, "POST", { ...person, email: "slow@example.test" }));
   const started = Promise.withResolvers<void>(), send = Promise.withResolvers<EmailSendResult>();
-  provider.mockImplementation(() => { started.resolve(); return send.promise; });
+  provider.mockImplementation(async ({ to }) => {
+    if (to === person.email) return { messageId: "early-mail-id" };
+    started.resolve();
+    return send.promise;
+  });
+  const drain = runEffectBatch(env, wakes, now);
+  const receipts = () => db.prepare(`SELECT started_at, result_code, provider_ref FROM effect_claims c
+    JOIN effect_outbox e ON e.id = c.effect_id ORDER BY e.due_at`).all();
+  try {
+    await Promise.race([started.promise, drain]);
+    const startedAt = now;
+    now += minute;
+    await runEffectBatch(env, wakes, now);
+    expect((await receipts()).results).toEqual([
+      { started_at: startedAt, result_code: "unknown", provider_ref: null },
+      { started_at: startedAt, result_code: "unknown", provider_ref: null },
+    ]);
+  } finally {
+    send.resolve({ messageId: "late-mail-id" });
+    await drain;
+  }
+  expect((await receipts()).results).toEqual([
+    { started_at: instant + 1, result_code: "unknown", provider_ref: "early-mail-id" },
+    { started_at: instant + 1, result_code: "unknown", provider_ref: "late-mail-id" },
+  ]);
+  expect(await db.prepare("SELECT count(*) FROM effect_outbox WHERE state = 'unknown'").first("count(*)")).toBe(2);
+  await runEffectBatch(env, wakes, now);
+  expect(provider).toHaveBeenCalledTimes(2);
+});
+
+test("a slow first send leaves unstarted live OTPs pending for the next claim", async () => {
+  const { db, env, req, wakes, provider } = await fixture();
+  const emails = [person.email, "second@example.test", "third@example.test"];
+  for (const email of emails) {
+    await data<EmailAttempt>(await req(start, "POST", { ...person, email }));
+    now++;
+  }
+  const started = Promise.withResolvers<void>(), send = Promise.withResolvers<EmailSendResult>();
+  provider.mockImplementation(async ({ to }) => {
+    if (to !== person.email) return { messageId: `accepted-${to}` };
+    started.resolve();
+    return send.promise;
+  });
+  const drain = runEffectBatch(env, wakes, now);
+  try {
+    await Promise.race([started.promise, drain]);
+    now += minute;
+  } finally {
+    send.resolve({ messageId: "first-mail" });
+    await drain;
+  }
+  expect(provider).toHaveBeenCalledTimes(1);
+  expect((await db.prepare("SELECT state FROM effect_outbox ORDER BY due_at").all()).results)
+    .toEqual([{ state: "delivered" }, { state: "pending" }, { state: "pending" }]);
+  expect(await db.prepare("SELECT count(*) FROM effect_claims WHERE started_at IS NULL AND result_code = 'released'").first("count(*)"))
+    .toBe(2);
+  await runEffectBatch(env, wakes, now);
+  expect(provider.mock.calls.map(([message]) => message.to)).toEqual(emails);
+  expect(await db.prepare("SELECT count(*) FROM effect_outbox WHERE state = 'delivered'").first("count(*)")).toBe(3);
+});
+
+test("an expiry sweep can reclaim only the same invocation's unstarted reservation", async () => {
+  const { db, env, req, wakes, provider } = await fixture();
+  await data<EmailAttempt>(await req(start, "POST", person));
+  now++;
+  await data<EmailAttempt>(await req(start, "POST", { ...person, email: "reserved@example.test" }));
+  const started = Promise.withResolvers<void>(), send = Promise.withResolvers<EmailSendResult>();
+  provider.mockImplementation(async ({ to }) => {
+    if (to !== person.email) return { messageId: "replacement-claim" };
+    started.resolve();
+    return send.promise;
+  });
   const drain = runEffectBatch(env, wakes, now);
   try {
     await Promise.race([started.promise, drain]);
     now += minute;
     await runEffectBatch(env, wakes, now);
   } finally {
-    send.resolve({ messageId: "late-mail-id" });
+    send.resolve({ messageId: "late-first" });
     await drain;
   }
-  expect(provider).toHaveBeenCalledTimes(1);
-  expect((await db.prepare("SELECT result_code, provider_ref FROM effect_claims").all()).results).toEqual([
-    { result_code: "unknown", provider_ref: null }, { result_code: "unknown", provider_ref: null },
+  expect(provider.mock.calls.map(([message]) => message.to)).toEqual([person.email, "reserved@example.test"]);
+  expect((await db.prepare(`SELECT attempt, started_at IS NOT NULL AS started, result_code, provider_ref FROM effect_claims
+    WHERE effect_id = ? ORDER BY attempt`).bind(wakes[1]!).all()).results).toEqual([
+    { attempt: 1, started: 0, result_code: "released", provider_ref: null },
+    { attempt: 2, started: 1, result_code: "delivered", provider_ref: "replacement-claim" },
   ]);
+});
+
+test("Wrangler exposes mail only in the production environment", async () => {
+  const config = Bun.JSONC.parse(await Bun.file(new URL("../wrangler.jsonc", import.meta.url)).text()) as {
+    send_email?: unknown; vars: Record<string, unknown>; env: { production: unknown };
+  };
+  expect(config.send_email).toBeUndefined();
+  expect(config.vars).not.toHaveProperty("MAIL_FROM");
+  expect(config.env.production).toMatchObject({
+    name: "bookbuddy-api", send_email: [{ name: "SEND_EMAIL" }], vars: { MAIL_FROM: expect.any(String) },
+  });
 });
 
 test("email start and resend fail closed without the binding or sender configuration", async () => {

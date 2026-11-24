@@ -18,7 +18,6 @@
   ],
   // Provision EVIDENCE with public bucket access disabled; grants are scoped by the API.
   "r2_buckets": [{ "binding": "EVIDENCE", "bucket_name": "bookbuddy-evidence" }],
-  "send_email": [{ "name": "SEND_EMAIL" }],
   "queues": {
     "producers": [{ "binding": "EFFECTS", "queue": "bookbuddy-effects" }],
     "consumers": [{ "queue": "bookbuddy-effects" }]
@@ -28,11 +27,38 @@
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LiveTopic"] }],
   "triggers": { "crons": ["* * * * *"] },
-  // Production vars; override locally in the ignored .dev.vars.
+  // Local bindings never send mail. Run the isolated Bun demo for synthetic OTPs.
   "vars": {
-    "PUBLIC_APP_ORIGIN": "<PUBLIC_APP_ORIGIN>",
     "R2_ACCOUNT_ID": "95eb2daa756131f49b8427e26a4e5462",
-    "R2_EVIDENCE_BUCKET": "bookbuddy-evidence",
-    "MAIL_FROM": "<MAIL_FROM>"
+    "R2_EVIDENCE_BUCKET": "bookbuddy-evidence"
+  },
+  "env": {
+    "production": {
+      // Keep the service name used by the portal Worker.
+      "name": "bookbuddy-api",
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "bookbuddy-db",
+          "database_id": "4c243bdb-46e2-46c4-bf8d-297e3f855af5",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "r2_buckets": [{ "binding": "EVIDENCE", "bucket_name": "bookbuddy-evidence" }],
+      "send_email": [{ "name": "SEND_EMAIL" }],
+      "queues": {
+        "producers": [{ "binding": "EFFECTS", "queue": "bookbuddy-effects" }],
+        "consumers": [{ "queue": "bookbuddy-effects" }]
+      },
+      "durable_objects": {
+        "bindings": [{ "name": "LIVE", "class_name": "LiveTopic" }]
+      },
+      "vars": {
+        "PUBLIC_APP_ORIGIN": "<PUBLIC_APP_ORIGIN>",
+        "R2_ACCOUNT_ID": "95eb2daa756131f49b8427e26a4e5462",
+        "R2_EVIDENCE_BUCKET": "bookbuddy-evidence",
+        "MAIL_FROM": "<MAIL_FROM>"
+      }
+    }
   }
 }
