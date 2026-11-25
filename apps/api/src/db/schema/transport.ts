@@ -114,10 +114,11 @@ export const effectClaims = sqliteTable("effect_claims", {
   fence: integer().notNull(),
   claimedAt: integer("claimed_at").notNull(),
   leaseUntil: integer("lease_until").notNull(),
-  startedAt: integer("started_at"),
+  startedAt: integer("started_at").default(0),
   pushThrough: text("push_through"),
   resultCode: text("result_code"),
   providerRef: text("provider_ref"),
+  acceptedAt: integer("accepted_at"),
 }, (t) => [
   primaryKey({ columns: [t.effectId, t.attempt] }),
   index("effect_claims_claim").on(t.claimId, t.effectId),

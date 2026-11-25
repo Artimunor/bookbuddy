@@ -349,9 +349,13 @@ test("an expired started Expo prefix is never replayed and does not drop its uns
     await seedBillRecipient(db);
     await db.batch([
       db.prepare("INSERT INTO link_targets VALUES ('dest','bill_issued','bill','recipient-customer',?)").bind(expiry),
-      db.prepare("INSERT INTO notifications VALUES ('n','recipient-customer','event','bill_issued','dest',?,NULL)").bind(now),
+      db.prepare(`INSERT INTO notifications VALUES ('n','recipient-customer','event','bill_issued','dest',?,NULL),
+        ('legacy-n','recipient-customer','legacy-event','bill_issued','dest',?,NULL)`).bind(now, now),
       db.prepare(`INSERT INTO effect_outbox (id, kind, dedupe_key, resource_ref, due_at, state, expires_at)
-        VALUES ('push-effect','notification_push','event','n',?,'pending',?)`).bind(now, expiry),
+        VALUES ('push-effect','notification_push','event','n',?,'pending',?),
+               ('legacy-push','notification_push','legacy-event','legacy-n',?,'claimed',?)`).bind(now, expiry, now, expiry),
+      db.prepare(`INSERT INTO effect_claims (effect_id, attempt, claim_id, fence, claimed_at, lease_until)
+        VALUES ('legacy-push', 1, 'old-consumer', 1, ?, ?)`).bind(now - minute, now),
       db.prepare(`INSERT INTO sessions (id,account_id,secret_hash,device_id,issued_at,expires_at)
         SELECT printf('push-%03d', value), 'recipient', 'test-hash-' || value, 'device-' || value, 1, ?
         FROM json_each(?)`).bind(expiry, JSON.stringify(Array.from({ length: 201 }, (_, i) => i))),
@@ -370,10 +374,12 @@ test("an expired started Expo prefix is never replayed and does not drop its uns
       }
       return Response.json({ data: batch.map((to) => ({ status: "ok", id: `ticket-${to}` })) });
     };
-    const keys = ["push-effect"];
+    const keys = ["push-effect", "legacy-push"];
     const first = runEffectBatch(env, keys, now, send);
     try {
       await Promise.race([started.promise, first]);
+      expect(await db.prepare("SELECT state, push_cursor FROM effect_outbox WHERE id = 'legacy-push'").first())
+        .toEqual({ state: "unknown", push_cursor: null });
       await runEffectBatch(env, keys, now + minute, send);
       expect(sends[2]).toEqual(["ExpoPushToken[push-200]"]);
     } finally {
@@ -383,7 +389,7 @@ test("an expired started Expo prefix is never replayed and does not drop its uns
     await runEffectBatch(env, keys, now + minute, send);
     expect(sends.map((batch) => batch.length)).toEqual([100, 100, 1]);
     expect(new Set(sends.flat()).size).toBe(201);
-    expect((await db.prepare("SELECT push_through, result_code FROM effect_claims ORDER BY attempt").all()).results).toEqual([
+    expect((await db.prepare("SELECT push_through, result_code FROM effect_claims WHERE effect_id = 'push-effect' ORDER BY attempt").all()).results).toEqual([
       { push_through: "push-199", result_code: "unknown" }, { push_through: "push-200", result_code: "delivered" },
     ]);
     expect(await db.prepare("SELECT state FROM effect_outbox WHERE id = 'push-effect'").first("state")).toBe("unknown");

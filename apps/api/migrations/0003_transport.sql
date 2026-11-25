@@ -83,8 +83,7 @@ CREATE TABLE effect_outbox (
   resource_ref TEXT NOT NULL,
   due_at INTEGER NOT NULL,
   state TEXT NOT NULL CHECK (state IN ('pending', 'claimed', 'delivered', 'failed', 'unknown', 'skipped')),
-  expires_at INTEGER NOT NULL,
-  push_cursor TEXT
+  expires_at INTEGER NOT NULL
 );
 CREATE INDEX effect_outbox_due ON effect_outbox(state, due_at, id);
 
@@ -95,14 +94,11 @@ CREATE TABLE effect_claims (
   fence INTEGER NOT NULL,
   claimed_at INTEGER NOT NULL,
   lease_until INTEGER NOT NULL,
-  started_at INTEGER,
-  push_through TEXT,
   result_code TEXT,
   provider_ref TEXT,
   PRIMARY KEY (effect_id, attempt)
 );
 CREATE INDEX effect_claims_claim ON effect_claims(claim_id, effect_id);
-CREATE UNIQUE INDEX effect_claims_open ON effect_claims(effect_id) WHERE result_code IS NULL;
 
 CREATE TABLE push_tickets (
   id TEXT NOT NULL PRIMARY KEY,

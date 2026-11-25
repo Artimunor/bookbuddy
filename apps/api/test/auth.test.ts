@@ -427,8 +427,8 @@ test("OTP mail uses one structured send per intent and records acceptance receip
     });
     const id = i === 0 ? attemptId : second.attemptId;
     expect((await data<EmailAttempt>(await req(emailPath(id, "status")))).delivery).toBe("accepted");
-    expect(await db.prepare("SELECT result_code, provider_ref FROM effect_claims WHERE effect_id = ?").bind(wakes[i]!).first())
-      .toEqual({ result_code: "delivered", provider_ref: i === 0 ? "cloudflare-mail-id" : null });
+    expect(await db.prepare("SELECT result_code, provider_ref, accepted_at FROM effect_claims WHERE effect_id = ?").bind(wakes[i]!).first())
+      .toEqual({ result_code: "delivered", provider_ref: i === 0 ? "cloudflare-mail-id" : null, accepted_at: now });
   }
   expect(await db.prepare("SELECT count(*) FROM effect_outbox WHERE length(resource_ref) <> 87").first<number>("count(*)")).toBe(0);
   await runEffectBatch(env, wakes, now);
@@ -493,7 +493,7 @@ test("each claim sends at most 16 messages and leaves excess for the scheduled s
   expect(wakes).toHaveLength(18);
 });
 
-test("the exact started attempts retain late acceptance evidence without reopening a swept mail intent", async () => {
+test("the exact started attempts retain late acceptance with or without an ID without reopening", async () => {
   const { db, env, req, wakes, provider } = await fixture();
   await data<EmailAttempt>(await req(start, "POST", person));
   now++;
@@ -505,7 +505,7 @@ test("the exact started attempts retain late acceptance evidence without reopeni
     return send.promise;
   });
   const drain = runEffectBatch(env, wakes, now);
-  const receipts = () => db.prepare(`SELECT started_at, result_code, provider_ref FROM effect_claims c
+  const receipts = () => db.prepare(`SELECT started_at, result_code, provider_ref, accepted_at FROM effect_claims c
     JOIN effect_outbox e ON e.id = c.effect_id ORDER BY e.due_at`).all();
   try {
     await Promise.race([started.promise, drain]);
@@ -513,20 +513,73 @@ test("the exact started attempts retain late acceptance evidence without reopeni
     now += minute;
     await runEffectBatch(env, wakes, now);
     expect((await receipts()).results).toEqual([
-      { started_at: startedAt, result_code: "unknown", provider_ref: null },
-      { started_at: startedAt, result_code: "unknown", provider_ref: null },
+      { started_at: startedAt, result_code: "unknown", provider_ref: null, accepted_at: null },
+      { started_at: startedAt, result_code: "unknown", provider_ref: null, accepted_at: null },
     ]);
   } finally {
-    send.resolve({ messageId: "late-mail-id" });
+    send.resolve({ messageId: "" });
     await drain;
   }
   expect((await receipts()).results).toEqual([
-    { started_at: instant + 1, result_code: "unknown", provider_ref: "early-mail-id" },
-    { started_at: instant + 1, result_code: "unknown", provider_ref: "late-mail-id" },
+    { started_at: instant + 1, result_code: "unknown", provider_ref: "early-mail-id", accepted_at: instant + 1 },
+    { started_at: instant + 1, result_code: "unknown", provider_ref: null, accepted_at: now },
   ]);
   expect(await db.prepare("SELECT count(*) FROM effect_outbox WHERE state = 'unknown'").first("count(*)")).toBe(2);
   await runEffectBatch(env, wakes, now);
   expect(provider).toHaveBeenCalledTimes(2);
+});
+
+test.each([["restores the same live OTP", false], ["does not restore a replaced OTP", true]] as const)(
+  "a late no-send proof %s after the start CAS response crosses the lease", async (_name, supersede) => {
+  const { db, env, req, wakes, provider } = await fixture();
+  const { attemptId } = await data<EmailAttempt>(await req(start, "POST", person));
+  const key = wakes[0]!;
+  const readIntent = () => db.prepare("SELECT state, resource_ref FROM effect_outbox WHERE id = ?").bind(key).first();
+  const original = await readIntent();
+  const durable = Promise.withResolvers<void>(), reply = Promise.withResolvers<void>();
+  const prepare = db.prepare.bind(db);
+  const delayedStart = spyOn(db, "prepare").mockImplementation((sql) => {
+    const statement = prepare(sql);
+    if (!sql.includes("SET started_at = (SELECT at FROM clock)")) return statement;
+    const bind = statement.bind.bind(statement);
+    spyOn(statement, "bind").mockImplementation((...args: unknown[]) => {
+      const bound = bind(...args);
+      const first = bound.first.bind(bound);
+      spyOn(bound, "first").mockImplementation(async () => {
+        const row = await first();
+        durable.resolve();
+        await reply.promise;
+        return row;
+      });
+      return bound;
+    });
+    return statement;
+  });
+  const drifted = runEffectBatch(env, [key], now);
+  try {
+    await Promise.race([durable.promise, drifted]);
+    expect(await db.prepare("SELECT started_at FROM effect_claims WHERE effect_id = ?").bind(key).first("started_at")).toBe(now);
+    now += minute;
+    await runEffectBatch(env, [key], now);
+    expect(await readIntent()).toMatchObject({ state: "unknown", resource_ref: expect.stringMatching(/^.{87}$/) });
+    if (supersede) await data<EmailAttempt>(await req(emailPath(attemptId, "resend"), "POST", resend(1)));
+  } finally {
+    reply.resolve();
+    try { await drifted; } finally { delayedStart.mockRestore(); }
+  }
+  expect(provider).not.toHaveBeenCalled();
+  expect(await db.prepare("SELECT attempt, result_code, accepted_at FROM effect_claims WHERE effect_id = ?").bind(key).first())
+    .toEqual({ attempt: 1, result_code: "released", accepted_at: null });
+  if (supersede) {
+    expect(await readIntent()).toMatchObject({ state: "skipped", resource_ref: expect.stringMatching(/^.{87}$/) });
+    await runEffectBatch(env, [key], now);
+    expect(provider).not.toHaveBeenCalled();
+  } else {
+    expect(await readIntent()).toEqual(original);
+    await runEffectBatch(env, [key], now);
+    expect(provider).toHaveBeenCalledTimes(1);
+    expect(await readIntent()).toMatchObject({ state: "delivered" });
+  }
 });
 
 test("a slow first send leaves unstarted live OTPs pending for the next claim", async () => {

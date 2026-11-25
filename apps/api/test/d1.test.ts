@@ -1,3 +1,4 @@
+import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { createApp } from "../src/app";
@@ -61,6 +62,31 @@ test("rolls back the entire counted batch on a foreign key violation", async () 
   } finally {
     DB.close();
   }
+});
+
+test("the forward transport migration fences old open attempts and old writers during deployment", async () => {
+  const sqlite = new Database(":memory:", { strict: true });
+  const migrations = new URL("../migrations/", import.meta.url);
+  try {
+    sqlite.run("PRAGMA foreign_keys = ON");
+    for (const file of ["0001_identity.sql", "0002_access.sql", "0003_transport.sql"]) {
+      sqlite.run(await Bun.file(new URL(file, migrations)).text());
+    }
+    sqlite.run(`INSERT INTO effect_outbox VALUES ('before','otp_email','before','sealed',10,'claimed',100),
+      ('overlap','notification_push','overlap','notice',10,'pending',100)`);
+    const legacy = `INSERT INTO effect_claims (effect_id, attempt, claim_id, fence, claimed_at, lease_until)
+      VALUES (?, 1, 'old-consumer', 1, 10, 50)`;
+    sqlite.run(legacy, ["before"]);
+    const forward = await Bun.file(new URL("0013_effect_claim_start.sql", migrations)).text();
+    sqlite.transaction(() => sqlite.run(forward))();
+    sqlite.run(legacy, ["overlap"]); // Legacy code can still claim after migration, before deploy.
+    expect(sqlite.query(`SELECT effect_id, started_at, push_through, accepted_at, result_code
+      FROM effect_claims ORDER BY effect_id`).all()).toEqual([
+      { effect_id: "before", started_at: 10, push_through: null, accepted_at: null, result_code: null },
+      { effect_id: "overlap", started_at: 0, push_through: null, accepted_at: null, result_code: null },
+    ]);
+    expect(sqlite.query("SELECT push_cursor FROM effect_outbox WHERE id = 'overlap'").get()).toEqual({ push_cursor: null });
+  } finally { sqlite.close(); }
 });
 
 test("returns private, request-correlated error envelopes without leaking errors", async () => {
