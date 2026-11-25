@@ -120,6 +120,7 @@ This ledger covers the 65 numbered findings in the four independent baseline rev
 | D1 9 — notification fan-out scans global history | Fixed | `b0fabdfac1`: lead the unique pair index with `event_key` to support event fan-out without changing pair uniqueness. |
 | D1 10 — inbox candidates span tenants before paging | Fixed | `b0fabdfac1`: derive job and booking inbox keys from authorized reader scopes before paging and projection; local query-plan regressions cover the candidate path. |
 | D1 11 — worker history scan | Fixed | `ff0636ae92`: add an unconditional worker-leading assignment index and use it for the scoped Past agenda. |
+| Re-review — email-provider swap | Closed | `5733b63` → `49f7e4c` → `75813d2`: record late acceptance even without a message ID, release only mail proved unsent, bound Expo fan-out, keep mail production-only, and allow authorized in-app transfer reissue without mail. Restored applied migration `0003`; `0013_effect_claim_start.sql` upgrades the effect ledger. **Rebutted:** No persistent database was initialized from `49f7e4c`, so the intermediate-schema duplicate-column case did not require a repair. Production D1 was migrated at `b4659a9`, the persisted local database was verified upgrading from that schema, and tests create fresh databases. |
 
 ## Integration evidence and limits
 
