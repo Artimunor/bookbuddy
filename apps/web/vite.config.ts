@@ -2,8 +2,8 @@ import { enabledLocales } from "@bookbuddy/i18n/locales";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Connect, type Plugin } from "vite";
-import { portalDocumentPath, redirectPublicEntry } from "./src/entry/host";
-import { localizedPath, publicPaths } from "./src/entry/public-paths";
+import { portalDocumentPath, redirectPublicEntry } from "./src/entry/host.ts";
+import { localizedPath, publicPaths } from "./src/entry/public-paths.ts";
 
 const publicDocuments = new Map(enabledLocales.flatMap(({ tag }) =>
   publicPaths.map((path) => {

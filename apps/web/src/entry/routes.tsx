@@ -1,27 +1,6 @@
 import { enabledLocales, type LocaleTag } from "@bookbuddy/i18n/locales";
 import { useEffect } from "react";
 import { Outlet, useLoaderData, type RouteObject } from "react-router";
-import { Now } from "../portal/now";
-import { Bookings } from "../portal/bookings";
-import { JobHome } from "../portal/jobs";
-import { Quote } from "../portal/quote";
-import { Places, PlaceDetail } from "../portal/places";
-import { Settings } from "../portal/settings";
-import { Notifications, LinkResolver } from "../portal/notifications";
-import { RequestLayout, Describe, RequestPlace, ReviewRequest } from "../portal/new";
-import { Invitation } from "../portal/invite";
-import { Live } from "../portal/live";
-import { Windows } from "../portal/windows";
-import { Cancel } from "../portal/cancel";
-import { Change } from "../portal/change";
-import { Withdrawal } from "../portal/withdrawal";
-import { Completion } from "../portal/completion";
-import { Bill } from "../portal/bill";
-import { Rating } from "../portal/rating";
-import { Cases } from "../portal/cases";
-import { Messages, Thread } from "../portal/messages";
-import { Help } from "../portal/help";
-import { PortalLayout, ProtectedPortal } from "../portal/session";
 import { publicPaths } from "./public-paths";
 
 type WebLocale = (typeof enabledLocales)[number];
@@ -57,7 +36,7 @@ function publicRoutes(locale: WebLocale): RouteObject {
 export const routes: RouteObject[] = [
   ...enabledLocales.map(publicRoutes),
   {
-    Component: PortalLayout,
+    lazy: async () => ({ Component: (await import("../portal/session")).PortalLayout }),
     children: [
   {
     path: "portal",
@@ -66,43 +45,43 @@ export const routes: RouteObject[] = [
       { path: "sign-in", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/auth")).SignIn }) },
       { path: "verify", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/auth")).Verify }) },
       { path: "setup", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/auth")).Setup }) },
-      { path: "help", caseSensitive: true, Component: Help },
+      { path: "help", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/help")).Help }) },
       {
         id: "portal-protected",
-        Component: ProtectedPortal,
+        lazy: async () => ({ Component: (await import("../portal/session")).ProtectedPortal }),
         children: [
-          { path: "invite/:opaque", caseSensitive: true, Component: Invitation },
-          { path: "now", caseSensitive: true, Component: Now },
-          { path: "bookings", caseSensitive: true, Component: Bookings },
-          { path: "jobs/:id", caseSensitive: true, Component: JobHome },
-          { path: "jobs/:id/quote/:version", caseSensitive: true, Component: Quote },
-          { path: "jobs/:id/live", caseSensitive: true, Component: Live },
-          { path: "jobs/:id/windows", caseSensitive: true, Component: Windows },
-          { path: "jobs/:id/change/:version", caseSensitive: true, Component: Change },
-          { path: "jobs/:id/cancel", caseSensitive: true, Component: Cancel },
-          { path: "jobs/:id/withdrawal", caseSensitive: true, Component: Withdrawal },
-          { path: "new", Component: RequestLayout, children: [
-            { path: "describe", Component: Describe },
-            { path: "place", Component: RequestPlace },
-            { path: "place/:id", Component: PlaceDetail },
-            { path: "review", Component: ReviewRequest },
+          { path: "invite/:opaque", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/invite")).Invitation }) },
+          { path: "now", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/now")).Now }) },
+          { path: "bookings", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/bookings")).Bookings }) },
+          { path: "jobs/:id", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/jobs")).JobHome }) },
+          { path: "jobs/:id/quote/:version", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/quote")).Quote }) },
+          { path: "jobs/:id/live", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/live")).Live }) },
+          { path: "jobs/:id/windows", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/windows")).Windows }) },
+          { path: "jobs/:id/change/:version", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/change")).Change }) },
+          { path: "jobs/:id/cancel", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/cancel")).Cancel }) },
+          { path: "jobs/:id/withdrawal", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/withdrawal")).Withdrawal }) },
+          { path: "new", lazy: async () => ({ Component: (await import("../portal/new")).RequestLayout }), children: [
+            { path: "describe", lazy: async () => ({ Component: (await import("../portal/new")).Describe }) },
+            { path: "place", lazy: async () => ({ Component: (await import("../portal/new")).RequestPlace }) },
+            { path: "place/:id", lazy: async () => ({ Component: (await import("../portal/places")).PlaceDetail }) },
+            { path: "review", lazy: async () => ({ Component: (await import("../portal/new")).ReviewRequest }) },
           ] },
-          { path: "places", caseSensitive: true, Component: Places },
-          { path: "places/:id", caseSensitive: true, Component: PlaceDetail },
-          { path: "settings", caseSensitive: true, Component: Settings },
-          { path: "notifications", caseSensitive: true, Component: Notifications },
-          { path: "messages", caseSensitive: true, Component: Messages },
-          { path: "messages/:id", caseSensitive: true, Component: Thread },
-          { path: "jobs/:id/completion", caseSensitive: true, Component: Completion },
-          { path: "jobs/:id/bill", caseSensitive: true, Component: Bill },
-          { path: "jobs/:id/rating", caseSensitive: true, Component: Rating },
-          { path: "jobs/:id/cases/:caseId", caseSensitive: true, Component: Cases },
+          { path: "places", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/places")).Places }) },
+          { path: "places/:id", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/places")).PlaceDetail }) },
+          { path: "settings", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/settings")).Settings }) },
+          { path: "notifications", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/notifications")).Notifications }) },
+          { path: "messages", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/messages")).Messages }) },
+          { path: "messages/:id", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/messages")).Thread }) },
+          { path: "jobs/:id/completion", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/completion")).Completion }) },
+          { path: "jobs/:id/bill", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/bill")).Bill }) },
+          { path: "jobs/:id/rating", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/rating")).Rating }) },
+          { path: "jobs/:id/cases/:caseId", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/cases")).Cases }) },
         ],
       },
     ],
   },
-  { Component: ProtectedPortal, children: [
-    { path: "l/:opaque", caseSensitive: true, Component: LinkResolver },
+  { lazy: async () => ({ Component: (await import("../portal/session")).ProtectedPortal }), children: [
+    { path: "l/:opaque", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/notifications")).LinkResolver }) },
   ] },
     ],
   },
