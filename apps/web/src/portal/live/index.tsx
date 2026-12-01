@@ -1,6 +1,6 @@
 import { idSchema } from "@bookbuddy/api-contract";
 import { Link, useParams, useSearchParams } from "react-router";
-import { ActionLink, Button, Card, Dock, Stamp, StatusBanner } from "../../ui";
+import { ActionLink, Button, Card, Dock, LiveArrivalMap, Stamp, StatusBanner } from "../../ui";
 import { jobTitle, Frame, momentLabel, usePortal, usePortalViewerZone } from "../now/common";
 import { useSession } from "../session";
 import { useLiveHints } from "../session/live";
@@ -8,6 +8,7 @@ import { formatPortalTime } from "../time";
 import { AttachmentThumb } from "../media";
 import { useLiveVisitRead } from "./read";
 import { VisitStatus } from "./status";
+import { useLocationSharing } from "./useLocationSharing";
 
 export function Live() {
   const { id = "" } = useParams();
@@ -19,9 +20,16 @@ export function Live() {
 
 function LiveVisit({ id, visitId }: { id: string; visitId: string | null }) {
   const { t, locale, api } = usePortal();
-  const [{ visit, failed, loading, canSubscribe }, read] = useLiveVisitRead(api, id, visitId);
-  useLiveHints(visitId && canSubscribe ? { kind: "customer-visit", opaqueId: visitId } : null, read.hint, read.reauthorize);
+  const [{ visit, failed, loading, canSubscribe }, read, authGeneration] = useLiveVisitRead(api, id, visitId);
+  useLiveHints(visitId && canSubscribe ? { kind: "customer-visit", opaqueId: visitId } : null, read.hint, read.reauthorize, authGeneration);
   const viewer = usePortalViewerZone();
+  const locationShare = useLocationSharing({
+    api,
+    visitId: visit?.visitId ?? visitId,
+    serverSharing: visit?.arrivalMap?.viewerSharing ?? false,
+    permissionErrorText: t("web.portal.map.permissionError"),
+    onChanged: () => { void read.load(); },
+  });
   const status = visit?.live.status;
   const jobPath = `/portal/jobs/${encodeURIComponent(id)}`;
   const message = visit?.jobThreadId ? `/portal/messages/${encodeURIComponent(visit.jobThreadId)}` : null;
@@ -37,6 +45,24 @@ function LiveVisit({ id, visitId }: { id: string; visitId: string | null }) {
     {visitId && !visit && !failed && <p role="status">{t("web.portal.work.loading")}</p>}
     {visit && <>
       <VisitStatus visit={visit} t={t} locale={locale} viewer={viewer} />
+      {(visit.arrivalMap || status === "on_the_way" || status === "confirmed") && (
+        <LiveArrivalMap
+          map={visit.arrivalMap}
+          placeLabel={visit.job.placeAlias}
+          sharing={locationShare.sharing}
+          busy={locationShare.busy}
+          error={locationShare.error}
+          onToggleShare={status !== "finished" ? locationShare.toggle : undefined}
+          copy={{
+            title: t("web.portal.map.title"),
+            enRouteLabel: (count) => t("web.portal.map.enRoute", { count }),
+            shareAction: t("web.portal.map.shareAction"),
+            sharingLabel: t("web.portal.map.sharingLabel"),
+            stopAction: t("web.portal.map.stopAction"),
+            privacyNote: t("web.portal.map.privacyNote"),
+          }}
+        />
+      )}
       <Card title={t("web.portal.schedule.moments")}>
         <div className="bb-moments" aria-live="polite">
           {visit.moments.map(item => {

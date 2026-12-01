@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, useLocation } from "react-router";
 import {
   ActionLink, ArrivalBand, Badge, BookingCard, Button, Card, CodeField, CrewDots, Dialog, Dock, EmptyState,
-  LiveCapsule, NeedsYouCard, PortalShell, QuoteTable, SegmentedControl, Sheet, Stamp, StatusBanner, SwitchRow, TextField, TwinBubble,
+  LiveArrivalMap, LiveCapsule, NeedsYouCard, PortalShell, QuoteTable, SegmentedControl, Sheet, Stamp, StatusBanner, SwitchRow, TextField, TwinBubble,
   TwinCard, TwoClock, type JobLineProps, type PortalShellProps,
 } from "..";
 import "../../entry/styles.css";
@@ -54,6 +54,40 @@ function Gallery() {
   const [rtl, setRtl] = useState(false);
   const [overlay, setOverlay] = useState<"dialog" | "sheet" | null>(null);
   const [feedback, setFeedback] = useState(false);
+  const [shareLocation, setShareLocation] = useState(true);
+
+  const sampleMap = {
+    destination: { latitude: 38.7895, longitude: 0.1661, label: "Villa Mar" },
+    travelers: [
+      {
+        id: "crew:visit-1",
+        role: "crew" as const,
+        label: "Reformas Ruiz",
+        initials: "MR",
+        latitude: 38.7812,
+        longitude: 0.1785,
+        heading: 312,
+        accuracyMeters: 14,
+        updatedAt: Date.UTC(2026, 10, 24, 7, 57),
+        expiresAt: Date.UTC(2026, 10, 24, 8, 12),
+        isViewer: false,
+      },
+      ...(shareLocation ? [{
+        id: "customer:claire",
+        role: "customer" as const,
+        label: "Claire Martin",
+        initials: "CM",
+        latitude: 38.7962,
+        longitude: 0.1558,
+        heading: 128,
+        accuracyMeters: 18,
+        updatedAt: Date.UTC(2026, 10, 24, 7, 57),
+        expiresAt: Date.UTC(2026, 10, 24, 8, 12),
+        isViewer: true,
+      }] : []),
+    ],
+    viewerSharing: shareLocation,
+  };
 
   useEffect(() => {
     const root = document.documentElement;
@@ -71,10 +105,10 @@ function Gallery() {
     <header className="gallery-intro" id="now">
       <div>
         <p className="gallery-kicker">Design system / portal</p>
-        <h1>Beacon UI gallery<span aria-hidden="true">.</span></h1>
-        <p className="text-body text-muted">The customer portal in warm paper, ink, and just enough lime.</p>
+        <h1>Beacon Neon UI gallery<span aria-hidden="true">.</span></h1>
+        <p className="text-body text-muted">The customer portal in botanical pine, deep evergreen, and electric volt lime with smooth studio lighting.</p>
       </div>
-      <span className="gallery-specimen text-caption">Web specimen <bdi>01</bdi></span>
+      <span className="gallery-specimen text-caption">Web specimen <bdi>02</bdi></span>
     </header>
 
     <Section id="visit" label="01 / VISIT" title="A visit, at a glance">
@@ -85,6 +119,7 @@ function Gallery() {
           provenance="Shared by Mateo · 08:52 Spain time" stageLine={day} />
         <ArrivalBand state="on-the-way" label="Arriving" clocks={clocks} provenance="Shared by Mateo · 08:52 Spain time" />
       </div>
+      <LiveArrivalMap map={sampleMap} sharing={shareLocation} onToggleShare={setShareLocation} />
       <div className="gallery-grid gallery-visit" id="activity">
         <Card title="Visit crew"><CrewDots people={crew} status="on-the-way" statusLabel="On the way" /></Card>
         <Card title="Latest stamp"><Stamp kind="crew" title="Arrival estimate shared" actor={{ name: "Mateo Ruiz", role: "Foreman" }} time="08:52 Spain time" dateTime="2026-11-24T08:52:00+01:00" /></Card>

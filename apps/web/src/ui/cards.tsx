@@ -45,7 +45,7 @@ export function BookingCard({ to, title, place, reference, stage, stageLine, nex
             <p className="text-supporting text-muted"><bdi>{place}</bdi></p>
           </div>
           {reference
-            ? <bdi className="text-caption text-muted tabular-nums">{reference}</bdi>
+            ? <bdi className="bb-card-ref text-caption text-muted tabular-nums">{reference}</bdi>
             : <Glyph name="chevron" />}
         </div>
         <div><Badge {...stage} /></div>
@@ -162,8 +162,17 @@ export function TwinBubble({ author, time, outgoing, correction, delivery, ...co
   );
 }
 
-export type TwinCardProps = TwinContent & { title: string; footer?: ReactNode };
+export type TwinCardProps = TwinContent & { title: string; footer?: ReactNode; embedded?: boolean };
 
-export function TwinCard({ title, footer, ...content }: TwinCardProps) {
+export function TwinCard({ title, footer, embedded = false, ...content }: TwinCardProps) {
+  if (embedded) {
+    return (
+      <div className="bb-twin-card space-y-2">
+        <h3 className="text-label">{title}</h3>
+        <TwinText {...content} />
+        {footer && <div className="bb-card-footer">{footer}</div>}
+      </div>
+    );
+  }
   return <Card title={title} footer={footer}><div className="bb-twin-card"><TwinText {...content} /></div></Card>;
 }
