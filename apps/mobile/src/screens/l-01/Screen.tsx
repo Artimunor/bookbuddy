@@ -6,8 +6,9 @@ import { useState } from "react";
 import { View } from "react-native";
 import { useRemote } from "../../api";
 import { useFormat, useT } from "../../i18n";
-import { Button, Card, Dock, EmptyState, Screen, Sheet, TextField } from "../../ui/controls";
+import { Badge, BeaconIcon, Button, Card, Dock, EmptyState, Screen, Sheet, TextField } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
+import { useBeaconTheme } from "../../ui/theme";
 import { ChoiceRadio } from "../s-12/ChoiceRadio";
 import { detailHref, SessionSkeleton, useSessionDisplay, useSessionMarkets, useSessionsBack } from "./common";
 
@@ -71,6 +72,7 @@ export function BrowseView({ sessions, categories, locality, category, status, h
   const t = useT();
   const format = useFormat();
   const display = useSessionDisplay();
+  const { color, radius, space, scheme } = useBeaconTheme();
   const first = sessions[0];
   const place = locality || first?.version.venue.locality;
   const placeLabel = place ? t("mobile.laterCustomer.near", { place }) : t("mobile.laterCustomer.allLocalities");
@@ -92,9 +94,9 @@ export function BrowseView({ sessions, categories, locality, category, status, h
         description={t("mobile.laterCustomer.noneBody")} action={emptyAction} /> : <>
         <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", columnGap: 8 }}>
           <Copy variant="sectionTitle" accessibilityRole="header">{t("mobile.laterCustomer.resultCount", { count: sessions.length })}</Copy>
-          <Copy variant="supporting">{[t("mobile.laterCustomer.nextFirst"), zone].filter(Boolean).join(" · ")}</Copy>
+          <Copy variant="supporting" style={{ color: color.muted }}>{[t("mobile.laterCustomer.nextFirst"), zone].filter(Boolean).join(" · ")}</Copy>
         </View>
-        {sessions.map(({ id, version, nextSlot }) => {
+        {sessions.map(({ id, category: catSlug, version, nextSlot }) => {
           const venue = version.venue;
           const start = display.instant(nextSlot.startsAt, venue.siteZone);
           const next = t("mobile.laterCustomer.next", { time: [display.date(nextSlot.startsAt, venue.siteZone), start.time, zone ? null : start.zone].filter(Boolean).join(" · ") });
@@ -102,23 +104,40 @@ export function BrowseView({ sessions, categories, locality, category, status, h
           const unit = version.price.basis === "per_person" ? t("mobile.laterCustomer.perPersonUnit") : t("mobile.laterCustomer.perAppointmentUnit");
           const available = !nextSlot.placesLeft ? t("mobile.laterCustomer.full") : version.format === "private" ? t("mobile.laterCustomer.available") :
             t("mobile.laterCustomer.placesLeft", { count: nextSlot.placesLeft });
-          const facts = [t("mobile.laterCustomer.shortMinutes", { count: Math.round(version.durationMs / 60_000) }), t("mobile.laterCustomer.taughtIn", { language: display.language(version.language) }), venue.accessNote];
+          const availTone = !nextSlot.placesLeft ? "critical" : version.format !== "private" && nextSlot.placesLeft <= 2 ? "attention" : "success";
+          const catColors = catSlug === "pilates"
+            ? { bg: scheme === "dark" ? "#261B44" : "#EFE8FF", fg: scheme === "dark" ? "#D5BCFF" : "#5527C9" }
+            : catSlug === "massage"
+              ? { bg: color.successSoft, fg: color.successInk }
+              : catSlug === "tours"
+                ? { bg: color.attentionSoft, fg: color.attentionInk }
+                : { bg: color.brandSoft, fg: color.brandInk };
+          const facts = [t("mobile.laterCustomer.shortMinutes", { count: Math.round(version.durationMs / 60_000) }), t("mobile.laterCustomer.taughtIn", { language: display.language(version.language) }), venue.accessNote].filter(Boolean);
           return <Card dense key={id} accessibilityLabel={[version.title, amount, unit, venue.name, next, available, ...facts].join(", ")} onPress={() => onCard(id)}>
-            <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
-              <View style={{ flex: 1, minWidth: 0 }}>
+            <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 10 }}>
+              <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+                <View style={{ alignSelf: "flex-start", backgroundColor: catColors.bg, borderRadius: radius.pill, paddingHorizontal: 9, paddingVertical: 3 }}>
+                  <Copy variant="caption" style={{ color: catColors.fg, fontWeight: "700" }}>{sharedEnumLabel(t, sessionCategoryLabelKey(catSlug))}</Copy>
+                </View>
                 <Copy variant="label">{version.title}</Copy>
-                <Copy variant="supporting">{venue.name} · {venue.locality}</Copy>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                  <BeaconIcon name="pin" size={12} color={color.muted} />
+                  <Copy variant="supporting" style={{ color: color.muted, flexShrink: 1 }}>{venue.name} · {venue.locality}</Copy>
+                </View>
               </View>
-              <View style={{ maxWidth: "42%", alignItems: "flex-end" }}>
-                <Copy variant="label" style={{ fontVariant: ["tabular-nums"] }}>{amount}</Copy>
-                <Copy variant="caption" style={{ textAlign: "right" }}>{unit}</Copy>
+              <View style={{ alignItems: "flex-end", backgroundColor: color.brandSoft, borderRadius: radius.input, paddingHorizontal: 10, paddingVertical: 6 }}>
+                <Copy variant="label" style={{ fontVariant: ["tabular-nums"], color: color.brandInk, fontWeight: "800" }}>{amount}</Copy>
+                <Copy variant="caption" style={{ textAlign: "right", color: color.brandInk }}>{unit}</Copy>
               </View>
             </View>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", columnGap: 8 }}>
-              <Copy variant="supporting" style={{ fontWeight: "700" }}>{next}</Copy>
-              <Copy variant="supporting" style={{ fontWeight: "700" }}>{available}</Copy>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: space.grid[2], paddingTop: space.grid[1], borderTopWidth: 1, borderTopColor: color.separator }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 5, flexShrink: 1 }}>
+                <BeaconIcon name="clock" size={13} color={color.brandInk} />
+                <Copy variant="supporting" style={{ fontWeight: "700", color: color.ink }}>{next}</Copy>
+              </View>
+              <Badge label={available} tone={availTone} />
             </View>
-            <Copy variant="supporting">{facts.join(" · ")}</Copy>
+            <Copy variant="caption" style={{ color: color.muted }}>{facts.join(" · ")}</Copy>
           </Card>;
         })}
         {hasMore && onMore && <Button label={t("mobile.laterCustomer.more")} variant="neutral" onPress={onMore} />}

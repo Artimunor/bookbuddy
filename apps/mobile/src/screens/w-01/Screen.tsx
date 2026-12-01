@@ -18,7 +18,19 @@ import { Deadline, useClock } from "../w-03/Screen";
 type Home = Extract<HomeProjection, { audience: "worker" }>;
 type CachedHome = Extract<CachedRead<"home">, { audience: "worker" }>;
 type Status = "idle" | "loading" | "ready" | "error" | "offline";
-function sameDay(a: number, b: number, zone: string) { const f = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }); return f.format(a) === f.format(b); }
+const dayFormatters = new Map<string, Intl.DateTimeFormat>();
+function sameDay(a: number, b: number, zone: string) {
+  try {
+    let f = dayFormatters.get(zone);
+    if (!f) {
+      f = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" });
+      dayFormatters.set(zone, f);
+    }
+    return f.format(a) === f.format(b);
+  } catch {
+    return false;
+  }
+}
 export default function NowScreen() {
   const home = useRemote(getHomeRoute, { query: {} }, { cache: { kind: "home" } });
   const agenda = useRemote(listShiftsRoute, { query: { segment: "upcoming" } }, { cache: { kind: "shift_agenda" } });
@@ -60,24 +72,26 @@ export function NowView(p: { data: Home | CachedHome | null; status: Status; las
   const showShiftAction = () => p.onNavigate(p.status === "offline" && shiftAction.path === "depart" ? `/w/shifts/${shiftId}${assignmentQuery}` : shiftPath);
   const coverUntil = d?.openToCoverUntil ? format.lines(d.openToCoverUntil, d.siteZone)?.site : null;
   const steps: [string, string, string, string, string] = [t("mobile.liveShift.confirmed"), t("mobile.liveShift.onWay"), t("mobile.liveShift.onSite"), t("mobile.liveShift.working"), t("mobile.liveShift.departed")];
-  const step = onSite ? 2 : 0;
+  const step = onSite ? 2 : next === "check_in" ? 1 : 0;
+  const offerDeadlineAt = offer ? offer.awaitingConfirmationUntil ?? offer.replyBy : 0;
+  const offerWindowSpan = offer?.awaitingConfirmationUntil ? 10 * 60_000 : offer?.kind === "cover" ? 10 * 60_000 : 60 * 60_000;
   const dock = offer && p.status === "ready" ? <Dock
     primary={{ label: offer.awaitingConfirmationUntil ? t("mobile.workerOffer.open") : t("mobile.workerOffer.accept"), live: activeOffer, onPress: () => p.onNavigate(`${offerPath}${offerGap ? "&" : "?"}${offer.awaitingConfirmationUntil ? "" : "accept=1"}`) }}
     secondary={{ label: offer.awaitingConfirmationUntil ? t("mobile.workerOffer.withdraw") : t("mobile.workerOffer.decline"), onPress: () => p.onNavigate(`${offerPath}${offerGap ? "&" : "?"}decision=${offer.awaitingConfirmationUntil ? "withdraw" : "decline"}`) }} />
     : shiftId ? <Dock primary={{ label: p.status === "offline" && shiftAction.path === "depart" ? t("mobile.workerOffer.openShift") : shiftAction.label, live: p.status === "ready" && (shiftAction.path === "depart" || shiftAction.path === "attendance"), onPress: showShiftAction }} /> : undefined;
   return <Screen title={t("mobile.workerOffer.now")} subtitle={subtitle} dock={dock}
     identity={<IdentityChip name={p.name || t("mobile.workerOffer.worker")} initials={p.name.split(/\s+/).map(part => part[0]).join("").slice(0, 2)} person="personD" context={[t("mobile.workerOffer.worker"), d?.businessName].filter(Boolean).join(" · ")} accessibilityLabel={t("mobile.foremanHome.profile")} onPress={() => p.onNavigate("/you")} />}
-    bell={<Button variant="neutral" iconOnly glyph="🔔︎" label={t("mobile.workerOffer.notifications")} onPress={() => p.onNavigate("/notifications")} />}>
+    bell={<Button variant="neutral" iconOnly glyph="bell" badgeCount={d?.unreadCount} label={t("mobile.workerOffer.notifications")} onPress={() => p.onNavigate("/notifications")} />}>
     {(p.status === "idle" || p.status === "loading") && <Copy>{t("mobile.workerOffer.loading")}</Copy>}{p.status === "error" && <><Copy>{t("mobile.workerOffer.error")}</Copy><Button label={t("mobile.workerOffer.retry")} onPress={p.onRetry} /></>}
     {p.status === "offline" && <>
       <StatusBanner state="offline" label={t("mobile.workerOffer.offline")} detail={p.lastConfirmedAt !== null && zone ? t("shared.status.lastConfirmed", { time: format.lines(p.lastConfirmedAt, zone)?.site ?? "" }) : undefined} />
       {!!p.pendingCount && <Copy>{t("mobile.workerOffer.pendingEvents", { count: p.pendingCount })}</Copy>}
     </>}
     {offer && <Pressable accessibilityRole="button" accessibilityLabel={[offerLabel, "task" in offer ? offer.task : null, offerWindow?.date, offerWindow?.time, offerWindow?.zone, offer.town, offer.skill, t("mobile.workerOffer.language", { language: readingLanguageLabel(t, offer.briefingLanguage) }), offerDeadlineLabel, offerEffect].filter(Boolean).join(" · ")} onPress={openOffer}
-      style={({ pressed }) => ({ backgroundColor: activeOffer && field ? pressed ? color.livePressed : color.live : pressed ? color.subtle : color.surface, borderColor: activeOffer && field ? color.onLive : color.outline, borderWidth: activeOffer && field ? 2 : 1, borderRadius: radius.capsule, padding: space.cardPadding, gap: space.grid[3] })}>
+      style={({ pressed }) => ({ backgroundColor: activeOffer && field ? pressed ? color.livePressed : color.live : pressed ? color.subtle : color.surface, borderColor: activeOffer && field ? color.onLive : color.separator, borderWidth: activeOffer && field ? 2 : 1, borderRadius: radius.capsule, padding: space.cardPadding, gap: space.grid[3] })}>
       <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: space.grid[2], alignItems: "center" }}>
-        <Badge label={offerLabel} tone={activeOffer && !field ? "attention" : "neutral"} />
-        {!!d?.businessName && <Copy variant="supporting" style={{ color: offerInk }}>{d.businessName}</Copy>}
+        <Badge label={offerLabel} tone={activeOffer && field ? "night" : activeOffer ? "attention" : "neutral"} />
+        {!!d?.businessName && <Copy variant="supporting" style={{ color: offerInk, fontWeight: "600" }}>{d.businessName}</Copy>}
       </View>
       {offerWindow && <View>
         <Copy variant="pageTitle" style={{ color: offerInk, fontVariant: ["tabular-nums"] }}>{offerWindow.time}</Copy>
@@ -87,8 +101,8 @@ export function NowView(p: { data: Home | CachedHome | null; status: Status; las
         {"task" in offer && typeof offer.task === "string" && <Copy variant="label" style={{ color: offerInk }}>{offer.task}</Copy>}
         <Copy variant="supporting" style={{ color: offerInk }}>{offer.town} · {offer.skill} · {t("mobile.workerOffer.language", { language: readingLanguageLabel(t, offer.briefingLanguage) })}</Copy>
       </View>
-      <View style={{ borderTopWidth: 1, borderColor: activeOffer && field ? color.onLive : color.separator, paddingTop: space.grid[3] }}>
-        <Deadline deadline={offer.awaitingConfirmationUntil ?? offer.replyBy} starts={offer.awaitingConfirmationUntil ?? offer.replyBy} zone={offer.siteZone} now={p.now} confirmation={!!offer.awaitingConfirmationUntil} field={activeOffer && field} />
+      <View style={{ borderTopWidth: 1, borderColor: activeOffer && field ? "rgba(18, 21, 26, 0.22)" : color.separator, paddingTop: space.grid[3] }}>
+        <Deadline deadline={offerDeadlineAt} starts={offerDeadlineAt - offerWindowSpan} zone={offer.siteZone} now={p.now} confirmation={!!offer.awaitingConfirmationUntil} field={activeOffer && field} />
       </View>
       <Copy variant="supporting" style={{ color: offerInk }}>{offerEffect}</Copy>
     </Pressable>}

@@ -20,7 +20,7 @@ export function ProviderScreen({ title, business, children, dock }: { title: str
 export function ProviderScreenView({ title, subtitle, business, actor, children, dock, onProfile, onNotifications }: { title: string; subtitle?: string; business?: string; actor: string; children: ReactNode; dock?: ReactNode; onProfile: () => void; onNotifications: () => void }) {
   const t = useT();
   return <Screen title={title} subtitle={subtitle} identity={<IdentityChip initials={actor.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase()} name={actor} person="personB" context={[t("mobile.provider.admin"), business].filter(Boolean).join(" · ")} onPress={onProfile} />}
-    bell={<Button label={t("mobile.provider.notifications")} glyph="🔔︎" iconOnly variant="neutral" onPress={onNotifications} />} dock={dock}>{children}</Screen>;
+    bell={<Button label={t("mobile.provider.notifications")} glyph="bell" iconOnly variant="neutral" onPress={onNotifications} />} dock={dock}>{children}</Screen>;
 }
 
 export function useProviderFormat() {

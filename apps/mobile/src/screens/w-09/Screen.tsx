@@ -19,13 +19,17 @@ export default function BriefingScreen() { return <BeaconThemeProvider field><Br
 function BriefingRoute() {
   const { shiftId = "", assignmentId: requested = "" } = useLocalSearchParams<{ shiftId: string; assignmentId?: string }>(); const offline = useOffline(); const router = useRouter(); const returned = useRef(false);
   const { bootstrap } = useSession();
-  const viewerZone = bootstrap?.preferences.twoClock ? Intl.DateTimeFormat().resolvedOptions().timeZone : undefined;
+  const viewerZone = bootstrap?.preferences.twoClock ? bootstrap.preferences.displayZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone : undefined;
   const lookup = useRemote(getShiftRoute, { params: { s: shiftId } }, { enabled: !!shiftId && !requested && !offline });
   const assignmentId = requested || (lookup.data?.view === "worker" ? lookup.data.assignment.id : "");
   const cached = useProjection("assignment_briefing", assignmentId); const lastConfirmedAt = useLastConfirmed();
   const remote = useRemote(getAssignmentBriefingRoute, { params: { id: assignmentId } }, { enabled: !!assignmentId && !offline });
   useFocusEffect(useCallback(() => { if (returned.current && !offline) void remote.refresh(); returned.current = true; }, [offline, remote.refresh]));
-  return <BriefingView data={remote.data} cached={cached} lastConfirmedAt={lastConfirmedAt} offline={offline} loading={lookup.status === "loading" || remote.status === "loading"} viewerZone={viewerZone} onBack={() => router.canGoBack() ? router.back() : router.replace(`/w/shifts/${shiftId}` as Href)} onNavigate={path => router.push(path as Href)} onRetry={() => void remote.refresh()} />;
+  const retry = () => {
+    if (!requested && (!assignmentId || lookup.status === "error")) void lookup.refresh();
+    else void remote.refresh();
+  };
+  return <BriefingView data={remote.data} cached={cached} lastConfirmedAt={lastConfirmedAt} offline={offline} loading={lookup.status === "loading" || remote.status === "loading"} viewerZone={viewerZone} onBack={() => router.canGoBack() ? router.back() : router.replace(`/w/shifts/${shiftId}` as Href)} onNavigate={path => router.push(path as Href)} onRetry={retry} />;
 }
 type CachedBriefing = { assignmentId: string; siteZone: string; bookedWindow: { startsAt: number; endsAt: number }; hasActiveHold: boolean; instruction: { instructionId: string; version: { id: string; no: number; issuedByName: string; issuedAt: number }; state: "awaiting_teach_back" | "awaiting_acknowledgement" | "acknowledged"; original: { language: string; text: string }; reviewedHumanReadingAid: { language: string; text: string } | null } | null };
 export function BriefingView({ data, cached = null, lastConfirmedAt = null, offline, loading, viewerZone, onBack, onNavigate, onRetry }: { data: AssignmentBriefing | null; cached?: CachedBriefing | null; lastConfirmedAt?: number | null; offline: boolean; loading: boolean; viewerZone?: string; onBack: () => void; onNavigate: (path: string) => void; onRetry: () => void }) {

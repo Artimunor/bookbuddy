@@ -22,7 +22,7 @@ export function HeaderIdentity({ name, place, onPress }: { name: string | null; 
 }
 export function Bell({ count, onPress }: { count: number; onPress: () => void }) {
   const t = useT();
-  return <Button iconOnly glyph="🔔︎" label={t("mobile.customerHome.notifications", { count })} variant="neutral" onPress={onPress} />;
+  return <Button iconOnly glyph="bell" badgeCount={count} label={t("mobile.customerHome.notifications", { count })} variant="neutral" onPress={onPress} />;
 }
 export function OfflineNotice({ confirmed, zone }: { confirmed: number | null; zone: string | null }) {
   const t = useT(); const format = useFormat();

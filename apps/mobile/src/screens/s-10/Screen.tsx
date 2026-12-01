@@ -1,18 +1,19 @@
 import { appendThreadEntriesRoute, getThreadEntriesRoute, getThreadRoute, markThreadReadRoute, reportTranslationRoute, requestTranslationRoute, type ChatEntryProjection, type ThreadDetails, type ThreadEntriesPage } from "@bookbuddy/api-contract";
 import { uuid } from "expo";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Pressable, TextInput, View } from "react-native";
 import { useCommand, useRemote, useSeedRemote } from "../../api";
 import { useLiveHints } from "../../api/live";
 import { useApiAccess } from "../../api/provider";
 import { useFormat, useT } from "../../i18n";
+import { useSession } from "../../session";
 import { useAttach, useOpenMediaPreview, type MediaTransfer } from "../../media";
 import { useMediaReadBatch } from "../../media/read-batch";
 import type { MediaScope } from "../../media/types";
 import { useDraft, useOutbox, useRepository } from "../../repository/hooks";
 import type { OutboxEntry } from "../../repository/repository";
-import { Button, Screen, Thumb } from "../../ui/controls";
+import { BeaconIcon, Button, Screen, Thumb } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
 import { Stamp } from "../../ui/live/Stamp";
 import { TwinBubble } from "../../ui/live/TwinBubble";
@@ -29,6 +30,9 @@ type DraftAttachments = {
 };
 export default function ChatScreen() {
   const { threadId } = useLocalSearchParams<{ threadId: string }>(); const id = threadId ?? ""; const router = useRouter();
+  const { session } = useSession();
+  const role = session?.activeContext?.role;
+  const fallbackRoute: Href = role === "foreman" ? "/f/messages" : role === "worker" ? "/w/messages" : role === "provider_admin" ? "/p/now" : "/c/messages";
   const page = useRemote(getThreadEntriesRoute, { params: { id } }, { enabled: !!id, loadOnMount: false });
   const seed = useSeedRemote();
   const { client, offline } = useApiAccess(); const outbox = useOutbox(); const repo = useRepository();
@@ -126,7 +130,7 @@ export default function ChatScreen() {
       if (result.ok && result.data.threadId === id && previous.current.id === id && previous.current.repo === repo && repo?.isActive) setHistory(previous => ({ id, repo, entries: [...(previous.id === id && previous.repo === repo ? previous.entries : []), ...result.data.entries], cursor: result.data.page.cursor }));
     } finally { setBusy(false); }
   }
-  return <ChatView data={data} page={entries} pending={pending} offline={offline} draft={draft} busy={busy} failed={failed} reported={reported} onDraft={setDraft} onSend={() => { void send(); }} onMore={() => { void loadMore(); }} onBack={() => router.canGoBack() ? router.back() : router.replace("/c/messages" as Href)} onDetails={() => {
+  return <ChatView data={data} page={entries} pending={pending} offline={offline} draft={draft} busy={busy} failed={failed} reported={reported} onDraft={setDraft} onSend={() => { void send(); }} onMore={() => { void loadMore(); }} onBack={() => router.canGoBack() ? router.back() : router.replace(fallbackRoute)} onDetails={() => {
     if (data && page.status === "ready") seed(getThreadRoute, { params: { id } }, data, page.lastConfirmedAt);
     router.push(`/threads/${id}/details` as Href);
   }}
@@ -179,7 +183,9 @@ export function ChatView({ data, page, pending, offline, draft, busy, failed, re
     return clock.kind === "available" ? clock.site.time : "";
   };
   const contact = data?.members.find(member => member.isContact) ?? data?.members.find(member => !member.isViewer);
-  const items = page ? [...page.entries.map(entry => ({ at: entry.receivedAt, entry })), ...page.stamps.map(stamp => ({ at: "update" in stamp ? stamp.update.recordedAt : stamp.at, stamp }))].sort((a, b) => a.at - b.at) : [];
+  const items = useMemo(() => page
+    ? [...page.entries.map(entry => ({ at: entry.receivedAt, entry })), ...page.stamps.map(stamp => ({ at: "update" in stamp ? stamp.update.recordedAt : stamp.at, stamp }))].sort((a, b) => a.at - b.at)
+    : [], [page]);
   const first = items[0] && format.siteTime(items[0].at, siteZone);
   const last = items.length > 1 ? format.siteTime(items[items.length - 1]!.at, siteZone) : first;
   const threadDate = first?.kind === "available" && last?.kind === "available" && first.site.date === last.site.date
@@ -200,22 +206,23 @@ export function ChatView({ data, page, pending, offline, draft, busy, failed, re
       <Button variant="quiet" label={t("mobile.chat.discardAttachments")} disabled={busy} onPress={attachmentDraft.onDiscard} />
     </>}
     <View style={{ flexDirection: "row", alignItems: "center", gap: space.grid[2] }}>
-      {attachmentDraft && <Button variant="neutral" label={t("mobile.media.attachTitle")} glyph="＋" iconOnly disabled={!attachmentDraft.enabled || busy} onPress={attachmentDraft.onAttach} />}
+      {attachmentDraft && <Button variant="neutral" label={t("mobile.media.attachTitle")} glyph="plus" iconOnly disabled={!attachmentDraft.enabled || busy} onPress={attachmentDraft.onAttach} />}
       <TextInput accessibilityLabel={t("mobile.chat.compose")} placeholder={t("mobile.chat.compose")} placeholderTextColor={color.muted}
-        multiline maxLength={16000} value={draft} onChangeText={onDraft} editable={!busy}
-        style={[type.body, { flex: 1, minHeight: 56, maxHeight: 120, borderWidth: 1, borderColor: color.outline,
-          borderRadius: radius.pill, paddingHorizontal: space.grid[4], paddingVertical: space.grid[3], color: color.ink }]} />
-      <Button label={failed ? t("mobile.chat.retry") : t("mobile.chat.send")} arrow={failed ? undefined : "next"} iconOnly={!failed}
+        multiline numberOfLines={1} maxLength={16000} value={draft} onChangeText={onDraft} editable={!busy}
+        style={[type.body, { flex: 1, minHeight: 46, maxHeight: 120, ...(draft.includes("\n") || draft.length > 34 ? {} : { height: 46 }), borderWidth: 1, borderColor: color.outline, backgroundColor: color.subtle,
+          borderRadius: 23, paddingHorizontal: space.grid[4], paddingVertical: 11, color: color.ink }]} />
+      <Button label={failed ? t("mobile.chat.retry") : t("mobile.chat.send")} glyph={failed ? undefined : "send"} iconOnly={!failed}
         disabled={busy || attachmentDraft?.complete === false || (!draft.trim() && !attachmentDraft?.items.some(item => item.selected && item.state === "ready"))}
         busy={busy} onPress={onSend} />
     </View>{failed && <Copy>{t("mobile.chat.failed")}</Copy>}</View> : <View style={{ padding: space.contentInset }}><Copy>{data.readOnlyReason === "job_closed" ? t("mobile.chat.closed") : t("mobile.chat.readOnly")}</Copy></View>);
   return <Screen title={data?.audience === "session" ? data.session.title : data?.audience === "crew" ? t("mobile.chat.crew") : t("mobile.chat.job")}
     subtitle={heading && [data?.audience !== "session" ? heading.title : undefined, heading.reference].filter(Boolean).join(" · ")}
     navigation={{ kind: "back", label: t("mobile.chat.back"), onPress: onBack }} dock={composer}
-    trailing={<Button variant="navigation" label={t("mobile.chat.details")} glyph="ⓘ" iconOnly onPress={onDetails} />}>
+    trailing={<Button variant="navigation" label={t("mobile.chat.details")} glyph="info" iconOnly onPress={onDetails} />}>
     {data && heading && <Pressable accessibilityRole="button" onPress={onDetails}
-      style={{ backgroundColor: color.subtle, paddingHorizontal: space.grid[3], paddingVertical: space.grid[2], borderRadius: radius.pill }}>
-      <Copy variant="supporting">{t("mobile.chat.languageLine", { reading: readingLanguageLabel(t, data.readingLocale), name: contact?.displayName ?? "", writing: readingLanguageLabel(t, contact?.writingLanguage ?? null) })}</Copy>
+      style={{ flexDirection: "row", alignItems: "center", gap: space.grid[2], backgroundColor: color.brandSoft, paddingHorizontal: space.grid[3], paddingVertical: space.grid[2], borderRadius: radius.pill }}>
+      <BeaconIcon name="globe" size={15} color={color.brandInk} />
+      <Copy variant="supporting" style={{ color: color.brandInk, fontWeight: "600", flex: 1 }}>{t("mobile.chat.languageLine", { reading: readingLanguageLabel(t, data.readingLocale), name: contact?.displayName ?? "", writing: readingLanguageLabel(t, contact?.writingLanguage ?? null) })}</Copy>
     </Pressable>}
     {data?.audience === "crew" && data.safetyHold && <View role="status" accessibilityLiveRegion="polite" style={{ backgroundColor: color.attentionSoft, borderColor: color.attentionInk, borderWidth: 1, borderRadius: radius.card, padding: space.cardPadding }}>
       <Copy variant="sectionTitle" style={{ color: color.attentionInk }}>{t("mobile.liveShift.hold")}</Copy>

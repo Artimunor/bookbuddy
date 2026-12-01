@@ -47,7 +47,7 @@ export function IntakeView({ job, status, offline, declining, reason, setReason,
     declining ? <Dock context={t("mobile.foremanHome.declineEffect")} primary={{ label: t("mobile.foremanHome.confirmDecline"), onPress: onDecline, disabled: !available }} secondary={{ label: t("mobile.foremanHome.cancel"), onPress: () => onDeclining(false), disabled: busy }} /> :
     <Dock context={offline ? t("mobile.foremanHome.offline") : job.reply === "authority_missing" ? t("mobile.foremanHome.authority") : takeover ? t("mobile.foremanHome.takeoverEffect") : t("mobile.foremanHome.acceptNamed", { name: job.customerName })}
       primary={{ label: takeover ? t("mobile.foremanHome.takeoverAction") : t("mobile.foremanHome.accept"), onPress: onAccept, disabled: !available }}
-      secondary={takeover && available ? { label: t("mobile.foremanHome.confirmDecline"), onPress: () => onDeclining(true) } : chat ? { label: t("mobile.foremanHome.askNamed", { name: job.customerName }), onPress: () => onNavigate(`/chat/${chat}`) } : undefined} /> : undefined;
+      secondary={takeover && available ? { label: t("mobile.foremanHome.confirmDecline"), onPress: () => onDeclining(true) } : chat ? { label: t("mobile.foremanHome.askNamed", { name: job.customerName }), onPress: () => onNavigate(`/threads/${chat}`) } : undefined} /> : undefined;
   const request = job?.request;
   const translation = request?.translation;
   const languages = typeof Intl.DisplayNames === "function" ? new Intl.DisplayNames(locale, { type: "language", fallback: "none" }) : null;

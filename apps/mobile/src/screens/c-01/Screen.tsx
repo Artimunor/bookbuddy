@@ -7,7 +7,7 @@ import { useFormat, useT } from "../../i18n";
 import { useDraft, usePendingDrafts, useRepository } from "../../repository/hooks";
 import type { CachedRead } from "../../repository/remote-cache";
 import { useSession } from "../../session";
-import { Button, Card, EmptyState, Screen } from "../../ui/controls";
+import { BeaconIcon, Button, Card, EmptyState, Screen } from "../../ui/controls";
 import { ListRow } from "../../ui/controls/rows";
 import { Copy, Target } from "../../ui/controls/shared";
 import { Stamp } from "../../ui/live";
@@ -84,19 +84,20 @@ export function NowView({ home, status, confirmed, name, twoClock = false, draft
 }
 
 function AskBar({ onAsk }: { onAsk: (mode?: "voice" | "photo") => void }) {
-  const t = useT(); const { color, radius, space } = useBeaconTheme();
+  const t = useT(); const { color, field, radius, space, shadow } = useBeaconTheme();
   const modes = [
-    { mode: "voice", glyph: "◉", label: t("mobile.customerHome.voice") },
-    { mode: "photo", glyph: "▣", label: t("mobile.customerHome.photo") },
+    { mode: "voice", icon: "mic", label: t("mobile.customerHome.voice"), bg: color.brandSoft, fg: color.brandInk },
+    { mode: "photo", icon: "camera", label: t("mobile.customerHome.photo"), bg: color.successSoft, fg: color.successInk },
   ] as const;
-  return <View style={{ flexDirection: "row", alignItems: "stretch", backgroundColor: color.surface, borderColor: color.outline, borderWidth: 1, borderRadius: radius.pill, paddingEnd: space.grid[2], minHeight: 64 }}>
+  return <View style={[shadow.pill, { flexDirection: "row", alignItems: "center", backgroundColor: color.surface, borderColor: field ? color.outline : color.brandSoft, borderWidth: field ? 2 : 1.5, borderRadius: radius.pill, paddingStart: space.grid[2], paddingEnd: space.grid[2], paddingVertical: 6, gap: space.grid[2], minHeight: 62 }]}>
     <Target accessibilityRole="button" accessibilityLabel={t("mobile.customerHome.ask")} onPress={() => onAsk()}
-      style={({ pressed }) => ({ flex: 1, minWidth: 0, justifyContent: "center", borderRadius: radius.pill, paddingHorizontal: space.grid[4], backgroundColor: pressed ? color.subtle : color.surface })}>
-      <Copy variant="label">{t("mobile.customerHome.ask")}</Copy>
+      style={({ pressed }) => ({ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: space.grid[2], borderRadius: radius.pill, paddingHorizontal: space.grid[3], paddingVertical: space.grid[2], backgroundColor: pressed ? color.subtle : "transparent" })}>
+      <BeaconIcon name="plus" color={color.brandInk} size={18} strokeWidth={2.4} />
+      <Copy variant="label" style={{ color: color.ink, flexShrink: 1 }}>{t("mobile.customerHome.ask")}</Copy>
     </Target>
-    {modes.map(({ mode, glyph, label }) => <Target key={mode} accessibilityRole="button" accessibilityLabel={label} onPress={() => onAsk(mode)}
-      style={({ pressed }) => ({ width: 48, alignItems: "center", justifyContent: "center", borderRadius: radius.pill, backgroundColor: pressed ? color.subtle : color.surface })}>
-      <Copy variant="label" aria-hidden>{glyph}</Copy>
+    {modes.map(({ mode, icon, label, bg, fg }) => <Target key={mode} accessibilityRole="button" accessibilityLabel={label} onPress={() => onAsk(mode)}
+      style={({ pressed }) => ({ width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: radius.pill, backgroundColor: pressed ? color.subtle : bg })}>
+      <BeaconIcon name={icon} color={fg} size={19} />
     </Target>)}
   </View>;
 }

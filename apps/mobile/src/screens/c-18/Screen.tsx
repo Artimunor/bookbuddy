@@ -9,7 +9,7 @@ import { useFormat, useT } from "../../i18n";
 import { usePendingDrafts, useRepository } from "../../repository/hooks";
 import type { CachedRead } from "../../repository/remote-cache";
 import { useSession } from "../../session";
-import { Button, Card, EmptyState, Screen, SegmentedControl } from "../../ui/controls";
+import { Badge, Button, Card, EmptyState, Screen, SegmentedControl } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
 import { useBeaconTheme } from "../../ui/theme";
 import { Bell, CachedBooking, HeaderIdentity, Journey, Live, OfflineNotice, Section, journeyLabels } from "../c-01/common";
@@ -105,7 +105,7 @@ export function BookingsView({ page, status, confirmed, name, twoClock = false, 
 function BookingListCard({ item, quiet, onPress }: { item: CustomerPage["items"][number]; quiet: boolean; onPress: () => void }) {
   const t = useT();
   const format = useFormat();
-  const { color, radius, space } = useBeaconTheme();
+  const { color, scheme, radius, space } = useBeaconTheme();
   const title = item.title ?? t("mobile.customerHome.untitled");
   const step = JOURNEY_STEPS.indexOf(item.journey.step);
   const stage = journeyLabels(t)[step]!;
@@ -120,21 +120,25 @@ function BookingListCard({ item, quiet, onPress }: { item: CustomerPage["items"]
       : item.nextStep?.waitingOn ? t("mobile.customerHome.waiting", { name: item.nextStep.waitingOn })
         : !quiet && item.journey.step === "requested" ? t("mobile.request.notYetBooking") : when?.site;
   const status = cancelled ? t("mobile.customerHome.cancelled") : stage;
+  const stageTone = cancelled ? "critical" : (item.journey.step === "signed_off" || item.journey.step === "paid" || lit) ? "success" : item.journey.step === "requested" ? "attention" : "info";
   return <Card dense onPress={onPress} accessibilityLabel={[title, item.reference, item.place.alias, item.providerName,
     t("mobile.customerHome.step", { step: step + 1, stage }), cancelled ? status : null, next, live].filter(Boolean).join(", ")}>
-    <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", gap: space.grid[1] }}>
+    <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: space.grid[2] }}>
       <Copy variant="label" style={{ flexShrink: 1 }}>{title}</Copy>
-      <Copy variant="caption" style={{ color: color.muted }}>{item.reference}</Copy>
+      <View style={{ backgroundColor: color.brandSoft, borderWidth: 1, borderColor: scheme === "dark" ? "rgba(94, 228, 182, 0.3)" : "rgba(15, 94, 69, 0.2)", borderRadius: radius.pill, paddingHorizontal: 9, paddingVertical: 3 }}>
+        <Copy variant="caption" style={{ color: color.brandInk, fontWeight: "700" }}>{item.reference}</Copy>
+      </View>
     </View>
     <Copy variant="supporting" style={{ color: color.muted }}>{item.place.alias} · {item.providerName}</Copy>
     <Journey journey={item.journey} quiet={!lit && !paid} />
     <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: space.grid[2] }}>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", gap: space.grid[1], flexShrink: 1 }}>
-        <Copy variant="supporting">{status}</Copy>
-        {!!next && <Copy variant="supporting" style={{ color: color.muted }}>· {next}</Copy>}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.grid[2], flexShrink: 1 }}>
+        <Badge label={status} tone={stageTone} />
+        {!!next && <Copy variant="supporting" style={{ color: color.muted }}>{next}</Copy>}
       </View>
-      {live && <View style={{ backgroundColor: color.live, borderWidth: 2, borderColor: color.onLive, borderRadius: radius.pill, paddingHorizontal: space.grid[2] }}>
-        <Copy variant="caption" style={{ color: color.onLive }}>{live}</Copy>
+      {live && <View style={{ flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: color.live, borderWidth: 1.5, borderColor: color.onLive, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 3 }}>
+        <View aria-hidden style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color.onLive }} />
+        <Copy variant="caption" style={{ color: color.onLive, fontWeight: "800" }}>{live}</Copy>
       </View>}
     </View>
   </Card>;

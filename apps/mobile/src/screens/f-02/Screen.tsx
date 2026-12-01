@@ -8,10 +8,16 @@ import { useFormat, useT } from "../../i18n";
 import { useSession } from "../../session";
 import { Badge, BookingCard, Button, Card, IdentityChip, Screen, SegmentedControl } from "../../ui/controls";
 import { controlMetrics, Copy } from "../../ui/controls/shared";
-import { JobLine, LiveCapsule } from "../../ui/live";
+import { JobLine, LiveCapsule, type LiveCapsuleState } from "../../ui/live";
 import { useBeaconTheme } from "../../ui/theme";
+import { siteWindow } from "../c-01/clock";
 import { journeyLabels } from "../c-01/common";
 import { siteTime, stageLabel, visitLabel } from "../f-01/Screen";
+
+const liveCapsuleStates: Record<NonNullable<Extract<JobsPage, { audience: "foreman" }>["live"]>["visit"]["status"], LiveCapsuleState> = {
+  confirmed: "crewConfirmed", on_the_way: "onTheWay", on_site: "onSite", working: "working",
+  finished: "finished", cover_arranging: "coverBeingArranged", paused: "paused",
+};
 
 type Jobs = Extract<JobsPage, { audience: "foreman" }>;
 type CachedJobs = Extract<CachedRead<"jobs_list">, { audience: "foreman" }>;
@@ -71,23 +77,23 @@ export function JobsView({ data, items = data?.list.items ?? [], cached, lastCon
   } as const;
   const live = data?.live;
   const liveBand = live && (live.visit.arrival ?? live.visit.window);
-  const liveTime = live && liveBand ? t("mobile.jobHome.range", {
-    start: siteTime(format, liveBand.startsAt, live.siteZone), end: siteTime(format, liveBand.endsAt, live.siteZone),
-  }) : undefined;
+  const liveClock = live && liveBand ? siteWindow(format, liveBand.startsAt, liveBand.endsAt, live.siteZone) : null;
+  const liveTime = liveClock ? [liveClock.date, liveClock.time].filter(Boolean).join(" · ") : undefined;
+  const zoneClock = data ? format.siteTime(Date.now(), data.siteZone) : null;
+  const subtitle = data ? [data.businessName, zoneClock?.kind === "available" ? format.zoneLabel(data.siteZone, zoneClock.site) : data.siteZone].filter(Boolean).join(" · ") : undefined;
   const line = (journey: JobRow["journey"], current: 0 | 1 | 2 | 3 | 4 | 5, label: string, isLive = false) =>
     <JobLine kind="journey" steps={labelsForLine} current={current} accessibilityLabel={label} compact pulse={false}
       activity={journey.complete ? "finished" : isLive ? "live" : "quiet"}
       status={journey.cancelled ? { state: "cancelled", label: t("mobile.foremanHome.cancelled") } : undefined} />;
-  const livePill = live && <View style={{ paddingHorizontal: space.contentInset, paddingBottom: space.grid[2] }}>
-    <LiveCapsule size="pill" state="quiet" stateLabel={visitLabel(t, live.visit.status)} source={live.title ?? live.reference} time={liveTime} provenance=""
+  const livePill = live && <View style={{ paddingHorizontal: space.contentInset, paddingVertical: space.grid[2] }}>
+    <LiveCapsule size="pill" state={liveCapsuleStates[live.visit.status]} stateLabel={visitLabel(t, live.visit.status)} source={live.title ?? live.reference} time={liveClock?.time ?? liveTime} zoneLine={liveClock?.zone} provenance=""
       accessibilityLabel={[live.reference, visitLabel(t, live.visit.status), liveTime].filter(Boolean).join(", ")} onPress={() => onNavigate(`/f/jobs/${live.jobId}`)} />
   </View>;
-  return <Screen title={t("mobile.foremanHome.jobs")} scroll={false} dock={livePill}
-    identity={<IdentityChip name={name || t("mobile.foremanHome.foreman")} initials={name.split(/\s+/).map(x => x[0]).join("").slice(0,2)} context={[t("mobile.foremanHome.foreman"), data?.businessName].filter(Boolean).join(" · ")} accessibilityLabel={t("mobile.foremanHome.profile")} onPress={() => onNavigate("/you")} />}
-    bell={<Button variant="quiet" label={t("mobile.foremanHome.bell", { count: data?.unreadCount ?? 0 })} onPress={() => onNavigate("/notifications")} />}>
-    <View style={{ paddingHorizontal: space.contentInset, paddingTop: space.contentInset, gap }}>
-      {data && <Copy variant="supporting">{data.businessName} · {data.siteZone}</Copy>}
-      <SegmentedControl label={t("mobile.foremanHome.stages")} options={options} value={segment}
+  return <Screen title={t("mobile.foremanHome.jobs")} subtitle={subtitle} scroll={false} dock={livePill}
+    identity={<IdentityChip name={name || t("mobile.foremanHome.foreman")} initials={name.split(/\s+/).map(x => x[0]).join("").slice(0,2)} person="personB" context={[t("mobile.foremanHome.foreman"), data?.businessName].filter(Boolean).join(" · ")} accessibilityLabel={t("mobile.foremanHome.profile")} onPress={() => onNavigate("/you")} />}
+    bell={<Button variant="neutral" iconOnly glyph="bell" badgeCount={data?.unreadCount} label={t("mobile.foremanHome.bell", { count: data?.unreadCount ?? 0 })} onPress={() => onNavigate("/notifications")} />}>
+    <View style={{ paddingHorizontal: space.contentInset, paddingTop: space.grid[2], gap }}>
+      <SegmentedControl hideLabel label={t("mobile.foremanHome.stages")} options={options} value={segment}
         onChange={next => { if (next !== segment) { restored.current = null; onSegment(next); } }} />
     </View>
     <ScrollView key={segment} ref={list} contentContainerStyle={{ padding: space.contentInset, gap }} scrollEventThrottle={64}
@@ -131,8 +137,11 @@ export function JobsView({ data, items = data?.list.items ?? [], cached, lastCon
           : job.nextVisit ? t("mobile.jobHome.nextVisit", { time: siteTime(format, job.nextVisit.window.startsAt, job.siteZone) }) : undefined;
         const place = incoming ? job.town : job.place.alias;
         const jobFlags = incoming || segment !== "active" ? [] : job.flags;
+        const stageTone = job.journey.cancelled ? "critical"
+          : (isLive || job.journey.step === "signed_off" || job.journey.step === "paid") ? "success"
+          : (incoming || job.journey.step === "requested") ? "attention" : "info";
         return <BookingCard key={incoming ? job.handoff.handoffId : job.jobId} title={title}
-          place={`${job.reference} · ${place} · ${job.customerName}`} stage={stage} next={next} tone={isLive ? "success" : undefined}
+          place={`${job.reference} · ${place} · ${job.customerName}`} stage={stage} next={next} tone={stageTone}
           progress={<>{line(job.journey, current, step, isLive)}
             {!!jobFlags.length && <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4 }}>
               {jobFlags.map(flag => <Badge key={flag} {...flags[flag]} />)}

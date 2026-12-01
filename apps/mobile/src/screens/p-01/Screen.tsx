@@ -27,7 +27,7 @@ export default function BusinessNowScreen() {
 }
 
 export function BusinessNowView({ overview, status, actor, onProfile, onNotifications, onRetry, onJob, onJobs, onPeople, onEligibility, laterEntry }: { overview: BusinessOverview | null; status: string; actor: string; onProfile: () => void; onNotifications: () => void; onRetry: () => void; onJob: (id: string) => void; onJobs: () => void; onPeople: () => void; onEligibility: () => void; laterEntry?: React.ReactNode }) {
-  const t = useT(); const format = useFormat(); const clock = useClockFormat(); const labels = useProviderLabels(); const { color, radius, space } = useBeaconTheme();
+  const t = useT(); const format = useFormat(); const clock = useClockFormat(); const labels = useProviderLabels(); const { color, radius, space, shadow, lighting, scheme } = useBeaconTheme();
   const live = overview?.liveJob;
   const pulse = live ? clock.siteTime(live.since, live.siteZone) : null;
   const siteZone = pulse?.kind === "available" ? clock.zoneLabel(live?.siteZone, pulse.site) : undefined;
@@ -43,11 +43,12 @@ export function BusinessNowView({ overview, status, actor, onProfile, onNotifica
     <ReadState status={status} retry={onRetry} />
     {overview && status === "ready" && <>
       {(overview.handoffs.stuck.length > 0 || overview.bills.openCount > 0) && <Copy variant="sectionTitle">{t("mobile.provider.needsYou")}</Copy>}
-      {overview.handoffs.stuck.map((job) => <Target key={job.jobId} accessibilityRole="button" onPress={() => onJob(job.jobId)} accessibilityLabel={[t("mobile.provider.handoffStuck"), job.title, job.reference, t("mobile.provider.since", { time: format.siteTime(job.since, job.siteZone) }), t("mobile.provider.offeredTo", { name: job.offeredTo }), job.accountableForeman ? t("mobile.provider.foreman", { name: job.accountableForeman }) : t("mobile.provider.noForeman")].join(" · ")} style={{ backgroundColor: color.criticalSoft, borderRadius: radius.card, padding: space.cardPadding, gap: space.grid[2] }}>
+      {overview.handoffs.stuck.map((job) => <Target key={job.jobId} accessibilityRole="button" onPress={() => onJob(job.jobId)} accessibilityLabel={[t("mobile.provider.handoffStuck"), job.title, job.reference, t("mobile.provider.since", { time: format.siteTime(job.since, job.siteZone) }), t("mobile.provider.offeredTo", { name: job.offeredTo }), job.accountableForeman ? t("mobile.provider.foreman", { name: job.accountableForeman }) : t("mobile.provider.noForeman")].join(" · ")} style={[{ backgroundColor: color.criticalSoft, borderWidth: 1, borderColor: color.criticalInk, borderRadius: radius.card, padding: space.cardPadding, gap: space.grid[2] }, shadow.card]}>
         <Badge tone="critical" label={t("mobile.provider.handoffStuck")} /><Copy variant="sectionTitle">{job.title} · {job.reference}</Copy>
-        <Copy>{t("mobile.provider.since", { time: format.siteTime(job.since, job.siteZone) })}</Copy><Copy>{t("mobile.provider.offeredTo", { name: job.offeredTo })}</Copy><Copy>{job.accountableForeman ? t("mobile.provider.foreman", { name: job.accountableForeman }) : t("mobile.provider.noForeman")}</Copy>
+        <Copy variant="supporting">{t("mobile.provider.since", { time: format.siteTime(job.since, job.siteZone) })} · {t("mobile.provider.offeredTo", { name: job.offeredTo })}</Copy>
+        <Copy variant="supporting" style={{ color: color.muted }}>{job.accountableForeman ? t("mobile.provider.foreman", { name: job.accountableForeman }) : t("mobile.provider.noForeman")}</Copy>
       </Target>)}
-      {overview.bills.openCount > 0 && <Target accessibilityRole="button" onPress={onJobs} accessibilityLabel={`${t("mobile.provider.recordPaid")} · ${t("mobile.provider.bills", { count: overview.bills.openCount, amount: format.money(overview.bills.totalMinor, overview.bills.currency) })}`} style={{ backgroundColor: color.attentionSoft, borderRadius: radius.card, padding: space.cardPadding, gap: space.grid[2] }}><Badge tone="attention" label={t("mobile.provider.recordPaid")} /><Copy>{t("mobile.provider.bills", { count: overview.bills.openCount, amount: format.money(overview.bills.totalMinor, overview.bills.currency) })}</Copy></Target>}
+      {overview.bills.openCount > 0 && <Target accessibilityRole="button" onPress={onJobs} accessibilityLabel={`${t("mobile.provider.recordPaid")} · ${t("mobile.provider.bills", { count: overview.bills.openCount, amount: format.money(overview.bills.totalMinor, overview.bills.currency) })}`} style={[{ backgroundColor: color.attentionSoft, borderWidth: 1, borderColor: color.attentionInk, borderRadius: radius.card, padding: space.cardPadding, gap: space.grid[2] }, shadow.card]}><Badge tone="attention" label={t("mobile.provider.recordPaid")} /><Copy variant="label">{t("mobile.provider.bills", { count: overview.bills.openCount, amount: format.money(overview.bills.totalMinor, overview.bills.currency) })}</Copy></Target>}
       <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "baseline", gap: space.grid[2] }}>
         <Copy variant="sectionTitle" accessibilityRole="header">{t("mobile.provider.liveNow")}</Copy>
         {live && <Copy variant="supporting" style={{ color: color.muted }}>{t("mobile.customerHome.liveCount", { count: 1 })}</Copy>}
@@ -58,16 +59,33 @@ export function BusinessNowView({ overview, status, actor, onProfile, onNotifica
         accessibilityLabel={[live.title, live.reference, stage, since, siteZone, provenance].filter(Boolean).join(" · ")} onPress={() => onJob(live.jobId)} />
         : <Card><Copy variant="label">{t("mobile.provider.nothingLive")}</Copy>{overview.nextVisit && <Copy variant="supporting">{t("mobile.provider.nextVisit", { job: overview.nextVisit.title, time: clock.lines(overview.nextVisit.startsAt, overview.nextVisit.siteZone)?.site ?? "" })}</Copy>}</Card>}
       <Copy variant="sectionTitle" accessibilityRole="header">{t("mobile.provider.business")}</Copy>
+      <View style={[shadow.card, lighting.card, { flexDirection: "row", backgroundColor: color.surface, borderWidth: 1, borderColor: scheme === "dark" ? "rgba(255, 255, 255, 0.10)" : color.separator, borderRadius: radius.card, overflow: "hidden" }]}>
+        <Target accessibilityRole="button" onPress={onJobs} accessibilityLabel={t("mobile.provider.handoffs", { count: overview.handoffs.offeredCount })}
+          style={{ flex: 1, paddingVertical: space.grid[4], paddingHorizontal: space.grid[2], alignItems: "center", gap: 3, borderEndWidth: 1, borderEndColor: color.separator }}>
+          <Copy variant="sectionTitle" style={{ color: color.attentionInk, fontVariant: ["tabular-nums"] }}>{String(overview.handoffs.offeredCount)}</Copy>
+          <Copy variant="caption" style={{ color: color.muted, fontWeight: "700" }} numberOfLines={1}>{t("mobile.provider.handoffsTitle")}</Copy>
+        </Target>
+        <Target accessibilityRole="button" onPress={onJobs} accessibilityLabel={t("mobile.provider.bills", { count: overview.bills.openCount, amount: format.money(overview.bills.totalMinor, overview.bills.currency) })}
+          style={{ flex: 1, paddingVertical: space.grid[4], paddingHorizontal: space.grid[2], alignItems: "center", gap: 3, borderEndWidth: 1, borderEndColor: color.separator }}>
+          <Copy variant="sectionTitle" style={{ color: color.brandInk, fontVariant: ["tabular-nums"] }} numberOfLines={1}>{format.money(overview.bills.totalMinor, overview.bills.currency)}</Copy>
+          <Copy variant="caption" style={{ color: color.muted, fontWeight: "700" }} numberOfLines={1}>{t("mobile.provider.billsTitle")}</Copy>
+        </Target>
+        <Target accessibilityRole="button" onPress={onEligibility} accessibilityLabel={`${labels.eligibility(overview.eligibility.status)} · ${t("mobile.provider.pendingReviews", { count: overview.eligibility.pendingReviewCount })}`}
+          style={{ flex: 1, paddingVertical: space.grid[4], paddingHorizontal: space.grid[2], alignItems: "center", gap: 3 }}>
+          <Copy variant="sectionTitle" style={{ color: color.infoInk, fontVariant: ["tabular-nums"] }}>{String(overview.commercialReviewCount + overview.eligibility.pendingReviewCount)}</Copy>
+          <Copy variant="caption" style={{ color: color.muted, fontWeight: "700" }} numberOfLines={1}>{labels.eligibility(overview.eligibility.status)}</Copy>
+        </Target>
+      </View>
       <Card>
-        <ListRow glyph="↔" label={t("mobile.provider.handoffsTitle")} description={[
+        <ListRow glyph="swap" label={t("mobile.provider.handoffsTitle")} description={[
           t("mobile.provider.handoffs", { count: overview.handoffs.offeredCount }),
           overview.handoffs.nextReplyAt ? t("mobile.provider.replyBy", { time: clock.lines(overview.handoffs.nextReplyAt, overview.business.siteZone)?.site ?? "" }) : null,
           t("mobile.provider.unassigned", { count: overview.unassignedCount }),
           t("mobile.provider.reviews", { count: overview.commercialReviewCount }),
         ].filter(Boolean).join(" · ")} onPress={onJobs} />
-        <ListRow glyph="≋" label={t("mobile.provider.billsTitle")} description={t("mobile.provider.bills", { count: overview.bills.openCount, amount: format.money(overview.bills.totalMinor, overview.bills.currency) })} onPress={onJobs} />
-        <ListRow glyph="✓" label={t("mobile.provider.eligibility")} description={`${labels.eligibility(overview.eligibility.status)} · ${t("mobile.provider.pendingReviews", { count: overview.eligibility.pendingReviewCount })}`} onPress={onEligibility} />
-        <ListRow glyph="●" label={t("mobile.provider.people")} onPress={onPeople} />
+        <ListRow glyph="document" label={t("mobile.provider.billsTitle")} description={t("mobile.provider.bills", { count: overview.bills.openCount, amount: format.money(overview.bills.totalMinor, overview.bills.currency) })} onPress={onJobs} />
+        <ListRow glyph="shield" label={t("mobile.provider.eligibility")} description={`${labels.eligibility(overview.eligibility.status)} · ${t("mobile.provider.pendingReviews", { count: overview.eligibility.pendingReviewCount })}`} onPress={onEligibility} />
+        <ListRow glyph="users" label={t("mobile.provider.people")} onPress={onPeople} />
       </Card>
       {laterEntry}
     </>}

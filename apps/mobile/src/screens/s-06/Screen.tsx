@@ -7,7 +7,7 @@ import { useCommand, useRemote } from "../../api";
 import { useLocale, useT } from "../../i18n";
 import { usePendingDrafts, usePendingSends, useStagedMediaCount } from "../../repository/hooks";
 import { useSession } from "../../session";
-import { Button, Card, Dock, ListRow, Screen, Sheet, StatusBanner, TextField } from "../../ui/controls";
+import { Badge, Button, Card, Dock, ListRow, Screen, Sheet, StatusBanner, TextField } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
 import { useBeaconTheme } from "../../ui/theme";
 import { appLanguageLabel, readingLanguageLabel } from "../s-12/language";
@@ -123,46 +123,53 @@ export function YouView({ account, active, contexts, readingLocale, place, named
 
   return <Screen title={t("mobile.you.title")} subtitle={t("mobile.you.device")} navigation={back}>
     {account && name ? (
-      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: space.grid[3], rowGap: space.grid[2] }}>
-        <View aria-hidden style={{ minWidth: 52, minHeight: 52, borderRadius: radius.pill,
-          padding: space.grid[2], alignItems: "center", justifyContent: "center", backgroundColor: active?.role === "customer" ? color.personA : color.personB }}>
-          <Copy variant="label">{initials(name)}</Copy>
+      <Card dense>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: space.grid[3], rowGap: space.grid[2] }}>
+          <View aria-hidden style={{ width: 54, height: 54, borderRadius: radius.pill, borderWidth: 2, borderColor: color.brand,
+            padding: space.grid[2], alignItems: "center", justifyContent: "center", backgroundColor: active?.role === "customer" ? color.personA : color.personB }}>
+            <Copy variant="sectionTitle" style={{ color: color.brandInk }}>{initials(name)}</Copy>
+          </View>
+          <View style={{ flexGrow: 1, flexShrink: 1, minWidth: "45%", gap: 2 }}>
+            <Copy variant="sectionTitle">{isolated(name)}</Copy>
+            {!!account.displayName && !!account.email && <Copy variant="supporting" style={muted}>{`\u2066${account.email}\u2069`}</Copy>}
+          </View>
+          <Button ref={editTrigger} label={t("mobile.you.edit")} variant="quiet" onPress={onEdit} disabled={!canEdit} />
         </View>
-        <View style={{ flexGrow: 1, flexShrink: 1, minWidth: "45%", gap: space.grid[1] }}>
-          <Copy variant="sectionTitle">{isolated(name)}</Copy>
-          {!!account.displayName && !!account.email && <Copy variant="supporting" style={muted}>{`\u2066${account.email}\u2069`}</Copy>}
-        </View>
-        <Button ref={editTrigger} label={t("mobile.you.edit")} variant="quiet" onPress={onEdit} disabled={!canEdit} />
-      </View>
+      </Card>
     ) : <>
       <StatusBanner state={loading ? "last-confirmed" : "not-sent"}
         label={loading ? t("mobile.you.loading") : t("mobile.you.unavailable")} />
       {onRetry && <Button variant="quiet" label={t("mobile.you.retry")} onPress={onRetry} />}
     </>}
     {active && <Card dense>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", gap: space.grid[3] }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.grid[3] }}>
         <View style={{ flexGrow: 1, flexShrink: 1, minWidth: "45%", gap: space.grid[1] }}>
           <Copy variant="caption" style={muted}>{t("mobile.you.role")}</Copy>
-          <Copy variant="sectionTitle">{roleLabel(t, active.role)}</Copy>
-          {(business || place) && <Copy variant="supporting" style={muted}>{business ?? isolated(place!)}</Copy>}
-          {namedApprover && <Copy variant="supporting" style={muted}>{t("mobile.you.approves")}</Copy>}
+          <View style={{ alignSelf: "flex-start" }}>
+            <Badge label={roleLabel(t, active.role)} tone="info" glyph="briefcase" />
+          </View>
+          {(business || place) && <Copy variant="label" style={{ color: color.ink }}>{business ?? isolated(place!)}</Copy>}
+          {namedApprover && <Copy variant="supporting" style={{ color: color.successInk }}>{t("mobile.you.approves")}</Copy>}
         </View>
-        {others.length > 0 && <Button ref={switchTrigger} label={t("mobile.you.switch")} variant="neutral" onPress={onSwitch} />}
+        {others.length > 0 && <Button ref={switchTrigger} label={t("mobile.you.switch")} variant="primary" glyph="swap" onPress={onSwitch} />}
       </View>
       {others.length > 0 ? <Copy variant="supporting" style={muted}>{t("mobile.you.otherRoles", {
-        roles: new Intl.ListFormat(locale).format(others.map((other) => {
-          const placeOrBusiness = businessLabel(t, other, roles);
-          const role = roleLabel(t, other.role);
-          return placeOrBusiness && other.businessId !== active.businessId ? t("mobile.you.businessRole", { role, business: placeOrBusiness }) : role;
-        })),
+        roles: (() => {
+          const items = others.map((other) => {
+            const placeOrBusiness = businessLabel(t, other, roles);
+            const role = roleLabel(t, other.role);
+            return placeOrBusiness && other.businessId !== active.businessId ? t("mobile.you.businessRole", { role, business: placeOrBusiness }) : role;
+          });
+          return typeof Intl.ListFormat === "function" ? new Intl.ListFormat(locale).format(items) : items.join(", ");
+        })(),
       })}</Copy> : (contexts?.length === 1 && <Copy variant="supporting" style={muted}>{t("mobile.you.single")}</Copy>)}
     </Card>}
     <Card dense>
-      {active?.role === "customer" && <ListRow glyph="⌖" label={t("mobile.you.places")}
+      {active?.role === "customer" && <ListRow glyph="pin" label={t("mobile.you.places")}
         description={openingPlaces ? t("mobile.places.loading") : place ? isolated(place) : t("mobile.you.placesHint")} onPress={onPlaces} disabled={openingPlaces} />}
-      <ListRow glyph="◎" label={t("mobile.display.title")} description={languageSummary} onPress={onDisplay} />
-      <ListRow glyph="◉" label={t("mobile.you.privacy")} description={t("mobile.you.privacyHint")} onPress={onPrivacy} />
-      <ListRow glyph="?" label={t("mobile.you.help")} description={t("mobile.you.helpHint")} onPress={onHelp} />
+      <ListRow glyph="globe" label={t("mobile.display.title")} description={languageSummary} onPress={onDisplay} />
+      <ListRow glyph="shield" label={t("mobile.you.privacy")} description={t("mobile.you.privacyHint")} onPress={onPrivacy} />
+      <ListRow glyph="help" label={t("mobile.you.help")} description={t("mobile.you.helpHint")} onPress={onHelp} />
     </Card>
     {lines.length > 0 && <Card>
       <Copy variant="label" style={{ color: color.attentionInk }}>{t("mobile.you.pending")}</Copy>
@@ -199,6 +206,11 @@ function EditName({ account, visible, returnFocusRef, onClose }: {
   const [state, setState] = useState<"saving" | "checking" | "failed" | "local">();
   const inFlight = useRef(false);
   const confirmed = useRef<typeof bootstrap>(null);
+  useEffect(() => {
+    if (visible && !inFlight.current && !confirmed.current && state !== "checking" && state !== "local") {
+      setName(account.displayName ?? "");
+    }
+  }, [visible, account.displayName, state]);
   const value = name.trim();
   const disabled = !bootstrap || (offline && !confirmed.current) || !value || value === account.displayName;
   async function save() {

@@ -1,12 +1,11 @@
 import { notificationReadRoute, notificationsRoute, type NotificationProjection } from "@bookbuddy/api-contract";
 import { useRouter, type Href } from "expo-router";
 import { useState } from "react";
-import { SymbolView } from "expo-symbols";
 import { View } from "react-native";
 import { useCommand, useRemote } from "../../api";
 import { useT, useFormat } from "../../i18n";
 import { useSession } from "../../session";
-import { Badge, Button, Card, Screen, SegmentedControl, StatusBanner } from "../../ui/controls";
+import { Badge, BeaconIcon, Button, Card, Screen, SegmentedControl, StatusBanner } from "../../ui/controls";
 import { Copy, Target, controlMetrics } from "../../ui/controls/shared";
 import { useBeaconTheme } from "../../ui/theme";
 
@@ -47,9 +46,9 @@ export function NotificationsView({ items, status, confirmed, hasNext = false, h
   const confirmedTime = confirmed == null ? null : format.twoClock(confirmed, zone, zone);
   const mark = t("mobile.notifications.markAll");
   return <Screen title={t("mobile.notifications.title")} navigation={{ kind: "back", label: t("mobile.notifications.back"), onPress: onBack }}
-    trailing={<Button variant="navigation" glyph="✓✓" iconOnly label={mark} disabled={!unread.length || status === "offline" || busy} onPress={onMarkAll} />}>
+    trailing={<Button variant="navigation" glyph="doubleCheck" iconOnly label={mark} disabled={!unread.length || status === "offline" || busy} onPress={onMarkAll} />}>
     {status === "offline" && <StatusBanner state="offline" label={t("mobile.notifications.offline")} detail={confirmedTime?.kind === "available" ? `${confirmedTime.site.date} · ${confirmedTime.site.time} ${t("shared.time.viewerZone")}` : undefined} />}
-    <SegmentedControl label={t("mobile.notifications.title")} value={filter} onChange={setFilter} options={[
+    <SegmentedControl label={t("mobile.notifications.title")} hideLabel value={filter} onChange={setFilter} options={[
       { value: "all", label: t("mobile.notifications.all") },
       { value: "unread", label: status === "ready" && unread.length ? t("mobile.notifications.unreadCount", { count: unread.length }) : t("mobile.notifications.unread") },
     ]} />
@@ -63,23 +62,26 @@ export function NotificationsView({ items, status, confirmed, hasNext = false, h
         {rows.map(({ item, time }, index) => {
           const isOffer = item.kind === "cover_offer" || item.kind === "assignment_offer";
           const isMessage = item.kind === "message";
+          const isUnread = item.readAt === null;
           const title = item.kind === "cover_offer" ? t("mobile.notifications.coverOffer")
             : item.kind === "assignment_offer" ? t("mobile.notifications.shiftOffer")
               : isMessage ? t("mobile.notifications.message") : t("mobile.notifications.update");
-          const state = item.readAt === null ? t("mobile.notifications.new") : "";
-          const icon = isOffer ? { ios: "calendar", android: "calendar_today", web: "calendar_today" } as const
-            : isMessage ? { ios: "bubble.left", android: "chat_bubble_outline", web: "chat_bubble_outline" } as const
-              : { ios: "bell", android: "notifications", web: "notifications" } as const;
+          const state = isUnread ? t("mobile.notifications.new") : "";
+          const iconName = isOffer ? "calendar" : isMessage ? "chat" : "bell";
           return <Target key={item.id} accessibilityRole="button" accessibilityLabel={[title, time, state].filter(Boolean).join(" · ")}
-            onPress={() => onOpen(item)} style={({ pressed }) => ({ flexDirection: "row", flexWrap: "wrap", alignItems: "center",
-              gap: space.grid[2], minHeight: controlMetrics(field).rowMinHeight, paddingBottom: space.grid[2],
-              backgroundColor: pressed ? color.subtle : color.surface, borderColor: color.separator, borderBottomWidth: index === rows.length - 1 ? 0 : 1 })}>
-            <View aria-hidden style={{ backgroundColor: color.subtle, borderRadius: radius.smallTile, width: 32, height: 32, alignItems: "center", justifyContent: "center" }}>
-              <SymbolView name={icon} tintColor={color.ink} size={20} />
+            onPress={() => onOpen(item)} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center",
+              gap: space.grid[3], minHeight: controlMetrics(field).rowMinHeight,
+              paddingVertical: space.grid[2],
+              backgroundColor: pressed ? color.subtle : "transparent",
+              borderColor: color.separator, borderBottomWidth: index === rows.length - 1 ? 0 : 1 })}>
+            <View aria-hidden style={{ backgroundColor: isUnread ? color.brandSoft : color.subtle, borderRadius: radius.smallTile, width: 36, height: 36, alignItems: "center", justifyContent: "center" }}>
+              <BeaconIcon name={iconName} color={isUnread ? color.brandInk : color.ink} size={18} />
             </View>
-            <Copy variant="label" style={{ flexGrow: 1, flexShrink: 1 }}>{title}</Copy>
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <Copy variant="label">{title}</Copy>
+              <Copy variant="supporting" style={{ color: color.muted, fontVariant: ["tabular-nums"] }}>{time}</Copy>
+            </View>
             {state && <Badge label={state} tone="info" />}
-            <Copy variant="supporting" style={{ color: color.muted, fontVariant: ["tabular-nums"] }}>{time}</Copy>
           </Target>;
         })}
       </Card>

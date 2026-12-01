@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import { getShiftRoute, getWorkerFieldShiftRoute, type WorkerFieldShift } from "@bookbuddy/api-contract";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useRemote } from "../../api";
@@ -23,7 +24,11 @@ export function useFieldShift() {
   const field = useRemote(getWorkerFieldShiftRoute, { params: { id: assignmentId } }, { enabled: !!assignmentId && !offline });
   const lastConfirmed = useLastConfirmed();
   const data = offline ? projection : field.data;
-  return { shiftId, assignmentId, offline, data: data?.shiftId === shiftId && data.id === assignmentId ? data : null, lastConfirmedAt: offline ? lastConfirmed : field.lastConfirmedAt, loading: !offline && (field.status === "loading" || lookup.status === "loading" || (!!assignmentId && field.status === "idle")), error: !offline && (field.status === "error" || lookup.status === "error"), refresh: field.refresh };
+  const refresh = useCallback(async () => {
+    if (!requested && (!assignmentId || lookup.status === "error")) await lookup.refresh();
+    else await field.refresh();
+  }, [requested, assignmentId, lookup.status, lookup.refresh, field.refresh]);
+  return { shiftId, assignmentId, offline, data: data?.shiftId === shiftId && data.id === assignmentId ? data : null, lastConfirmedAt: offline ? lastConfirmed : field.lastConfirmedAt, loading: !offline && (field.status === "loading" || lookup.status === "loading" || (!!assignmentId && field.status === "idle")), error: !offline && (field.status === "error" || lookup.status === "error"), refresh };
 }
 export default function LiveShiftScreen() {
   return <BeaconThemeProvider field><LiveShiftRoute /></BeaconThemeProvider>;
@@ -63,10 +68,10 @@ export function LiveShiftView(p: { data: FieldShift | null; shiftId: string; ass
       {!hold && d.holds.some(h => h.state === "cleared") && <HoldBanner state="cleared" label={t("mobile.liveShift.holdCleared")} />}
       {arrival && arrival.status !== "recorded" && <Copy>{t("mobile.liveShift.pendingAttendance")}</Copy>}
       {active && <Card>
-        <ListRow glyph="≋" label={t("mobile.liveShift.briefing")} onPress={() => p.onNavigate(path("briefing"))} />
-        {d.crewThreadId && <ListRow glyph="✉" label={t("mobile.liveShift.chat")} onPress={() => p.onNavigate(`/threads/${d.crewThreadId}`)} />}
-        {!departure && <ListRow glyph="⌖" label={arrival ? t("mobile.liveShift.checkOut") : t("mobile.liveShift.checkIn")} onPress={() => p.onNavigate(`${path("attendance")}&event=${arrival ? "departure" : "arrival"}`)} />}
-        {!arrival && <ListRow glyph="×" label={t("mobile.liveShift.cantMakeIt")} onPress={() => p.onNavigate(path("dropout"))} />}
+        <ListRow glyph="document" label={t("mobile.liveShift.briefing")} onPress={() => p.onNavigate(path("briefing"))} />
+        {d.crewThreadId && <ListRow glyph="chat" label={t("mobile.liveShift.chat")} onPress={() => p.onNavigate(`/threads/${d.crewThreadId}`)} />}
+        {!departure && <ListRow glyph="pin" label={arrival ? t("mobile.liveShift.checkOut") : t("mobile.liveShift.checkIn")} onPress={() => p.onNavigate(`${path("attendance")}&event=${arrival ? "departure" : "arrival"}`)} />}
+        {!arrival && <ListRow glyph="close" label={t("mobile.liveShift.cantMakeIt")} onPress={() => p.onNavigate(path("dropout"))} />}
       </Card>}
       {active && <Button variant="neutral" label={t("mobile.photos.progressTitle")} onPress={() => p.onNavigate(path("photos"))} />}
     </>}

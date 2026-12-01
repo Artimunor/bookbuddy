@@ -134,7 +134,7 @@ function MessageExample({ translated }: { translated: boolean }) {
   return <View style={{ gap: space.grid[2] }}>
     <Copy variant="caption" style={{ color: color.muted }}>{translated ? t("mobile.display.preview") : t("mobile.display.originalPreview")}</Copy>
     <View style={{ borderWidth: 1, borderColor: color.separator, borderRadius: radius.card, overflow: "hidden" }}>
-      {translated && <View style={side}>
+      {translated && <View style={[side, { borderBottomWidth: 1, borderBottomColor: color.separator }]}>
         <Copy variant="caption" style={{ color: color.brandInk }}>{t("mobile.display.translation", { language: readingLanguageLabel(t, "en") })}</Copy>
         <DirectedText dir="ltr" lang="en" style={[type.body, { color: color.ink }]}>{t("mobile.display.exampleEn")}</DirectedText>
       </View>}

@@ -21,9 +21,9 @@ export default function PreviewGallery() {
 }
 
 const modes = [
-  { title: "Light", scheme: "light", field: false, description: "Warm paper · standard controls" },
-  { title: "Dark", scheme: "dark", field: false, description: "Night paper · standard controls" },
-  { title: "Field", scheme: "light", field: true, description: "Glove-ready · 64 pt controls" },
+  { title: "Light", scheme: "light", field: false, description: "Botanical pine & daylight glow · standard controls" },
+  { title: "Dark", scheme: "dark", field: false, description: "Evergreen obsidian & studio lighting · standard" },
+  { title: "Field", scheme: "light", field: true, description: "Glove-ready volt lime · 64 pt controls" },
 ] as const;
 
 function Gallery() {
@@ -36,9 +36,9 @@ function Gallery() {
         { paddingHorizontal: width < 600 ? space.grid[4] : space.grid[8], paddingVertical: space.grid[8], gap: space.grid[8] },
       ]}>
         <View style={{ gap: space.grid[2] }}>
-          <Text style={[type.caption, { color: color.muted }]}>BOOKBUDDY / BEACON</Text>
+          <Text style={[type.caption, { color: color.brandInk, fontWeight: "700" }]}>BOOKBUDDY / PINE & VOLT</Text>
           <Text accessibilityRole="header" style={[type.display, { color: color.ink }]}>Mobile UI kit</Text>
-          <Text style={[type.body, { color: color.muted }]}>One set of controls for light, dark and work on site.</Text>
+          <Text style={[type.body, { color: color.muted }]}>Botanical Pine, Deep Evergreen & Volt Lime with smooth studio lighting across light, dark, and field modes.</Text>
         </View>
         <View nativeID="controls-gallery" style={{ flexDirection: width >= 1140 && fontScale < 1.4 ? "row" : "column", gap: space.grid[4] }}>
           {modes.map(({ title, scheme, field, description }) => (
