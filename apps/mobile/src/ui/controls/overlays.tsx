@@ -57,7 +57,7 @@ function Overlay({ visible, title, subtitle, closeLabel, onClose, children, retu
   kind: "sheet" | "dialog";
   footer?: ReactNode;
 }) {
-  const { scheme, color, field, radius, space } = useBeaconTheme();
+  const { scheme, color, field, radius, space, shadow } = useBeaconTheme();
   const { height, fontScale } = useWindowDimensions();
   // Let even the footer scroll on a short display or with very large text.
   const scrollFooter = height < 520 || fontScale >= 1.5;
@@ -108,7 +108,7 @@ function Overlay({ visible, title, subtitle, closeLabel, onClose, children, retu
         >
           <View
             accessibilityViewIsModal
-            style={[styles.panel, {
+            style={[styles.panel, shadow.sheet, {
               backgroundColor: color.raised,
               borderTopStartRadius: radius.sheetTop,
               borderTopEndRadius: radius.sheetTop,
@@ -119,16 +119,16 @@ function Overlay({ visible, title, subtitle, closeLabel, onClose, children, retu
             }, !sheet && styles.dialog]}
           >
             <ScrollView style={styles.body} keyboardShouldPersistTaps="handled">
-              <View style={{ padding: space.contentInset, gap: space.grid[2] }}>
-                {sheet && <View style={[styles.handle, { backgroundColor: color.outline, borderRadius: radius.pill }]} />}
+              <View style={{ paddingHorizontal: space.contentInset, paddingTop: space.grid[3], paddingBottom: space.grid[4], gap: space.grid[3] }}>
+                {sheet && <View style={[styles.handle, { backgroundColor: color.separator, borderRadius: radius.pill }]} />}
                 <View style={{ flexDirection: "row", alignItems: "center", gap: space.grid[2] }}>
-                  <View style={{ flex: 1, minWidth: 0 }}>
+                  <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                     <View ref={titleRef} accessible accessibilityRole="header" accessibilityLabel={title} nativeID={titleId}>
                       <Copy variant="sectionTitle">{title}</Copy>
                     </View>
                     {!!subtitle && <Copy variant="supporting" style={{ color: color.muted }}>{subtitle}</Copy>}
                   </View>
-                  {!!closeLabel && <Button label={closeLabel} onPress={onClose} variant="neutral" glyph="×" iconOnly />}
+                  {!!closeLabel && <Button label={closeLabel} onPress={onClose} variant="neutral" glyph="close" iconOnly />}
                 </View>
               </View>
               <View style={{ paddingHorizontal: space.contentInset, paddingBottom: space.contentInset, gap: controlMetrics(field).controlGap }}>
@@ -150,6 +150,6 @@ const styles = StyleSheet.create({
   dialogPosition: { justifyContent: "center", alignItems: "center" },
   panel: { maxHeight: "100%", flexShrink: 1 },
   dialog: { width: "100%", maxWidth: 480, overflow: "hidden" },
-  handle: { height: 4, width: 32, alignSelf: "center" },
+  handle: { height: 4, width: 38, alignSelf: "center" },
   body: { flexGrow: 0, flexShrink: 1 },
 });

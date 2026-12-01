@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { BeaconThemeProvider, useBeaconTheme } from "../theme";
 import {
-  ArrivalBand, CrewDots, HoldBanner, JobLine, LiveCapsule, OfferClock, Stamp, TwinBubble, TwoClock,
+  ArrivalBand, CrewDots, HoldBanner, JobLine, LiveArrivalMap, LiveCapsule, OfferClock, Stamp, TwinBubble, TwoClock,
   type CrewMember, type CrewPerson, type LiveCapsuleProps,
 } from "./index";
 
@@ -65,6 +65,17 @@ export function LiveGallery() {
             accessibilityLabel="On the way, arriving 09:10–09:20 Spain time, 08:10–08:20 your time. Confirmed crew: Mateo Ruiz and Diego Torres. Shared by Mateo at 08:52 Spain time."
             line={{ kind: "visit", steps: day, current: 1, estimate: { fraction: 0.5, label: "Estimated progress" }, accessibilityLabel: "Step 2 of 5, On the way. Estimated progress." }}
             crew={{ audience: "customer", people: confirmedCrew }}
+          />
+          <LiveArrivalMap
+            compact
+            map={{
+              destination: { latitude: 38.7895, longitude: 0.1661, label: "Villa Mar" },
+              travelers: [
+                { id: "crew:1", role: "crew", label: "Reformas Ruiz", initials: "MR", latitude: 38.7812, longitude: 0.1785, heading: 312, accuracyMeters: 14, updatedAt: 1, expiresAt: 2, isViewer: false },
+                { id: "customer:1", role: "customer", label: "Claire Martin", initials: "CM", latitude: 38.7962, longitude: 0.1558, heading: 128, accuracyMeters: 18, updatedAt: 1, expiresAt: 2, isViewer: true },
+              ],
+              viewerSharing: true,
+            }}
           />
           <JobLine kind="journey" steps={journey} current={2} accessibilityLabel="Step 3 of 6, Booked." />
           <TwoClock siteTime="09:14" siteZone="Spain time" viewerLine="08:14 your time" />

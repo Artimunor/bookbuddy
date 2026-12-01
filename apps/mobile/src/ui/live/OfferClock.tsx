@@ -1,5 +1,5 @@
 import { native } from "@bookbuddy/design-tokens";
-import { useState } from "react";
+import { memo, useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import { useBeaconTheme } from "../theme";
 import { decorative, Glyph } from "./parts";
@@ -16,10 +16,35 @@ export type OfferClockProps = Deadline & { surface?: "neutral" | "capsule" | "fi
 );
 
 const { size, ringWidth } = native.componentMetrics.offerClock;
-const staticMarks = { expired: "×", filled: "✓", accepted: "◷" } as const;
+const staticMarks = { expired: "close", filled: "check", accepted: "clock" } as const;
 const webClockDirection = Platform.OS === "web" ? { dir: "ltr" } : undefined;
 
 function ClockRing({ diameter, fraction, track, ink }: { diameter: number; fraction: number; track: string; ink: string }) {
+  if (Platform.OS === "web") {
+    const r = (diameter - ringWidth) / 2;
+    const c = 2 * Math.PI * r;
+    const dash = Math.max(0, Math.min(1, fraction)) * c;
+    return (
+      <View {...decorative} pointerEvents="none" style={{ position: "absolute", top: 0, start: 0, width: diameter, height: diameter }}>
+        <svg width={diameter} height={diameter} viewBox={`0 0 ${diameter} ${diameter}`} aria-hidden="true">
+          <circle cx={diameter / 2} cy={diameter / 2} r={r} fill="none" stroke={track} strokeWidth={ringWidth} />
+          {fraction > 0 && (
+            <circle
+              cx={diameter / 2}
+              cy={diameter / 2}
+              r={r}
+              fill="none"
+              stroke={ink}
+              strokeWidth={ringWidth}
+              strokeDasharray={`${dash} ${c}`}
+              strokeLinecap="round"
+              transform={`rotate(-90 ${diameter / 2} ${diameter / 2})`}
+            />
+          )}
+        </svg>
+      </View>
+    );
+  }
   const half = diameter / 2;
   const circle = { width: diameter, height: diameter, borderRadius: half };
   const arc = { ...circle, borderTopColor: ink, borderRightColor: ink };
@@ -40,7 +65,7 @@ function ClockRing({ diameter, fraction, track, ink }: { diameter: number; fract
   );
 }
 
-export function OfferClock(props: OfferClockProps) {
+export const OfferClock = memo(function OfferClock(props: OfferClockProps) {
   const { scheme, color, type, space, field } = useBeaconTheme();
   const [readoutBounds, setReadoutBounds] = useState(0);
   const { surface = "neutral", state, statusLabel, deadline } = props;
@@ -50,7 +75,7 @@ export function OfferClock(props: OfferClockProps) {
   const muted = onField ? color.onLive : onNight ? color.nightMuted : color.muted;
   const running = state === "running" || state === "urgent";
   const activeInk = onField ? native.componentColors[scheme].offerClock.fieldProgress : onNight ? color.live
-    : state === "urgent" ? color.attentionInk : color.ink;
+    : state === "urgent" ? color.attentionInk : color.brand;
   const track = onField ? native.componentColors[scheme].offerClock.fieldTrack : onNight ? color.nightLine : color.subtle;
   const minDiameter = size + (field ? space.grid[2] : 0);
   const diameter = running ? Math.max(minDiameter, readoutBounds + ringWidth * 2 + space.grid[1]) : size - space.grid[4];
@@ -72,7 +97,7 @@ export function OfferClock(props: OfferClockProps) {
           width: diameter, height: diameter, borderRadius: diameter / 2,
           backgroundColor: surface !== "neutral" ? track : state === "expired" ? color.criticalSoft : state === "filled" ? color.successSoft : color.infoSoft,
         }]}>
-          <Glyph mark={staticMarks[state]} size={26} color={surface !== "neutral" ? ink : state === "expired" ? color.criticalInk : state === "filled" ? color.successInk : color.infoInk} />
+          <Glyph mark={staticMarks[state]} size={22} color={surface !== "neutral" ? ink : state === "expired" ? color.criticalInk : state === "filled" ? color.successInk : color.infoInk} />
         </View>
       )}
       {(deadline || statusLabel) && <View style={[styles.copy, { gap: space.grid[1] }]}>
@@ -81,7 +106,7 @@ export function OfferClock(props: OfferClockProps) {
       </View>}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center" },

@@ -15,19 +15,19 @@ export type ArrivalBandProps =
     estimate?: string;
   };
 
-const marks = { window: "◷", onTheWay: "»", dueNow: "!", noUpdateSince: "○" } as const;
+const marks = { window: "clock", onTheWay: "van", dueNow: "alert", noUpdateSince: "circle" } as const;
 
 export function ArrivalBand(props: ArrivalBandProps) {
-  const { color, type, space, radius } = useBeaconTheme();
+  const { color, type, space, radius, shadow } = useBeaconTheme();
   if (props.state === "arrived") return <Stamp {...props.checkIn} />;
 
   const attention = props.state === "noUpdateSince" || props.state === "dueNow";
   const headingColor = attention ? color.attentionInk : props.state === "onTheWay" ? color.infoInk : color.ink;
   return (
-    <View style={{
+    <View style={[shadow.card, {
       borderWidth: 1, borderRadius: radius.card, borderColor: attention ? headingColor : color.separator,
       backgroundColor: attention ? color.attentionSoft : color.surface, padding: space.cardPadding, gap: space.grid[2],
-    }}>
+    }]}>
       <View style={[styles.heading, { gap: space.grid[2] }]}>
         <Glyph mark={marks[props.state]} size={20} color={headingColor} />
         <Text role="heading" style={[type.label, styles.label, { color: headingColor }]}>{props.label}</Text>

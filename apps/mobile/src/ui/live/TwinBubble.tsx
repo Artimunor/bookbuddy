@@ -1,4 +1,5 @@
 import { native } from "@bookbuddy/design-tokens";
+import { memo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useBeaconTheme } from "../theme";
 import { DirectedText, Glyph, type TextDirection } from "./parts";
@@ -18,8 +19,8 @@ export type TwinBubbleProps = {
   correctionLabel?: string;
 };
 
-export function TwinBubble({ side, attribution, time, original, translation, delivery, correctionLabel }: TwinBubbleProps) {
-  const { color, type, space, radius } = useBeaconTheme();
+export const TwinBubble = memo(function TwinBubble({ side, attribution, time, original, translation, delivery, correctionLabel }: TwinBubbleProps) {
+  const { color, type, space, radius, shadow } = useBeaconTheme();
   const outgoing = side === "outgoing";
   const queued = delivery?.state === "queued";
   const failed = delivery?.state === "failed";
@@ -34,11 +35,11 @@ export function TwinBubble({ side, attribution, time, original, translation, del
   return (
     <View style={[styles.message, { alignSelf: outgoing ? "flex-end" : "flex-start", rowGap: space.grid[1] }]}>
       <View style={[styles.metadata, { columnGap: space.grid[2] }]}>
-        <Text style={[type.supporting, styles.author, { color: color.ink }]}>{attribution}</Text>
-        <Text style={[type.supporting, native.tabularNumbers, styles.time, { color: color.muted }]}>{time}</Text>
+        <Text style={[type.supporting, styles.author, { color: color.ink, fontWeight: "600" }]}>{attribution}</Text>
+        <Text style={[type.caption, native.tabularNumbers, styles.time, { color: color.muted }]}>{time}</Text>
       </View>
       {correctionLabel && <Text style={[type.caption, { color: color.infoInk }]}>{correctionLabel}</Text>}
-      <View style={[styles.bubble, {
+      <View style={[styles.bubble, shadow.card, {
         backgroundColor: outgoing ? color.brandSoft : color.surface, borderRadius: radius.card,
         borderColor: queued || failed ? deliveryInk : color.separator, borderStyle: queued ? "dashed" : "solid",
       }]}>
@@ -51,22 +52,22 @@ export function TwinBubble({ side, attribution, time, original, translation, del
           ) : originalText}
         </View>
         {translated && (
-          <View style={[padding, { backgroundColor: color.subtle }]}>
+          <View style={[padding, { backgroundColor: color.subtle, borderTopWidth: 1, borderTopColor: color.separator }]}>
             <Text style={[type.caption, { color: color.muted }]}>{translation.originalLabel}</Text>
             {originalText}
           </View>
         )}
         {waiting && (
           <View style={[padding, styles.status, { backgroundColor: color.infoSoft, columnGap: space.grid[2] }]}>
-            <Glyph mark={translation.state === "pending" ? "…" : "!"} color={color.infoInk} />
+            <Glyph mark={translation.state === "pending" ? "ellipsis" : "alert"} color={color.infoInk} />
             <Text accessibilityLiveRegion="polite" aria-live="polite" style={[type.supporting, styles.statusText, { color: color.infoInk }]}>{translation.label}</Text>
           </View>
         )}
       </View>
-      {delivery && <Text style={[type.supporting, { color: deliveryInk }]}>{delivery.label}</Text>}
+      {delivery && <Text style={[type.caption, { color: deliveryInk }]}>{delivery.label}</Text>}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   message: { minWidth: 0, maxWidth: "92%" },

@@ -29,12 +29,14 @@ export type CrewDotsProps = {
 );
 
 const metrics = native.componentMetrics.crewDots;
+const tints = ["personA", "personB", "personC", "personD"] as const;
 const marks: Record<CrewStatus, string> = {
-  confirmed: "✓", onTheWay: "»", onSite: "⌖", hold: "!", gap: "×", replaced: "↔",
+  confirmed: "check", onTheWay: "van", onSite: "pin", hold: "alert", gap: "close", replaced: "swap",
 };
 
-function Avatar({ person, state, background, stacked }: {
+function Avatar({ person, index, state, background, stacked }: {
   person: CrewPerson;
+  index: number;
   state?: CrewStatus;
   background: string;
   stacked?: boolean;
@@ -43,14 +45,15 @@ function Avatar({ person, state, background, stacked }: {
   const colors = native.componentColors[scheme].crewStatusRing;
   const ring = state === "replaced" ? color.infoInk : colors[state ?? "confirmed"];
   const live = state === "onTheWay" || state === "onSite";
+  const tint = person.tint ?? tints[index % tints.length] ?? "personA";
   return (
     <View {...decorative} style={[styles.avatarFrame, stacked && { marginStart: -metrics.overlap, borderColor: background }]}>
-      <View style={[styles.avatar, { borderColor: ring, backgroundColor: color[person.tint ?? "personA"] }]}>
-        <Text allowFontScaling={false} style={[type.supporting, { color: color.ink }]}>{person.initials}</Text>
+      <View style={[styles.avatar, { borderColor: ring, backgroundColor: color[tint] }]}>
+        <Text allowFontScaling={false} style={[type.supporting, { color: color.ink, fontWeight: "700" }]}>{person.initials}</Text>
       </View>
       {state && (
         <View style={[styles.statusMark, { backgroundColor: live ? color.live : background, borderColor: live ? color.onLive : ring }]}>
-          <Glyph mark={marks[state]} color={live ? color.onLive : ring} size={metrics.stateGlyphSize - 2} />
+          <Glyph mark={marks[state]} color={live ? color.onLive : ring} size={10} strokeWidth={2.5} />
         </View>
       )}
     </View>
@@ -74,7 +77,7 @@ export function CrewDots(props: CrewDotsProps) {
       <View style={[styles.customer, { gap: space.grid[2] }]}>
         <View style={[styles.stack, { gap: space.grid[1] }]}>
           {props.people.slice(0, metrics.visibleCount).map((person, i) => (
-            <Avatar key={person.id} person={person} stacked={i > 0} background={background} />
+            <Avatar key={person.id} person={person} index={i} stacked={i > 0} background={background} />
           ))}
           {people.length > metrics.visibleCount && props.overflowLabel && (
             <View {...decorative} style={[styles.overflow, { backgroundColor: surface === "neutral" ? color.subtle : background, borderColor: muted, borderRadius: radius.pill }]}>
@@ -84,8 +87,8 @@ export function CrewDots(props: CrewDotsProps) {
         </View>
         <View style={styles.identity}>
           {props.people.map((person) => (
-            <Text key={person.id} style={[type.supporting, { color: ink }]}>
-              {person.name}{person.role && <Text style={{ color: muted }}>{" · "}{person.role}</Text>}
+            <Text key={person.id} style={[type.supporting, { color: ink, fontWeight: "600" }]}>
+              {person.name}{person.role && <Text style={{ color: muted, fontWeight: "500" }}>{" · "}{person.role}</Text>}
             </Text>
           ))}
           {props.crewStatusLabel && <Text style={[type.supporting, { color: muted }]}>{props.crewStatusLabel}</Text>}
@@ -96,13 +99,13 @@ export function CrewDots(props: CrewDotsProps) {
 
   return (
     <View style={{ gap: space.grid[2] }}>
-      {props.people.map((person) => (
+      {props.people.map((person, i) => (
         <View key={person.id} style={[styles.member, { gap: space.grid[3], minHeight: native.ergonomics[field ? "field" : "standard"].rowMinHeight }]}>
-          <Avatar person={person} state={person.status} background={background} />
+          <Avatar person={person} index={i} state={person.status} background={background} />
           <View style={styles.identity}>
             <Text style={[type.label, { color: ink }]}>{person.name}</Text>
             {person.role && <Text style={[type.supporting, { color: muted }]}>{person.role}</Text>}
-            <Text style={[type.supporting, { color: ink }]}>{person.statusLabel}</Text>
+            <Text style={[type.supporting, { color: muted }]}>{person.statusLabel}</Text>
           </View>
         </View>
       ))}
@@ -119,8 +122,8 @@ const styles = StyleSheet.create({
     borderWidth: metrics.statusRingWidth, alignItems: "center", justifyContent: "center",
   },
   statusMark: {
-    position: "absolute", bottom: -2, end: -2, width: metrics.stateGlyphSize, height: metrics.stateGlyphSize,
-    borderRadius: metrics.stateGlyphSize / 2, borderWidth: 1, alignItems: "center", justifyContent: "center",
+    position: "absolute", bottom: -2, end: -2, width: 18, height: 18,
+    borderRadius: 9, borderWidth: 1.5, alignItems: "center", justifyContent: "center",
   },
   overflow: { minWidth: metrics.avatarSize, minHeight: metrics.avatarSize, borderWidth: 1, paddingHorizontal: native.spacing.grid[2], alignItems: "center", justifyContent: "center" },
   identity: { flex: 1, minWidth: 0 },

@@ -2,6 +2,7 @@ import { useId, useState, type ComponentRef, type Ref } from "react";
 import { Platform, StyleSheet, TextInput, View, type TextInputProps } from "react-native";
 import { native } from "@bookbuddy/design-tokens";
 import { useBeaconTheme } from "../theme";
+import { BeaconIcon } from "./icons";
 import { Copy, Target, controlMetrics, focusRing } from "./shared";
 
 type InputOptions = Pick<TextInputProps,
@@ -54,7 +55,7 @@ function Field({
   const descriptionId = useId();
   const description = error || helper;
   const metrics = controlMetrics(field);
-  const borderColor = error ? color.criticalInk : color.outline;
+  const borderColor = error ? color.criticalInk : focused ? color.brandInk : field ? color.outline : color.separator;
   const backgroundColor = readOnly || disabled ? color.subtle : color.surface;
   const input = (
     <TextInput
@@ -84,7 +85,7 @@ function Field({
             backgroundColor: code ? "transparent" : backgroundColor,
             borderColor: code ? "transparent" : borderColor,
             borderRadius: radius.input,
-            borderWidth: metrics.controlBorderWidth,
+            borderWidth: focused || error ? 1.5 : metrics.controlBorderWidth,
             minHeight: options.multiline ? native.ergonomics.field.rowMinHeight + space.grid[8] : metrics.rowMinHeight,
             paddingHorizontal: space.grid[4],
             paddingVertical: space.grid[3],
@@ -101,7 +102,7 @@ function Field({
       <Copy variant="label">{label}</Copy>
       {code ? (
         <View style={[{
-          borderRadius: radius.input, borderWidth: metrics.controlBorderWidth, borderColor, backgroundColor,
+          borderRadius: radius.input, borderWidth: focused || error ? 1.5 : metrics.controlBorderWidth, borderColor, backgroundColor,
         }, focused && focusRing(color.brandInk)]}>
           <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
             aria-hidden style={styles.cells}>
@@ -142,12 +143,26 @@ export type SegmentedControlProps<Value extends string = string> = {
 };
 
 export function SegmentedControl<Value extends string>({ label, hideLabel, options, value, onChange, disabled }: SegmentedControlProps<Value>) {
-  const { color, field, radius, space } = useBeaconTheme();
-  const metrics = controlMetrics(field);
+  const { color, field, radius, space, shadow, lighting } = useBeaconTheme();
+  const compact = !field && options.length >= 3;
+  const showCheck = options.length <= 2;
   return (
     <View style={{ gap: space.grid[2] }}>
       {!hideLabel && <Copy variant="label">{label}</Copy>}
-      <View role="group" accessibilityLabel={label} style={[styles.segments, { gap: metrics.controlGap }]}>
+      <View
+        role="group"
+        accessibilityLabel={label}
+        style={[
+          styles.tray,
+          {
+            backgroundColor: color.subtle,
+            borderColor: color.separator,
+            borderRadius: radius.pill,
+            padding: 4,
+            gap: 4,
+          },
+        ]}
+      >
         {options.map((option) => {
           const selected = option.value === value;
           const unavailable = !!disabled || !!option.disabled;
@@ -160,19 +175,32 @@ export function SegmentedControl<Value extends string>({ label, hideLabel, optio
               {...(Platform.OS === "web" ? { "aria-pressed": selected } : undefined)}
               disabled={unavailable}
               onPress={() => { if (!selected) onChange(option.value); }}
-              style={({ pressed }) => [styles.segment, {
-                minHeight: metrics.rowMinHeight,
-                borderRadius: radius.pill,
-                borderColor: selected ? color.brand : color.outline,
-                borderWidth: metrics.controlBorderWidth,
-                backgroundColor: selected ? (pressed ? color.brandPressed : color.brand)
-                  : unavailable || pressed ? color.subtle : color.surface,
-                paddingHorizontal: space.grid[3],
-                paddingVertical: space.grid[2],
-              }]}
+              style={({ pressed }) => [
+                styles.segment,
+                selected && shadow.primaryGlow,
+                {
+                  minHeight: field ? native.ergonomics.field.rowMinHeight - 8 : 44,
+                  borderRadius: radius.pill,
+                  backgroundColor: selected ? (pressed ? color.brandPressed : color.brand)
+                    : pressed ? color.surface : "transparent",
+                  paddingHorizontal: compact ? space.grid[2] : space.grid[4],
+                  paddingVertical: space.grid[2],
+                  gap: 6,
+                },
+                selected && (pressed ? lighting.primaryButtonPressed : lighting.primaryButton),
+              ]}
             >
-              <Copy variant="label" style={{ color: selected ? color.onBrand : unavailable ? color.muted : color.ink, textAlign: "center" }}>
-                {selected ? `✓ ${option.label}` : option.label}
+              {selected && showCheck && <BeaconIcon name="check" color={color.onBrand} size={14} strokeWidth={2.4} />}
+              <Copy
+                variant="supporting"
+                numberOfLines={1}
+                style={{
+                  color: selected ? color.onBrand : unavailable ? color.muted : color.ink,
+                  textAlign: "center",
+                  fontWeight: selected ? "700" : "600",
+                }}
+              >
+                {option.label}
               </Copy>
             </Target>
           );
@@ -187,6 +215,6 @@ const styles = StyleSheet.create({
   code: { letterSpacing: 6, writingDirection: "ltr", textAlign: "center" },
   cells: { position: "absolute", top: 0, bottom: 0, start: 0, end: 0, flexDirection: "row", direction: "ltr", alignItems: "center" },
   cell: { flex: 1, minWidth: 0, alignItems: "center", justifyContent: "center" },
-  segments: { flexDirection: "row", flexWrap: "wrap" },
-  segment: { flexGrow: 1, maxWidth: "100%", justifyContent: "center" },
+  tray: { flexDirection: "row", flexWrap: "wrap", borderWidth: 1 },
+  segment: { flexGrow: 1, flexShrink: 1, minWidth: 64, flexDirection: "row", alignItems: "center", justifyContent: "center" },
 });

@@ -1,5 +1,5 @@
 import { native } from "@bookbuddy/design-tokens";
-import { useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { Animated, Easing, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useBeaconTheme } from "../theme";
 import { decorative, Glyph, motionNativeDriver, useReducedMotion } from "./parts";
@@ -29,7 +29,7 @@ const metrics = native.componentMetrics.jobLine;
 const gap = native.spacing.grid[1];
 const railOffset = (metrics.currentRingSize - metrics.railThickness) / 2;
 
-export function JobLine({
+export const JobLine = memo(function JobLine({
   steps, current, estimate, accessibilityLabel, status, activity = "live", pulse: animate = true, compact = false, hideEstimateLabel = false, surface = "neutral",
 }: JobLineProps) {
   const { scheme, color, type, motion, space } = useBeaconTheme();
@@ -57,7 +57,7 @@ export function JobLine({
     const transition = Animated.timing(progress, {
       toValue: target,
       duration: motion.stageChange.springDurationMs,
-      easing: Easing.linear,
+      easing: Easing.out(Easing.cubic),
       useNativeDriver: false, // The rail's logical inline length is a layout property.
       isInteraction: false,
     });
@@ -70,13 +70,23 @@ export function JobLine({
       pulse.setValue(1);
       return;
     }
-    const loop = Animated.loop(Animated.timing(pulse, {
-      toValue: motion.livePulse.toOpacity,
-      duration: motion.livePulse.durationMs,
-      easing: Easing.inOut(Easing.ease),
-      useNativeDriver: motionNativeDriver,
-      isInteraction: false,
-    }));
+    const half = Math.round(motion.livePulse.durationMs / 2);
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(pulse, {
+        toValue: 0.25,
+        duration: half,
+        easing: Easing.inOut(Easing.ease),
+        useNativeDriver: motionNativeDriver,
+        isInteraction: false,
+      }),
+      Animated.timing(pulse, {
+        toValue: 1,
+        duration: half,
+        easing: Easing.inOut(Easing.ease),
+        useNativeDriver: motionNativeDriver,
+        isInteraction: false,
+      }),
+    ]));
     loop.start();
     return () => loop.stop();
   }, [motion, pulse, reduceMotion]);
@@ -93,9 +103,9 @@ export function JobLine({
       <View style={styles.socket}>
         {isCurrent && live && <Animated.View style={[styles.ring, { opacity: pulse, borderColor }]} />}
         <View style={[styles.bead, { backgroundColor: beadColor, borderColor }]}>
-          {isDone && <Glyph mark="✓" color={live ? palette.doneGlyph : steadyGlyph} size={metrics.beadSize - 4} />}
+          {isDone && <Glyph mark="check" color={live ? palette.doneGlyph : steadyGlyph} size={12} strokeWidth={2.8} />}
           {isCurrent && live && <View style={[styles.dot, { backgroundColor: surface === "fieldCapsule" ? color.live : color.onLive }]} />}
-          {isCurrent && status?.state === "cancelled" && <Glyph mark="×" color={steady} size={metrics.beadSize - 4} />}
+          {isCurrent && status?.state === "cancelled" && <Glyph mark="close" color={steady} size={12} strokeWidth={2.6} />}
         </View>
       </View>
     );
@@ -129,8 +139,8 @@ export function JobLine({
               <View key={i} style={styles.step}>
                 {renderBead(i)}
                 {!compact && i >= current && (
-                  <Text style={[type.caption, styles.stepLabel, { color: palette.label },
-                    i === steps.length - 1 && styles.lastLabel, i === current && styles.currentLabel]}>{step}</Text>
+                  <Text style={[type.caption, styles.stepLabel, { color: i === current ? palette.label : surface === "capsule" ? color.nightMuted : palette.label },
+                    i === current && styles.currentLabel]}>{step}</Text>
                 )}
               </View>
             ))}
@@ -141,7 +151,7 @@ export function JobLine({
       </View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row" },
@@ -149,8 +159,7 @@ const styles = StyleSheet.create({
   fill: { position: "absolute", start: 0, height: "100%", borderRadius: metrics.railRadius },
   step: { flex: 1, minWidth: 0, alignItems: "center", gap },
   stepLabel: { textAlign: "center", maxWidth: "100%" },
-  currentLabel: { fontWeight: "800" },
-  lastLabel: { alignSelf: "flex-end", textAlign: "auto" },
+  currentLabel: { fontWeight: "700" },
   socket: { width: metrics.currentRingSize, height: metrics.currentRingSize, alignItems: "center", justifyContent: "center" },
   ring: { position: "absolute", top: 0, bottom: 0, start: 0, end: 0, borderRadius: metrics.currentRingSize / 2, borderWidth: 2 },
   bead: {

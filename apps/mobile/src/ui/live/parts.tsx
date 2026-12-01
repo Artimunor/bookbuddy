@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { AccessibilityInfo, Platform, StyleSheet, Text, View, type StyleProp, type TextStyle } from "react-native";
+import { AccessibilityInfo, Platform, Text, type StyleProp, type TextStyle } from "react-native";
+import { GlyphIcon } from "../controls/icons";
 
 export const decorative = {
   accessible: false,
@@ -32,12 +33,8 @@ export function useReducedMotion(enabled: boolean) {
   return !enabled || reduced;
 }
 
-export function Glyph({ mark, color, size = 16 }: { mark: string; color: string; size?: number }) {
-  return (
-    <View {...decorative} pointerEvents="none" style={[styles.glyph, { width: size, height: size }]}>
-      <Text allowFontScaling={false} style={{ color, fontSize: size * 0.76, lineHeight: size, fontWeight: "700" }}>{mark}</Text>
-    </View>
-  );
+export function Glyph({ mark, color, size = 16, strokeWidth = 2 }: { mark: string; color: string; size?: number; strokeWidth?: number }) {
+  return <GlyphIcon glyph={mark} color={color} size={size} strokeWidth={strokeWidth} />;
 }
 
 export type TextDirection = "ltr" | "rtl";
@@ -55,7 +52,3 @@ export function DirectedText({ children, dir, lang, style }: {
     </Text>
   );
 }
-
-const styles = StyleSheet.create({
-  glyph: { alignItems: "center", justifyContent: "center" },
-});

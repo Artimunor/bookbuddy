@@ -1,7 +1,12 @@
 import { native } from "@bookbuddy/design-tokens";
-import { useState, type ComponentRef, type ReactNode, type Ref } from "react";
+import { createContext, useContext, useState, type ComponentRef, type ReactNode, type Ref } from "react";
 import { Platform, Pressable, Text, type PressableProps, type TextProps, type View, type ViewStyle } from "react-native";
 import { useBeaconTheme, type BeaconTheme } from "../theme";
+
+export const InCardContext = createContext(false);
+export function useInCard() {
+  return useContext(InCardContext);
+}
 
 export function controlMetrics(field: boolean) {
   return native.ergonomics[field ? "field" : "standard"];
@@ -34,9 +39,17 @@ export function toneColors(color: BeaconTheme["color"], tone: Tone) {
 
 type CopyProps = TextProps & { variant?: keyof BeaconTheme["type"] };
 
+const tracking: Partial<Record<keyof BeaconTheme["type"], number>> = {
+  display: -1.1,
+  pageTitle: -0.6,
+  sectionTitle: -0.25,
+  label: -0.1,
+};
+
 export function Copy({ variant = "body", style, ...props }: CopyProps) {
   const { color, type } = useBeaconTheme();
-  return <Text {...props} style={[type[variant], { color: color.ink }, style]} />;
+  const letterSpacing = tracking[variant];
+  return <Text {...props} style={[type[variant], letterSpacing !== undefined && { letterSpacing }, { color: color.ink }, style]} />;
 }
 
 type TargetProps = Omit<PressableProps, "children"> & {
@@ -52,7 +65,15 @@ export function Target({ ref, style, children, onFocus, onBlur, ...props }: Targ
     <Pressable
       {...props}
       ref={ref}
-      onFocus={(event) => { setFocused(true); onFocus?.(event); }}
+      onFocus={(event) => {
+        if (Platform.OS === "web") {
+          const target = event.target as { matches?: (selector: string) => boolean } | null;
+          setFocused(target?.matches?.(":focus-visible") ?? false);
+        } else {
+          setFocused(true);
+        }
+        onFocus?.(event);
+      }}
       onBlur={(event) => { setFocused(false); onBlur?.(event); }}
       style={(state) => [
         { minWidth: size, minHeight: size },
