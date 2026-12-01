@@ -4,7 +4,17 @@ import type { SessionAccess } from "../auth/session";
 const minute = 60_000, day = 24 * 60 * minute, week = 7 * day;
 const offerMinutes = { standard: 120, urgent: 30 } as const;
 const clockWeeks = 6;
+const zoneFormatters = new Map<string, Intl.DateTimeFormat>();
 let cachedClock: { from: number; until: number; offsets: string } | undefined;
+
+function getZoneFormatter(zone: string): Intl.DateTimeFormat {
+  let formatter = zoneFormatters.get(zone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "longOffset" });
+    zoneFormatters.set(zone, formatter);
+  }
+  return formatter;
+}
 
 function offsetAt(formatter: Intl.DateTimeFormat, ms: number): number {
   const zone = formatter.formatToParts(ms).find(({ type }) => type === "timeZoneName")?.value;
@@ -25,7 +35,7 @@ export function staffedOffsets(now: number): string {
     UTC: [[from, end, 0]], "Etc/UTC": [[from, end, 0]], "Etc/GMT": [[from, end, 0]], GMT: [[from, end, 0]],
   };
   for (const zone of Intl.supportedValuesOf("timeZone")) {
-    const formatter = new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "longOffset" });
+    const formatter = getZoneFormatter(zone);
     let offset = offsetAt(formatter, from), start = from;
     const intervals: [number, number, number][] = [];
     for (let sample = from + week; sample <= end; sample += week) {

@@ -39,6 +39,7 @@ export async function boundedBody(request: Request): Promise<unknown> {
       body += decoder.decode(value, { stream: true });
     }
   } catch {
+    await reader.cancel().catch(() => undefined);
     return undefined;
   } finally {
     reader.releaseLock();
@@ -54,7 +55,11 @@ export function scheduleOperationSignals(c: Context<ApiEnv>, results: readonly O
   }
   if (!workKeys.size && !topics.length) return;
   // Launch only after commit. The durable outbox remains authoritative if a wake fails.
-  const tasks: Promise<unknown>[] = topics.length ? publishLiveTopics(c.env.LIVE, topics) : [];
-  if (workKeys.size) tasks.push(c.env.EFFECTS.send({ workKeys: [...workKeys] }));
-  c.executionCtx.waitUntil(Promise.allSettled(tasks));
+  try {
+    const tasks: Promise<unknown>[] = topics.length ? publishLiveTopics(c.env.LIVE, topics) : [];
+    if (workKeys.size) tasks.push(c.env.EFFECTS.send({ workKeys: [...workKeys] }));
+    c.executionCtx.waitUntil(Promise.allSettled(tasks));
+  } catch {
+    // Never convert an already-committed operation into a 500 error.
+  }
 }

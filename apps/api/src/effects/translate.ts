@@ -1,5 +1,4 @@
 import type { Bindings } from "../bindings";
-import { at } from "../modules/access/policy";
 import { chatParticipants, chatTargets, entryVisible } from "../modules/chat/policy";
 import { latestTranslationWork, translationEffectKind } from "../modules/chat/translation";
 import {

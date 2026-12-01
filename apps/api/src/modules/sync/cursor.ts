@@ -18,8 +18,20 @@ function decode(encoded: string): Uint8Array<ArrayBuffer> {
   return Uint8Array.from(atob(encoded.replaceAll("-", "+").replaceAll("_", "/")), (ch) => ch.charCodeAt(0));
 }
 
+const cursorKeys = new Map<string, Promise<CryptoKey>>();
+
+function getCursorKey(secret: string): Promise<CryptoKey> {
+  const cached = cursorKeys.get(secret);
+  if (cached) return cached;
+  if (cursorKeys.size >= 16) cursorKeys.delete(cursorKeys.keys().next().value!);
+  const imported = crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"])
+    .catch((error) => { cursorKeys.delete(secret); throw error; });
+  cursorKeys.set(secret, imported);
+  return imported;
+}
+
 export async function createCursorCodec(secret: string) {
-  const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
+  const key = await getCursorKey(secret);
   return {
     async read(token: string): Promise<SyncCursor | null> {
       const [body, signature, extra] = token.split(".");

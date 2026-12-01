@@ -55,12 +55,12 @@ function utcSpans(periods: readonly Segment[], wallStart: number, wallEnd: numbe
   return periods.flatMap((period) => intersect({ startsAt: wallStart - period.offset, endsAt: wallEnd - period.offset }, period) ?? []);
 }
 
-export function mergeSpans(spans: Span[]): Span[] {
+export function mergeSpans(spans: readonly Span[]): Span[] {
   const merged: Span[] = [];
-  for (const span of spans.sort((a, b) => a.startsAt - b.startsAt || a.endsAt - b.endsAt)) {
+  for (const span of [...spans].sort((a, b) => a.startsAt - b.startsAt || a.endsAt - b.endsAt)) {
     const last = merged.at(-1);
     if (last && last.endsAt >= span.startsAt) last.endsAt = Math.max(last.endsAt, span.endsAt);
-    else merged.push(span);
+    else merged.push({ ...span });
   }
   return merged;
 }

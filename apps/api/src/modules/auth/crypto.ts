@@ -26,9 +26,23 @@ export function randomOtp(exclude?: string): string {
   return code;
 }
 
+const otpKeys = new Map<string, Promise<CryptoKey>>();
+const deliveryKeys = new Map<string, Promise<CryptoKey>>();
+
+function cachedKey(cache: Map<string, Promise<CryptoKey>>, secret: string, factory: () => Promise<CryptoKey>): Promise<CryptoKey> {
+  const existing = cache.get(secret);
+  if (existing) return existing;
+  if (cache.size >= 16) cache.delete(cache.keys().next().value!);
+  const promise = factory().catch((error) => { cache.delete(secret); throw error; });
+  cache.set(secret, promise);
+  return promise;
+}
+
 export async function loadOtpKey(secret?: string): Promise<CryptoKey | null> {
   if (!secret || secret.length < 32) return null;
-  return crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return cachedKey(otpKeys, secret, () =>
+    crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]),
+  );
 }
 
 // Domain-separated, unambiguous inputs; do not share MACs between lookup,
@@ -44,7 +58,9 @@ export function mailboxKey(key: CryptoKey, normalizedEmail: string): Promise<str
 
 export async function loadDeliveryKey(secret?: string): Promise<CryptoKey | null> {
   if (!secret || !authTokenPattern.test(secret)) return null;
-  return crypto.subtle.importKey("raw", fromBase64url(secret), "AES-GCM", false, ["encrypt", "decrypt"]);
+  return cachedKey(deliveryKeys, secret, () =>
+    crypto.subtle.importKey("raw", fromBase64url(secret), "AES-GCM", false, ["encrypt", "decrypt"]),
+  );
 }
 
 export async function sealDelivery(key: CryptoKey, effectId: string, message: string): Promise<string> {

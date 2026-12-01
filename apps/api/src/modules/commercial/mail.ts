@@ -1,3 +1,4 @@
+import { formatMoney } from "@bookbuddy/domain";
 import type { EffectHandler } from "../../effects/index";
 import { commercialMailKind } from "./signals";
 
@@ -51,8 +52,7 @@ export const commercialMailEffect: EffectHandler = {
     const copy = JSON.parse(resource_ref) as ReceiptCopy;
     const lang = copy.locale.split("-", 1)[0]?.toLowerCase();
     const title = titles[copy.kind][lang === "es" || lang === "pt" ? lang : "en"];
-    const amounts = new Intl.NumberFormat(copy.locale, { style: "currency", currency: "EUR" });
-    const money = (minor: number) => amounts.format(minor / 100);
+    const money = (minor: number) => formatMoney(minor, "EUR", copy.locale);
     const subject = `BookBuddy ${copy.reference} · ${title}`;
     const text = [title, `${copy.reference} · v${copy.version} · ${copy.id}`, new Date(copy.at).toISOString(), copy.provider,
       copy.noticeText, copy.scope, copy.exclusions, copy.affectedItems, copy.timing,
