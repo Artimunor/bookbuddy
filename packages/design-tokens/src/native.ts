@@ -9,7 +9,7 @@ const fontVariant: (typeof typography.numericFontVariant)[] = [typography.numeri
 export const native = {
   colors,
   // The palette stores opaque scrim ink. Use this precomposed color for the overlay.
-  scrim: { light: "rgba(21, 23, 28, 0.4)", dark: "rgba(0, 0, 0, 0.4)" },
+  scrim: { light: "rgba(9, 29, 23, 0.4)", dark: "rgba(0, 0, 0, 0.4)" },
   typography: {
     display: { fontSize: 40, lineHeight: 44, fontWeight: "800" },
     pageTitle: { fontSize: 28, lineHeight: 34, fontWeight: "800" },
@@ -84,11 +84,11 @@ export const native = {
     light: {
       neutral: {
         rail: colors.light.subtle,
-        progress: colors.light.ink,
-        done: colors.light.ink,
+        progress: colors.light.brand,
+        done: colors.light.brand,
         doneGlyph: colors.light.onBrand,
         current: colors.light.live,
-        currentRing: colors.light.onLive,
+        currentRing: colors.light.brand,
         nextRing: colors.light.outline,
         label: colors.light.muted,
       },
@@ -116,11 +116,11 @@ export const native = {
     dark: {
       neutral: {
         rail: colors.dark.subtle,
-        progress: colors.dark.ink,
-        done: colors.dark.ink,
+        progress: colors.dark.brand,
+        done: colors.dark.brand,
         doneGlyph: colors.dark.onBrand,
         current: colors.dark.live,
-        currentRing: colors.dark.onLive,
+        currentRing: colors.dark.brand,
         nextRing: colors.dark.outline,
         label: colors.dark.muted,
       },

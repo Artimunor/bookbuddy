@@ -26,8 +26,8 @@ const publishedPairings: readonly Pairing[] = [
   ["outline", "canvas", [3.93, 5.92], boundaryMinimum],
   ["outline", "surface", [4.36, 5.29], boundaryMinimum],
   ["outline", "subtle", [3.56, 4.26], boundaryMinimum],
-  ["onBrand", "brand", [17.93, 15.90]],
-  ["onBrand", "brandPressed", [11.73, 11.74]],
+  ["onBrand", "brand", [7.50, 7.50]],
+  ["onBrand", "brandPressed", [9.50, 9.50]],
   ["brandInk", "brandSoft", [7.54, 7.69]],
   ...neutrals.map((bg): Pairing => ["brandInk", bg, [7.44, 7.94]]),
   ["onLive", "live", limeInkContrast],
@@ -92,6 +92,7 @@ export function contrastFailures(palettes: Palettes = colors): string[] {
     ] as const) {
       check(line.progress, line.rail, boundaryMinimum, undefined, "job line progress against unfilled rail");
       check(line.doneGlyph, line.done, textMinimum, undefined, "job line done glyph");
+      check(line.currentRing, background, boundaryMinimum, undefined, "job line current ring");
       check(line.nextRing, background, boundaryMinimum, undefined, "job line next bead");
       check(line.label, background, textMinimum, undefined, "job line label");
     }

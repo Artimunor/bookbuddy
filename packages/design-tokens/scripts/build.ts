@@ -183,6 +183,7 @@ function renderCss(): string {
     cssMedia("prefers-reduced-motion: reduce", cssBlock(":root", [
       ["--beacon-motion-live-pulse-duration", "0ms"],
       ["--beacon-motion-stage-spring-duration", "0ms"],
+      ["--beacon-motion-stamp-enter-duration", "0ms"],
       ["--beacon-motion-stamp-rise-distance", "0px"],
     ])),
     cssBlock("@theme inline", [
