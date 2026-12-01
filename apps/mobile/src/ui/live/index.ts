@@ -2,6 +2,7 @@ export { ArrivalBand, type ArrivalBandProps } from "./ArrivalBand";
 export { CrewDots, type CrewDotsProps, type CrewMember, type CrewPerson, type CrewStatus } from "./CrewDots";
 export { HoldBanner, type HoldBannerProps } from "./HoldBanner";
 export { JobLine, type JobLineProps, type JobLineStage } from "./JobLine";
+export { LiveArrivalMap, type LiveArrivalMapCopy, type LiveArrivalMapProps } from "./LiveArrivalMap";
 export { LiveCapsule, type LiveCapsuleProps, type LiveCapsuleState } from "./LiveCapsule";
 export { OfferClock, type OfferClockProps } from "./OfferClock";
 export { Stamp, type StampKind, type StampProps } from "./Stamp";
