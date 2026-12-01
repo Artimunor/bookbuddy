@@ -43,6 +43,9 @@ test("a detail refresh keeps the confirmed receipt on transient errors but disca
     });
   }
   expect(handoffPresentation(null, receipt, "job", { code: "UNAUTHENTICATED" })).toMatchObject({
-    awaitingDetail: false, discardReceipt: false, replyAt: null,
+    awaitingDetail: false, discardReceipt: true, replyAt: null,
+  });
+  expect(handoffPresentation(null, receipt, "job", { code: "INVALID_RESPONSE", delivery: "unknown", status: 401 })).toMatchObject({
+    awaitingDetail: false, discardReceipt: true, replyAt: null,
   });
 });

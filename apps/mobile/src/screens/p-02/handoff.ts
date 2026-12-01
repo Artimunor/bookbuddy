@@ -22,7 +22,7 @@ export function handoffPresentation(job: HandoffDetail | null, offer: Offer | nu
   const currentReceipt = receipt && (awaitingDetail || receipt.handoffId === handoff?.handoffId) ? receipt : null;
   return {
     awaitingDetail,
-    discardReceipt: denied && matchingOffer !== null,
+    discardReceipt: (denied || unauthenticated) && matchingOffer !== null,
     standard: deadlines?.standard != null,
     urgent: deadlines?.urgent != null,
     replyAt: currentReceipt?.expiresAt ?? handoff?.expiresAt ?? null,

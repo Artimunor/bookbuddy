@@ -21,7 +21,7 @@ function Fixture({ state }: { state: State }) {
     dock={handoff || state === "offered" ? <Dock context={t("mobile.provider.offerEffect")}
       primary={{ label: handoff ? t("mobile.provider.offerTo", { name: recipient }) : t("mobile.provider.withdrawOffer"), onPress: () => {} }}
       secondary={handoff ? { label: t("mobile.provider.urgentOffer"), onPress: () => {} } : undefined} /> : undefined}>
-    <SegmentedControl label={t("mobile.provider.segment")} value={active ? "active" : "needs_you"} onChange={() => {}} options={[{ value: "needs_you", label: t("mobile.provider.needsYou") }, { value: "active", label: t("mobile.provider.active") }, { value: "past", label: t("mobile.provider.past") }]} />
+    <SegmentedControl hideLabel label={t("mobile.provider.segment")} value={active ? "active" : "needs_you"} onChange={() => {}} options={[{ value: "needs_you", label: t("mobile.provider.needsYou") }, { value: "active", label: t("mobile.provider.active") }, { value: "past", label: t("mobile.provider.past") }]} />
     <Card dense><BookingCard title="Pergola post repair" place="BB-1031 · Casa Llum" stage={t("mobile.foremanHome.booked")} next={unassigned ? t("mobile.provider.noForeman") : t("mobile.provider.foreman", { name: "Inés Vidal" })} accessibilityLabel="Pergola post repair · BB-1031 · Casa Llum"
       progress={<Journey journey={{ step: state === "paid-recorded" ? "paid" : "booked", complete: state === "paid-recorded", cancelled: false }} />} onPress={() => {}} />
       {state === "handoff-stuck" && <Badge label={t("mobile.provider.handoffStuck")} tone="critical" />}

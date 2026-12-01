@@ -8,12 +8,22 @@ const regions: Record<string, string> = {
   "Europe/London": "GB",
 };
 
+const regionNames = new Map<LocaleTag, Intl.DisplayNames | null>();
+
+function getRegionNames(locale: LocaleTag): Intl.DisplayNames | null {
+  let cached = regionNames.get(locale);
+  if (cached !== undefined) return cached;
+  cached = typeof Intl.DisplayNames === "function" ? new Intl.DisplayNames(locale, { type: "region" }) : null;
+  regionNames.set(locale, cached);
+  return cached;
+}
+
 export function zoneLabel(zone: string | null | undefined, parts: ClockParts, locale: LocaleTag): string {
   const t = createMobileTranslator(locale).t;
   if (parts.zoneLabelKind === "viewer") return t("shared.time.viewerZone");
   const region = zone ? regions[zone] : undefined;
-  if (region && typeof Intl.DisplayNames === "function") {
-    const country = new Intl.DisplayNames(locale, { type: "region" }).of(region);
+  if (region) {
+    const country = getRegionNames(locale)?.of(region);
     if (country) return t("shared.time.siteZone", { country, region });
   }
   return parts.zoneName ?? zone ?? "";

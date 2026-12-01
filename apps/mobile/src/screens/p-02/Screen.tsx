@@ -136,8 +136,10 @@ function ProviderJobs({ jobId, initialSegment, fromSwitch }: { jobId?: string; i
   const unpaid = page?.unpaidBills.find(bill => bill.jobId === selected);
   const { awaitingDetail, discardReceipt, standard, urgent, replyAt } =
     handoffPresentation(job, offerSiteZone ? offer.result : null, selected, detail.error);
-  // Clearing the fallback here prevents a retry from showing a denied receipt again.
-  if (discardReceipt) setOfferSiteZone(undefined);
+  // Clearing the fallback on denial or 401 prevents a retry from re-exposing an unauthenticated receipt.
+  useEffect(() => {
+    if (discardReceipt && offerSiteZone !== undefined) setOfferSiteZone(undefined);
+  }, [discardReceipt, offerSiteZone]);
   const preview = awaitingDetail ? null : job?.handoffPreview;
   const handoff = awaitingDetail ? null : job?.handoff;
   const candidate = preview?.eligibleForemen.find((person) => person.membershipId === recipient);
@@ -161,7 +163,6 @@ function ProviderJobs({ jobId, initialSegment, fromSwitch }: { jobId?: string; i
     confirmAction(router, { title: kind === "urgent" ? t("mobile.provider.urgentOffer") : label,
       actionLabel: label, actionLabelKey, item: `${job.title ?? job.reference} · ${job.reference}${candidate ? ` · ${candidate.displayName}` : ""}`,
       actor, role: t("mobile.provider.admin"), effects, onReview: () => { void detail.refresh(); }, onConfirm: async () => {
-      if (kind !== "withdraw") setOfferSiteZone(job.siteZone);
       const result = kind !== "withdraw" && candidate && preview ? await offer.run({ params: { j: job.jobId }, body: {
         expectedRevision: job.revision, payload: {
           recipientMembershipId: candidate.membershipId,
@@ -171,6 +172,7 @@ function ProviderJobs({ jobId, initialSegment, fromSwitch }: { jobId?: string; i
       } }) : kind === "withdraw" && handoff ? await withdraw.run({ params: { j: job.jobId, h: handoff.handoffId },
         body: { expectedRevision: job.revision, payload: {} } }) : null;
       if (result?.ok) {
+        if (kind !== "withdraw") setOfferSiteZone(job.siteZone);
         setRecipient(null);
         void detail.refresh();
         void jobs.refresh();
@@ -198,7 +200,11 @@ function ProviderJobs({ jobId, initialSegment, fromSwitch }: { jobId?: string; i
   return <ProviderScreen title={t("mobile.provider.jobs")} business={page?.businessName}
     dock={handoffAction ? <Dock context={t("mobile.provider.offerEffect")} primary={handoffAction}
       secondary={!canWithdraw && standardAction ? urgentAction : undefined} /> : undefined}>
-    <SegmentedControl label={t("mobile.provider.segment")} value={segment} onChange={(value) => { setSegment(value); setCursors([]); setSelected(null); }} options={[{ value: "needs_you", label: `${t("mobile.provider.needsYou")} ${page?.needsYouCount ?? ""}` }, { value: "active", label: `${t("mobile.provider.active")} ${page?.activeCount ?? ""}` }, { value: "past", label: `${t("mobile.provider.past")} ${page?.pastCount ?? ""}` }]} />
+    <SegmentedControl label={t("mobile.provider.segment")} hideLabel value={segment} onChange={(value) => { setSegment(value); setCursors([]); setSelected(null); }} options={[
+      { value: "needs_you", label: page?.needsYouCount != null ? `${t("mobile.provider.needsYou")} ${page.needsYouCount}` : t("mobile.provider.needsYou") },
+      { value: "active", label: page?.activeCount != null ? `${t("mobile.provider.active")} ${page.activeCount}` : t("mobile.provider.active") },
+      { value: "past", label: page?.pastCount != null ? `${t("mobile.provider.past")} ${page.pastCount}` : t("mobile.provider.past") },
+    ]} />
     <ReadState status={jobs.status} retry={() => { void jobs.refresh(); }} />
     {awaitingDetail && replyAt !== null && offerSiteZone && <Card dense>
       <Badge label={t("mobile.provider.offered")} tone="neutral" />

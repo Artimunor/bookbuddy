@@ -4,7 +4,7 @@ import { defaultLocale, directionOf, enabledLocales, resolveLocale, type LocaleT
 import { createMobileTranslator } from "@bookbuddy/i18n/mobile";
 import { uuid } from "expo";
 import { useLocales } from "expo-localization";
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useApiAccess } from "../api/provider";
 import { useRepository } from "../repository/hooks";
 import { useSession } from "../session";
@@ -94,7 +94,8 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
 
   useLayoutEffect(() => { setRequestLocale(locale); }, [locale, setRequestLocale]);
 
-  async function chooseLocale(next: LocaleTag) {
+  const chooseLocaleRef = useRef(async (_next: LocaleTag) => {});
+  chooseLocaleRef.current = async (next: LocaleTag) => {
     if (!key) {
       if (next === local) return;
       setLocal(next);
@@ -128,10 +129,16 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
     } finally {
       writing.current = false;
     }
-  }
+  };
+  const chooseLocale = useCallback((next: LocaleTag) => chooseLocaleRef.current(next), []);
+  const explicitChoice = local ?? null;
+  const ready = local !== undefined && (!key || accountPending?.key === key);
+  const hasPending = !!pending;
+  const value = useMemo<LocaleChoice>(() => ({
+    locale, explicitChoice, deviceLanguageSupported: supported, ready, pending: hasPending, chooseLocale,
+  }), [locale, explicitChoice, supported, ready, hasPending, chooseLocale]);
 
-  return <LocaleContext.Provider value={{ locale, explicitChoice: local ?? null, deviceLanguageSupported: supported,
-    ready: local !== undefined && (!key || accountPending?.key === key), pending: !!pending, chooseLocale }}>{children}</LocaleContext.Provider>;
+  return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;
 }
 
 // Gallery fixtures are independent of real accounts and storage.
@@ -139,8 +146,11 @@ export function PreviewLocaleProvider({ children, initialLocale = defaultLocale,
   children: ReactNode; initialLocale?: LocaleTag; deviceLanguageSupported?: boolean;
 }) {
   const [locale, setLocale] = useState(initialLocale);
-  return <LocaleContext.Provider value={{ locale, deviceLanguageSupported, explicitChoice: null, ready: true, pending: false,
-    chooseLocale: async (next) => { setLocale(next); } }}>{children}</LocaleContext.Provider>;
+  const chooseLocale = useCallback(async (next: LocaleTag) => { setLocale(next); }, []);
+  const value = useMemo<LocaleChoice>(() => ({
+    locale, deviceLanguageSupported, explicitChoice: null, ready: true, pending: false, chooseLocale,
+  }), [locale, deviceLanguageSupported, chooseLocale]);
+  return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;
 }
 
 export function useLocale(): LocaleChoice {

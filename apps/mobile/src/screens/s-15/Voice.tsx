@@ -6,6 +6,7 @@ import { mediaClock } from "../../media/time";
 import { Button } from "../../ui/controls";
 import { Copy, Target } from "../../ui/controls/shared";
 import { useBeaconTheme } from "../../ui/theme";
+import { readingLanguageLabel } from "../s-12/language";
 
 export function VoicePreview({ uri, durationMs, language, onError }: {
   uri: string; durationMs: number; language?: string; onError: () => void;
@@ -37,10 +38,10 @@ export function VoicePreview({ uri, durationMs, language, onError }: {
 
   return <View style={{ borderWidth: 1, borderColor: color.separator, borderRadius: radius.card, padding: space.grid[4], gap: space.grid[4], backgroundColor: color.surface }}>
     <View style={{ alignSelf: "flex-start", borderRadius: radius.pill, backgroundColor: color.subtle, paddingHorizontal: space.grid[3], paddingVertical: space.grid[1] }}>
-      <Copy variant="caption">{language ? t("mobile.media.originalLanguage", { language }) : t("mobile.media.original")}</Copy>
+      <Copy variant="caption">{language ? t("mobile.media.originalLanguage", { language: readingLanguageLabel(t, language) }) : t("mobile.media.original")}</Copy>
     </View>
     <View style={{ flexDirection: "row", alignItems: "center", gap: space.grid[4], flexWrap: "wrap" }}>
-      <Button label={status.playing ? t("mobile.media.pause") : t("mobile.media.play")} glyph={status.playing ? "Ⅱ" : "▶"}
+      <Button label={status.playing ? t("mobile.media.pause") : t("mobile.media.play")} glyph={status.playing ? "pause" : "play"}
         iconOnly disabled={!status.isLoaded} onPress={() => { void toggle(); }} />
       <View style={{ flexShrink: 1 }}>
         <Copy variant="sectionTitle" style={{ fontVariant: ["tabular-nums"], writingDirection: "ltr" }}>{label}</Copy>
@@ -55,7 +56,11 @@ export function VoicePreview({ uri, durationMs, language, onError }: {
       accessibilityState={{ disabled: !status.isLoaded }} disabled={!status.isLoaded}
       onAccessibilityAction={({ nativeEvent }) => { seek(time + (nativeEvent.actionName === "increment" ? 5 : -5)); }}
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
-      onPress={(event) => { if (width > 0) seek(event.nativeEvent.locationX / width * duration); }}
+      onPress={(event) => {
+        const raw = event.nativeEvent as { locationX?: number; offsetX?: number };
+        const x = typeof raw.locationX === "number" ? raw.locationX : raw.offsetX;
+        if (width > 0 && typeof x === "number") seek(x / width * duration);
+      }}
       style={{ justifyContent: "center", direction: "ltr" }}>
       <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
         style={{ backgroundColor: color.outline, height: 4, borderRadius: 2, overflow: "hidden" }}>

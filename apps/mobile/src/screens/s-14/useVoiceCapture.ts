@@ -62,8 +62,24 @@ export function useVoiceCapture(save: CaptureVoice, onResult: (result: PickResul
   useEffect(() => {
     live.current = true;
     const listener = AppState.addEventListener("change", (next) => { if (next !== "active") void finishOnPause.current("hold"); });
-    return () => { live.current = false; listener.remove(); };
-  }, []);
+    return () => {
+      live.current = false;
+      listener.remove();
+      if (run.current) {
+        const active = run.current;
+        run.current = null;
+        if (active.startedAt !== null) {
+          void recorder.stop().then(() => {
+            if (recorder.uri) return releaseMediaCapture(recorder.uri);
+          }).catch(() => undefined).finally(() => {
+            void setAudioModeAsync({ allowsRecording: false }).catch(() => undefined);
+          });
+        } else {
+          void setAudioModeAsync({ allowsRecording: false }).catch(() => undefined);
+        }
+      }
+    };
+  }, [recorder]);
 
   async function start() {
     if (phase !== "idle" || run.current) return;

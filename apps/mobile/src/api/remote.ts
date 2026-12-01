@@ -88,9 +88,13 @@ export function useRemote<Input extends RequestSchema, Output extends ResponseSc
       publishSeed(requests, repo, fence, route, input, data, serverTime);
     }
   }, [entry, requests, route, repo, getFence, connection.generation, visibility]);
-  if (allowed && connection.offline) {
-    return { ...offlineRead, data: cached?.data ?? null, lastConfirmedAt: cached?.confirmedAt ?? null, refresh, seed };
-  }
-  if (allowed && client && key === null) return { status: "error", data: null, error: invalidRequest.error, lastConfirmedAt: null, refresh, seed };
-  return { ...current, refresh, seed };
+  const offlineMode = allowed && connection.offline;
+  const invalid = allowed && !!client && key === null;
+  const cachedData = cached?.data ?? null;
+  const cachedAt = cached?.confirmedAt ?? null;
+  return useMemo(() => {
+    if (offlineMode) return { ...offlineRead, data: cachedData, lastConfirmedAt: cachedAt, refresh, seed };
+    if (invalid) return { status: "error", data: null, error: invalidRequest.error, lastConfirmedAt: null, refresh, seed };
+    return { ...current, refresh, seed };
+  }, [offlineMode, invalid, cachedData, cachedAt, current, refresh, seed]);
 }
