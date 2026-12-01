@@ -1,0 +1,200 @@
+export interface GeoCoords {
+  latitude: number;
+  longitude: number;
+}
+
+export interface MapViewport {
+  center: GeoCoords;
+  zoom: number;
+  width: number;
+  height: number;
+  centerWorldX: number;
+  centerWorldY: number;
+}
+
+export interface SlippyTile {
+  key: string;
+  z: number;
+  x: number;
+  y: number;
+  url: string;
+  left: number;
+  top: number;
+  size: number;
+}
+
+/**
+ * Default free OpenStreetMap-backed raster street tiles (CARTO Voyager & Dark Matter).
+ * Swap to self-hosted Cloudflare R2 raster tiles or PMTiles in one line when traffic scales.
+ */
+export const DEFAULT_MAP_TILE_URLS = {
+  light: "https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png",
+  dark: "https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
+} as const;
+
+const EARTH_RADIUS_METERS = 6_371_000;
+const MAX_MERCATOR_LAT = 85.05112878;
+const TILE_SIZE = 256;
+
+const toRad = (deg: number) => (deg * Math.PI) / 180;
+const toDeg = (rad: number) => (rad * 180) / Math.PI;
+const clampLat = (lat: number) => Math.max(-MAX_MERCATOR_LAT, Math.min(MAX_MERCATOR_LAT, lat));
+
+/** Great-circle distance in meters between two WGS84 points. */
+export function haversineMeters(a: GeoCoords, b: GeoCoords): number {
+  const dLat = toRad(b.latitude - a.latitude);
+  const dLng = toRad(b.longitude - a.longitude);
+  const lat1 = toRad(a.latitude);
+  const lat2 = toRad(b.latitude);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
+  return 2 * EARTH_RADIUS_METERS * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/** Compass bearing in degrees [0, 360) from start toward destination. */
+export function bearingDegrees(from: GeoCoords, to: GeoCoords): number {
+  const lat1 = toRad(from.latitude);
+  const lat2 = toRad(to.latitude);
+  const dLng = toRad(to.longitude - from.longitude);
+  const y = Math.sin(dLng) * Math.cos(lat2);
+  const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng);
+  return (toDeg(Math.atan2(y, x)) + 360) % 360;
+}
+
+/** Human-readable short distance label ("< 50 m", "320 m", "1.4 km", "14 km"). */
+export function formatDistance(meters: number): string {
+  if (!Number.isFinite(meters) || meters < 0) return "—";
+  if (meters < 50) return "< 50 m";
+  if (meters < 1000) return `${Math.round(meters / 10) * 10} m`;
+  const km = meters / 1000;
+  return km < 10 ? `${km.toFixed(1)} km` : `${Math.round(km)} km`;
+}
+
+/** Conservative local driving ETA in minutes from straight-line distance (1.28x road factor). */
+export function estimateEtaMinutes(meters: number, avgRoadSpeedKmh = 34): number {
+  if (!Number.isFinite(meters) || meters <= 40) return 1;
+  const roadKm = (meters * 1.28) / 1000;
+  return Math.max(1, Math.round((roadKm / avgRoadSpeedKmh) * 60));
+}
+
+/** Exact Web Mercator (EPSG:3857) projection to world pixels at a given zoom level. */
+export function latLngToWorldPixel(coords: GeoCoords, zoom: number, tileSize = TILE_SIZE): { x: number; y: number } {
+  const scale = tileSize * 2 ** zoom;
+  const latRad = toRad(clampLat(coords.latitude));
+  const x = ((coords.longitude + 180) / 360) * scale;
+  const y = ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * scale;
+  return { x, y };
+}
+
+/** Fit a viewport cleanly around destination and all active travelers with padding. */
+export function fitMapViewport(
+  points: readonly GeoCoords[],
+  width: number,
+  height: number,
+  options?: { padding?: number; minZoom?: number; maxZoom?: number; zoomDelta?: number },
+): MapViewport {
+  const safeW = Math.max(120, width);
+  const safeH = Math.max(120, height);
+  const padding = options?.padding ?? 52;
+  const minZoom = options?.minZoom ?? 10;
+  const maxZoom = options?.maxZoom ?? 16;
+  const zoomDelta = options?.zoomDelta ?? 0;
+
+  if (points.length === 0) {
+    const center = { latitude: 38.7895, longitude: 0.1661 };
+    const zoom = Math.max(minZoom, Math.min(maxZoom, 14 + zoomDelta));
+    const world = latLngToWorldPixel(center, zoom);
+    return { center, zoom, width: safeW, height: safeH, centerWorldX: world.x, centerWorldY: world.y };
+  }
+
+  let minLat = points[0]!.latitude;
+  let maxLat = points[0]!.latitude;
+  let minLng = points[0]!.longitude;
+  let maxLng = points[0]!.longitude;
+  for (const p of points) {
+    if (p.latitude < minLat) minLat = p.latitude;
+    if (p.latitude > maxLat) maxLat = p.latitude;
+    if (p.longitude < minLng) minLng = p.longitude;
+    if (p.longitude > maxLng) maxLng = p.longitude;
+  }
+
+  const center: GeoCoords = {
+    latitude: (minLat + maxLat) / 2,
+    longitude: (minLng + maxLng) / 2,
+  };
+
+  let fitZoom = maxZoom - 1;
+  if (points.length > 1 && (maxLat - minLat > 1e-5 || maxLng - minLng > 1e-5)) {
+    const usableW = Math.max(48, safeW - padding * 2);
+    const usableH = Math.max(48, safeH - padding * 2);
+    const nw = latLngToWorldPixel({ latitude: maxLat, longitude: minLng }, 0);
+    const se = latLngToWorldPixel({ latitude: minLat, longitude: maxLng }, 0);
+    const spanX = Math.max(1e-6, Math.abs(se.x - nw.x));
+    const spanY = Math.max(1e-6, Math.abs(se.y - nw.y));
+    const zoomX = Math.log2(usableW / spanX);
+    const zoomY = Math.log2(usableH / spanY);
+    fitZoom = Math.floor(Math.min(zoomX, zoomY));
+  }
+
+  const zoom = Math.max(minZoom, Math.min(maxZoom, fitZoom + zoomDelta));
+  const centerWorld = latLngToWorldPixel(center, zoom);
+  return {
+    center,
+    zoom,
+    width: safeW,
+    height: safeH,
+    centerWorldX: centerWorld.x,
+    centerWorldY: centerWorld.y,
+  };
+}
+
+/** Project a geographic coordinate into local viewport pixel coordinates. */
+export function projectToViewport(coords: GeoCoords, viewport: MapViewport): { x: number; y: number } {
+  const world = latLngToWorldPixel(coords, viewport.zoom);
+  return {
+    x: viewport.width / 2 + (world.x - viewport.centerWorldX),
+    y: viewport.height / 2 + (world.y - viewport.centerWorldY),
+  };
+}
+
+/** Build the minimal set of Web Mercator raster street tiles covering the viewport. */
+export function buildSlippyTileGrid(viewport: MapViewport, tileUrlTemplate: string): SlippyTile[] {
+  const z = Math.max(0, Math.min(18, Math.round(viewport.zoom)));
+  const scaleFactor = 2 ** (viewport.zoom - z);
+  const renderedTileSize = TILE_SIZE * scaleFactor;
+  const maxTileIndex = 2 ** z;
+
+  const worldCenterAtZ = latLngToWorldPixel(viewport.center, z);
+  const halfW = viewport.width / 2 / scaleFactor;
+  const halfH = viewport.height / 2 / scaleFactor;
+
+  const minTileX = Math.floor((worldCenterAtZ.x - halfW) / TILE_SIZE);
+  const maxTileX = Math.floor((worldCenterAtZ.x + halfW) / TILE_SIZE);
+  const minTileY = Math.max(0, Math.floor((worldCenterAtZ.y - halfH) / TILE_SIZE));
+  const maxTileY = Math.min(maxTileIndex - 1, Math.floor((worldCenterAtZ.y + halfH) / TILE_SIZE));
+
+  const tiles: SlippyTile[] = [];
+  for (let ty = minTileY; ty <= maxTileY; ty++) {
+    for (let tx = minTileX; tx <= maxTileX; tx++) {
+      const wrappedX = ((tx % maxTileIndex) + maxTileIndex) % maxTileIndex;
+      const left = viewport.width / 2 + (tx * TILE_SIZE - worldCenterAtZ.x) * scaleFactor;
+      const top = viewport.height / 2 + (ty * TILE_SIZE - worldCenterAtZ.y) * scaleFactor;
+      const url = tileUrlTemplate
+        .replace("{z}", String(z))
+        .replace("{x}", String(wrappedX))
+        .replace("{y}", String(ty));
+      tiles.push({
+        key: `${z}/${tx}/${ty}`,
+        z,
+        x: wrappedX,
+        y: ty,
+        url,
+        left,
+        top,
+        size: renderedTileSize,
+      });
+    }
+  }
+  return tiles;
+}

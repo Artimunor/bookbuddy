@@ -11,6 +11,7 @@ import { placeCapability } from "../places/policy";
 import { confirmedWindow, currentNoCrewStamp, customer, foreman, jobOpen, optedInCustomerZone, publishedCustomerUpdate } from "../schedule/policy";
 import { coverAllowsShortage } from "../staffing/cover";
 import { readyPhotoSql, workerFieldChangeRows } from "./attendance";
+import { customerArrivalMapSql, foremanArrivalMapSql } from "./live-location";
 import {
   activeHold, attendanceSql, briefingReceiptSql, currentSafetyVersion, effectiveAttendance, estimateSql, fieldJobs, fieldPosition,
   fieldReceipt, headingSql, holdsSql, instructionSql, jsonRows, pageSize, pageSql, visitAssignments, windowSql, workRows, workStampSql,
@@ -138,7 +139,8 @@ function customerVisitSql(cursorAt: string, cursorId: string): string {
     '$.completionId', (SELECT c.id FROM completions c WHERE c.job_id = j.id AND c.state IN ('submitted', 'signed_off')
       AND c.submitted_at <= ${at} ORDER BY c.no DESC LIMIT 1),
     '$.moments', json(${jsonRows(`SELECT value FROM visit_page ORDER BY at DESC, id DESC LIMIT ${pageSize}`)}),
-    '$.page', json(${pageSql("visit_page")})))`;
+    '$.page', json(${pageSql("visit_page")}),
+    '$.arrivalMap', json(${customerArrivalMapSql(beforeOnSite)})))`;
 }
 
 const crewControl = jsonRows(`SELECT json_object('assignmentId', crew.id, 'workerName', crew.name, 'state', crew.state,
@@ -149,7 +151,7 @@ const crewControl = jsonRows(`SELECT json_object('assignmentId', crew.id, 'worke
     ${visitAssignments} WHERE ${assignedCrew} AND a.state IN ('confirmed', 'completed') AND sh.state <> 'cancelled'
     ORDER BY sh.starts_at, slot.number, a.id) crew`);
 
-function visitControlProjection(includeCustomerZone: boolean) {
+function visitControlProjection(includeCustomerZone: boolean, scope = "scope") {
   return `(WITH work AS MATERIALIZED (${workRows("v.id")}), blocked AS MATERIALIZED (${blockedAssignments})
   SELECT json_object('visitId', v.id, 'revision', v.revision, 'job', json(${headingSql("j")}), 'siteZone', j.site_zone,
     ${includeCustomerZone ? `'customerZone', ${optedInCustomerZone},` : ""}
@@ -165,7 +167,8 @@ function visitControlProjection(includeCustomerZone: boolean) {
       UNION ALL SELECT 'arrival_revised' WHERE ${beforeOnSite} AND ${travelCurrent(latestStamp(travelKinds))}
       UNION ALL SELECT 'arrival_withdrawn' WHERE ${beforeOnSite} AND ${travelCurrent(latestStamp(travelKinds))}
       UNION ALL SELECT 'paused' WHERE (SELECT kind FROM work) = 'work_started'
-      UNION ALL SELECT 'photo') WHERE v.state = 'booked' AND ${jobOpen()}))))`;
+      UNION ALL SELECT 'photo') WHERE v.state = 'booked' AND ${jobOpen()})),
+    'arrivalMap', json(${foremanArrivalMapSql(scope)})))`;
 }
 
 const controlProjection = visitControlProjection(false);
@@ -173,7 +176,7 @@ const shareUpdateProjection = visitControlProjection(true);
 
 // Reused by the foreman's online site log; neither grants access via a cast nor requests a second read.
 export function foremanControlSql(visit: string, scope: string): string {
-  return `(SELECT ${controlProjection} ${visitFrom} WHERE v.id = ${visit} AND ${visitReadable} AND ${foreman(scope)})`;
+  return `(SELECT ${visitControlProjection(false, scope)} ${visitFrom} WHERE v.id = ${visit} AND ${visitReadable} AND ${foreman(scope)})`;
 }
 
 export function readVisitLive(session: SessionAccess, now: number, id: string, cursor?: string): CommandStatement | null {

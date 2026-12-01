@@ -138,6 +138,10 @@ export function createApiClient({ baseUrl, getSession, getExpectedCookieIdentity
       return { ok: false, error: { code: "REQUEST_SETUP_FAILED", delivery: "not_sent" } };
     }
 
+    if (options?.signal?.aborted) {
+      return { ok: false, error: { code: "REQUEST_SETUP_FAILED", delivery: "not_sent" } };
+    }
+
     let response: Response;
     try {
       response = await transport(url, { method: route.method, headers, body, credentials, redirect: "error", signal: options?.signal });

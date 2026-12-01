@@ -78,12 +78,38 @@ const customerLiveSummary = z.strictObject({
   window: bookedWindow, confirmedCrewNames: z.array(displayText), live: customerLiveState,
 });
 
+export const geoPointSchema = z.strictObject({
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+});
+
+export const liveTravelerMarkerSchema = z.strictObject({
+  id: z.string().min(1).max(128),
+  role: z.enum(["crew", "worker", "customer"]),
+  label: displayText,
+  initials: z.string().min(1).max(4),
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+  heading: z.number().min(0).max(360).nullable(),
+  accuracyMeters: z.number().min(0).max(5000).nullable(),
+  updatedAt: timestampSchema,
+  expiresAt: timestampSchema,
+  isViewer: z.boolean(),
+});
+
+export const arrivalMapSchema = z.strictObject({
+  destination: geoPointSchema.extend({ label: displayText }),
+  travelers: z.array(liveTravelerMarkerSchema),
+  viewerSharing: z.boolean(),
+});
+
 // C-09 and the foreman's customer preview use a separate allowlist, not a filtered roster or site log.
 export const customerLiveVisitSchema = customerLiveSummary.extend({
   visitId, job: jobHeading, siteZone, providerName: displayText, foremanName: displayText.nullable(),
   jobThreadId: idSchemaFor<"chat_thread">().nullable(),
   completionId: idSchemaFor<"completion">().nullable(),
   moments: z.array(customerUpdateSchema), page: paginationSchema,
+  arrivalMap: arrivalMapSchema.nullable().optional(),
 });
 
 export const attendanceEventSchema = z.strictObject({
@@ -196,6 +222,7 @@ export const foremanVisitControlSchema = z.strictObject({
     z.strictObject({ status: z.literal("held"), blockedAssignments: z.array(assignmentId).min(1) }),
   ]),
   permittedUpdates: z.array(shareKind),
+  arrivalMap: arrivalMapSchema.nullable().optional(),
 });
 const privateLogFields = { at: timestampSchema, actorName: displayText, customerUpdateId: updateId.nullable() };
 const logEntry = z.discriminatedUnion("kind", [
@@ -339,6 +366,28 @@ export const askSafetyQuestionRoute = defineRoute({
   input: z.object({ params: safetyParams, body: commandInputSchema(z.strictObject({ id: questionId, versionId, original })) }), output: question,
 });
 
+export const shareVisitLocationBodySchema = z.strictObject({
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+  heading: z.number().min(0).max(360).nullable().optional(),
+  accuracyMeters: z.number().min(0).max(5000).nullable().optional(),
+});
+
+export const shareVisitLocationRoute = defineRoute({
+  method: "PUT", path: "/visits/:id/live-location", auth: "context",
+  input: z.object({ params: visitParams, body: shareVisitLocationBodySchema }),
+  output: z.strictObject({ visitId, sharing: z.literal(true), expiresAt: timestampSchema }),
+});
+
+export const stopVisitLocationRoute = defineRoute({
+  method: "DELETE", path: "/visits/:id/live-location", auth: "context",
+  input: z.object({ params: visitParams }),
+  output: z.strictObject({ visitId, sharing: z.literal(false) }),
+});
+
+export type GeoPoint = z.output<typeof geoPointSchema>;
+export type LiveTravelerMarker = z.output<typeof liveTravelerMarkerSchema>;
+export type ArrivalMap = z.output<typeof arrivalMapSchema>;
 export type CustomerLiveVisit = z.output<typeof customerLiveVisitSchema>;
 export type CustomerUpdate = z.output<typeof customerUpdateSchema>;
 export type VisitLog = z.output<typeof visitLogSchema>;

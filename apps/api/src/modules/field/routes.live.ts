@@ -1,6 +1,7 @@
 import {
   acknowledgeSafetyInstructionRoute, askSafetyQuestionRoute, finishVisitWorkRoute, getAssignmentBriefingRoute, getSafetyInstructionRoute,
-  getVisitLiveRoute, issueSafetyInstructionRoute, operationIdHeader, publishVisitUpdateRoute, recordSafetyTeachBackRoute, startVisitWorkRoute,
+  getVisitLiveRoute, issueSafetyInstructionRoute, operationIdHeader, publishVisitUpdateRoute, recordSafetyTeachBackRoute,
+  shareVisitLocationRoute, startVisitWorkRoute, stopVisitLocationRoute,
 } from "@bookbuddy/api-contract";
 import type { ResponseSchema } from "@bookbuddy/api-contract";
 import { Hono } from "hono";
@@ -11,8 +12,10 @@ import { openRequestScope } from "../../db/scope";
 import type { RequestScope } from "../../db/scope";
 import { resolveSession } from "../auth/session";
 import type { SessionAccess } from "../auth/session";
+import { publishLiveTopics } from "../../realtime/topics";
 import { boundedBody, scheduleOperationSignals, transportFailure, transportSuccess } from "../sync/http";
 import { changeWork, publishUpdate, readVisitLive } from "./live";
+import { shareVisitLocation, stopVisitLocation } from "./live-location";
 import { acknowledgeInstruction, askQuestion, fieldPosition, issueInstruction, readAssignmentBriefing, readSafetyInstruction, recordTeachBack } from "./safety";
 import type { FieldCommandResult } from "./safety";
 
@@ -71,3 +74,36 @@ command(issueSafetyInstructionRoute, issueInstruction);
 command(recordSafetyTeachBackRoute, recordTeachBack);
 command(acknowledgeSafetyInstructionRoute, acknowledgeInstruction);
 command(askSafetyQuestionRoute, askQuestion);
+
+fieldLiveRoutes.put(shareVisitLocationRoute.path, async (c) => {
+  const input = shareVisitLocationRoute.input.safeParse({ params: c.req.param(), body: await boundedBody(c.req.raw) });
+  if (!input.success) return transportFailure(c, "VALIDATION_FAILED");
+  const ctx = openRequestScope(c.env.DB, c.var.requestId);
+  const session = await resolveSession(c.req.raw, null, ctx.now);
+  if (!session) return transportFailure(c, "UNAUTHENTICATED");
+  const result = await shareVisitLocation(ctx, session, input.data.params.id, input.data.body);
+  if (result.status === "unauthenticated") return transportFailure(c, "UNAUTHENTICATED");
+  if (result.status === "not_found") return transportFailure(c, "NOT_FOUND");
+  if (result.topics?.length) {
+    try { c.executionCtx.waitUntil(Promise.allSettled(publishLiveTopics(c.env.LIVE, result.topics))); } catch { /* post-commit best effort */ }
+  }
+  return transportSuccess(c, shareVisitLocationRoute.output.parse({
+    visitId: input.data.params.id, sharing: true, expiresAt: result.expiresAt!,
+  }), ctx.now);
+});
+
+fieldLiveRoutes.delete(stopVisitLocationRoute.path, async (c) => {
+  const input = stopVisitLocationRoute.input.safeParse({ params: c.req.param() });
+  if (!input.success) return transportFailure(c, "VALIDATION_FAILED");
+  const ctx = openRequestScope(c.env.DB, c.var.requestId);
+  const session = await resolveSession(c.req.raw, null, ctx.now);
+  if (!session) return transportFailure(c, "UNAUTHENTICATED");
+  const result = await stopVisitLocation(ctx, session, input.data.params.id);
+  if (result.status === "unauthenticated") return transportFailure(c, "UNAUTHENTICATED");
+  if (result.topics?.length) {
+    try { c.executionCtx.waitUntil(Promise.allSettled(publishLiveTopics(c.env.LIVE, result.topics))); } catch { /* post-commit best effort */ }
+  }
+  return transportSuccess(c, stopVisitLocationRoute.output.parse({
+    visitId: input.data.params.id, sharing: false,
+  }), ctx.now);
+});

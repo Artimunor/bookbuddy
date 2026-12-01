@@ -105,6 +105,18 @@ async function fixture() {
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
     return { status: response.status, body: await response.json() };
   }
+  async function rawCall(actor: Actor, method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: unknown) {
+    const response = await app.request(`${origin}/api/v1${path}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${credentials.find(({ actor: id }) => id === actor)!.token}`,
+        ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    }, env, execution);
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    return { status: response.status, body: await response.json() };
+  }
   async function sync(actor: Actor, cursor: string | null = null) {
     const response = await call(actor, "/sync", { contextId: `${actor}-context`, cursor, operations: [] });
     expect(response.status).toBe(200);
@@ -112,7 +124,7 @@ async function fixture() {
     if (!result.ok) throw new Error(`Sync failed: ${result.error.code}`);
     return result.data;
   }
-  return { db, call, sync, wakes, topics };
+  return { db, call, rawCall, sync, wakes, topics };
 }
 
 const updatePath = "/visits/visit/updates";
@@ -354,5 +366,95 @@ test("dropout removes live details and briefing access while preserving the work
       { kind: "shift", assignment: { id: "assignment", state: "dropped" }, outcome: "dropped", endedAt: now, shift: { placeAlias: null } },
     ] } });
     expect(JSON.stringify(past.body)).not.toMatch(/post-drop-work|Private address|side gate/);
+  } finally { clock.mockRestore(); f.db.close(); }
+});
+
+test("2-way live arrival map enforces foreman-represents-crew visibility, auto-purge on check-in/finish, and 15m TTL", async () => {
+  const f = await fixture();
+  const clock = spyOn(Date, "now").mockReturnValue(now);
+  const locationPath = "/visits/visit/live-location";
+  try {
+    // Before anyone opts in, zero coordinates are exposed on either projection.
+    const initialCustomer = customerLiveVisitSchema.parse((await f.call("customer", livePath)).body.data);
+    const initialForeman = foremanVisitControlSchema.parse((await f.call("foreman", livePath)).body.data);
+    expect(initialCustomer.arrivalMap).toBeNull();
+    expect(initialForeman.arrivalMap).toBeNull();
+
+    // Outside actor cannot publish location on this visit.
+    expect((await f.rawCall("outside", "PUT", locationPath, { latitude: 12.01, longitude: 34.01 })).status).toBe(404);
+
+    // Non-lead helper shares: visible to foreman individually, hidden from customer (no customer socket wake).
+    expect((await f.rawCall("helper", "PUT", locationPath, { latitude: 12.02, longitude: 34.02, heading: 90, accuracyMeters: 12 })).status).toBe(200);
+    expect(f.topics).toEqual(["provider-job:job"]);
+    const customerAfterHelper = customerLiveVisitSchema.parse((await f.call("customer", livePath)).body.data);
+    expect(customerAfterHelper.arrivalMap).toBeNull();
+    const foremanAfterHelper = foremanVisitControlSchema.parse((await f.call("foreman", livePath)).body.data);
+    expect(foremanAfterHelper.arrivalMap?.travelers).toHaveLength(1);
+    expect(foremanAfterHelper.arrivalMap?.travelers[0]).toMatchObject({ role: "worker", label: "helper name", isViewer: false });
+
+    // Lead worker shares: customer falls back to lead worker as the single crew marker before foreman shares.
+    f.topics.length = 0;
+    expect((await f.rawCall("worker", "PUT", locationPath, { latitude: 12.015, longitude: 34.015, heading: 180 })).status).toBe(200);
+    expect(f.topics).toEqual(["provider-job:job", "customer-visit:visit"]);
+    const customerWithLead = customerLiveVisitSchema.parse((await f.call("customer", livePath)).body.data);
+    expect(customerWithLead.arrivalMap?.destination).toEqual({ latitude: 12, longitude: 34, label: "Villa" });
+    expect(customerWithLead.arrivalMap?.travelers).toHaveLength(1);
+    expect(customerWithLead.arrivalMap?.travelers[0]).toMatchObject({
+      role: "crew", label: "Provider", latitude: 12.015, longitude: 34.015, isViewer: false,
+    });
+
+    // Foreman opts in: foreman represents the crew for the customer (1 crew marker), while foreman sees all 3 individually.
+    expect((await f.rawCall("foreman", "PUT", locationPath, { latitude: 12.008, longitude: 34.006, heading: 45 })).status).toBe(200);
+    const customerWithForeman = customerLiveVisitSchema.parse((await f.call("customer", livePath)).body.data);
+    expect(customerWithForeman.arrivalMap?.travelers).toHaveLength(1);
+    expect(customerWithForeman.arrivalMap?.travelers[0]).toMatchObject({
+      role: "crew", label: "Provider", latitude: 12.008, longitude: 34.006, isViewer: false,
+    });
+    expect(JSON.stringify(customerWithForeman.arrivalMap)).not.toMatch(/helper|worker name/i);
+
+    // 2-way: Customer opts in while heading to the site.
+    expect((await f.rawCall("customer", "PUT", locationPath, { latitude: 11.994, longitude: 33.991, heading: 300 })).status).toBe(200);
+    const customerTwoWay = customerLiveVisitSchema.parse((await f.call("customer", livePath)).body.data);
+    expect(customerTwoWay.arrivalMap?.viewerSharing).toBe(true);
+    expect(customerTwoWay.arrivalMap?.travelers.map((t) => ({ role: t.role, isViewer: t.isViewer }))).toEqual([
+      { role: "crew", isViewer: false },
+      { role: "customer", isViewer: true },
+    ]);
+    const foremanTwoWay = foremanVisitControlSchema.parse((await f.call("foreman", livePath)).body.data);
+    expect(foremanTwoWay.arrivalMap?.viewerSharing).toBe(true);
+    expect(foremanTwoWay.arrivalMap?.travelers.map((t) => t.label)).toEqual([
+      "customer name",
+      "foreman name",
+      "worker name",
+      "helper name",
+    ]);
+
+    // Customer stops sharing while crew is still en route -> disappears immediately from both views.
+    expect((await f.rawCall("customer", "DELETE", locationPath)).status).toBe(200);
+    const customerAfterStop = customerLiveVisitSchema.parse((await f.call("customer", livePath)).body.data);
+    expect(customerAfterStop.arrivalMap?.viewerSharing).toBe(false);
+    expect(customerAfterStop.arrivalMap?.travelers.map((t) => t.role)).toEqual(["crew"]);
+
+    // Worker checks in on site -> SQLite trigger immediately purges worker's live location row,
+    // and customer stops seeing crew GPS automatically once crew is on site.
+    await f.db.prepare(`INSERT INTO attendance_events (id, assignment_id, actor_id, kind, source, actual_at, captured_at, received_at, review_state)
+      VALUES ('arrived-worker', 'assignment', 'worker', 'arrival', 'self', ?, ?, ?, 'accepted')`).bind(now, now, now).run();
+    const foremanAfterCheckIn = foremanVisitControlSchema.parse((await f.call("foreman", livePath)).body.data);
+    expect(foremanAfterCheckIn.arrivalMap?.travelers.map((t) => t.label)).toEqual([
+      "foreman name",
+      "helper name",
+    ]);
+    expect(customerLiveVisitSchema.parse((await f.call("customer", livePath)).body.data).arrivalMap).toBeNull();
+
+    // 15-minute TTL expires remaining locations automatically.
+    clock.mockReturnValue(now + 16 * minute);
+    expect(foremanVisitControlSchema.parse((await f.call("foreman", livePath)).body.data).arrivalMap).toBeNull();
+
+    // Fresh location row is auto-purged when visit finishes.
+    clock.mockReturnValue(now);
+    expect((await f.rawCall("foreman", "PUT", locationPath, { latitude: 12.001, longitude: 34.001 })).status).toBe(200);
+    await f.db.prepare("UPDATE visits SET state = 'finished' WHERE id = 'visit'").run();
+    const remaining = await f.db.prepare("SELECT count(*) AS n FROM visit_live_locations WHERE visit_id = 'visit'").first<{ n: number }>();
+    expect(remaining?.n).toBe(0);
   } finally { clock.mockRestore(); f.db.close(); }
 });
