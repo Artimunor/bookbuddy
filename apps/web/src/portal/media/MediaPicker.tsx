@@ -12,6 +12,8 @@ export function MediaPicker({ caller, parentScopeId, stageId, value, onChange, o
   const [stopRecording, setStopRecording] = useState<(() => void) | null>(null);
   const [previews, setPreviews] = useState(() => new Map<string, Blob>());
   const input = useRef<HTMLInputElement>(null);
+  const valueRef = useRef(value);
+  valueRef.current = value;
   const pending = useRef<PendingMedia[]>([]);
   const batchStage = useRef<string | null>(null);
   const active = useRef<AbortController | null>(null);
@@ -39,7 +41,7 @@ export function MediaPicker({ caller, parentScopeId, stageId, value, onChange, o
         for (const photo of photos) next.set(photo.attachmentId, photo.blob);
         return next;
       });
-      onChange([...value, ...attached.map(item => ({ id: item.attachmentId, kind: item.file.kind }))]);
+      onChange([...valueRef.current, ...attached.map(item => ({ id: item.attachmentId, kind: item.file.kind }))]);
       pending.current = []; batchStage.current = null;
     } catch {
       if (!signal.aborted) setFailed(true);
@@ -63,7 +65,7 @@ export function MediaPicker({ caller, parentScopeId, stageId, value, onChange, o
   const photoDisabled = disabled || busy || !!pending.current.length || value.filter(item => item.kind === "photo").length >= 5;
   return <Card title={t("web.portal.media.title")}><div className="space-y-3">
     <p className="text-supporting text-muted">{t("web.portal.media.hint")}</p>
-    <input ref={input} hidden type="file" accept="image/*" capture="environment" multiple disabled={photoDisabled}
+    <input ref={input} hidden type="file" accept="image/*" multiple disabled={photoDisabled}
       onChange={event => { photos(event.currentTarget.files); event.currentTarget.value = ""; }} />
     <div className="flex flex-wrap gap-3">
       <Button variant="secondary" disabled={photoDisabled} onClick={() => input.current?.click()}><Glyph name="photo" />{t("web.portal.media.addPhotos")}</Button>

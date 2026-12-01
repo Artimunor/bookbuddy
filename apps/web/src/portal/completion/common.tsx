@@ -2,7 +2,7 @@ import { useSession } from "../session";
 import { usePortal } from "../now/common";
 import { PendingReceiptNotice } from "../session/pending-receipt";
 import type { PendingOperationState } from "../session/pending-operation";
-import { formatPortalTime } from "../time";
+import { formatPortalTime, languageLabel } from "../time";
 import { Button } from "../../ui";
 
 export function useCloseout() {
@@ -14,14 +14,14 @@ export function useCloseout() {
 
 type AuthoredValue = { original: { text: string; language: string }; reading: { status: "ready"; language: string; text: string } | { status: "pending" | "unavailable" } | null };
 export function Authored({ value }: { value: AuthoredValue }) {
-  const { t } = usePortal();
+  const { t, locale } = usePortal();
   const { original, reading } = value;
   return <div className="bb-twin-card">
     <div className="bb-twin-reading">
-      {reading?.status === "ready" ? <><p className="mb-1 text-caption text-muted">{t("web.portal.closeout.translation", {language:reading.language})}</p><p className="bb-passage" lang={reading.language} dir="auto">{reading.text}</p></>
+      {reading?.status === "ready" ? <><p className="mb-1 text-caption text-muted">{t("web.portal.closeout.translation", {language:languageLabel(reading.language, locale)})}</p><p className="bb-passage" lang={reading.language} dir="auto">{reading.text}</p></>
         : <p className="bb-passage" lang={original.language} dir="auto">{original.text}</p>}
     </div>
-    {reading?.status === "ready" && <div className="bb-twin-original"><p className="mb-1 text-caption text-muted">{t("web.portal.closeout.original", {language:original.language})}</p><p className="bb-passage" lang={original.language} dir="auto">{original.text}</p></div>}
+    {reading?.status === "ready" && <div className="bb-twin-original"><p className="mb-1 text-caption text-muted">{t("web.portal.closeout.original", {language:languageLabel(original.language, locale)})}</p><p className="bb-passage" lang={original.language} dir="auto">{original.text}</p></div>}
     {reading?.status === "pending" && <p className="bb-twin-original text-supporting text-muted">{t("web.portal.closeout.pendingTranslation")}</p>}
     {reading?.status === "unavailable" && <p className="bb-twin-original text-supporting text-muted">{t("web.portal.closeout.unavailableTranslation")}</p>}
   </div>;

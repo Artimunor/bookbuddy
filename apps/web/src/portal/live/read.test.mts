@@ -221,3 +221,20 @@ test("More fills the gap when 51 new moments arrive over a fully loaded history"
   });
   expect(urls).toEqual([visitPath, `${visitPath}?cursor=old-tail`, visitPath, `${visitPath}?cursor=new-gap`, `${visitPath}?cursor=new-tail`]);
 });
+
+test("reauthorization advances authGeneration on success so the live socket reconnects after lease expiry", async () => {
+  const { read, nextRequest } = setup();
+  const initialRequest = nextRequest();
+  const initial = read.load(undefined, true);
+  (await initialRequest).response.resolve(Response.json({ ok: true, data: visit, meta }));
+  await initial;
+  const firstGeneration = read.authGeneration();
+  expect(firstGeneration).toBe(1);
+
+  const reauthRequest = nextRequest();
+  const reopened = settled(read);
+  read.reauthorize();
+  (await reauthRequest).response.resolve(Response.json({ ok: true, data: visit, meta }));
+  expect((await reopened).canSubscribe).toBe(true);
+  expect(read.authGeneration()).toBe(firstGeneration + 1);
+});

@@ -166,8 +166,8 @@ export function ProtectedPortal() {
   const { status, bootstrap, locale, reload } = useSession();
   const location = useLocation();
   const { t } = createWebTranslator(locale);
-  if (status === "loading") return <main><p role="status">{t("web.portal.auth.loading")}</p></main>;
-  if (status === "error") return <main><p role="alert">{t("web.portal.auth.unavailable")}</p><button onClick={reload}>{t("web.portal.auth.retry")}</button></main>;
+  if (status === "loading") return <main className="bb-portal"><div className="bb-portal-main"><div className="bb-card"><p role="status">{t("web.portal.auth.loading")}</p></div></div></main>;
+  if (status === "error") return <main className="bb-portal"><div className="bb-portal-main"><div className="bb-card"><p role="alert">{t("web.portal.auth.unavailable")}</p><div><button type="button" className="bb-button bb-button--primary" onClick={reload}>{t("web.portal.auth.retry")}</button></div></div></div></main>;
   const destination = location.pathname === "/portal/places" ? location.pathname : location.pathname + location.search + location.hash;
   if (status === "unauthenticated") return <Navigate replace to={`/portal/sign-in?next=${encodeURIComponent(destination)}`} />;
   if (bootstrap?.setup === "required") return <Navigate replace to={`/portal/setup?next=${encodeURIComponent(destination)}`} />;

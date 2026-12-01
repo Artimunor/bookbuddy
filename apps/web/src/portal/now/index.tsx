@@ -38,7 +38,23 @@ export function Now() {
         {data.liveVisits.map((item) => <VisitSummaryCard key={item.visit.visitId} item={item} to={liveVisitPath(item.jobId, item.visit.visitId)}
           t={t} locale={locale} viewerZone={viewerZone} />)}
       </section>}
-      {data.decisions.length > 0 && <section className="space-y-3"><h2 className="text-section-title">{t("web.portal.work.needsYou")}</h2>{data.decisions.map((decision) => <NeedsYouCard key={decision.recordId} title={decision.kind === "review_quote" ? t("web.portal.work.reviewQuote") : t("web.portal.work.open")} detail={[jobTitle(t,decision.title,decision.reference), decision.reference, decision.amount && money(locale, decision.amount.minor, decision.amount.currency)].filter(Boolean).join(" · ")} deadline={decision.dueAt === null ? undefined : <PortalClock at={decision.dueAt} zone={decision.siteZone} locale={locale} viewerZone={viewerZone} />} action={{ label: decision.kind === "review_quote" ? t("web.portal.work.reviewQuote") : t("web.portal.work.open"), to: decision.kind === "review_quote" ? `/portal/jobs/${encodeURIComponent(decision.jobId)}/quote/${encodeURIComponent(decision.recordId)}` : `/portal/jobs/${encodeURIComponent(decision.jobId)}` }} />)}</section>}
+      {data.decisions.length > 0 && <section className="space-y-3"><h2 className="text-section-title">{t("web.portal.work.needsYou")}</h2>{data.decisions.map((decision) => {
+        const jobBase = `/portal/jobs/${encodeURIComponent(decision.jobId)}`;
+        const to = decision.kind === "review_quote" ? `${jobBase}/quote/${encodeURIComponent(decision.recordId)}`
+          : decision.kind === "pick_window" || decision.kind === "review_revised_visit" ? `${jobBase}/windows`
+          : decision.kind === "review_change" ? `${jobBase}/change/${encodeURIComponent(decision.recordId)}`
+          : decision.kind === "review_completion" || decision.kind === "sign_off" ? `${jobBase}/completion`
+          : decision.kind === "see_bill" ? `${jobBase}/bill`
+          : jobBase;
+        const label = decision.kind === "review_quote" ? t("web.portal.work.reviewQuote")
+          : decision.kind === "pick_window" ? t("web.portal.schedule.windows")
+          : decision.kind === "review_revised_visit" ? t("web.portal.schedule.acceptWindow")
+          : decision.kind === "review_change" ? t("web.portal.schedule.change")
+          : decision.kind === "review_completion" || decision.kind === "sign_off" ? t("web.portal.closeout.review")
+          : decision.kind === "see_bill" ? t("web.portal.closeout.seeBill")
+          : t("web.portal.work.open");
+        return <NeedsYouCard key={decision.recordId} title={label} detail={[jobTitle(t,decision.title,decision.reference), decision.reference, decision.amount && money(locale, decision.amount.minor, decision.amount.currency)].filter(Boolean).join(" · ")} deadline={decision.dueAt === null ? undefined : <PortalClock at={decision.dueAt} zone={decision.siteZone} locale={locale} viewerZone={viewerZone} />} action={{ label, to }} />;
+      })}</section>}
       {visits && visits.today.length > 0 && <section className="space-y-3">
         <h2 className="text-section-title">{t("web.portal.work.todayVisits")}</h2>
         {visits.today.map((item) => <VisitSummaryCard key={item.nextVisit.visitId} item={item} to={liveVisitPath(item.jobId, item.nextVisit.visitId)}

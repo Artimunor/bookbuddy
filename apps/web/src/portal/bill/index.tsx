@@ -5,6 +5,7 @@ import { Badge, Button, Card, Dock, Stamp } from "../../ui";
 import { jobTitle, Frame, money, PortalClock, usePortalViewerZone } from "../now/common";
 import { takeCheckedOpening } from "../notifications/handoff";
 import { useCloseout, useScopeKey } from "../completion/common";
+import { languageLabel } from "../time";
 
 type CustomerBill = Extract<BillProjection, { audience: "customer" }>;
 export function Bill() { const { id = "" } = useParams(); const scope = useScopeKey(); return <BillPage key={`${scope}:${id}`} id={id} />; }
@@ -31,7 +32,7 @@ function BillPage({ id }: { id: string }) {
   </div></Card>
   <Card title={t("web.portal.closeout.lines")}><ul className="bb-inset-list">{bill.lines.map(line => <li key={line.lineNo}>
     <p className="bb-detail-row"><span dir="auto">{line.labelReading?.status === "ready" ? line.labelReading.text : line.originalLabel}</span><bdi className="text-label tabular-nums">{money(locale, line.netMinor + line.taxMinor, bill.currency)}</bdi></p>
-    {line.labelReading?.status === "ready" && <div className="bb-twin-original mt-2 rounded-xl"><p className="text-supporting text-muted">{t("web.portal.closeout.original", { language: line.originalLanguage })}</p><p lang={line.originalLanguage} dir="auto">{line.originalLabel}</p></div>}
+    {line.labelReading?.status === "ready" && <div className="bb-twin-original mt-2 rounded-xl"><p className="text-supporting text-muted">{t("web.portal.closeout.original", { language: languageLabel(line.originalLanguage, locale) })}</p><p lang={line.originalLanguage} dir="auto">{line.originalLabel}</p></div>}
   </li>)}</ul></Card>
   {bill.outcome.status === "due" && bill.paymentInstructions && <Card title={t("web.portal.closeout.payDirect", { provider: data.job.providerDisplayName })}><p lang={bill.paymentInstructions.instructions.language} dir="auto">{bill.paymentInstructions.instructions.text}</p><p>{t("web.portal.closeout.reference", { reference: bill.paymentInstructions.reference })}</p><Button variant="text" onClick={() => void fresh("copy")}>{t("web.portal.closeout.copy")}</Button>{copied && <p role="status">{t("web.portal.closeout.copied")}</p>}</Card>}{bill.outcome.status === "checking" && <Card>{t("web.portal.closeout.transfer")}</Card>}{bill.outcome.status === "paid" && <Card title={t("web.portal.closeout.jobComplete")}><p>{t("web.portal.closeout.providerStatement")}</p></Card>}
   {bill.outcome.status === "due" && bill.state === "issued" && !bill.paymentInstructions && !bill.activeDeferral &&

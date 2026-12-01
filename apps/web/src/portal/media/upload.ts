@@ -93,7 +93,7 @@ export async function uploadMedia(api: ApiClient, stageId: string, scope: { call
     signal.throwIfAborted();
     const unresolved = settlements.filter(file => !result.ok || !result.data.acknowledgements.some(item => item.attachmentId === file.attachmentId && item.uploadGeneration === file.uploadGeneration && item.state === "ready"));
     if (unresolved.length) {
-      const recovered = await client.recover({ stageId, files: unresolved.map(({ attachmentId, uploadGeneration }) => ({ attachmentId, uploadGeneration, unknown: "completion" as const })) }, options);
+      const recovered = await client.recover({ stageId, files: unresolved.map(({ attachmentId, uploadGeneration, kind }) => ({ attachmentId, uploadGeneration, unknown: kind === "single" ? "put" as const : "completion" as const })) }, options);
       if (!recovered.ok || unresolved.some(file => !recovered.data.files.some(item => item.attachmentId === file.attachmentId && item.uploadGeneration === file.uploadGeneration && item.state === "ready"))) throw new Error("Settlement incomplete");
     }
   }

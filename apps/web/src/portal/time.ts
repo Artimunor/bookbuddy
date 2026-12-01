@@ -8,6 +8,29 @@ const regions: Record<string, string> = {
   "Europe/London": "GB",
 };
 
+const regionNames = new Map<string, Intl.DisplayNames | null>();
+const languageNames = new Map<string, Intl.DisplayNames | null>();
+
+function getDisplayNames(cache: Map<string, Intl.DisplayNames | null>, locale: string, type: "region" | "language"): Intl.DisplayNames | null {
+  const existing = cache.get(locale);
+  if (existing !== undefined) return existing;
+  let created: Intl.DisplayNames | null = null;
+  if (typeof Intl.DisplayNames === "function") {
+    try { created = new Intl.DisplayNames(locale, { type }); } catch { created = null; }
+  }
+  cache.set(locale, created);
+  return created;
+}
+
+export function languageLabel(tag: string | null | undefined, locale: string): string {
+  if (!tag) return "";
+  try {
+    return getDisplayNames(languageNames, locale, "language")?.of(tag) ?? tag;
+  } catch {
+    return tag;
+  }
+}
+
 export function zoneLabel(zone: string | null | undefined, parts: ClockParts, locale: string): string {
   if (parts.zoneLabelKind === "viewer") return createWebTranslator(resolveLocale([locale])).t("shared.time.viewerZone");
   return siteZoneLabel(zone, locale, parts.zoneName);
@@ -15,8 +38,8 @@ export function zoneLabel(zone: string | null | undefined, parts: ClockParts, lo
 
 export function siteZoneLabel(zone: string | null | undefined, locale: string, name?: string | null): string {
   const region = zone ? regions[zone] : undefined;
-  if (region && typeof Intl.DisplayNames === "function") {
-    const country = new Intl.DisplayNames(locale, { type: "region" }).of(region);
+  if (region) {
+    const country = getDisplayNames(regionNames, locale, "region")?.of(region);
     if (country) return createWebTranslator(resolveLocale([locale])).t("shared.time.siteZone", { country, region });
   }
   return (name === undefined ? formatZoneName(Date.now(), zone, locale) : name) ?? "";

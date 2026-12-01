@@ -33,6 +33,7 @@ export function createLiveVisitRead(api: ApiClient, jobId: string, visitId: stri
   let active: { controller: AbortController; authorization: boolean } | null = null;
   let reconcile = false;
   let headSize = 0;
+  let authGeneration = 0;
   const listeners = new Set<() => void>();
 
   function publish(next: LiveReadState) {
@@ -56,6 +57,7 @@ export function createLiveVisitRead(api: ApiClient, jobId: string, visitId: stri
       : cursor ? { ...page, moments: [...previous.moments, ...page.moments] }
       : previous.moments.length > headSize ? reconcileHead(page, previous) : page;
     if (!cursor) headSize = page?.moments.length ?? 0;
+    if (authorization && visit) authGeneration += 1;
     publish({ visit, failed: !visit, loading: false, canSubscribe: !!visit });
     if (queued && visit) void load();
   }
@@ -104,6 +106,7 @@ export function createLiveVisitRead(api: ApiClient, jobId: string, visitId: stri
   return {
     load, hint, reauthorize, watchVisibility,
     snapshot: () => state,
+    authGeneration: () => authGeneration,
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => { listeners.delete(listener); };
@@ -114,6 +117,7 @@ export function createLiveVisitRead(api: ApiClient, jobId: string, visitId: stri
 export function useLiveVisitRead(api: ApiClient, jobId: string, visitId: string | null) {
   const read = useMemo(() => createLiveVisitRead(api, jobId, visitId), [api, jobId, visitId]);
   const state = useSyncExternalStore(read.subscribe, read.snapshot, () => empty);
+  const authGeneration = useSyncExternalStore(read.subscribe, read.authGeneration, () => 0);
   useLayoutEffect(() => read.watchVisibility(document), [read]);
-  return [state, read] as const;
+  return [state, read, authGeneration] as const;
 }

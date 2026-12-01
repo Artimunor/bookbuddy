@@ -1,6 +1,6 @@
 import { createCommercialClient, createJobsClient } from "@bookbuddy/api-client";
 import type { HomeProjection, JobsPage } from "@bookbuddy/api-contract";
-import { VISIT_STEPS, tradeLabelKey } from "@bookbuddy/domain";
+import { VISIT_STEPS, formatMoney, tradeLabelKey } from "@bookbuddy/domain";
 import type { Translator } from "@bookbuddy/i18n";
 import { createWebTranslator } from "@bookbuddy/i18n/web";
 import { sharedEnumLabel } from "@bookbuddy/i18n/shared";
@@ -101,8 +101,8 @@ export function usePortalViewerZone() {
   const { preferences } = useSession();
   return preferences?.twoClock ? preferences.displayZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone : undefined;
 }
-export function money(locale: string, minor: number, currency = "EUR") {
-  return new Intl.NumberFormat(locale, { style: "currency", currency }).format(minor / 100);
+export function money(locale: string, minor: number, currency: Parameters<typeof formatMoney>[1] = "EUR") {
+  return formatMoney(minor, currency, locale);
 }
 export function SignOutControl() {
   const { account, locale, signOut, signOutStatus } = useSession();

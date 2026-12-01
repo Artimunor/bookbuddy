@@ -5,7 +5,7 @@ import { useSession } from "./index";
 
 const liveClient = createApiClient({ baseUrl: "/api/v1", getSession: () => null, getLocale: () => "en" });
 
-export function useLiveHints(topic: LiveTopicKey | null, onHint: () => void, onUnavailable: () => void) {
+export function useLiveHints(topic: LiveTopicKey | null, onHint: () => void, onUnavailable: () => void, reconnectKey = 0) {
   const { activeContext, bootstrap, status } = useSession();
   const sessionId = status === "authenticated" ? bootstrap?.sessionId : null;
   const contextId = activeContext?.contextId;
@@ -31,5 +31,5 @@ export function useLiveHints(topic: LiveTopicKey | null, onHint: () => void, onU
     // A change may have been published between the exact visit read and socket attachment.
     subscription.connect("always");
     return () => subscription.disconnect();
-  }, [sessionId, contextId, kind, opaqueId]);
+  }, [sessionId, contextId, kind, opaqueId, reconnectKey]);
 }

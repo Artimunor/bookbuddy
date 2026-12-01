@@ -6,11 +6,12 @@ import { jobTitle, Frame, momentLabel, PortalClock, usePortalViewerZone } from "
 import { CommandState, useCloseout, useScopeKey } from "../completion/common";
 import { AttachmentThumb } from "../media";
 import { usePendingOperation } from "../session/pending-operation";
+import { languageLabel } from "../time";
 
 type MessageOperation = { operationId: string; payload: { id: string; sourceLanguage: string; originalText: string } };
 export function Messages() { const scope = useScopeKey(); return <MessagesPage key={scope} />; }
 function MessagesPage() {
-  const { api, t, time } = useCloseout(); const [threads, setThreads] = useState<Extract<ThreadSummary, { audience: "job" }>[] | null>(null); const [cursor, setCursor] = useState<string | null>(null); const [search, setSearch] = useState(""); const [error, setError] = useState(false); const [generation, setGeneration] = useState(0); const [loading, setLoading] = useState(false);
+  const { api, t, locale, time } = useCloseout(); const [threads, setThreads] = useState<Extract<ThreadSummary, { audience: "job" }>[] | null>(null); const [cursor, setCursor] = useState<string | null>(null); const [search, setSearch] = useState(""); const [error, setError] = useState(false); const [generation, setGeneration] = useState(0); const [loading, setLoading] = useState(false);
   useEffect(() => { const controller = new AbortController(); setThreads(null); setError(false); void api.request(listThreadsRoute, {}, { signal: controller.signal }).then(result => { if (controller.signal.aborted) return; if (result.ok) { setThreads(result.data.threads.filter(thread => thread.audience === "job")); setCursor(result.data.page.cursor); } else setError(true); }); return () => controller.abort(); }, [api, generation]);
   async function more() { if (!cursor || loading) return; setLoading(true); const result = await api.request(listThreadsRoute, { query: { cursor } }); if (result.ok) { setThreads(items => [...(items ?? []), ...result.data.threads.filter(thread => thread.audience === "job")]); setCursor(result.data.page.cursor); } else setError(true); setLoading(false); }
   const shown = threads?.filter(item => `${item.contact?.displayName ?? ""} ${item.job.reference} ${item.job.title ?? ""}`.toLocaleLowerCase().includes(search.toLocaleLowerCase()));
@@ -25,7 +26,7 @@ function MessagesPage() {
         {thread.latest && <>
           <p dir="auto">{thread.latest.preferredTranslation?.state === "ready" ? thread.latest.preferredTranslation.text : thread.latest.originalText ?? t("web.portal.closeout.attachment")}</p>
           <p className="text-supporting text-muted">{time(thread.latest.receivedAt, thread.job.siteZone)}</p>
-          {thread.latest.preferredTranslation?.state === "ready" && <p className="text-supporting text-muted">{t("web.portal.closeout.translation", { language:thread.latest.preferredTranslation.targetLocale })}</p>}
+          {thread.latest.preferredTranslation?.state === "ready" && <p className="text-supporting text-muted">{t("web.portal.closeout.translation", { language: languageLabel(thread.latest.preferredTranslation.targetLocale, locale) })}</p>}
           {thread.latest.preferredTranslation?.state === "pending" && <p className="text-supporting text-muted">{t("web.portal.closeout.pendingTranslation")}</p>}
           {thread.latest.preferredTranslation?.state === "unavailable" && <p className="text-supporting text-muted">{t("web.portal.closeout.unavailableTranslation")}</p>}
         </>}
@@ -104,14 +105,14 @@ function ThreadPage({ id }: { id: string }) {
   </Frame>;
 }
 function Message({ entry, time }: { entry: ChatEntryProjection; time: ReactNode }) {
-  const { t } = useCloseout();
+  const { t, locale } = useCloseout();
   const translation = entry.preferredTranslation;
   const original = { text:entry.originalText ?? t("web.portal.closeout.attachment"), lang:entry.sourceLanguage ?? undefined };
   let reading: TwinContent["reading"] = {state:"original"};
   if (translation?.state === "ready") reading = {
     state:"translated", passage:{text:translation.text,lang:translation.targetLocale},
-    originalLabel:entry.sourceLanguage ? t("web.portal.closeout.original",{language:entry.sourceLanguage}) : t("web.portal.auth.original"),
-    translationLabel:t("web.portal.closeout.translation",{language:translation.targetLocale}),
+    originalLabel:entry.sourceLanguage ? t("web.portal.closeout.original",{language:languageLabel(entry.sourceLanguage, locale)}) : t("web.portal.auth.original"),
+    translationLabel:t("web.portal.closeout.translation",{language:languageLabel(translation.targetLocale, locale)}),
   };
   else if (translation?.state === "pending") reading = {state:"pending",label:t("web.portal.closeout.pendingTranslation")};
   else if (translation?.state === "unavailable") reading = {state:"unavailable",label:t("web.portal.closeout.unavailableTranslation")};

@@ -24,12 +24,22 @@ export function Places() {
     // Replace an old bookmark/current history entry without carrying its filter forward.
     if (new URLSearchParams(location.search).has("q")) navigate(location.pathname, { replace: true });
   }, [location.pathname, location.search, navigate]);
-  const [page, setPage] = useState<PlaceList | null>(null); const [failed, setFailed] = useState(false);
+  const [page, setPage] = useState<PlaceList | null>(null); const [failed, setFailed] = useState(false); const [loadingMore, setLoadingMore] = useState(false);
   useEffect(() => { const controller = new AbortController(); setPage(null); setFailed(false);
     const timer = window.setTimeout(() => { void api.listPlaces(query.trim() ? { q: query.trim() } : undefined, { signal: controller.signal }).then(r => { if (!controller.signal.aborted) r.ok ? setPage(r.data) : setFailed(true); }); }, query ? 300 : 0);
     return () => { window.clearTimeout(timer); controller.abort(); }; }, [api,query]);
   const shown = page?.places.slice().sort((a,b) => b.liveBookingCount - a.liveBookingCount || b.openBookingCount - a.openBookingCount || a.alias.localeCompare(b.alias));
-  async function more() { if (!page?.cursor) return; const r = await api.listPlaces({ cursor: page.cursor, ...(query.trim() ? {q:query.trim()} : {}) }); if (r.ok) setPage({ ...r.data, places: [...page.places, ...r.data.places] }); else setFailed(true); }
+  async function more() {
+    if (!page?.cursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const r = await api.listPlaces({ cursor: page.cursor, ...(query.trim() ? { q: query.trim() } : {}) });
+      if (r.ok) setPage(previous => previous ? { ...r.data, places: [...previous.places, ...r.data.places] } : r.data);
+      else setFailed(true);
+    } finally {
+      setLoadingMore(false);
+    }
+  }
   return <Frame current="places"><h1 className="text-page-title">{t("web.portal.work.places")}</h1><TextField label={t("web.portal.ps.search")} value={query} onChange={e => { placeSearch.query = e.target.value; setQuery(placeSearch.query); }}/>
     {failed && <p role="alert">{t("web.portal.work.failed")}</p>}{!page && !failed && <p role="status">{t("web.portal.work.loading")}</p>}
     {page && <>
@@ -41,7 +51,7 @@ export function Places() {
           <p className="text-supporting text-muted">{t("web.portal.ps.bookingsCount", { count: p.openBookingCount })}</p>
         </Link>
       </li>)}</ul> : <Card>{query ? t("web.portal.ps.noMatch") : t("web.portal.ps.noPlaces")}</Card>}
-      {page.hasMore && <Button variant="secondary" onClick={() => void more()}>{t("web.portal.work.more")}</Button>}
+      {page.hasMore && <Button variant="secondary" disabled={loadingMore} onClick={() => void more()}>{t("web.portal.work.more")}</Button>}
     </>}
     <Dock context={t("web.portal.ps.separatePeople")} primary={{ to:"/portal/places/new", label:t("web.portal.ps.addPlace") }} />
   </Frame>;
@@ -198,7 +208,7 @@ function PlaceDetailPage({ id }: { id: string }) {
       const fallback = !issued || (invite.reissue.status === "wait" && !retry) ? new Intl.DateTimeFormat(locale,{dateStyle:"medium",timeStyle:"short",timeZone:viewerZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone}) : null;
       const issuedLabel = issued?.site ?? t("web.portal.auth.yourTime",{time:fallback!.format(invite.issuedAt)});
       const retryLabel = invite.reissue.status === "wait" ? retry?.site ?? t("web.portal.auth.yourTime",{time:fallback!.format(invite.reissue.retryAt)}) : "";
-      return <div className="rounded-2xl border p-4" key={invite.id}><strong>{invite.email}</strong><p>{t("web.portal.ps.invitePending")} · {issuedLabel}</p>{issued?.viewer && <p>{issued.viewer}</p>}{invite.reissue.status === "wait" && <><p>{t("web.portal.ps.reissueAt",{date:retryLabel})}</p>{retry?.viewer && <p>{retry.viewer}</p>}</>}{invite.reissue.status === "available" && <Button disabled={busy || checking} onClick={()=>setInvitationAction({id:invite.id,email:invite.email,action:"reissue"})}>{t("web.portal.ps.reissueInvite")}</Button>}{invite.canWithdraw && <Button variant="text" disabled={busy || checking} onClick={()=>setInvitationAction({id:invite.id,email:invite.email,action:"withdraw"})}>{t("web.portal.ps.withdrawInvite")}</Button>}</div>;
+      return <Card key={invite.id}><strong>{invite.email}</strong><p>{t("web.portal.ps.invitePending")} · {issuedLabel}</p>{issued?.viewer && <p>{issued.viewer}</p>}{invite.reissue.status === "wait" && <><p>{t("web.portal.ps.reissueAt",{date:retryLabel})}</p>{retry?.viewer && <p>{retry.viewer}</p>}</>}<div className="flex flex-wrap gap-2">{invite.reissue.status === "available" && <Button disabled={busy || checking} onClick={()=>setInvitationAction({id:invite.id,email:invite.email,action:"reissue"})}>{t("web.portal.ps.reissueInvite")}</Button>}{invite.canWithdraw && <Button variant="text" disabled={busy || checking} onClick={()=>setInvitationAction({id:invite.id,email:invite.email,action:"withdraw"})}>{t("web.portal.ps.withdrawInvite")}</Button>}</div></Card>;
     })}
     <Dialog open={!!invitationAction} onOpenChange={open=>{if(!open) setInvitationAction(null);}} title={invitationAction?.action === "reissue" ? t("web.portal.ps.reissueInvite") : t("web.portal.ps.withdrawInvite")} description={invitationAction?.action === "reissue" ? t("web.portal.ps.reissueEffect",{email:invitationAction.email}) : t("web.portal.ps.withdrawEffect",{email:invitationAction?.email ?? ""})} closeLabel={t("web.portal.work.close")}><Button disabled={busy || checking} onClick={manageInvitation}>{t("web.portal.ps.confirm")}</Button></Dialog>
     {place.actions.changeApprover && <>

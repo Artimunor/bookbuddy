@@ -182,7 +182,8 @@ export function Verify() {
       else { pending.current = null; setIssue("unavailable"); }
     } finally { inFlight.current = false; setBusy(false); }
   }
-  return <Frame><h1>{t("web.portal.auth.verifyTitle")}</h1><p>{t("web.portal.auth.sentTo", { email: current.device.email })}</p>
+  return <Frame><form className="flex flex-1 flex-col gap-4" onSubmit={(event) => { event.preventDefault(); if (!busy && !offline && !locked && !expired && !pending.current && code.length === 6) void run("verify"); }}>
+    <h1>{t("web.portal.auth.verifyTitle")}</h1><p>{t("web.portal.auth.sentTo", { email: current.device.email })}</p>
     {locked ? <><div className="auth-critical" role="alert">{t("web.portal.auth.locked", { time: viewerTime(locale, current.attempt.retryAt!) })}</div><Card>{t("web.portal.auth.unchanged")}</Card></> : <>
       <div ref={field} aria-live="polite"><CodeField label={t("web.portal.auth.code")} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
         error={wrong !== null ? t("web.portal.auth.wrong", { count: wrong }) : expired ? t("web.portal.auth.expired") : undefined} disabled={busy || !!pending.current || expired} /></div>
@@ -196,8 +197,8 @@ export function Verify() {
     {pending.current ? <Dock primary={{ label:t("web.portal.auth.check"), disabled:busy || offline, onClick:()=>void run("check") }} />
       : locked || current.attempt.state === "locked" ? <Dock primary={{ label:t("web.portal.auth.resend"), disabled:busy || offline || locked, onClick:()=>void run("resend") }} />
         : <Dock context={code.length !== 6 && !expired ? t("web.portal.auth.enterSix") : undefined}
-          primary={{ label:t("web.portal.auth.verify"), disabled:busy || offline || expired || code.length !== 6, onClick:()=>void run("verify") }} />}
-  </Frame>;
+          primary={{ label:t("web.portal.auth.verify"), type:"submit", disabled:busy || offline || expired || code.length !== 6 }} />}
+  </form></Frame>;
 }
 
 const readingLanguages = ["en", "es", "de", "ro", "ar", "pt-PT"] as const;

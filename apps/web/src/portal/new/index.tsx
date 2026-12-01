@@ -44,12 +44,12 @@ export function Describe() {
 export function RequestPlace() {
   const { draft,setDraft,command } = useOutletContext<Flow>(); const { t,locale,api: portalApi,bootstrap,activeContext } = usePortal(); const navigate = useNavigate(); const location = useLocation();
   const api = useMemo(() => createPlacesClient(portalApi), [portalApi]);
-  const [list,setList] = useState<PlaceList | null>(null); const [failed,setFailed] = useState(false); const [loading,setLoading] = useState(false); const [mediaBusy,setMediaBusy] = useState(false);
+  const [list,setList] = useState<PlaceList | null>(null); const [failed,setFailed] = useState(false); const [loading,setLoading] = useState(false); const [loadingMore,setLoadingMore] = useState(false); const [mediaBusy,setMediaBusy] = useState(false);
   const hasPending = requestLocked(command);
   useEffect(()=>{ if (hasPending) return; const c = new AbortController(); void api.listPlaces(undefined,{signal:c.signal}).then(r=>{if(!c.signal.aborted) r.ok ? setList(r.data) : setFailed(true);}); return ()=>c.abort(); },[api, hasPending]);
   useEffect(()=>{ const opening = takeCheckedOpening(location.state,bootstrap?.sessionId,activeContext?.contextId ?? null); if(opening?.kind === "place") setDraft(old=>({...old,place:opening.place,note:"",...(old.place?.id !== opening.place.id ? {media:[], mediaStage:crypto.randomUUID()} : {})})); },[location.state,setDraft,bootstrap?.sessionId,activeContext?.contextId]);
-  async function select(id: string) { if(!id) { setDraft({...draft,place:null,media:[],mediaStage:crypto.randomUUID()}); return; } setLoading(true); const r = await api.getPlace(id); setLoading(false); if(r.ok) setDraft({...draft,place:r.data,note:"",...(draft.place?.id !== r.data.id ? {media:[],mediaStage:crypto.randomUUID()} : {})}); else setFailed(true); }
-  async function more() { if (!list?.cursor) return; const r = await api.listPlaces({cursor:list.cursor}); if (r.ok) setList({...r.data,places:[...list.places,...r.data.places]}); else setFailed(true); }
+  async function select(id: string) { if(!id) { setDraft(old => ({...old,place:null,media:[],mediaStage:crypto.randomUUID()})); return; } setLoading(true); const r = await api.getPlace(id); setLoading(false); if(r.ok) setDraft(old => ({...old,place:r.data,note:"",...(old.place?.id !== r.data.id ? {media:[],mediaStage:crypto.randomUUID()} : {})})); else setFailed(true); }
+  async function more() { if (!list?.cursor || loadingMore) return; setLoadingMore(true); try { const r = await api.listPlaces({cursor:list.cursor}); if (r.ok) setList(previous => previous ? {...r.data,places:[...previous.places,...r.data.places]} : r.data); else setFailed(true); } finally { setLoadingMore(false); } }
   const blocked = looksLikeAccessCode(draft.note); const ready = !!draft.text.trim() && draft.place?.state === "in_area" && !blocked && (draft.arrangement !== "nobody" || !!draft.note.trim()) && (draft.arrangement !== "someone_else" || !!draft.contact.trim());
   if (hasPending) return <Navigate replace to="/portal/new/review" />;
   return <Frame>
@@ -58,7 +58,7 @@ export function RequestPlace() {
     <Card><div className="space-y-3">
       {list && <><Select label={t("web.portal.ps.choosePlace")} hint={t("web.portal.ps.chooseVerified")} disabled={loading || mediaBusy} value={draft.place?.id ?? ""} onChange={e=>void select(e.target.value)}>
         <option value="">{t("web.portal.ps.noPlaceSelected")}</option>{list.places.map(p=><option key={p.id} value={p.id}>{p.alias}</option>)}
-      </Select>{list.hasMore && <Button variant="secondary" onClick={()=>void more()}>{t("web.portal.work.more")}</Button>}</>}
+      </Select>{list.hasMore && <Button variant="secondary" disabled={loadingMore} onClick={()=>void more()}>{t("web.portal.work.more")}</Button>}</>}
       {draft.place && <p className="text-supporting text-muted" dir="auto">{[draft.place.address, siteZoneLabel(draft.place.siteZone, locale)].filter(Boolean).join(" · ")}</p>}
       <ActionLink variant="text" to="/portal/new/place/new">{t("web.portal.ps.addPlace")}</ActionLink>
     </div></Card>
