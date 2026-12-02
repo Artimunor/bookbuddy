@@ -18,13 +18,20 @@ function unavailable(feature: string): never {
 }
 
 const live = {
-  getByName: () => ({ async publishInvalidation() { unavailable("Live invalidation"); }, async closeSession() {} }),
+  getByName: () => ({ async publishInvalidation() {}, async closeSession() {} }),
 } as unknown as Bindings["LIVE"];
 const delivery = { metadata: { get metrics() { return unavailable("Queue metrics"); } } };
 const fixtureMail: MailDelivery = {
   async send(message) {
     if (config.OTP_DEV_LOG_CODE === "true" && message.syntheticOtp && isSyntheticMailbox(message.to)) {
-      console.info("bookbuddy.mail.fixture_code", message.syntheticOtp);
+      console.info(`[local-mail] OTP for ${message.to}: ${message.syntheticOtp}`);
+    } else if (config.OTP_DEV_LOG_CODE === "true") {
+      const match = message.text.match(/\b(\d{6})\b/);
+      if (match) {
+        console.info(`[local-mail] OTP for ${message.to}: ${match[1]}`);
+      } else {
+        console.info(`[local-mail] Delivered to ${message.to}: ${message.subject}`);
+      }
     } else {
       console.info("bookbuddy.mail.dev_delivery");
     }
@@ -76,4 +83,4 @@ const server = Bun.serve({
     return response;
   },
 });
-console.info(`Bun demo API listening on loopback port ${server.port}`);
+console.info(`Bun demo API listening on http://${hostname}:${server.port}`);

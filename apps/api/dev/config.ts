@@ -1,8 +1,11 @@
 import { parseEnv } from "node:util";
 
-export const hostname = "127.0.0.1";
+const lanEnabled = process.env.BOOKBUDDY_DEV_LAN === "1";
+
+export const hostname = lanEnabled ? "0.0.0.0" : "127.0.0.1";
 export const port = 8787;
-const allowedHosts = /^(?:127\.0\.0\.1|localhost):(?:5173|8787)$/;
+const loopbackHosts = /^(?:127\.0\.0\.1|localhost):(?:5173|8787)$/;
+const privateLanHosts = /^(?:10(?:\.\d{1,3}){3}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}|192\.168(?:\.\d{1,3}){2}|[a-z0-9-]+\.local):(?:5173|8787)$/i;
 
 export async function fixtureBindings() {
   const vars = parseEnv(await Bun.file(new URL("../.dev.vars", import.meta.url)).text());
@@ -20,11 +23,21 @@ export async function fixtureBindings() {
 
 export function localRequest(request: Request): Request | null {
   // Vite preserves Host on /api. Keep that same origin for the real API's
-  // cookie and CSRF checks, and reject non-loopback hosts.
+  // cookie and CSRF checks, and reject non-loopback hosts unless LAN dev is enabled.
   const host = request.headers.get("Host");
-  if (!host || !allowedHosts.test(host)) return null;
-  const url = new URL(request.url);
-  if (url.host === host) return request;
-  url.host = host;
-  return new Request(url, request);
+  if (!host) return null;
+  if (loopbackHosts.test(host)) {
+    const url = new URL(request.url);
+    if (url.host === host) return request;
+    url.host = host;
+    return new Request(url, request);
+  }
+  if (lanEnabled && privateLanHosts.test(host)) {
+    // Normalize the internal URL host to loopback so local-only demo checks
+    // (such as synthetic .test OTP fixtures) work over private Wi-Fi LAN.
+    const url = new URL(request.url);
+    url.host = `127.0.0.1:${port}`;
+    return new Request(url, request);
+  }
+  return null;
 }
