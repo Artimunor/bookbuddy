@@ -36,6 +36,7 @@ export default function configureApp({ projectRoot }: ConfigContext): ExpoConfig
     ["expo-local-authentication", { faceIDPermission: "Allow BookBuddy to unlock saved work with Face ID." }],
     ["expo-sqlite", { useSQLCipher: true }],
     "./src/repository/with-ios-offline-directory.cjs",
+    "./plugins/with-disable-script-sandboxing.cjs",
     ...(!skipLiveActivities ? ["./plugins/with-live-activities/index.cjs" as const] : []),
     ...(freeLocalSigning ? ["./plugins/with-free-local-signing.cjs" as const] : []),
   ];
