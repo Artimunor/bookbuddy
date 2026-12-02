@@ -2,7 +2,7 @@ import { emailStartRoute } from "@bookbuddy/api-contract";
 import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { SymbolView } from "expo-symbols";
-import { View } from "react-native";
+import { Keyboard, View } from "react-native";
 import { useLocale, useT } from "../../i18n";
 import { Button, Dock, Screen, StatusBanner, TextField } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
@@ -33,6 +33,7 @@ export default function SignInScreen() {
   }
 
   async function send() {
+    Keyboard.dismiss();
     if (offline || remaining > 0 || inFlight.current) return;
     if (!auth) { setState("unavailable"); return; }
     const checking = unresolved.current;
@@ -54,7 +55,7 @@ export default function SignInScreen() {
         }
         return;
       }
-      const input = emailStartRoute.input.shape.body.shape.email.safeParse(email);
+      const input = emailStartRoute.input.shape.body.shape.email.safeParse(email.trim());
       if (!input.success) { setState("invalid"); return; }
       const [device, attemptId] = [await emailDevice(input.data), newAttemptId()];
       if (run !== generation.current) return;
@@ -104,11 +105,11 @@ export function SignInView({ email, state, retryAt, busy, readOnly, onChangeEmai
         <Copy variant="pageTitle" accessibilityRole="header">{t("mobile.auth.email.question")}</Copy>
         <Copy>{t("mobile.auth.email.intro")}</Copy>
       </View>
+      {issue && <StatusBanner state={state === "not-requested" ? "last-confirmed" : "not-sent"} label={issue} />}
       <TextField label={t("mobile.auth.email.label")} value={email} onChangeText={onChangeEmail}
         error={state === "invalid" ? t("mobile.auth.email.invalid") : undefined} helper={t("mobile.auth.email.helper")}
         autoComplete="email" inputMode="email" returnKeyType="go" autoCapitalize="none" autoCorrect={false}
         writingDirection="ltr" maxLength={254} readOnly={busy || readOnly} onSubmitEditing={onSend} />
-      {issue && <StatusBanner state={state === "not-requested" ? "last-confirmed" : "not-sent"} label={issue} />}
       <View style={{ flexDirection: "row", gap: space.grid[3], backgroundColor: color.subtle, padding: space.grid[4], borderRadius: radius.card, alignItems: "flex-start" }}>
         <View style={{ backgroundColor: color.surface, borderRadius: radius.smallTile, padding: space.grid[2] }} aria-hidden>
           <SymbolView name={{ ios: "person", android: "person", web: "person" }} tintColor={color.ink} size={20} />
