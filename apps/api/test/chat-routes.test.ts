@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import {
   appendThreadEntriesRoute, getSessionBookingRoute, getThreadEntriesRoute, getThreadRoute, listThreadsRoute, markThreadReadRoute,
-  openLinkRoute, operationIdHeader, reportTranslationRoute, requestTranslationRoute, syncRoute,
+  notificationsRoute, openLinkRoute, operationIdHeader, reportTranslationRoute, requestTranslationRoute, syncRoute,
 } from "@planpal/api-contract";
 import { createApp } from "../src/app";
 import type { Bindings } from "../src/bindings";
@@ -428,6 +428,71 @@ test("chat append atomically creates recipient-scoped notices, reuses links, and
     });
     await runEffectBatch(f.env, f.wakes[1]!, Date.now(), expo);
     expect(delivered).toHaveLength(1);
+  } finally { f.db.close(); }
+});
+
+// Each notice is authorized for its own row: one claim and one inbox read hold
+// allowed and denied notices of the same kinds side by side.
+test("one claim and one inbox read authorize each chat and handoff notice by its own row", async () => {
+  const f = await fixture();
+  try {
+    const now = Date.now();
+    const { jobThread, crew } = await f.threads();
+    f.env.PUBLIC_APP_ORIGIN = "https://planpal.test";
+    await f.grant(jobThread, "worker");
+    await f.db.batch([
+      f.db.prepare(`INSERT INTO membership_roles (id,membership_id,business_id,account_id,role,granted_at)
+        VALUES ('admin-foreman-role','admin-member','chat-business','admin','foreman',1)`),
+      f.db.prepare("INSERT INTO account_contexts VALUES ('admin-foreman-ctx','admin','foreman','chat-business','admin-foreman-role')"),
+      f.db.prepare("UPDATE sessions SET active_context_id = 'admin-foreman-ctx' WHERE id = 'admin-session'"),
+      f.db.prepare(`INSERT INTO job_handoffs (id,job_id,business_id,incumbent_id,recipient_id,issuer_id,policy,offered_at,expires_at,state)
+        VALUES ('chat-handoff',?,'chat-business','foreman-member','admin-member','foreman','standard',?,?,'offered')`).bind(job, now - 1000, now + 3600_000),
+      f.db.prepare(`INSERT INTO job_grants (job_id,context_id,capability,valid_from,valid_until)
+        VALUES (?,'admin-foreman-ctx','intake',1,?)`).bind(job, now + 3600_000),
+      f.db.prepare("INSERT INTO link_targets VALUES ('chat-handoff-link','job_handoff','chat-handoff','admin-foreman-ctx',?)").bind(now + 3600_000),
+      f.db.prepare(`INSERT INTO notifications (id,context_id,event_key,kind,link_token,created_at)
+        VALUES ('chat-handoff-notice','admin-foreman-ctx','job_handoff_offered:chat-handoff','job_handoff_offered','chat-handoff-link',?)`).bind(now - 500),
+      f.db.prepare(`INSERT INTO effect_outbox (id,kind,dedupe_key,resource_ref,due_at,state,expires_at)
+        VALUES ('chat-handoff-push','notification_push','notification_push:chat-handoff-notice','chat-handoff-notice',?,'pending',?)`)
+        .bind(now - 500, now + 3600_000),
+      ...(["worker", "admin"] as const).map((person) => f.db.prepare(`INSERT INTO push_installations
+        (id, account_id, device_id, session_id, token, token_epoch, platform, state, updated_at)
+        VALUES (?,?,'device',?,?,1,'ios','active',?)`).bind(`${person}-device`, person, `${person}-session`, `ExpoPushToken[${person}]`, now)),
+    ]);
+    for (const [thread, id] of [[crew, "crew-note"], [jobThread, "job-note"]] as const) {
+      data(appendThreadEntriesRoute.output, await f.request(entries(thread), "foreman", { operations: [entry(id, "Material arrives at nine")] }));
+    }
+    const { results: notices } = await f.db.prepare(`SELECT n.id, n.link_token AS token, l.resource_id AS thread FROM notifications n
+      JOIN link_targets l ON l.token = n.link_token WHERE n.context_id = 'worker-ctx' AND n.kind = 'chat_message'`)
+      .all<{ id: string; token: string; thread: string }>();
+    const joined = notices.find(({ thread }) => thread === crew)!, released = notices.find(({ thread }) => thread === jobThread)!;
+    expect([joined, released].every(Boolean)).toBe(true);
+    const inbox = async (person: "worker" | "admin", contextId: string) =>
+      data(notificationsRoute.output, await f.request(`/notifications?contextId=${contextId}`, person)).items.map(({ id }) => id);
+    expect((await inbox("worker", "worker-ctx")).sort()).toEqual([joined.id, released.id].sort());
+    expect(await inbox("admin", "admin-foreman-ctx")).toEqual(["chat-handoff-notice"]);
+
+    await f.db.batch([
+      f.db.prepare("UPDATE chat_members SET revoked_at = ? WHERE thread_id = ? AND context_id = 'worker-ctx'").bind(now, jobThread),
+      f.db.prepare("UPDATE job_grants SET revoked_at = 1 WHERE context_id = 'admin-foreman-ctx'"),
+    ]);
+    expect(await inbox("worker", "worker-ctx")).toEqual([joined.id]);
+    expect(await inbox("admin", "admin-foreman-ctx")).toEqual([]);
+
+    const delivered: ExpoMessage[] = [];
+    const expo: ExpoFetch = async (_url, init) => {
+      const messages = JSON.parse(String(init.body)) as ExpoMessage[];
+      delivered.push(...messages);
+      return Response.json({ data: messages.map(() => ({ status: "ok", id: "mixed-ticket" })) });
+    };
+    await runEffectBatch(f.env, [...f.wakes.flat(), "chat-handoff-push"], Date.now(), expo);
+    expect(delivered.map(({ to }) => to)).toEqual(["ExpoPushToken[worker]"]);
+    const { results: outcomes } = await f.db.prepare(`SELECT resource_ref AS id, state FROM effect_outbox
+      WHERE kind = 'notification_push' AND resource_ref IN (?, ?, 'chat-handoff-notice') ORDER BY resource_ref`)
+      .bind(joined.id, released.id).all<{ id: string; state: string }>();
+    expect(Object.fromEntries(outcomes.map(({ id, state }) => [id, state]))).toEqual({
+      [joined.id]: "delivered", [released.id]: "skipped", "chat-handoff-notice": "skipped",
+    });
   } finally { f.db.close(); }
 });
 
