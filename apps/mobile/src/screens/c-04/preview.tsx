@@ -1,4 +1,4 @@
-import { requestReceiptSchema } from "@bookbuddy/api-contract";
+import { requestReceiptSchema } from "@planpal/api-contract";
 import type { ScreenPreview } from "../../preview/screens/types";
 import { fixturePhoto, fixtureVoice } from "../c-02/attachment-fixtures";
 import { fixtureDraft, fixturePlace } from "../c-03/fixtures";

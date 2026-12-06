@@ -1,4 +1,4 @@
-import { native } from "@bookbuddy/design-tokens";
+import { native } from "@planpal/design-tokens";
 import { memo, useEffect, useMemo, useState } from "react";
 import { Animated, Easing, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useBeaconTheme } from "../theme";

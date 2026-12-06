@@ -1,7 +1,7 @@
-import { createApiClient } from "@bookbuddy/api-client";
-import type { ApiClient, ApiFetch } from "@bookbuddy/api-client";
-import { resolveLocale } from "@bookbuddy/i18n/locales";
-import type { LocaleTag } from "@bookbuddy/i18n/locales";
+import { createApiClient } from "@planpal/api-client";
+import type { ApiClient, ApiFetch } from "@planpal/api-client";
+import { resolveLocale } from "@planpal/i18n/locales";
+import type { LocaleTag } from "@planpal/i18n/locales";
 import Constants from "expo-constants";
 import { useLocales } from "expo-localization";
 import { addNetworkStateListener, getNetworkStateAsync } from "expo-network";
@@ -29,7 +29,7 @@ const ApiContext = createContext<ApiAccess | null>(null);
 export function ApiProvider({ children, baseUrl, fetch }: { children: ReactNode; baseUrl?: string; fetch?: ApiFetch }) {
   const extra = Constants.expoConfig?.extra;
   const location: unknown = Reflect.get(globalThis, "location");
-  const cookieSession = Platform.OS === "web" && process.env.EXPO_PUBLIC_BOOKBUDDY_LOCAL_WEB === "1"
+  const cookieSession = Platform.OS === "web" && process.env.EXPO_PUBLIC_PLANPAL_LOCAL_WEB === "1"
     && !!location && typeof location === "object" && "protocol" in location && location.protocol === "http:"
     && "hostname" in location && (location.hostname === "localhost" || location.hostname === "127.0.0.1");
   const url = cookieSession ? "/api/v1" : baseUrl ?? (Platform.OS !== "web" && typeof extra?.apiBaseUrl === "string" ? extra.apiBaseUrl : undefined);

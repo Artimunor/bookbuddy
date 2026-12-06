@@ -2,8 +2,8 @@ import {
   ARRIVAL_ARRANGEMENTS, ASSIGNMENT_STATES, CHANGE_VERSION_STATES, CURRENCIES, CUSTOMER_UPDATE_KINDS,
   HANDOFF_POLICIES, HANDOFF_STATES, JOB_STATES, JOURNEY_STEPS, PROBLEM_CASE_STATES, QUOTE_VERSION_STATES, VISIT_STEPS,
   looksLikeAccessCode, projectJourney,
-} from "@bookbuddy/domain";
-import type { JourneyProjection } from "@bookbuddy/domain";
+} from "@planpal/domain";
+import type { JourneyProjection } from "@planpal/domain";
 import { z } from "zod";
 import { businessOverviewSchema, membershipIdSchema } from "./access";
 import {

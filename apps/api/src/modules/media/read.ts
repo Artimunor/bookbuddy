@@ -1,5 +1,5 @@
-import { mediaFileSchema } from "@bookbuddy/api-contract";
-import type { MediaReadGrant, RouteResponse, createMediaReadGrantsRoute } from "@bookbuddy/api-contract";
+import { mediaFileSchema } from "@planpal/api-contract";
+import type { MediaReadGrant, RouteResponse, createMediaReadGrantsRoute } from "@planpal/api-contract";
 import type { Bindings } from "../../bindings";
 import type { RequestScope } from "../../db/scope";
 import { at } from "../access/policy";

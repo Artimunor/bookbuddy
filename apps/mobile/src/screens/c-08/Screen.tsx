@@ -1,4 +1,4 @@
-import { confirmVisitWindowRoute, getJobRoute, getJobWindowsRoute, type JobWindows, type VisitSchedule } from "@bookbuddy/api-contract";
+import { confirmVisitWindowRoute, getJobRoute, getJobWindowsRoute, type JobWindows, type VisitSchedule } from "@planpal/api-contract";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Pressable, ScrollView, View } from "react-native";

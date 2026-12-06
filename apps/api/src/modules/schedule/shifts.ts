@@ -1,5 +1,5 @@
-import { idSchema, shiftAgendaSchema } from "@bookbuddy/api-contract";
-import type { ShiftAgenda } from "@bookbuddy/api-contract";
+import { idSchema, shiftAgendaSchema } from "@planpal/api-contract";
+import type { ShiftAgenda } from "@planpal/api-contract";
 import type { CommandStatement } from "../../db/commit";
 import { accessClock, at, displayName, scopedStatement } from "../access/policy";
 import type { SessionAccess } from "../auth/session";

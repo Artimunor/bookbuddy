@@ -1,4 +1,4 @@
-import { chatEntryProjectionSchema, threadDetailsSchema, threadEntriesPageSchema } from "@bookbuddy/api-contract";
+import { chatEntryProjectionSchema, threadDetailsSchema, threadEntriesPageSchema } from "@planpal/api-contract";
 import type { ScreenPreview } from "../../preview/screens/types";
 import { ChatView } from "./Screen";
 const now = Date.UTC(2026, 10, 24, 7, 52);

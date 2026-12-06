@@ -50,16 +50,16 @@ export type MediaStageId = OpaqueId<"media_stage">;
 export type AttachmentId = OpaqueId<"attachment">;
 
 /** A public label, not an opaque ID or a credential. */
-export type BookBuddyReference = OpaqueId<"bookbuddy_reference"> & `BB-${string}`;
+export type PlanPalReference = OpaqueId<"planpal_reference"> & `BB-${string}`;
 const referencePattern = /^BB-[A-Z0-9]+$/;
 
-export function parseReference(value: string): BookBuddyReference | null {
-  return referencePattern.test(value) ? (value as BookBuddyReference) : null;
+export function parseReference(value: string): PlanPalReference | null {
+  return referencePattern.test(value) ? (value as PlanPalReference) : null;
 }
 
 /** Format a label from its canonical suffix, e.g. `1042` or `S1042`. */
-export function formatReference(suffix: string): BookBuddyReference {
+export function formatReference(suffix: string): PlanPalReference {
   const reference = parseReference(`BB-${suffix}`);
-  if (reference === null) throw new RangeError("Invalid BookBuddy reference suffix");
+  if (reference === null) throw new RangeError("Invalid Plan Pal reference suffix");
   return reference;
 }

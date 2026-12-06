@@ -2,8 +2,8 @@ import {
   ASSIGNMENT_STATES, ATTENDANCE_CORRECTION_REASONS, ATTENDANCE_CORRECTION_STATES, ATTENDANCE_KINDS,
   ATTENDANCE_REASON_CODES, ATTENDANCE_REVIEW_STATES, ATTENDANCE_SOURCES, SAFETY_HOLD_KINDS,
   TEACH_BACK_OUTCOMES, VISIT_STEPS,
-} from "@bookbuddy/domain";
-import type { TeachBackChecklist } from "@bookbuddy/domain";
+} from "@planpal/domain";
+import type { TeachBackChecklist } from "@planpal/domain";
 import { z } from "zod";
 import {
   attachmentIdSchema, commandInputSchema, idSchema, idSchemaFor, localePreferencesSchema, localeTagSchema, paginationInputSchema, paginationSchema,

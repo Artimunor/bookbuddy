@@ -1,4 +1,4 @@
-import { enabledLocales } from "@bookbuddy/i18n/locales";
+import { enabledLocales } from "@planpal/i18n/locales";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Connect, type Plugin } from "vite";
@@ -37,7 +37,7 @@ function documents(serveSource: boolean): Connect.NextHandleFunction {
 }
 
 const webDocuments: Plugin = {
-  name: "bookbuddy-documents",
+  name: "planpal-documents",
   configureServer(server) {
     server.middlewares.use(documents(true));
   },

@@ -1,5 +1,5 @@
-import { idSchema } from "@bookbuddy/api-contract";
-import type { OperationId, SubmitRequest } from "@bookbuddy/api-contract";
+import { idSchema } from "@planpal/api-contract";
+import type { OperationId, SubmitRequest } from "@planpal/api-contract";
 import { uuid } from "expo";
 import { useIsFocused, useLocalSearchParams, type Href } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";

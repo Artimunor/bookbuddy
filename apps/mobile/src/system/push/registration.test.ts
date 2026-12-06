@@ -1,4 +1,4 @@
-import { createApiClient } from "@bookbuddy/api-client";
+import { createApiClient } from "@planpal/api-client";
 import { expect, mock, test } from "bun:test";
 
 const token = "ExpoPushToken[same-device]";

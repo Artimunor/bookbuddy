@@ -1,9 +1,9 @@
 import {
   accountSettingsRoute, emailResendRoute, emailStartRoute, emailStatusRoute, emailVerifyRoute,
   sessionContextRoute, sessionEndRoute, sessionRevokeRoute, sessionRoute,
-} from "@bookbuddy/api-contract";
-import type { ErrorBody, ErrorEnvelope, SuccessEnvelope } from "@bookbuddy/api-contract";
-import { enabledLocales } from "@bookbuddy/i18n/locales";
+} from "@planpal/api-contract";
+import type { ErrorBody, ErrorEnvelope, SuccessEnvelope } from "@planpal/api-contract";
+import { enabledLocales } from "@planpal/i18n/locales";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import type { ApiEnv } from "../../bindings";

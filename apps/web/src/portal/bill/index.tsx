@@ -1,4 +1,4 @@
-import { getJobBillRoute, type BillProjection, type LinkOpening } from "@bookbuddy/api-contract";
+import { getJobBillRoute, type BillProjection, type LinkOpening } from "@planpal/api-contract";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router";
 import { Badge, Button, Card, Dock, Stamp } from "../../ui";

@@ -158,7 +158,7 @@ flowchart TD
 ```
 
 - Check-in and check-out are deliberate, two-tap events by the assigned worker. **No location is read or stored.** A geofence, a notification or the shift card never records attendance.
-- The shift card is optional and off until the worker says yes. It starts in the foreground after deliberate check-in; no background permission is needed. With **Hide details** on (the default), the locked card says “BookBuddy shift · Open app”. The optional detailed preview can show the reference, a site alias and an OS timer labelled “Since check-in”. The Check out link opens W-06 after unlock; it does not record departure. No address, customer name or safety all-clear appears in either preview.
+- The shift card is optional and off until the worker says yes. It starts in the foreground after deliberate check-in; no background permission is needed. With **Hide details** on (the default), the locked card says “Plan Pal shift · Open app”. The optional detailed preview can show the reference, a site alias and an OS timer labelled “Since check-in”. The Check out link opens W-06 after unlock; it does not record departure. No address, customer name or safety all-clear appears in either preview.
 - iOS ends a Live Activity after 8 hours. The card then says to open the app; the shift record is unaffected. Dismissing the card or denying notifications never blocks attendance.
 - Attendance during a safety hold is allowed and labelled "Attendance only".
 
@@ -201,7 +201,7 @@ flowchart LR
 - The customer's live view is assembled from six kinds of deliberate act. There is no map, no coordinates and no continuous signal. The arrival band is an estimate the crew lead chose to share, shown with who shared it and when.
 - **Crew-level outside:** the customer sees "Crew on site · 09:14", not which worker arrived when. Names shown are the confirmed, customer-visible crew.
 - **Stale is stated:** if the band passes with no check-in, C-09 says "No arrival update yet · last update 08:52" and offers Message Mateo. The crew lead is prompted to update. The app never invents "late".
-- **Follow live** starts the visit card only when the customer taps it in C-09, in the foreground, for this visit on this phone. A crew update refreshes an existing card; it never starts one. The locked preview is stage-only by default (“BookBuddy visit · On the way”); enabling details in S-18 is separate from following. **Stop following** ends the card without changing the visit. On iOS it ends after at most 8 active hours and never restarts automatically.
+- **Follow live** starts the visit card only when the customer taps it in C-09, in the foreground, for this visit on this phone. A crew update refreshes an existing card; it never starts one. The locked preview is stage-only by default (“Plan Pal visit · On the way”); enabling details in S-18 is separate from following. **Stop following** ends the card without changing the visit. On iOS it ends after at most 8 active hours and never restarts automatically.
 - Workers read in S-18 exactly what customers can see. Lawful basis and notice wording are [unverified] operating decisions; the design collects no location for this.
 
 ## 6. Later category: book a session and follow it on the day

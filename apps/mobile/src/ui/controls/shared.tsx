@@ -1,4 +1,4 @@
-import { native } from "@bookbuddy/design-tokens";
+import { native } from "@planpal/design-tokens";
 import { createContext, useContext, useState, type ComponentRef, type ReactNode, type Ref } from "react";
 import { Platform, Pressable, Text, type PressableProps, type TextProps, type View, type ViewStyle } from "react-native";
 import { useBeaconTheme, type BeaconTheme } from "../theme";

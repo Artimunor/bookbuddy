@@ -1,4 +1,4 @@
-import { quoteExpiresAt } from "@bookbuddy/domain";
+import { quoteExpiresAt } from "@planpal/domain";
 import { at } from "../access/policy";
 import type { SessionAccess } from "../auth/session";
 

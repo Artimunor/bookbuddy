@@ -1,4 +1,4 @@
-import { native } from "@bookbuddy/design-tokens";
+import { native } from "@planpal/design-tokens";
 import { useState } from "react";
 import { Image, StyleSheet, View } from "react-native";
 import { useBeaconTheme } from "../theme";

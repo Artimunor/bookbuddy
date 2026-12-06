@@ -1,5 +1,5 @@
-import { createMediaGrantsRoute, createMediaReadGrantsRoute, recoverMediaRoute, settleMediaRoute } from "@bookbuddy/api-contract";
-import type { RouteRequest } from "@bookbuddy/api-contract";
+import { createMediaGrantsRoute, createMediaReadGrantsRoute, recoverMediaRoute, settleMediaRoute } from "@planpal/api-contract";
+import type { RouteRequest } from "@planpal/api-contract";
 import type { ApiClient, RequestOptions } from "./client";
 
 export function createMediaClient(api: ApiClient) {

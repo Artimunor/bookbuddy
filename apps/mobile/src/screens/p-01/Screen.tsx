@@ -1,4 +1,4 @@
-import { getBusinessOverviewRoute, type BusinessOverview } from "@bookbuddy/api-contract";
+import { getBusinessOverviewRoute, type BusinessOverview } from "@planpal/api-contract";
 import { useRouter, type Href } from "expo-router";
 import { View } from "react-native";
 import { useRemote } from "../../api";

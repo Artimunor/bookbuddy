@@ -1,5 +1,5 @@
-import { createApiClient, type ApiClient, type ApiFetch, type RequestOptions } from "@bookbuddy/api-client";
-import { getOperationRoute, submitSupportRoute } from "@bookbuddy/api-contract";
+import { createApiClient, type ApiClient, type ApiFetch, type RequestOptions } from "@planpal/api-client";
+import { getOperationRoute, submitSupportRoute } from "@planpal/api-contract";
 
 export type PortalIdentity = NonNullable<RequestOptions["expectedCookieIdentity"]>;
 

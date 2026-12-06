@@ -1,5 +1,5 @@
-import { idSchema, notificationSchema, timestampSchema } from "@bookbuddy/api-contract";
-import type { NotificationProjection } from "@bookbuddy/api-contract";
+import { idSchema, notificationSchema, timestampSchema } from "@planpal/api-contract";
+import type { NotificationProjection } from "@planpal/api-contract";
 import type { CommandStatement } from "../../db/commit";
 import { accessClock } from "../access/policy";
 import type { SessionAccess } from "../auth/session";

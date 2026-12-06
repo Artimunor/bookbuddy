@@ -1,4 +1,4 @@
-import { listPlacesRoute, type PlaceSummary } from "@bookbuddy/api-contract";
+import { listPlacesRoute, type PlaceSummary } from "@planpal/api-contract";
 import { Redirect, useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { I18nManager, View } from "react-native";

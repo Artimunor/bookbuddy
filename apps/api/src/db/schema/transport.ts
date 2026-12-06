@@ -1,4 +1,4 @@
-import { EFFECT_STATES, PUSH_INSTALLATION_STATES, PUSH_PLATFORMS, PUSH_TICKET_STATES, SYNC_CHANGE_OPERATIONS } from "@bookbuddy/domain";
+import { EFFECT_STATES, PUSH_INSTALLATION_STATES, PUSH_PLATFORMS, PUSH_TICKET_STATES, SYNC_CHANGE_OPERATIONS } from "@planpal/domain";
 import { sql } from "drizzle-orm";
 import { blob, check, foreignKey, index, integer, primaryKey, sqliteTable, text, unique, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { accountContexts } from "./access";

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
-import { createJobsClient } from "@bookbuddy/api-client";
-import { operationIdHeader, submitRequestRoute, submitSupportRoute, type SubmitRequest } from "@bookbuddy/api-contract";
-import { createWebTranslator } from "@bookbuddy/i18n/web";
+import { createJobsClient } from "@planpal/api-client";
+import { operationIdHeader, submitRequestRoute, submitSupportRoute, type SubmitRequest } from "@planpal/api-contract";
+import { createWebTranslator } from "@planpal/i18n/web";
 import { createPortalApi } from "./api";
 import { attemptPendingOperation } from "./pending-attempt";
 import {
@@ -33,10 +33,10 @@ afterEach(() => {
 
 test("only operation metadata survives reload; legacy bodies and signed-out scopes are cleared", () => {
   const intent = "place:new";
-  entries.set("bookbuddy.pending-operation.v1:scope", identity);
-  entries.set(`bookbuddy.pending-operation.v1:entry:${JSON.stringify([identity, intent])}`,
+  entries.set("planpal.pending-operation.v1:scope", identity);
+  entries.set(`planpal.pending-operation.v1:entry:${JSON.stringify([identity, intent])}`,
     '{"operationId":"legacy-operation","routeId":"POST /places","input":{"address":"Private address"}}');
-  entries.set("bookbuddy.pending-operation.v1:entry:legacy", '{"input":{"address":"Private address"}}');
+  entries.set("planpal.pending-operation.v1:entry:legacy", '{"input":{"address":"Private address"}}');
   migrateLegacyPendingOperations();
   activatePendingOperations(identity);
   const originalKey = pendingOperationKey(identity, intent)!;
@@ -61,26 +61,26 @@ test("only operation metadata survives reload; legacy bodies and signed-out scop
 
 test("activating the same identity rewrites old request fingerprints to allowlisted v3 metadata", () => {
   activatePendingOperations(identity);
-  const v2 = `bookbuddy.pending-operation.v2:entry:${JSON.stringify([identity, requestIntent])}`;
-  entries.set("bookbuddy.pending-operation.v2:scope", identity);
+  const v2 = `planpal.pending-operation.v2:entry:${JSON.stringify([identity, requestIntent])}`;
+  entries.set("planpal.pending-operation.v2:scope", identity);
   entries.set(v2, JSON.stringify({
     operationId: "old-request", routeId: "POST /requests", resourceIds: ["saved-place"],
     attemptedAt: 10_000, retryReady: true,
     request: { expectedRevision: 4, digest: "private-input-digest", payload: { originalText: "Private request" } },
   }));
-  const v2Decline = `bookbuddy.pending-operation.v2:entry:${JSON.stringify([identity, "invitation:invite-id"])}`;
+  const v2Decline = `planpal.pending-operation.v2:entry:${JSON.stringify([identity, "invitation:invite-id"])}`;
   entries.set(v2Decline, JSON.stringify({ operationId: "old-decline", routeId: "POST /invitations/:id/decline", resourceIds: ["invite-id"] }));
-  const foreign = `bookbuddy.pending-operation.v2:entry:${JSON.stringify(["other:context-b", requestIntent])}`;
+  const foreign = `planpal.pending-operation.v2:entry:${JSON.stringify(["other:context-b", requestIntent])}`;
   entries.set(foreign, JSON.stringify({ operationId: "foreign-request", digest: "foreign-digest" }));
 
   activatePendingOperations(identity);
 
   const key = pendingOperationKey(identity, requestIntent)!;
-  expect(key.key).toStartWith("bookbuddy.pending-operation.v3:");
+  expect(key.key).toStartWith("planpal.pending-operation.v3:");
   expect(JSON.parse(entries.get(key.key)!)).toEqual({ operationId: "old-request", expectedRevision: 4, placeId: "saved-place" });
   expect(readPendingOperation(pendingOperationKey(identity, "invitation-decline:invite-id")!)).toEqual({ operationId: "old-decline" });
   expect([...entries.keys()]).not.toContain(v2);
-  expect([...entries.keys()].some(entry => entry.startsWith("bookbuddy.pending-operation.v2:"))).toBe(false);
+  expect([...entries.keys()].some(entry => entry.startsWith("planpal.pending-operation.v2:"))).toBe(false);
   expect([...entries.values()].join(" ")).not.toContain("digest");
   expect([...entries.values()].join(" ")).not.toContain("Private request");
 });

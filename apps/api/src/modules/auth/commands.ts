@@ -1,4 +1,4 @@
-import type { AccountSettingsPatch, ErrorBody, SessionBootstrap } from "@bookbuddy/api-contract";
+import type { AccountSettingsPatch, ErrorBody, SessionBootstrap } from "@planpal/api-contract";
 import { commitCommand, prepareCommand } from "../../db/commit";
 import type { CommandStatement } from "../../db/commit";
 import type { RequestScope } from "../../db/scope";

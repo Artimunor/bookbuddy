@@ -3,15 +3,15 @@ import type { Catalogs } from "../translator";
 
 export default {
   "en": {
-    "push.coverOffer.body": [{"type":0,"value":"You have a cover offer. Open BookBuddy to review it."}],
+    "push.coverOffer.body": [{"type":0,"value":"You have a cover offer. Open Plan Pal to review it."}],
     "push.generic.body": [{"type":0,"value":"You have an update."}],
-    "push.generic.title": [{"type":0,"value":"BookBuddy"}],
-    "push.placeInvite.body": [{"type":0,"value":"You have an invitation. Open BookBuddy to review it."}],
+    "push.generic.title": [{"type":0,"value":"Plan Pal"}],
+    "push.placeInvite.body": [{"type":0,"value":"You have an invitation. Open Plan Pal to review it."}],
   },
   "pt-PT": {
-    "push.coverOffer.body": [{"type":0,"value":"Tem uma proposta de substituição. Abra a BookBuddy para a consultar."}],
+    "push.coverOffer.body": [{"type":0,"value":"Tem uma proposta de substituição. Abra a Plan Pal para a consultar."}],
     "push.generic.body": [{"type":0,"value":"Tem uma atualização."}],
-    "push.generic.title": [{"type":0,"value":"BookBuddy"}],
-    "push.placeInvite.body": [{"type":0,"value":"Tem um convite. Abra a BookBuddy para o consultar."}],
+    "push.generic.title": [{"type":0,"value":"Plan Pal"}],
+    "push.placeInvite.body": [{"type":0,"value":"Tem um convite. Abra a Plan Pal para o consultar."}],
   },
 } satisfies Catalogs;

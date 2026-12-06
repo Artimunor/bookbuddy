@@ -1,10 +1,10 @@
-import { idSchema, sessionCategorySchema, timestampSchema } from "@bookbuddy/api-contract";
+import { idSchema, sessionCategorySchema, timestampSchema } from "@planpal/api-contract";
 import type {
   RouteResponse, changeSessionHostRoute, getSessionBookingFeedbackRoute, getSessionHostOffersRoute, getSessionRosterRoute,
   getSessionRoute, listBusinessSessionsRoute, publishSessionRoute, replyToSessionHostOfferRoute, updateSessionRosterRoute,
-} from "@bookbuddy/api-contract";
-import { SESSION_PAYMENT_METHOD } from "@bookbuddy/domain";
-import type { SessionCommitment } from "@bookbuddy/domain";
+} from "@planpal/api-contract";
+import { SESSION_PAYMENT_METHOD } from "@planpal/domain";
+import type { SessionCommitment } from "@planpal/domain";
 import type { CommandInput, CommandStatement } from "../../db/commit";
 import { planOperation } from "../../db/operations";
 import type { OperationResult, OperationSpec } from "../../db/operations";

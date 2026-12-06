@@ -1,4 +1,4 @@
-import type { CustomerLiveVisit } from "@bookbuddy/api-contract";
+import type { CustomerLiveVisit } from "@planpal/api-contract";
 import { Card, CrewDots, LiveCapsule } from "../../ui";
 import { dayLine, type T, visitLabels } from "../now/common";
 import { formatPortalClock, formatPortalTime } from "../time";

@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "bookbuddy-api",
-  // Set the BookBuddy Cloudflare account ID here and in the web Worker config.
+  "name": "planpal-api",
+  // Set the Plan Pal Cloudflare account ID here and in the web Worker config.
   "account_id": "95eb2daa756131f49b8427e26a4e5462",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-24",
@@ -13,16 +13,16 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "bookbuddy-db",
-      "database_id": "4c243bdb-46e2-46c4-bf8d-297e3f855af5",
+      "database_name": "planpal-db",
+      "database_id": "6311e84f-7f00-46e6-a925-f20ce009c452",
       "migrations_dir": "migrations"
     }
   ],
   // Provision EVIDENCE with public bucket access disabled; grants are scoped by the API.
-  "r2_buckets": [{ "binding": "EVIDENCE", "bucket_name": "bookbuddy-evidence" }],
+  "r2_buckets": [{ "binding": "EVIDENCE", "bucket_name": "planpal-evidence" }],
   "queues": {
-    "producers": [{ "binding": "EFFECTS", "queue": "bookbuddy-effects" }],
-    "consumers": [{ "queue": "bookbuddy-effects" }]
+    "producers": [{ "binding": "EFFECTS", "queue": "planpal-effects" }],
+    "consumers": [{ "queue": "planpal-effects" }]
   },
   "durable_objects": {
     "bindings": [{ "name": "LIVE", "class_name": "LiveTopic" }]
@@ -32,29 +32,29 @@
   // Local bindings never send mail. Run the isolated Bun demo for synthetic OTPs.
   "vars": {
     "R2_ACCOUNT_ID": "95eb2daa756131f49b8427e26a4e5462",
-    "R2_EVIDENCE_BUCKET": "bookbuddy-evidence"
+    "R2_EVIDENCE_BUCKET": "planpal-evidence"
   },
   "env": {
     "production": {
       // Keep the service name used by the portal Worker.
-      "name": "bookbuddy-api",
+      "name": "planpal-api",
       "d1_databases": [
         {
           "binding": "DB",
-          "database_name": "bookbuddy-db",
-          "database_id": "4c243bdb-46e2-46c4-bf8d-297e3f855af5",
+          "database_name": "planpal-db",
+          "database_id": "6311e84f-7f00-46e6-a925-f20ce009c452",
           "migrations_dir": "migrations"
         }
       ],
       "queues": {
-        "producers": [{ "binding": "EFFECTS", "queue": "bookbuddy-effects" }],
-        "consumers": [{ "queue": "bookbuddy-effects" }]
+        "producers": [{ "binding": "EFFECTS", "queue": "planpal-effects" }],
+        "consumers": [{ "queue": "planpal-effects" }]
       },
       "durable_objects": {
         "bindings": [{ "name": "LIVE", "class_name": "LiveTopic" }]
       },
       "vars": {
-        "PUBLIC_APP_ORIGIN": "https://bookbuddy-web.bookbuddy.workers.dev",
+        "PUBLIC_APP_ORIGIN": "https://planpal-web.planpal.workers.dev",
         // No sending domain exists. Mail is handed to the operator's live log.
         "MAIL_OPERATOR_HANDOFF": "tail"
       }

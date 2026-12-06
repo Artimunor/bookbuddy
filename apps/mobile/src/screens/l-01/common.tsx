@@ -1,4 +1,4 @@
-import type { CustomerSessionDetail, SessionHoldProjection } from "@bookbuddy/api-contract";
+import type { CustomerSessionDetail, SessionHoldProjection } from "@planpal/api-contract";
 import { useRouter, type Href } from "expo-router";
 import type { ReactNode } from "react";
 import { View } from "react-native";

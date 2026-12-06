@@ -1,4 +1,4 @@
-import { acknowledgeSafetyInstructionRoute, askSafetyQuestionRoute, getSafetyInstructionRoute, issueSafetyInstructionRoute, recordSafetyTeachBackRoute, type SafetyInstruction } from "@bookbuddy/api-contract";
+import { acknowledgeSafetyInstructionRoute, askSafetyQuestionRoute, getSafetyInstructionRoute, issueSafetyInstructionRoute, recordSafetyTeachBackRoute, type SafetyInstruction } from "@planpal/api-contract";
 import { uuid } from "expo";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useState } from "react";

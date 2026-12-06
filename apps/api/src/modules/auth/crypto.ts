@@ -1,4 +1,4 @@
-import { authTokenPattern } from "@bookbuddy/api-contract";
+import { authTokenPattern } from "@planpal/api-contract";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();

@@ -1,6 +1,6 @@
-import { listSessionsRoute, type CustomerSessionCard, type RouteResponse } from "@bookbuddy/api-contract";
-import { sessionCategoryLabelKey } from "@bookbuddy/domain";
-import { sharedEnumLabel } from "@bookbuddy/i18n/shared";
+import { listSessionsRoute, type CustomerSessionCard, type RouteResponse } from "@planpal/api-contract";
+import { sessionCategoryLabelKey } from "@planpal/domain";
+import { sharedEnumLabel } from "@planpal/i18n/shared";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";

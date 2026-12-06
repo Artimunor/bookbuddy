@@ -1,4 +1,4 @@
-import type { QuoteVersion, QuoteVersionList } from "@bookbuddy/api-contract";
+import type { QuoteVersion, QuoteVersionList } from "@planpal/api-contract";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { ActionLink, Badge, Button, Card, Dialog, Dock, QuoteTable, StatusBanner, TwinCard } from "../../ui";

@@ -1,4 +1,4 @@
-import type { RequestSchema, ResponseSchema, RouteDefinition, RouteRequest, RouteResponse } from "@bookbuddy/api-contract";
+import type { RequestSchema, ResponseSchema, RouteDefinition, RouteRequest, RouteResponse } from "@planpal/api-contract";
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { useCachedRead, useRepository, useVisibilityGeneration } from "../repository/hooks";
 import { remoteCacheKind, remoteReadKey } from "../repository/remote-cache";

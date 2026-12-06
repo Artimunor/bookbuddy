@@ -25,7 +25,7 @@ function detectLanIp(): string | null {
 
 function defaultBundleId(): string {
   const raw = userInfo().username.toLowerCase().replace(/[^a-z0-9]/g, "") || "dev";
-  return `app.bookbuddy.mobile.${raw}.local`;
+  return `app.planpal.mobile.${raw}.local`;
 }
 
 function findXcodeDeveloperDir(): string | null {
@@ -93,11 +93,11 @@ if (missingTools.length > 0) {
 }
 
 const lanIp = detectLanIp();
-const apiBaseUrl = process.env.BOOKBUDDY_API_BASE_URL ?? (lanIp ? `http://${lanIp}:8787/api/v1` : "http://localhost:8787/api/v1");
-const bundleId = process.env.BOOKBUDDY_IOS_BUNDLE_ID ?? defaultBundleId();
-const skipLiveActivities = process.env.BOOKBUDDY_SKIP_LIVE_ACTIVITIES === "1";
+const apiBaseUrl = process.env.PLANPAL_API_BASE_URL ?? (lanIp ? `http://${lanIp}:8787/api/v1` : "http://localhost:8787/api/v1");
+const bundleId = process.env.PLANPAL_IOS_BUNDLE_ID ?? defaultBundleId();
+const skipLiveActivities = process.env.PLANPAL_SKIP_LIVE_ACTIVITIES === "1";
 
-console.log("Preparing BookBuddy for free local Xcode signing:");
+console.log("Preparing Plan Pal for free local Xcode signing:");
 console.log(`  Xcode:          ${developerDir}`);
 if (realNode) console.log(`  Node:           ${realNode}`);
 console.log(`  Bundle ID:      ${bundleId}`);
@@ -135,9 +135,9 @@ const proc = Bun.spawn(prebuildCmd, {
     PATH: cleanPathParts.join(":"),
     APP_ENV: "local",
     DEVELOPER_DIR: developerDir,
-    BOOKBUDDY_LOCAL_FREE_SIGNING: "1",
-    BOOKBUDDY_IOS_BUNDLE_ID: bundleId,
-    BOOKBUDDY_API_BASE_URL: apiBaseUrl,
+    PLANPAL_LOCAL_FREE_SIGNING: "1",
+    PLANPAL_IOS_BUNDLE_ID: bundleId,
+    PLANPAL_API_BASE_URL: apiBaseUrl,
   },
 });
 
@@ -146,10 +146,10 @@ if (exitCode !== 0) {
   process.exit(exitCode);
 }
 
-const workspacePath = resolve(mobileDir, "ios/BookBuddy.xcworkspace");
-const projectPath = resolve(mobileDir, "ios/BookBuddy.xcodeproj");
+const workspacePath = resolve(mobileDir, "ios/PlanPal.xcworkspace");
+const projectPath = resolve(mobileDir, "ios/PlanPal.xcodeproj");
 if (!noInstall && !existsSync(workspacePath)) {
-  console.error("\nCocoaPods did not generate ios/BookBuddy.xcworkspace. Check the pod install output above.");
+  console.error("\nCocoaPods did not generate ios/PlanPal.xcworkspace. Check the pod install output above.");
   process.exit(1);
 }
 
@@ -166,8 +166,8 @@ console.log("Ready in Xcode!");
 console.log("Next steps:");
 console.log("  1. In Xcode → Signing & Capabilities, pick your free Apple ID (Personal Team)");
 console.log(skipLiveActivities
-  ? "     on the BookBuddy target."
-  : "     on BOTH BookBuddy and BookBuddyStatusWidget targets.");
+  ? "     on the PlanPal target."
+  : "     on BOTH PlanPal and PlanPalStatusWidget targets.");
 console.log("  2. Select your plugged-in iPhone at the top of Xcode and press ⌘R.");
 console.log("  3. Run the local API & Metro dev server in two terminals:");
 console.log("       bun run db:migrate:local && bun run dev:api:lan");

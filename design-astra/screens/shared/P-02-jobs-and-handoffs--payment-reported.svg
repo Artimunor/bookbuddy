@@ -36,7 +36,7 @@
 <text x="84" y="330" font-size="16" font-weight="650" fill="#152C26">Customer reported payment</text>
 <text x="84" y="351" font-size="13" font-weight="450" fill="#425B52">Awaiting a provider receipt match</text>
 </g>
-<text x="20" y="408" font-size="20" font-weight="650" fill="#152C26">BookBuddy provider fee</text>
+<text x="20" y="408" font-size="20" font-weight="650" fill="#152C26">Plan Pal provider fee</text>
 <rect x="20" y="427" width="350" height="242" rx="16" fill="#FFFFFF" stroke="#D4E1DB"/>
 <text x="36" y="465" font-size="22" font-weight="700" fill="#152C26">Not yet eligible</text>
 <text x="36" y="490" font-size="13" font-weight="450" fill="#425B52">A customer report does not count as paid.</text>
@@ -44,7 +44,7 @@
 <text x="36" y="538" font-size="13" font-weight="450" fill="#425B52">Terms at intake</text>
 <text x="354" y="538" font-size="15" font-weight="600" fill="#152C26" text-anchor="end">New paid-trial job</text>
 <text x="36" y="570" font-size="13" font-weight="450" fill="#425B52">Job source</text>
-<text x="354" y="570" font-size="15" font-weight="600" fill="#152C26" text-anchor="end">BookBuddy</text>
+<text x="354" y="570" font-size="15" font-weight="600" fill="#152C26" text-anchor="end">Plan Pal</text>
 <text x="36" y="602" font-size="13" font-weight="450" fill="#425B52">Price before VAT · €150 min.</text>
 <text x="354" y="602" font-size="15" font-weight="600" fill="#152C26" text-anchor="end">€200.00</text>
 <text x="36" y="634" font-size="13" font-weight="450" fill="#425B52">Customer sign-off</text>

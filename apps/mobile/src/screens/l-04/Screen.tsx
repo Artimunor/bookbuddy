@@ -1,4 +1,4 @@
-import { bookSessionHoldRoute, getSessionBookingRoute, moveSessionBookingRoute, releaseSessionHoldRoute, type CustomerSessionBooking, type RouteResponse, type SessionHoldProjection } from "@bookbuddy/api-contract";
+import { bookSessionHoldRoute, getSessionBookingRoute, moveSessionBookingRoute, releaseSessionHoldRoute, type CustomerSessionBooking, type RouteResponse, type SessionHoldProjection } from "@planpal/api-contract";
 import * as Haptics from "expo-haptics";
 import { useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";

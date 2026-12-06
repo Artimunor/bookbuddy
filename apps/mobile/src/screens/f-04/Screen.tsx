@@ -1,4 +1,4 @@
-import { createQuoteVersionRoute, getQuoteVersionRoute, issueQuoteVersionRoute, listQuoteVersionsRoute, submitQuoteReviewRoute, type QuoteVersion } from "@bookbuddy/api-contract";
+import { createQuoteVersionRoute, getQuoteVersionRoute, issueQuoteVersionRoute, listQuoteVersionsRoute, submitQuoteReviewRoute, type QuoteVersion } from "@planpal/api-contract";
 import { uuid } from "expo";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useState } from "react";

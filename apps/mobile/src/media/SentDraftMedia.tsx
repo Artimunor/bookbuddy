@@ -1,4 +1,4 @@
-import type { MediaFile } from "@bookbuddy/api-contract";
+import type { MediaFile } from "@planpal/api-contract";
 import { SymbolView } from "expo-symbols";
 import { View } from "react-native";
 import { useT } from "../i18n";

@@ -1,5 +1,5 @@
-import { createMediaClient, type ApiClient } from "@bookbuddy/api-client";
-import type { MediaFile, MediaSettlement, MediaUploadGrant } from "@bookbuddy/api-contract";
+import { createMediaClient, type ApiClient } from "@planpal/api-client";
+import type { MediaFile, MediaSettlement, MediaUploadGrant } from "@planpal/api-contract";
 
 export type PendingMedia = { attachmentId: string; blob: Blob; file: MediaFile; attempted?: boolean };
 

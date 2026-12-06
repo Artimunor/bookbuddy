@@ -1,4 +1,4 @@
-import { SESSIONS_FEATURE_FLAG } from "@bookbuddy/domain";
+import { SESSIONS_FEATURE_FLAG } from "@planpal/domain";
 import { at } from "../access/policy";
 import { currentPerson, placeViewer } from "../places/policy";
 

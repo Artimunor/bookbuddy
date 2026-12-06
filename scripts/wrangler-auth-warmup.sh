@@ -4,7 +4,7 @@
 set +x
 if ! output=$(WRANGLER_LOG=debug WRANGLER_WRITE_LOGS=false WRANGLER_SEND_METRICS=false \
   bunx --no-install wrangler auth token 2>&1); then
-  echo 'Wrangler auth warm-up failed. Set up or re-authenticate the bookbuddy profile.' >&2
+  echo 'Wrangler auth warm-up failed. Set up or re-authenticate the planpal profile.' >&2
   exit 1
 fi
 case $output in

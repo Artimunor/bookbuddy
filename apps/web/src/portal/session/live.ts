@@ -1,5 +1,5 @@
-import { createApiClient, createLiveSubscription } from "@bookbuddy/api-client";
-import type { LiveTopicKey } from "@bookbuddy/api-contract";
+import { createApiClient, createLiveSubscription } from "@planpal/api-client";
+import type { LiveTopicKey } from "@planpal/api-contract";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useSession } from "./index";
 

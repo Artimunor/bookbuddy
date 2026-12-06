@@ -2,7 +2,7 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const { createRunOncePlugin, withXcodeProject } = require("expo/config-plugins");
 
-const targetName = "BookBuddyStatusWidget";
+const targetName = "PlanPalStatusWidget";
 const sources = ["StatusCardWidget.swift", "StatusCardAttributes.swift"];
 
 function settingsFor(project, target) {
@@ -76,4 +76,4 @@ function withLiveActivities(config) {
   });
 }
 
-module.exports = createRunOncePlugin(withLiveActivities, "bookbuddy-live-activities", "1.0.0");
+module.exports = createRunOncePlugin(withLiveActivities, "planpal-live-activities", "1.0.0");

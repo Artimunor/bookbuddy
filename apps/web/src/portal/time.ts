@@ -1,6 +1,6 @@
-import { formatSiteDateTime, formatTwoClock, formatZoneName, type ClockParts } from "@bookbuddy/domain";
-import { resolveLocale } from "@bookbuddy/i18n/locales";
-import { createWebTranslator } from "@bookbuddy/i18n/web";
+import { formatSiteDateTime, formatTwoClock, formatZoneName, type ClockParts } from "@planpal/domain";
+import { resolveLocale } from "@planpal/i18n/locales";
+import { createWebTranslator } from "@planpal/i18n/web";
 
 const regions: Record<string, string> = {
   "Europe/Madrid": "ES", "Atlantic/Canary": "ES",

@@ -19,10 +19,10 @@ function detectLanIp(): string | null {
 }
 
 const lanIp = detectLanIp();
-const apiBaseUrl = process.env.BOOKBUDDY_API_BASE_URL
+const apiBaseUrl = process.env.PLANPAL_API_BASE_URL
   ?? (lanIp ? `http://${lanIp}:8787/api/v1` : "http://localhost:8787/api/v1");
 
-console.log(`BookBuddy Mobile Dev Server`);
+console.log(`Plan Pal Mobile Dev Server`);
 console.log(`  API Base URL: ${apiBaseUrl}`);
 console.log("");
 
@@ -35,7 +35,7 @@ const proc = Bun.spawn(
     env: {
       ...process.env,
       APP_ENV: process.env.APP_ENV ?? "local",
-      BOOKBUDDY_API_BASE_URL: apiBaseUrl,
+      PLANPAL_API_BASE_URL: apiBaseUrl,
     },
   },
 );

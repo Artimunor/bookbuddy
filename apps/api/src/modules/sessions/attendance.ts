@@ -1,4 +1,4 @@
-import type { RouteResponse, recordSessionAttendanceRoute } from "@bookbuddy/api-contract";
+import type { RouteResponse, recordSessionAttendanceRoute } from "@planpal/api-contract";
 import { at, scopedStatement } from "../access/policy";
 import type { SessionAccess } from "../auth/session";
 import { attendanceValue, hostingCommand, hostingSlotAccess, hostingSlotAuthorization } from "./hosting";

@@ -17,7 +17,7 @@
   <g id="header">
     <circle cx="36" cy="76" r="16" fill="#DCF2EA"/>
     <path d="M29 76.5l7-6 7 6m-12.5-1v7h11v-7m-8 3.5 2.1 2 3.1-3.5" fill="none" stroke="#0B5747" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-    <text x="60" y="75" fill="#152C26" font-size="16" font-weight="700">BookBuddy</text>
+    <text x="60" y="75" fill="#152C26" font-size="16" font-weight="700">Plan Pal</text>
     <text x="60" y="94" fill="#425B52" font-size="13" font-weight="450">Costa Blanca</text>
   </g>
   <g id="content">
@@ -33,7 +33,7 @@
     <circle cx="229" cy="247" r="20" fill="#0B6250"/>
     <g transform="translate(216 234) scale(1.0833333333333333)" aria-hidden="true"><path d="m5 12 4 4 10-10" fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></g>
   </g>
-    <text x="20" y="348" fill="#0B5747" font-size="13" font-weight="650">BOOKBUDDY</text>
+    <text x="20" y="348" fill="#0B5747" font-size="13" font-weight="650">PLANPAL</text>
     <text x="20" y="387" fill="#152C26" font-size="28" font-weight="700">Reparações locais</text>
     <text x="20" y="417" fill="#425B52" font-size="15" font-weight="400">Diga-nos o que precisa de reparação.</text>
     <text x="20" y="439" fill="#425B52" font-size="15" font-weight="400">O encarregado mantém-no a par.</text>

@@ -1,8 +1,8 @@
 import {
   acceptJobHandoffRoute, declineJobHandoffRoute, getBusinessOverviewRoute, getHandoffRoute, getHomeRoute, getJobRoute,
   getJobsRoute, getOperationRoute, offerJobHandoffRoute, submitRequestRoute, submitSupportRoute, withdrawJobHandoffRoute,
-} from "@bookbuddy/api-contract";
-import type { RouteRequest } from "@bookbuddy/api-contract";
+} from "@planpal/api-contract";
+import type { RouteRequest } from "@planpal/api-contract";
 import type { ApiClient, RequestOptions } from "./client";
 
 export function createJobsClient(api: ApiClient) {

@@ -3,8 +3,8 @@ import {
   getSafetyInstructionRoute, getVisitLiveRoute, getVisitLogRoute, getWorkerFieldShiftRoute, issueSafetyInstructionRoute,
   publishVisitUpdateRoute, recordAssignmentProgressRoute, recordAttendanceRoute, recordSafetyTeachBackRoute,
   requestAttendanceCorrectionRoute, startVisitWorkRoute,
-} from "@bookbuddy/api-contract";
-import type { RouteRequest } from "@bookbuddy/api-contract";
+} from "@planpal/api-contract";
+import type { RouteRequest } from "@planpal/api-contract";
 import type { ApiClient, RequestOptions } from "./client";
 
 export function createFieldClient(api: ApiClient) {

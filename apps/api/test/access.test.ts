@@ -3,14 +3,14 @@ import { copyFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { invitationExpiresAt } from "@bookbuddy/domain";
+import { invitationExpiresAt } from "@planpal/domain";
 import { createTestD1 } from "./d1";
 
 const migrations = ["0001_identity.sql", "0002_access.sql"] as const;
 
 // Later migrations do not change the input snapshot of this constraint test.
 async function accessDatabase() {
-  const dir = await mkdtemp(join(tmpdir(), "bookbuddy-access-"));
+  const dir = await mkdtemp(join(tmpdir(), "planpal-access-"));
   try {
     await Promise.all(migrations.map((name) => copyFile(new URL(`../migrations/${name}`, import.meta.url), join(dir, name))));
     return await createTestD1(pathToFileURL(`${dir}/`));

@@ -9,7 +9,7 @@ const { values } = parseArgs({
     screensDir: { type: "string", required: true },
     compareDir: { type: "string", required: true },
     afterDir: { type: "string", required: true },
-    out: { type: "string", default: "exports/bookbuddy-design.neon.pdf" },
+    out: { type: "string", default: "exports/planpal-design.neon.pdf" },
   },
 });
 
@@ -142,7 +142,7 @@ for (const ch of chapters) {
           `).join("")}
         </div>
         <div class="page-foot">
-          <span>BookBuddy · Beacon Neon Edition</span>
+          <span>Plan Pal · Beacon Neon Edition</span>
           <span>Live rendered screens · ${screens.length} surfaces</span>
           <span>Page ${pNum}</span>
         </div>
@@ -159,7 +159,7 @@ const html = `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>BookBuddy — Beacon Neon Edition</title>
+<title>Plan Pal — Beacon Neon Edition</title>
 <style>
   @page { size: A4 landscape; margin: 0; }
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -375,7 +375,7 @@ const html = `<!doctype html>
             <circle cx="12" cy="12" r="2" fill="#D7F53A"/>
           </svg>
         </div>
-        <span class="brand-name">BookBuddy</span>
+        <span class="brand-name">Plan Pal</span>
       </div>
       <span class="edition-pill">Pine &amp; Volt · Neon Edition</span>
     </div>
@@ -448,7 +448,7 @@ const html = `<!doctype html>
       </div>
     </div>
     <div class="page-foot">
-      <span>BookBuddy · Beacon Neon Edition</span>
+      <span>Plan Pal · Beacon Neon Edition</span>
       <span>Contents</span>
       <span>Page 2</span>
     </div>
@@ -485,7 +485,7 @@ const html = `<!doctype html>
       </div>
     </div>
     <div class="page-foot">
-      <span>BookBuddy · Beacon Neon Edition</span>
+      <span>Plan Pal · Beacon Neon Edition</span>
       <span>Design System</span>
       <span>Page 3</span>
     </div>
@@ -498,7 +498,7 @@ const html = `<!doctype html>
         <img src="file://${join(compareDir, c.file)}" alt="${esc(c.title)}">
       </div>
       <div class="compare-foot">
-        <span>BookBuddy · Beacon Neon Edition</span>
+        <span>Plan Pal · Beacon Neon Edition</span>
         <span>${esc(c.title)}</span>
         <span>Page ${4 + idx}</span>
       </div>
@@ -522,7 +522,7 @@ const html = `<!doctype html>
       <img src="file://${join(afterDir, "web-gallery.png")}" alt="Web Portal UI Gallery">
     </div>
     <div class="page-foot">
-      <span>BookBuddy · Beacon Neon Edition</span>
+      <span>Plan Pal · Beacon Neon Edition</span>
       <span>Web Customer Portal</span>
       <span>Page ${webPageNum}</span>
     </div>

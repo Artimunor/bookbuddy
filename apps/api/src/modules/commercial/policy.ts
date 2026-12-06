@@ -1,4 +1,4 @@
-import { CUSTOMER_CHANGE_VERSION_STATES, CUSTOMER_QUOTE_VERSION_STATES } from "@bookbuddy/domain";
+import { CUSTOMER_CHANGE_VERSION_STATES, CUSTOMER_QUOTE_VERSION_STATES } from "@planpal/domain";
 import { accessClock, at, liveTerm } from "../access/policy";
 import type { SessionAccess } from "../auth/session";
 import { currentPerson, placeCapability } from "../places/policy";

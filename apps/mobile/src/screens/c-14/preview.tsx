@@ -1,4 +1,4 @@
-import { placeDetailsSchema } from "@bookbuddy/api-contract";
+import { placeDetailsSchema } from "@planpal/api-contract";
 import type { ScreenPreview } from "../../preview/screens/types";
 import { PlaceView } from "./Screen";
 

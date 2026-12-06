@@ -1,4 +1,4 @@
-import { createWebTranslator } from "@bookbuddy/i18n/web";
+import { createWebTranslator } from "@planpal/i18n/web";
 import { useSession } from "./index";
 import type { PendingOperationState } from "./pending-operation";
 

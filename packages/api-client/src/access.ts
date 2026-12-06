@@ -1,8 +1,8 @@
 import {
   acceptInvitationRoute, declineInvitationRoute, getBusinessEligibilityRoute, getBusinessPeopleRoute, getInvitationRoute,
   inviteBusinessMemberRoute, openLinkRoute, patchBusinessMemberRolesRoute, reissueInvitationRoute, revokeBusinessMemberRoute, withdrawInvitationRoute,
-} from "@bookbuddy/api-contract";
-import type { RouteRequest } from "@bookbuddy/api-contract";
+} from "@planpal/api-contract";
+import type { RouteRequest } from "@planpal/api-contract";
 import type { ApiClient, RequestOptions } from "./client";
 
 export function createAccessClient(api: ApiClient) {

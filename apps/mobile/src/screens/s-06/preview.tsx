@@ -1,4 +1,4 @@
-import { businessIdSchema, contextIdSchema } from "@bookbuddy/api-contract";
+import { businessIdSchema, contextIdSchema } from "@planpal/api-contract";
 import type { ScreenPreview } from "../../preview/screens/types";
 import type { RoleChoice } from "./account";
 import { YouView } from "./Screen";

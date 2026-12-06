@@ -1,4 +1,4 @@
-import { getHomeRoute, type HomeProjection } from "@bookbuddy/api-contract";
+import { getHomeRoute, type HomeProjection } from "@planpal/api-contract";
 import { uuid } from "expo";
 import { useRouter, type Href } from "expo-router";
 import { View } from "react-native";

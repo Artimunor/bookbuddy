@@ -1,6 +1,6 @@
 import { expect, spyOn, test } from "bun:test";
-import { createLiveSubscription } from "@bookbuddy/api-client";
-import { customerLiveVisitSchema } from "@bookbuddy/api-contract";
+import { createLiveSubscription } from "@planpal/api-client";
+import { customerLiveVisitSchema } from "@planpal/api-contract";
 import { createPortalApi } from "../session/api";
 import { createLiveVisitRead } from "./read";
 

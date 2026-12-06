@@ -1,4 +1,4 @@
-import { getCrewAvailabilityRoute, linkTokenSchema, openLinkRoute, patchCrewAvailabilityRoute, type CrewAvailability } from "@bookbuddy/api-contract";
+import { getCrewAvailabilityRoute, linkTokenSchema, openLinkRoute, patchCrewAvailabilityRoute, type CrewAvailability } from "@planpal/api-contract";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, View, useWindowDimensions } from "react-native";

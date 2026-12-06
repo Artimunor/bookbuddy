@@ -1,5 +1,5 @@
-import { getHandoffRoute, getHomeRoute, getJobRoute, getJobsRoute } from "@bookbuddy/api-contract";
-import type { ResponseSchema } from "@bookbuddy/api-contract";
+import { getHandoffRoute, getHomeRoute, getJobRoute, getJobsRoute } from "@planpal/api-contract";
+import type { ResponseSchema } from "@planpal/api-contract";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import type { ApiEnv } from "../../bindings";

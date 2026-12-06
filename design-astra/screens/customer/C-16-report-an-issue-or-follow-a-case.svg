@@ -21,7 +21,7 @@
 </g>
 <g id="content">
 <text x="20" y="151" font-size="28" font-weight="700" fill="#152C26">What went wrong?</text>
-<text x="20" y="179" font-size="15" font-weight="400" fill="#152C26">BookBuddy will help you follow up.</text>
+<text x="20" y="179" font-size="15" font-weight="400" fill="#152C26">Plan Pal will help you follow up.</text>
 <text x="20" y="220" font-size="16" font-weight="650" fill="#152C26">Issue category</text>
 <rect x="20" y="234" width="350" height="48" rx="12" fill="#FFFFFF" stroke="#70877D"/>
 <text x="36" y="264" font-size="15" font-weight="400" fill="#152C26">Work quality</text>
@@ -39,7 +39,7 @@
 <text x="20" y="620" font-size="13" font-weight="450" fill="#425B52">Up to 5 photos and 1 voice note. No entry codes.</text>
 <rect x="20" y="637" width="350" height="92" rx="16" fill="#E5F0FA"/>
 <text x="36" y="661" font-size="16" font-weight="650" fill="#234C78">Who sees this report?</text>
-<text x="36" y="685" font-size="15" font-weight="400" fill="#234C78">You and your BookBuddy case handler. Only</text>
+<text x="36" y="685" font-size="15" font-weight="400" fill="#234C78">You and your Plan Pal case handler. Only</text>
 <text x="36" y="706" font-size="15" font-weight="400" fill="#234C78">the details needed go to the provider lead.</text>
 </g>
 <g id="action-bar">

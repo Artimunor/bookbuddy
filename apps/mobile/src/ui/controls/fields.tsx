@@ -1,6 +1,6 @@
 import { useId, useState, type ComponentRef, type Ref } from "react";
 import { Platform, StyleSheet, TextInput, View, type TextInputProps } from "react-native";
-import { native } from "@bookbuddy/design-tokens";
+import { native } from "@planpal/design-tokens";
 import { useBeaconTheme } from "../theme";
 import { BeaconIcon } from "./icons";
 import { Copy, Target, controlMetrics, focusRing } from "./shared";

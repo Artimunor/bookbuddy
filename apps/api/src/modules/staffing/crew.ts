@@ -1,4 +1,4 @@
-import type { CrewMember, CrewRoster } from "@bookbuddy/api-contract";
+import type { CrewMember, CrewRoster } from "@planpal/api-contract";
 import type { CommandStatement } from "../../db/commit";
 import { accessClock, at, checkPriority, displayName, eligibilityCutoff, eligibilityStatus, scopedStatement } from "../access/policy";
 import type { SessionAccess } from "../auth/session";

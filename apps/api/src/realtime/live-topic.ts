@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
-import { liveTopicName, parseLiveTopic } from "@bookbuddy/api-contract";
-import type { LiveFrame } from "@bookbuddy/api-contract";
+import { liveTopicName, parseLiveTopic } from "@planpal/api-contract";
+import type { LiveFrame } from "@planpal/api-contract";
 import type { Bindings } from "../bindings";
 import { resolveSession } from "../modules/auth/session";
 import { liveAccess } from "./access";

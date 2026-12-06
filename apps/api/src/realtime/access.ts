@@ -1,4 +1,4 @@
-import type { LiveTopicKey } from "@bookbuddy/api-contract";
+import type { LiveTopicKey } from "@planpal/api-contract";
 import type { Bindings } from "../bindings";
 import { enabledTranslationPairs } from "../providers/translate";
 import { accessClock, at, scopedStatement } from "../modules/access/policy";

@@ -1,4 +1,4 @@
-import type { RouteResponse, patchCrewAvailabilityRoute } from "@bookbuddy/api-contract";
+import type { RouteResponse, patchCrewAvailabilityRoute } from "@planpal/api-contract";
 import type { RequestScope } from "../../db/scope";
 import { at, scopedStatement } from "../access/policy";
 import type { SessionAccess } from "../auth/session";

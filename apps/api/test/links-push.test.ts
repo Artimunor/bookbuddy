@@ -1,5 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
-import { notificationsRoute, openLinkRoute, operationIdHeader, putPushInstallationRoute, resultSchema, syncRoute } from "@bookbuddy/api-contract";
+import { notificationsRoute, openLinkRoute, operationIdHeader, putPushInstallationRoute, resultSchema, syncRoute } from "@planpal/api-contract";
 import { createApp } from "../src/app";
 import type { Bindings } from "../src/bindings";
 import { runEffectBatch } from "../src/effects";
@@ -13,7 +13,7 @@ import type { TestD1 } from "./d1";
 
 const now = 1_800_000_000_000;
 const minute = 60_000;
-const origin = "https://bookbuddy.test";
+const origin = "https://planpal.test";
 const unavailable = (reason: string) => ({ kind: "unavailable", status: "unavailable", reason, supportReference: null });
 
 async function fixture() {
@@ -48,7 +48,7 @@ async function seedBillRecipient(db: TestD1, billGrantEnds: number | null = null
       ('other-bill','property','other','bill_view','recipient',1,NULL),
       ('other-view','property','other','view','recipient',1,NULL)`).bind(billGrantEnds),
     db.prepare(`INSERT INTO jobs (id,reference,business_id,place_id,requester_id,origin,state)
-      VALUES ('private-job-id','BB-1','business','property','recipient','bookbuddy','open')`),
+      VALUES ('private-job-id','BB-1','business','property','recipient','planpal','open')`),
     db.prepare(`INSERT INTO requests (job_id, original_text, arrival_arrangement, submitted_at)
       VALUES ('private-job-id','Private request','requester',2)`),
     db.prepare(`INSERT INTO bills (id,job_id,business_id,number,version,net_minor,tax_minor,total_minor,currency,line_items,issued_at,due_at,state)
@@ -98,7 +98,7 @@ test("opaque open keeps invitation, recipient, role and live job checks in one D
         VALUES ('place-invite', 'place-hash', 'other-mailbox', 'sealed', 'property', 0, 'recipient', '{"kind":"place_view"}',
           ?, ? + 172800000, 'other', 1, 'pending')`).bind(now - 1, now - 1),
       db.prepare(`INSERT INTO jobs (id,reference,business_id,place_id,requester_id,accountable_foreman_membership_id,origin,state)
-        VALUES ('job','BB-1','business','property','recipient','foreman-member','bookbuddy','open')`),
+        VALUES ('job','BB-1','business','property','recipient','foreman-member','planpal','open')`),
       db.prepare(`INSERT INTO requests (job_id, original_text, original_language, arrival_arrangement, submitted_at)
         VALUES ('job','Private request','en','requester',1)`),
       db.prepare("INSERT INTO terms_versions VALUES ('terms','business',1,'Book Service LLC','Terms','en','Consent','hash')"),
@@ -231,10 +231,10 @@ test("push claims once, localizes opaque-only notices and batches Expo tickets a
     expect(sendHeaders).toEqual(Array(2).fill(`Bearer ${env.EXPO_ACCESS_TOKEN}`));
     expect(new Set(sends.flat().map(({ to }) => to)).size).toBe(101);
     expect(sends.flat().find(({ to }) => to === "ExpoPushToken[i-1]")).toEqual({
-      to: "ExpoPushToken[i-1]", title: "BookBuddy", body: "Tem uma atualização.", data: { url: `${origin}/l/recipient-link` },
+      to: "ExpoPushToken[i-1]", title: "Plan Pal", body: "Tem uma atualização.", data: { url: `${origin}/l/recipient-link` },
     });
     expect(sends.flat().find(({ to }) => to === "ExpoPushToken[i-other]")).toEqual({
-      to: "ExpoPushToken[i-other]", title: "BookBuddy", body: "You have an update.", data: { url: `${origin}/l/other-link` },
+      to: "ExpoPushToken[i-other]", title: "Plan Pal", body: "You have an update.", data: { url: `${origin}/l/other-link` },
     });
     expect(JSON.stringify(sends)).not.toMatch(/Private Street|private-job-id|100 EUR|accept|i-10[0-2]/);
     expect(await db.prepare("SELECT state FROM push_installations WHERE id='i-0'").first("state")).toBe("disabled");

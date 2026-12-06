@@ -1,4 +1,4 @@
-import { jobsPageSchema } from "@bookbuddy/api-contract";
+import { jobsPageSchema } from "@planpal/api-contract";
 import type { ScreenPreview } from "../../preview/screens/types";
 import { JobsView } from "./Screen";
 

@@ -1,5 +1,5 @@
-import { scopeHeaderSchema } from "@bookbuddy/api-contract";
-import type { SyncProjection } from "@bookbuddy/api-contract";
+import { scopeHeaderSchema } from "@planpal/api-contract";
+import type { SyncProjection } from "@planpal/api-contract";
 import { expect, test } from "bun:test";
 import { context, page, testRepository } from "./sqlite.test-kit";
 

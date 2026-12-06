@@ -1,4 +1,4 @@
-import { syncLimits, syncProjectionSchema } from "@bookbuddy/api-contract";
+import { syncLimits, syncProjectionSchema } from "@planpal/api-contract";
 import type { CommandStatement } from "../../db/commit";
 import type { LanguagePair } from "../../providers/translate";
 import { at, displayName, scopedStatement } from "../access/policy";

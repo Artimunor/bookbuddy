@@ -1,5 +1,5 @@
 {
-  "name": "bookbuddy",
+  "name": "planpal",
   "private": true,
   "type": "module",
   "workspaces": ["apps/*", "packages/*"],

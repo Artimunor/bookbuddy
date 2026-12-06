@@ -1,8 +1,8 @@
 import {
   appendThreadEntriesRoute, getThreadEntriesRoute, getThreadRoute, listThreadsRoute, markThreadReadRoute, operationIdHeader,
   reportTranslationRoute, requestTranslationRoute, syncLimits,
-} from "@bookbuddy/api-contract";
-import type { ChatAppendOutcome, ResponseSchema } from "@bookbuddy/api-contract";
+} from "@planpal/api-contract";
+import type { ChatAppendOutcome, ResponseSchema } from "@planpal/api-contract";
 import { Hono } from "hono";
 import type { ApiEnv } from "../../bindings";
 import { commitCommand, prepareCommand } from "../../db/commit";

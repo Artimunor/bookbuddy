@@ -1,6 +1,6 @@
-import type { CustomerLiveVisit, CustomerSessionBooking, ForemanCover } from "@bookbuddy/api-contract";
-import { projectStatusCard, STATUS_CARD_MAX_AGE_MS, statusCardText, type StatusCardCopy, type StatusCardFacts, type StatusCardModel, type StatusCardText } from "@bookbuddy/domain";
-import type { Translator } from "@bookbuddy/i18n";
+import type { CustomerLiveVisit, CustomerSessionBooking, ForemanCover } from "@planpal/api-contract";
+import { projectStatusCard, STATUS_CARD_MAX_AGE_MS, statusCardText, type StatusCardCopy, type StatusCardFacts, type StatusCardModel, type StatusCardText } from "@planpal/domain";
+import type { Translator } from "@planpal/i18n";
 import type { AttendanceStatus } from "../../repository/attendance";
 
 export type StatusCardTarget = {
@@ -240,5 +240,5 @@ export function nativeCard(source: StatusCardSource, copy: CardCopy, hideDetails
     staleAt = Math.min(expiresAt, detailed.startsAt);
     staleDetails = surface({ ...detailed, stage: "last_confirmed" }, words);
   }
-  return { url: `bookbuddy://${source.target.path}`, expiresAt, staleAt, openLabel: words.open, preview, details, stalePreview, staleDetails };
+  return { url: `planpal://${source.target.path}`, expiresAt, staleAt, openLabel: words.open, preview, details, stalePreview, staleDetails };
 }

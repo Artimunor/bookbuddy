@@ -1,4 +1,4 @@
-import { emailStartRoute } from "@bookbuddy/api-contract";
+import { emailStartRoute } from "@planpal/api-contract";
 import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { SymbolView } from "expo-symbols";

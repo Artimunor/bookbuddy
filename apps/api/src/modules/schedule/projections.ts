@@ -1,4 +1,4 @@
-import { crewAvailabilitySchema } from "@bookbuddy/api-contract";
+import { crewAvailabilitySchema } from "@planpal/api-contract";
 import type { SyncProjectionReader } from "../sync/registry";
 import { availabilityJson, availabilityWeekFilter, projectAvailability, weekBounds } from "./availability";
 import { cachedAgendaJson, cachedAgendaSchema } from "./shifts";

@@ -1,4 +1,4 @@
-import { getJobRoute, getVisitLogRoute, type CustomerUpdate, type VisitLog } from "@bookbuddy/api-contract";
+import { getJobRoute, getVisitLogRoute, type CustomerUpdate, type VisitLog } from "@planpal/api-contract";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useState, type ReactNode } from "react";
 import { useRemote } from "../../api";

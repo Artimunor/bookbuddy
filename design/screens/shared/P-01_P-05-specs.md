@@ -1,6 +1,6 @@
 # Provider business admin · P-01–P-05
 
-Mateo Ruiz administers **Reformas Ruiz** in BookBuddy. He is also its foreman, but the provider admin context does not grant foreman actions. These screens cover one business at a time. The booked fixture is BB-1042, Terrace door repair at Villa Mar · Xàbia, Tue, 24 Nov, 09:00–10:00 Spain time. The stuck handoff and pending invitation are alternative, earlier snapshots; the revoked membership shows a possible later outcome. The numbers and eligibility dates in the drawings illustrate state, not operating policy.
+Mateo Ruiz administers **Reformas Ruiz** in Plan Pal. He is also its foreman, but the provider admin context does not grant foreman actions. These screens cover one business at a time. The booked fixture is BB-1042, Terrace door repair at Villa Mar · Xàbia, Tue, 24 Nov, 09:00–10:00 Spain time. The stuck handoff and pending invitation are alternative, earlier snapshots; the revoked membership shows a possible later outcome. The numbers and eligibility dates in the drawings illustrate state, not operating policy.
 
 ## Shared behaviour
 

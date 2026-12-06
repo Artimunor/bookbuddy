@@ -2,8 +2,8 @@ import {
   cancelVisitRoute, confirmVisitWindowRoute, getBusinessScheduleRoute, getCrewAvailabilityRoute, getJobWindowsRoute, getShiftRoute,
   listShiftsRoute, operationIdHeader, patchCrewAvailabilityRoute, proposeVisitWindowsRoute, requestVisitRescheduleRoute,
   withdrawVisitWindowRoute,
-} from "@bookbuddy/api-contract";
-import type { ResponseSchema } from "@bookbuddy/api-contract";
+} from "@planpal/api-contract";
+import type { ResponseSchema } from "@planpal/api-contract";
 import { Hono } from "hono";
 import type { ApiEnv } from "../../bindings";
 import { commitCommand, prepareCommand } from "../../db/commit";

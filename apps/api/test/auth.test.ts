@@ -1,6 +1,6 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
-import { expectedContextHeader, expectedSessionHeader, noExpectedContext } from "@bookbuddy/api-contract";
-import type { EmailAttempt, OperationStatus, PlaceDetails, Result, SessionBootstrap } from "@bookbuddy/api-contract";
+import { expectedContextHeader, expectedSessionHeader, noExpectedContext } from "@planpal/api-contract";
+import type { EmailAttempt, OperationStatus, PlaceDetails, Result, SessionBootstrap } from "@planpal/api-contract";
 import { createApp } from "../src/app";
 import type { Bindings } from "../src/bindings";
 import { localMailDelivery } from "../src/config";
@@ -11,7 +11,7 @@ import { hashSessionCredential, sessionCookieName } from "../src/modules/auth/se
 import { createTestD1 } from "./d1";
 import type { TestD1 } from "./d1";
 
-const origin = "https://bookbuddy.test";
+const origin = "https://planpal.test";
 const minute = 60_000;
 const instant = 1_800_000_000_000;
 const person = { email: "person@example.test", deviceId: "install-1", transport: "native" as const };
@@ -422,7 +422,7 @@ test("OTP mail uses one structured send per intent and records acceptance receip
   expect(db.calls.query - before.query).toBe(2); // One exact durable start per send.
   for (const [i, to] of [person.email, secondEmail].entries()) {
     expect(provider).toHaveBeenCalledWith({
-      from: { name: "BookBuddy", email: env.MAIL_FROM }, to, subject: "BookBuddy sign-in code",
+      from: { name: "Plan Pal", email: env.MAIL_FROM }, to, subject: "Plan Pal sign-in code",
       text: expect.stringMatching(/\b\d{6}\b/),
     });
     const id = i === 0 ? attemptId : second.attemptId;
@@ -648,7 +648,7 @@ test("Wrangler exposes mail only in the production environment", async () => {
   expect(config.send_email).toBeUndefined();
   expect(config.vars).not.toHaveProperty("MAIL_FROM");
   expect(config.vars).not.toHaveProperty("MAIL_OPERATOR_HANDOFF");
-  expect(config.env.production).toMatchObject({ name: "bookbuddy-api", vars: { MAIL_OPERATOR_HANDOFF: "tail" } });
+  expect(config.env.production).toMatchObject({ name: "planpal-api", vars: { MAIL_OPERATOR_HANDOFF: "tail" } });
 });
 
 test("email start and resend fail closed without the binding or sender configuration", async () => {
@@ -732,7 +732,7 @@ test("operator handoff logs one line per mail and the logged code verifies", asy
   await runEffectBatch(env, wakes, now);
   expect(log).toHaveBeenCalledTimes(1);
   const line = JSON.parse(log.mock.calls[0]![0] as string) as { event: string; to: string; text: string };
-  expect(line).toMatchObject({ event: "bookbuddy.mail.operator_handoff", to: person.email });
+  expect(line).toMatchObject({ event: "planpal.mail.operator_handoff", to: person.email });
   const code = /\b\d{6}\b/.exec(line.text)![0];
   expect(await db.prepare("SELECT provider_ref FROM effect_claims WHERE effect_id = ?").bind(wakes[0]!).first<string>("provider_ref"))
     .toBe("operator-handoff");

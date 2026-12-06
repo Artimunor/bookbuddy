@@ -1,4 +1,4 @@
-import { INVITATION_POLICY } from "@bookbuddy/domain";
+import { INVITATION_POLICY } from "@planpal/domain";
 import type { CommandStatement } from "../../db/commit";
 import type { SessionAccess } from "../auth/session";
 

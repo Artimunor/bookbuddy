@@ -1,4 +1,4 @@
-import { acceptJobHandoffRoute, declineJobHandoffRoute, getHandoffRoute, type RouteResponse } from "@bookbuddy/api-contract";
+import { acceptJobHandoffRoute, declineJobHandoffRoute, getHandoffRoute, type RouteResponse } from "@planpal/api-contract";
 import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useCallback, useState } from "react";
 import { useCommand, useRemote } from "../../api";

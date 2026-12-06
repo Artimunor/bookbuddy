@@ -1,4 +1,4 @@
-import { businessMemberSchema } from "@bookbuddy/api-contract";
+import { businessMemberSchema } from "@planpal/api-contract";
 import { View } from "react-native";
 import { useFormat, useT } from "../../i18n";
 import type { ScreenPreview } from "../../preview/screens/types";

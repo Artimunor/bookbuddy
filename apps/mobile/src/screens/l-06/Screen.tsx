@@ -2,7 +2,7 @@ import {
   changeSessionHostRoute, getBusinessPeopleRoute, getSessionRosterRoute, getSessionRoute, listBusinessSessionsRoute,
   publishSessionRoute, sessionListingIdSchema, sessionSlotIdSchema, updateSessionRosterRoute,
   type ProviderSessionDetail, type ProviderSessionRoster,
-} from "@bookbuddy/api-contract";
+} from "@planpal/api-contract";
 import { uuid } from "expo";
 import { Redirect, useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useState } from "react";

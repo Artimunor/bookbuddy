@@ -1,5 +1,5 @@
-import { errorBodySchema, mediaLimits, mediaStageIdSchema, operationIdSchema, submitRequestRoute, syncLimits, syncOperationSchema } from "@bookbuddy/api-contract";
-import type { ActiveContext, ErrorBody, LocalePreferences, OpOutcome, OperationId, ProgressPhotoOutcome, SessionBootstrap, SubmitRequest, SyncOp, SyncPage } from "@bookbuddy/api-contract";
+import { errorBodySchema, mediaLimits, mediaStageIdSchema, operationIdSchema, submitRequestRoute, syncLimits, syncOperationSchema } from "@planpal/api-contract";
+import type { ActiveContext, ErrorBody, LocalePreferences, OpOutcome, OperationId, ProgressPhotoOutcome, SessionBootstrap, SubmitRequest, SyncOp, SyncPage } from "@planpal/api-contract";
 import { fitsDraft } from "../media/types";
 import type { AttachmentId, MediaCancellation, MediaTransfer, NewMediaTransfer, RecoveryProbe, TransferProgress, TransferQuery } from "../media/types";
 import { offlineBootstrapIsFresh, offlineBootstrapSchema } from "../session/offline-bootstrap";

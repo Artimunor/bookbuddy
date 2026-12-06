@@ -1,5 +1,5 @@
-import { mediaFileSchema, mediaLimits } from "@bookbuddy/api-contract";
-import type { MediaRecovery, MediaUploadGrant, RouteResponse, createMediaGrantsRoute, settleMediaRoute, recoverMediaRoute } from "@bookbuddy/api-contract";
+import { mediaFileSchema, mediaLimits } from "@planpal/api-contract";
+import type { MediaRecovery, MediaUploadGrant, RouteResponse, createMediaGrantsRoute, settleMediaRoute, recoverMediaRoute } from "@planpal/api-contract";
 import type { Bindings } from "../../bindings";
 import { PRIVATE_CACHE_CONTROL } from "../../config";
 import type { RequestScope } from "../../db/scope";

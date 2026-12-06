@@ -1,5 +1,5 @@
-import type { ErrorBody, HandoffReceipt, OperationId, OperationStatus, RouteResponse, SubmitRequest, offerJobHandoffRoute, declineJobHandoffRoute, submitSupportRoute } from "@bookbuddy/api-contract";
-import { projectJourney } from "@bookbuddy/domain";
+import type { ErrorBody, HandoffReceipt, OperationId, OperationStatus, RouteResponse, SubmitRequest, offerJobHandoffRoute, declineJobHandoffRoute, submitSupportRoute } from "@planpal/api-contract";
+import { projectJourney } from "@planpal/domain";
 import type { CommandInput, CommandStatement } from "../../db/commit";
 import { bumpVisibilityEpoch, planOperation, recordEffectIntents } from "../../db/operations";
 import type { OperationResult, OperationSpec } from "../../db/operations";
@@ -174,7 +174,7 @@ export function planRequest(ctx: RequestScope, access: SessionAccess, input: Sub
       return {
       statements: [
         scopedStatement(requestAccess, `INSERT INTO jobs (id, reference, business_id, place_id, requester_id, trade, origin, state, request_operation_id)
-          SELECT ?, ?, b.id, p.id, p.account_id, ?, 'bookbuddy', 'open', ? FROM target_place p CROSS JOIN target_business b WHERE ${guard.sql}`,
+          SELECT ?, ?, b.id, p.id, p.account_id, ?, 'planpal', 'open', ? FROM target_place p CROSS JOIN target_business b WHERE ${guard.sql}`,
         job, `BB-${job.replaceAll("-", "").toUpperCase()}`, payload.trade ?? null, operationId, ...guard.params ?? []),
         { sql: `INSERT INTO requests (job_id, original_text, original_language, arrival_arrangement, arrival_contact_name, safe_note, submitted_at)
           SELECT ?, ?, ?, ?, ?, ?, ? WHERE ${guard.sql}`, params: [job, originalText, payload.originalLanguage ?? null,

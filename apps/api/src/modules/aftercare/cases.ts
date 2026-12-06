@@ -1,5 +1,5 @@
-import type { RouteResponse, appendCaseEventRoute, getProblemCaseRoute, listJobCasesRoute, submitProblemCaseRoute } from "@bookbuddy/api-contract";
-import { AFTERCARE_TARGETS } from "@bookbuddy/domain";
+import type { RouteResponse, appendCaseEventRoute, getProblemCaseRoute, listJobCasesRoute, submitProblemCaseRoute } from "@planpal/api-contract";
+import { AFTERCARE_TARGETS } from "@planpal/domain";
 import type { CommandStatement } from "../../db/commit";
 import { recordEffectIntents } from "../../db/operations";
 import type { OperationWrites } from "../../db/operations";

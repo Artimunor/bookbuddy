@@ -1,4 +1,4 @@
-import { THEMES } from "@bookbuddy/domain";
+import { THEMES } from "@planpal/domain";
 import { z } from "zod";
 import {
   accountIdSchema, activeContextSchema, businessIdSchema, commandInputSchema, contextIdSchema, idSchema,

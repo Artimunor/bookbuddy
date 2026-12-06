@@ -1,5 +1,5 @@
-import { invitationOpeningSchema, managedInvitationSchema } from "@bookbuddy/api-contract";
-import type { InvitationOpening } from "@bookbuddy/api-contract";
+import { invitationOpeningSchema, managedInvitationSchema } from "@planpal/api-contract";
+import type { InvitationOpening } from "@planpal/api-contract";
 import type { SessionAccess } from "../auth/session";
 import { loadDeliveryKey } from "../auth/crypto";
 import { currentTransferMailbox, openTransferLocator, placeInvitationAccessSql, placeInvitationGrantSql, transferKind } from "../places/invitation";

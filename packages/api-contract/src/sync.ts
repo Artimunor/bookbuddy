@@ -1,4 +1,4 @@
-import { ATTENDANCE_KINDS } from "@bookbuddy/domain";
+import { ATTENDANCE_KINDS } from "@planpal/domain";
 import { z } from "zod";
 import {
   accountIdSchema, attachmentIdSchema, commandInputSchema, errorBodySchema, idSchema, localeTagSchema,

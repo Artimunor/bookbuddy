@@ -1,12 +1,12 @@
 import { expect, spyOn, test } from "bun:test";
-import { operationIdHeader } from "@bookbuddy/api-contract";
+import { operationIdHeader } from "@planpal/api-contract";
 import { createApp } from "../src/app";
 import type { Bindings } from "../src/bindings";
 import { randomToken } from "../src/modules/auth/crypto";
 import { hashSessionCredential } from "../src/modules/auth/session";
 import { createTestD1 } from "./d1";
 
-const origin = "https://bookbuddy.test";
+const origin = "https://planpal.test";
 const minute = 60_000;
 const base = Date.UTC(2026, 10, 24, 8);
 const start = base + 60 * minute;

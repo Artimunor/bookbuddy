@@ -1,4 +1,4 @@
-import { native } from "@bookbuddy/design-tokens";
+import { native } from "@planpal/design-tokens";
 import { useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -36,7 +36,7 @@ function Gallery() {
         { paddingHorizontal: width < 600 ? space.grid[4] : space.grid[8], paddingVertical: space.grid[8], gap: space.grid[8] },
       ]}>
         <View style={{ gap: space.grid[2] }}>
-          <Text style={[type.caption, { color: color.brandInk, fontWeight: "700" }]}>BOOKBUDDY / PINE & VOLT</Text>
+          <Text style={[type.caption, { color: color.brandInk, fontWeight: "700" }]}>PLANPAL / PINE & VOLT</Text>
           <Text accessibilityRole="header" style={[type.display, { color: color.ink }]}>Mobile UI kit</Text>
           <Text style={[type.body, { color: color.muted }]}>Botanical Pine, Deep Evergreen & Volt Lime with smooth studio lighting across light, dark, and field modes.</Text>
         </View>
@@ -153,7 +153,7 @@ function ControlExamples({ title, description }: { title: string; description: s
 
       <Section title="Rows and settings">
         <ListRow label="Booking details" description="Window, place and confirmed crew" onPress={() => setSheet("booking")} />
-        <SettingsRow label="Language" value="English" description="Used for BookBuddy’s controls" />
+        <SettingsRow label="Language" value="English" description="Used for Plan Pal’s controls" />
         <SwitchRow label="Visit updates" description="Show one notice when the visit changes." value={updates} onValueChange={setUpdates} />
       </Section>
 

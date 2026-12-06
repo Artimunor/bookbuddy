@@ -1,5 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
-import { openLinkRoute, operationIdHeader, resultSchema, syncRoute } from "@bookbuddy/api-contract";
+import { openLinkRoute, operationIdHeader, resultSchema, syncRoute } from "@planpal/api-contract";
 import { createApp } from "../src/app";
 import type { Bindings } from "../src/bindings";
 import { randomToken } from "../src/modules/auth/crypto";
@@ -9,7 +9,7 @@ import { createTestD1 } from "./d1";
 
 const at = Date.parse("2026-11-23T08:00:00Z");
 const hour = 60 * 60_000;
-const origin = "https://bookbuddy.test";
+const origin = "https://planpal.test";
 const placeRoles = ["customer", "delegate", "viewer", "unrelated"] as const;
 const staff = { foreman: "foreman", other: "foreman", provider: "provider_admin", crew: "worker", second: "worker" } as const;
 type Actor = typeof placeRoles[number] | keyof typeof staff;

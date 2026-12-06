@@ -1,4 +1,4 @@
-import type { ErrorCode, ErrorEnvelope } from "@bookbuddy/api-contract";
+import type { ErrorCode, ErrorEnvelope } from "@planpal/api-contract";
 import { Hono } from "hono";
 import type { ApiEnv } from "./bindings";
 import { API_BASE_PATH, PRIVATE_CACHE_CONTROL } from "./config";

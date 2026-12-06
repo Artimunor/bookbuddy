@@ -1,4 +1,4 @@
-import { mediaScopeSchema } from "@bookbuddy/api-contract";
+import { mediaScopeSchema } from "@planpal/api-contract";
 import { useAudioRecorderState } from "expo-audio";
 import type { AudioRecorder } from "expo-audio";
 import { useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";

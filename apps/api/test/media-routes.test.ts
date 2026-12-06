@@ -1,6 +1,6 @@
 import { expect, spyOn, test } from "bun:test";
-import { createMediaGrantsRoute, createMediaReadGrantsRoute, mediaLimits, recoverMediaRoute, resultSchema, settleMediaRoute } from "@bookbuddy/api-contract";
-import type { MediaUploadGrant } from "@bookbuddy/api-contract";
+import { createMediaGrantsRoute, createMediaReadGrantsRoute, mediaLimits, recoverMediaRoute, resultSchema, settleMediaRoute } from "@planpal/api-contract";
+import type { MediaUploadGrant } from "@planpal/api-contract";
 import { createApp } from "../src/app";
 import type { Bindings } from "../src/bindings";
 import { hashSessionCredential } from "../src/modules/auth/session";
@@ -10,7 +10,7 @@ import type { TestD1 } from "./d1";
 
 const now = Date.parse("2026-11-24T12:00:00Z");
 const expiry = 7 * 86_400_000;
-const base = "https://bookbuddy.test/api/v1/media";
+const base = "https://planpal.test/api/v1/media";
 const bucket = "evidence-fixture";
 const account = "0123456789abcdef0123456789abcdef";
 const keyId = "EXAMPLEKEY";
@@ -93,8 +93,8 @@ async function seed(db: TestD1, credentials: Record<"owner" | "visitor", string>
     db.prepare(`INSERT INTO place_grants (id, place_id, account_id, capability, issuer_id, valid_from)
       VALUES ('request-grant', 'place', 'owner', 'request', 'owner', 1)`),
     db.prepare(`INSERT INTO jobs (id, reference, business_id, place_id, requester_id, origin, state) VALUES
-      ('job', 'BB-JOB', 'provider', 'place', 'owner', 'bookbuddy', 'open'),
-      ('other-job', 'BB-OTHER', 'provider', 'place', 'owner', 'bookbuddy', 'open')`),
+      ('job', 'BB-JOB', 'provider', 'place', 'owner', 'planpal', 'open'),
+      ('other-job', 'BB-OTHER', 'provider', 'place', 'owner', 'planpal', 'open')`),
     db.prepare(`INSERT INTO requests (job_id, original_text, arrival_arrangement, submitted_at) VALUES
       ('job', 'Work', 'requester', 1), ('other-job', 'Other work', 'requester', 1)`),
   ]);

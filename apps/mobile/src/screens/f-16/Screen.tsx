@@ -1,4 +1,4 @@
-import { getShiftRoute, type ShiftDetail } from "@bookbuddy/api-contract";
+import { getShiftRoute, type ShiftDetail } from "@planpal/api-contract";
 import { uuid } from "expo";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useRemote } from "../../api";

@@ -1,6 +1,6 @@
-import { mediaLimits } from "@bookbuddy/api-contract";
-import type { AttachmentState, RouteResponse } from "@bookbuddy/api-contract";
-import type { createMediaGrantsRoute, recoverMediaRoute, settleMediaRoute } from "@bookbuddy/api-contract";
+import { mediaLimits } from "@planpal/api-contract";
+import type { AttachmentState, RouteResponse } from "@planpal/api-contract";
+import type { createMediaGrantsRoute, recoverMediaRoute, settleMediaRoute } from "@planpal/api-contract";
 import type { CommandStatement } from "../../db/commit";
 import type { RequestScope } from "../../db/scope";
 import { at } from "../access/policy";

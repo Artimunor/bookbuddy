@@ -1,4 +1,4 @@
-import { approveChangeVersionRoute, declineChangeVersionRoute, getChangeVersionRoute, listChangeVersionsRoute, type ChangeVersion } from "@bookbuddy/api-contract";
+import { approveChangeVersionRoute, declineChangeVersionRoute, getChangeVersionRoute, listChangeVersionsRoute, type ChangeVersion } from "@planpal/api-contract";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useEffect, useState } from "react";
 import { View } from "react-native";

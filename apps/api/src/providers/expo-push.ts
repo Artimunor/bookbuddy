@@ -1,4 +1,4 @@
-import type { OpaqueLinkUrl } from "@bookbuddy/api-contract";
+import type { OpaqueLinkUrl } from "@planpal/api-contract";
 
 export interface ExpoMessage {
   to: string;

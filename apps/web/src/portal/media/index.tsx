@@ -1,5 +1,5 @@
-import { createMediaClient } from "@bookbuddy/api-client";
-import type { MediaCaller, MediaReadGrant } from "@bookbuddy/api-contract";
+import { createMediaClient } from "@planpal/api-client";
+import type { MediaCaller, MediaReadGrant } from "@planpal/api-contract";
 import { useMemo, useState } from "react";
 import { Button, Dialog } from "../../ui";
 import { usePortal } from "../now/common";

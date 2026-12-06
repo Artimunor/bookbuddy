@@ -1,5 +1,5 @@
-import { liveTopicName } from "@bookbuddy/api-contract";
-import type { LiveTopicKey } from "@bookbuddy/api-contract";
+import { liveTopicName } from "@planpal/api-contract";
+import type { LiveTopicKey } from "@planpal/api-contract";
 import type { Bindings } from "../bindings";
 import type { LiveTopic } from "./live-topic";
 

@@ -1,5 +1,5 @@
-import type { CommandInput as WireCommand, ErrorBody, PlacePersonPatch } from "@bookbuddy/api-contract";
-import { invitationExpiresAt, INVITATION_POLICY } from "@bookbuddy/domain";
+import type { CommandInput as WireCommand, ErrorBody, PlacePersonPatch } from "@planpal/api-contract";
+import { invitationExpiresAt, INVITATION_POLICY } from "@planpal/domain";
 import type { CommandInput, CommandStatement } from "../../db/commit";
 import { bumpVisibilityEpoch, planOperation } from "../../db/operations";
 import type { OperationResult, OperationSpec } from "../../db/operations";

@@ -1,4 +1,4 @@
-import { departAssignmentRoute } from "@bookbuddy/api-contract";
+import { departAssignmentRoute } from "@planpal/api-contract";
 import { uuid } from "expo";
 import { useRouter, type Href } from "expo-router";
 import { useEffect, useState } from "react";

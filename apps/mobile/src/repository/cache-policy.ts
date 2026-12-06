@@ -1,4 +1,4 @@
-import type { ActiveContext } from "@bookbuddy/api-contract";
+import type { ActiveContext } from "@planpal/api-contract";
 import type { Executor, Rows } from "./executor";
 import { projection, syncState } from "./schema";
 

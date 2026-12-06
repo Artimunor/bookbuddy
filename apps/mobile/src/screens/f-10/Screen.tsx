@@ -1,5 +1,5 @@
-import { closeCoverRoute, getCoverRoute, getShiftRoute, issueCoverRoute, publishVisitUpdateRoute, type ForemanCover } from "@bookbuddy/api-contract";
-import type { SiteDateTime } from "@bookbuddy/domain";
+import { closeCoverRoute, getCoverRoute, getShiftRoute, issueCoverRoute, publishVisitUpdateRoute, type ForemanCover } from "@planpal/api-contract";
+import type { SiteDateTime } from "@planpal/domain";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useEffect, useState, type ReactNode } from "react";
 import { AppState, Pressable, View } from "react-native";

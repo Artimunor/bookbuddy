@@ -1,5 +1,5 @@
-import { parseLiveFrame } from "@bookbuddy/api-contract";
-import type { LiveThreadCatchUp, LiveTopicKey } from "@bookbuddy/api-contract";
+import { parseLiveFrame } from "@planpal/api-contract";
+import type { LiveThreadCatchUp, LiveTopicKey } from "@planpal/api-contract";
 
 type LiveCallbacks = {
   onHint: () => void;

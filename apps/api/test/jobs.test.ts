@@ -3,13 +3,13 @@ import { copyFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { requestReceiptSchema, submitRequestPayloadSchema } from "@bookbuddy/api-contract";
+import { requestReceiptSchema, submitRequestPayloadSchema } from "@planpal/api-contract";
 import { createTestD1 } from "./d1";
 
 const migrations = ["0001_identity.sql", "0002_access.sql", "0003_transport.sql", "0004_jobs.sql"] as const;
 
 async function jobsDatabase() {
-  const dir = await mkdtemp(join(tmpdir(), "bookbuddy-jobs-"));
+  const dir = await mkdtemp(join(tmpdir(), "planpal-jobs-"));
   try {
     await Promise.all(migrations.map((name) => copyFile(new URL(`../migrations/${name}`, import.meta.url), join(dir, name))));
     const db = await createTestD1(pathToFileURL(`${dir}/`));
@@ -32,7 +32,7 @@ async function jobsDatabase() {
         db.prepare(`UPDATE places SET state = 'in_area', named_approver_id = 'owner', area_id = 'area', site_zone = 'Etc/UTC',
           pin = '{"latitude":0,"longitude":0}' WHERE id = 'place'`),
         db.prepare(`INSERT INTO jobs (id, reference, business_id, place_id, requester_id, accountable_foreman_membership_id, origin, state)
-          VALUES ('job', 'BB-1', 'local', 'place', 'owner', 'incumbent', 'bookbuddy', 'open')`),
+          VALUES ('job', 'BB-1', 'local', 'place', 'owner', 'incumbent', 'planpal', 'open')`),
       ]);
       return db;
     } catch (error) {

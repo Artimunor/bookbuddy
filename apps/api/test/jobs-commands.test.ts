@@ -1,5 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
-import { expectedContextHeader, expectedSessionHeader, getJobRoute, offerJobHandoffRoute, openLinkRoute, operationIdHeader, resultSchema, submitRequestRoute, submitSupportRoute } from "@bookbuddy/api-contract";
+import { expectedContextHeader, expectedSessionHeader, getJobRoute, offerJobHandoffRoute, openLinkRoute, operationIdHeader, resultSchema, submitRequestRoute, submitSupportRoute } from "@planpal/api-contract";
 import { createApp } from "../src/app";
 import type { Bindings } from "../src/bindings";
 import { runEffectBatch } from "../src/effects";
@@ -7,7 +7,7 @@ import { randomToken } from "../src/modules/auth/crypto";
 import { hashSessionCredential } from "../src/modules/auth/session";
 import { createTestD1 } from "./d1";
 
-const origin = "https://bookbuddy.test";
+const origin = "https://planpal.test";
 const friday = Date.parse("2026-10-23T15:50:00Z"); // 17:50 in Spain, before the weekend's clock change.
 const tuesday = Date.parse("2026-10-27T08:50:00Z");
 const hour = 60 * 60_000;
@@ -141,7 +141,7 @@ test("text request makes an unassigned job, durable intake offer and safe replay
       sent.push(JSON.parse(request.body as string));
       return Response.json({ data: [{ status: "ok", id: "intake-delivery" }] });
     });
-    expect(sent).toEqual([[{ to: "ExpoPushToken[phone]", title: "BookBuddy", body: "You have an update.", data: { url: `${origin}/l/${link!.token}` } }]]);
+    expect(sent).toEqual([[{ to: "ExpoPushToken[phone]", title: "Plan Pal", body: "You have an update.", data: { url: `${origin}/l/${link!.token}` } }]]);
     await f.db.prepare("UPDATE places SET revision = revision + 1 WHERE id = 'place'").run();
     expect((await f.call("/requests", "customer", body)).body).toMatchObject({ data: response.data });
     const changed = await f.call("/requests", "customer", { ...body, payload: { ...body.payload, originalText: "Changed" } });

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import {
   appendThreadEntriesRoute, chatEntryProjectionSchema, createMediaGrantsRoute, mediaUploadGrantSchema, settleMediaRoute,
-} from "@bookbuddy/api-contract";
+} from "@planpal/api-contract";
 import { createTestD1 } from "./d1";
 import type { TestD1 } from "./d1";
 
@@ -19,7 +19,7 @@ async function withJob(run: (db: TestD1) => Promise<void>) {
         VALUES ('place', 'owner', 'Villa', 'Address', 'pending_verification')`),
       db.prepare("INSERT INTO place_people (place_id, account_id, verified_from, history_from) VALUES ('place', 'owner', 1, 1)"),
       db.prepare(`INSERT INTO jobs (id, reference, business_id, place_id, requester_id, origin, state)
-        VALUES ('job', 'BB-123', 'business', 'place', 'owner', 'bookbuddy', 'open')`),
+        VALUES ('job', 'BB-123', 'business', 'place', 'owner', 'planpal', 'open')`),
     ]);
     await run(db);
   } finally {

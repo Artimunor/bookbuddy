@@ -1,4 +1,4 @@
-import { COVER_POLICY, DROPOUT_REASONS, DROPOUT_SOURCES, ELIGIBILITY_DISPLAY_STATES, OFFER_DECLINE_REASONS } from "@bookbuddy/domain";
+import { COVER_POLICY, DROPOUT_REASONS, DROPOUT_SOURCES, ELIGIBILITY_DISPLAY_STATES, OFFER_DECLINE_REASONS } from "@planpal/domain";
 import { z } from "zod";
 import { membershipIdSchema } from "./access";
 import {

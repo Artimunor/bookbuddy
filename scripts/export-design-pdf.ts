@@ -12,8 +12,8 @@ const { values } = parseArgs({
   args: Bun.argv.slice(2), strict: true, allowPositionals: false,
   options: {
     source: { type: 'string', default: 'design' },
-    out: { type: 'string', default: 'exports/bookbuddy-design.pdf' },
-    title: { type: 'string', default: 'BookBuddy: app design' },
+    out: { type: 'string', default: 'exports/planpal-design.pdf' },
+    title: { type: 'string', default: 'Plan Pal: app design' },
   },
 });
 const design = resolve(root, values.source);
@@ -23,7 +23,7 @@ const sourceLabel = relative(root, design) || '.';
 const home = homedir();
 const sources = new Map<string, string>();
 const running = new Set<Subprocess<'ignore', 'pipe', 'pipe'>>();
-const temp = await mkdtemp(join(tmpdir(), 'bookbuddy-design-'));
+const temp = await mkdtemp(join(tmpdir(), 'planpal-design-'));
 const escape = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 const hash = (text: string) => createHash('sha256').update(text).digest('hex');
 type Spec = { file: string; title: string; questions: string; navigation: string[] };
@@ -64,7 +64,7 @@ function inventoryEntries(text: string): InventoryEntry[] {
 
 async function existing(candidates: string[], label: string) {
   for (const candidate of candidates) if (candidate && await Bun.file(candidate).exists()) return candidate;
-  throw new Error(`No installed ${label}. Set BOOKBUDDY_${label.toUpperCase()} to an existing local file. Nothing is downloaded.`);
+  throw new Error(`No installed ${label}. Set PLANPAL_${label.toUpperCase()} to an existing local file. Nothing is downloaded.`);
 }
 async function command(args: string[], seconds = 180) {
   const child = Bun.spawn(args, { stdin: 'ignore', stdout: 'pipe', stderr: 'pipe', cwd: root });
@@ -323,15 +323,15 @@ try {
   for (const id of screenSpecs.keys()) if (!inventoryIDs.has(id)) throw new Error(`Spec ${id} is absent from the inventory.`);
   if (!screenList.length) throw new Error(`No built screens in ${sourceLabel}.`);
   // Validate all source contracts before loading Mermaid or launching a browser.
-  const candidates = [process.env.BOOKBUDDY_CHROMIUM ?? '', '/Applications/Chromium.app/Contents/MacOS/Chromium'];
+  const candidates = [process.env.PLANPAL_CHROMIUM ?? '', '/Applications/Chromium.app/Contents/MacOS/Chromium'];
   for await (const name of new Bun.Glob('chromium_headless_shell-*/chrome-headless-shell-mac-arm64/chrome-headless-shell').scan(join(home,'Library/Caches/ms-playwright'))) candidates.push(join(home,'Library/Caches/ms-playwright',name));
   const chromium = await existing(candidates,'Chromium');
-  const mermaidPath = await existing([process.env.BOOKBUDDY_MERMAID ?? '',join(home,'workspace/projects/mouseion/node_modules/.bun/mermaid@11.14.0/node_modules/mermaid/dist/mermaid.min.js')],'Mermaid');
+  const mermaidPath = await existing([process.env.PLANPAL_MERMAID ?? '',join(home,'workspace/projects/mouseion/node_modules/.bun/mermaid@11.14.0/node_modules/mermaid/dist/mermaid.min.js')],'Mermaid');
   const mermaid = await Bun.file(mermaidPath).text();
   const chapterTitles: Record<string,string> = {C:'Customer',F:'Foreman',W:'Worker',S:'Shared',P:'Provider admin (P-)',L:'Later categories (L-)'};
   const chapters = [...new Set(screenList.map(screen=>screen.id[0]))].map(prefix=>({title:chapterTitles[prefix],prefix}));
   let body = page(`<h1>${escape(bookTitle)}</h1>${markdown(readme.split('\n\n')[1],'README.md')}`,'README.md',{className:'cover'});
-  body += page(`<h1>BookBuddy app design</h1>${[['roles','Personas and roles'],['maps','Information architecture'],['flows','Core flows'],['system','Design system'],...chapters.map(chapter=>['chapter-'+chapter.prefix,chapter.title]),['questions','Open design questions']].map(([id,title])=>`<a href="#${id}"><span>${escape(title)}</span><b class="contents-page" data-target="${id}"></b></a>`).join('')}`,'README.md',{className:'contents'});
+  body += page(`<h1>Plan Pal app design</h1>${[['roles','Personas and roles'],['maps','Information architecture'],['flows','Core flows'],['system','Design system'],...chapters.map(chapter=>['chapter-'+chapter.prefix,chapter.title]),['questions','Open design questions']].map(([id,title])=>`<a href="#${id}"><span>${escape(title)}</span><b class="contents-page" data-target="${id}"></b></a>`).join('')}`,'README.md',{className:'contents'});
   const roleSource = sources.get('foundation/personas-and-roles.md')!;
   const roleRows = roleSource.split('## Mobile roles and guardrails')[1].split('## Internal operations')[0].split('\n').filter(line=>/^\| (Customer|Foreman|Worker|Provider admin) \|/.test(line)).map(line=>line.split('|').slice(1,-1).map(cell=>cell.trim()));
   body += page(`<h1>Personas and roles</h1><p>${escape(excerpt(roleSource.split('## Mobile roles and guardrails')[1].split('\n\n')[1],210))}</p><table class="roles"><thead><tr><th>Role</th><th>Can do within scope</th><th>Must not get by default</th></tr></thead><tbody>${roleRows.map(row=>`<tr><td><strong>${escape(row[0])}</strong></td><td>${escape(excerpt(row[1],230))}</td><td>${escape(excerpt(row[2],180))}</td></tr>`).join('')}</tbody></table>`,'foundation/personas-and-roles.md',{id:'roles'});

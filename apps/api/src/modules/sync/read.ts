@@ -1,5 +1,5 @@
-import { accountIdSchema, scopeHeaderSchema, syncLimits } from "@bookbuddy/api-contract";
-import type { ScopeHeader, SyncCursor, SyncPage, SyncProjection, SyncRemoval } from "@bookbuddy/api-contract";
+import { accountIdSchema, scopeHeaderSchema, syncLimits } from "@planpal/api-contract";
+import type { ScopeHeader, SyncCursor, SyncPage, SyncProjection, SyncRemoval } from "@planpal/api-contract";
 import type { CommandStatement } from "../../db/commit";
 import { accessClock, at, liveTerm } from "../access/policy";
 import type { SessionAccess } from "../auth/session";

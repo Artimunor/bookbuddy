@@ -1,5 +1,5 @@
-import { syncRoute } from "@bookbuddy/api-contract";
-import type { SyncRequest } from "@bookbuddy/api-contract";
+import { syncRoute } from "@planpal/api-contract";
+import type { SyncRequest } from "@planpal/api-contract";
 import type { ApiClient, RequestOptions } from "./client";
 
 export function sync(client: ApiClient, body: SyncRequest, options?: RequestOptions) {

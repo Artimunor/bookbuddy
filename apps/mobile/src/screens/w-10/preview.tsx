@@ -1,4 +1,4 @@
-import { workerFieldShiftSchema } from "@bookbuddy/api-contract";
+import { workerFieldShiftSchema } from "@planpal/api-contract";
 import type { ScreenPreview } from "../../preview/screens/types";
 import { briefing } from "../w-09/preview";
 import { previews as shiftPreviews } from "../w-04/preview";

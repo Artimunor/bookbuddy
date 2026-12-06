@@ -1,4 +1,4 @@
-# BookBuddy mobile, web and platform architecture
+# Plan Pal mobile, web and platform architecture
 
 **Status:** Accepted on 2026-11-23, decided by the owner.
 
@@ -8,7 +8,7 @@
 
 ## Context
 
-BookBuddy has one role-scoped mobile app designed first for foremen and crews, with provider-admin and customer views as needed. Owners abroad can go from their first booking link through quote review, job updates, sign-off and payment in a browser without installing the app. These boundaries follow the [product brief](../reports/2026-11-21-builders-company-idea.md#teams-and-foremen) and [role-based information architecture](../../design/foundation/information-architecture.md#one-app-scoped-by-role).
+Plan Pal has one role-scoped mobile app designed first for foremen and crews, with provider-admin and customer views as needed. Owners abroad can go from their first booking link through quote review, job updates, sign-off and payment in a browser without installing the app. These boundaries follow the [product brief](../reports/2026-11-21-builders-company-idea.md#teams-and-foremen) and [role-based information architecture](../../design/foundation/information-architecture.md#one-app-scoped-by-role).
 
 ## Decision
 
@@ -21,7 +21,7 @@ BookBuddy has one role-scoped mobile app designed first for foremen and crews, w
 
 ## Alternatives considered
 
-The research documents viable approaches and shipping examples, not BookBuddy device results. The three scorecards use different rubrics; their totals are not a cross-stack ranking.
+The research documents viable approaches and shipping examples, not Plan Pal device results. The three scorecards use different rubrics; their totals are not a cross-stack ranking.
 
 | Option | What it buys | Decision |
 | --- | --- | --- |

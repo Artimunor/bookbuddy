@@ -33,7 +33,7 @@ const fixtureMail: MailDelivery = {
         console.info(`[local-mail] Delivered to ${message.to}: ${message.subject}`);
       }
     } else {
-      console.info("bookbuddy.mail.dev_delivery");
+      console.info("planpal.mail.dev_delivery");
     }
     return { state: "delivered" };
   },

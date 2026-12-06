@@ -1,6 +1,6 @@
-import type { ApiResult, RequestOptions } from "@bookbuddy/api-client";
-import { mediaLimits } from "@bookbuddy/api-contract";
-import type { AttachmentState, MediaSettlement, MediaUploadGrant, RouteRequest, RouteResponse, createMediaGrantsRoute, recoverMediaRoute, settleMediaRoute } from "@bookbuddy/api-contract";
+import type { ApiResult, RequestOptions } from "@planpal/api-client";
+import { mediaLimits } from "@planpal/api-contract";
+import type { AttachmentState, MediaSettlement, MediaUploadGrant, RouteRequest, RouteResponse, createMediaGrantsRoute, recoverMediaRoute, settleMediaRoute } from "@planpal/api-contract";
 import { pendingAge } from "../repository/pending-work";
 import type { ScopedRepository } from "../repository/repository";
 import type { AttachmentId, MediaCancellation, MediaStageId, MediaTransfer, TransferProgress } from "./types";

@@ -1,4 +1,4 @@
-import type { LinkOpening } from "@bookbuddy/api-contract";
+import type { LinkOpening } from "@planpal/api-contract";
 import type { Href } from "expo-router";
 
 type ShiftLink = Extract<LinkOpening, { kind: "shift" }>["shift"];

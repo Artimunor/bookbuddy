@@ -3,18 +3,18 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "bookbuddy",
+      "name": "planpal",
       "devDependencies": {
         "@types/bun": "1.4.4",
         "typescript": "6.0.3",
       },
     },
     "apps/api": {
-      "name": "@bookbuddy/api",
+      "name": "@planpal/api",
       "dependencies": {
-        "@bookbuddy/api-contract": "workspace:*",
-        "@bookbuddy/domain": "workspace:*",
-        "@bookbuddy/i18n": "workspace:*",
+        "@planpal/api-contract": "workspace:*",
+        "@planpal/domain": "workspace:*",
+        "@planpal/i18n": "workspace:*",
         "drizzle-orm": "0.45.4",
         "hono": "4.13.21",
       },
@@ -24,13 +24,13 @@
       },
     },
     "apps/mobile": {
-      "name": "@bookbuddy/mobile",
+      "name": "@planpal/mobile",
       "dependencies": {
-        "@bookbuddy/api-client": "workspace:*",
-        "@bookbuddy/api-contract": "workspace:*",
-        "@bookbuddy/design-tokens": "workspace:*",
-        "@bookbuddy/domain": "workspace:*",
-        "@bookbuddy/i18n": "workspace:*",
+        "@planpal/api-client": "workspace:*",
+        "@planpal/api-contract": "workspace:*",
+        "@planpal/design-tokens": "workspace:*",
+        "@planpal/domain": "workspace:*",
+        "@planpal/i18n": "workspace:*",
         "@expo/log-box": "58.0.15",
         "@expo/metro-runtime": "58.0.17",
         "@expo/ui": "58.0.29",
@@ -72,13 +72,13 @@
       },
     },
     "apps/web": {
-      "name": "@bookbuddy/web",
+      "name": "@planpal/web",
       "dependencies": {
-        "@bookbuddy/api-client": "workspace:*",
-        "@bookbuddy/api-contract": "workspace:*",
-        "@bookbuddy/design-tokens": "workspace:*",
-        "@bookbuddy/domain": "workspace:*",
-        "@bookbuddy/i18n": "workspace:*",
+        "@planpal/api-client": "workspace:*",
+        "@planpal/api-contract": "workspace:*",
+        "@planpal/design-tokens": "workspace:*",
+        "@planpal/domain": "workspace:*",
+        "@planpal/i18n": "workspace:*",
         "react": "19.3.0",
         "react-dom": "19.3.0",
         "react-router": "8.5.2",
@@ -94,26 +94,26 @@
       },
     },
     "packages/api-client": {
-      "name": "@bookbuddy/api-client",
+      "name": "@planpal/api-client",
       "dependencies": {
-        "@bookbuddy/api-contract": "workspace:*",
+        "@planpal/api-contract": "workspace:*",
       },
     },
     "packages/api-contract": {
-      "name": "@bookbuddy/api-contract",
+      "name": "@planpal/api-contract",
       "dependencies": {
-        "@bookbuddy/domain": "workspace:*",
+        "@planpal/domain": "workspace:*",
         "zod": "4.6.7",
       },
     },
     "packages/design-tokens": {
-      "name": "@bookbuddy/design-tokens",
+      "name": "@planpal/design-tokens",
     },
     "packages/domain": {
-      "name": "@bookbuddy/domain",
+      "name": "@planpal/domain",
     },
     "packages/i18n": {
-      "name": "@bookbuddy/i18n",
+      "name": "@planpal/i18n",
       "dependencies": {
         "@formatjs/intl": "6.2.1",
       },
@@ -269,21 +269,21 @@
 
     "@babel/types": ["@babel/types@7.29.15", "", { "dependencies": { "@babel/helper-string-parser": "^7.29.15", "@babel/helper-validator-identifier": "^7.29.7" } }, "sha512-/XKpKDakL//LZ66bq1XsZOswuqeI5MZqPLDu18o3XdkU1fNJ7bdPtzgnc4ZNS+bBGHV0FJG8jjb8SwcC3nNVQQ=="],
 
-    "@bookbuddy/api": ["@bookbuddy/api@workspace:apps/api"],
+    "@planpal/api": ["@planpal/api@workspace:apps/api"],
 
-    "@bookbuddy/api-client": ["@bookbuddy/api-client@workspace:packages/api-client"],
+    "@planpal/api-client": ["@planpal/api-client@workspace:packages/api-client"],
 
-    "@bookbuddy/api-contract": ["@bookbuddy/api-contract@workspace:packages/api-contract"],
+    "@planpal/api-contract": ["@planpal/api-contract@workspace:packages/api-contract"],
 
-    "@bookbuddy/design-tokens": ["@bookbuddy/design-tokens@workspace:packages/design-tokens"],
+    "@planpal/design-tokens": ["@planpal/design-tokens@workspace:packages/design-tokens"],
 
-    "@bookbuddy/domain": ["@bookbuddy/domain@workspace:packages/domain"],
+    "@planpal/domain": ["@planpal/domain@workspace:packages/domain"],
 
-    "@bookbuddy/i18n": ["@bookbuddy/i18n@workspace:packages/i18n"],
+    "@planpal/i18n": ["@planpal/i18n@workspace:packages/i18n"],
 
-    "@bookbuddy/mobile": ["@bookbuddy/mobile@workspace:apps/mobile"],
+    "@planpal/mobile": ["@planpal/mobile@workspace:apps/mobile"],
 
-    "@bookbuddy/web": ["@bookbuddy/web@workspace:apps/web"],
+    "@planpal/web": ["@planpal/web@workspace:apps/web"],
 
     "@cloudflare/kv-asset-handler": ["@cloudflare/kv-asset-handler@0.5.1", "", {}, "sha512-48OysfSW3MkQY1XjkhkpPkgrEkOvgfoyHzA2eyX5wpzFpijC02uWigv3hkNdJdT3C7ybW/U17yYHXeR68pLeww=="],
 

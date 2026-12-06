@@ -1,5 +1,5 @@
 {
-  "name": "@bookbuddy/domain",
+  "name": "@planpal/domain",
   "private": true,
   "type": "module",
   "exports": {

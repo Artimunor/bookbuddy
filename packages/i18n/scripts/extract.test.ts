@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { extractKeys } from "./extract";
 
 test("typed key prop values count without counting other matching string literals", async () => {
-  const apps = await mkdtemp(join(tmpdir(), "bookbuddy-extract-"));
+  const apps = await mkdtemp(join(tmpdir(), "planpal-extract-"));
   try {
     await writeFile(join(apps, "screen.tsx"), `
       const action = { actionLabelKey: active ? "mobile.action.stop" : ("mobile.action.start" as const) };

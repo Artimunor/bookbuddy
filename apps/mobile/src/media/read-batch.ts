@@ -1,5 +1,5 @@
-import { createMediaClient } from "@bookbuddy/api-client";
-import { attachmentIdSchema, mediaLimits, mediaScopeSchema, type MediaReadGrant } from "@bookbuddy/api-contract";
+import { createMediaClient } from "@planpal/api-client";
+import { attachmentIdSchema, mediaLimits, mediaScopeSchema, type MediaReadGrant } from "@planpal/api-contract";
 import { useIsFocused } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";

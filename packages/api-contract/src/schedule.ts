@@ -1,7 +1,7 @@
 import {
   ASSIGNMENT_SOURCES, ASSIGNMENT_STATES, AVAILABILITY_SOURCES, CURRENCIES, CUSTOMER_UPDATE_KINDS,
   RESCHEDULE_REQUEST_STATES, SAFETY_HOLD_KINDS, SHIFT_STATES, VISIT_KINDS, VISIT_STATES, WINDOW_CONFIRMATION_MODES,
-} from "@bookbuddy/domain";
+} from "@planpal/domain";
 import { z } from "zod";
 import { membershipIdSchema } from "./access";
 import {

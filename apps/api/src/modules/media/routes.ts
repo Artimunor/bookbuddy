@@ -1,4 +1,4 @@
-import { createMediaGrantsRoute, createMediaReadGrantsRoute, recoverMediaRoute, settleMediaRoute } from "@bookbuddy/api-contract";
+import { createMediaGrantsRoute, createMediaReadGrantsRoute, recoverMediaRoute, settleMediaRoute } from "@planpal/api-contract";
 import { Hono } from "hono";
 import type { ApiEnv, Bindings } from "../../bindings";
 import { openRequestScope } from "../../db/scope";

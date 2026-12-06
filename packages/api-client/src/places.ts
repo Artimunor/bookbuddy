@@ -1,8 +1,8 @@
 import {
   archivePlaceRoute, changePlaceApproverRoute, createPlaceRoute, getPlaceRoute, invitePlacePersonRoute,
   listPlacesRoute, patchPlacePersonRoute, patchPlaceRoute, transferPlaceRoute, verifyPlacePinRoute,
-} from "@bookbuddy/api-contract";
-import type { RouteRequest } from "@bookbuddy/api-contract";
+} from "@planpal/api-contract";
+import type { RouteRequest } from "@planpal/api-contract";
 import type { ApiClient, RequestOptions } from "./client";
 
 export function createPlacesClient(api: ApiClient) {

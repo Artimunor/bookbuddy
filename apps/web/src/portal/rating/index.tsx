@@ -1,4 +1,4 @@
-import { getJobRatingEligibilityRoute, submitRatingRoute, type RatingEligibility, type RatingReceipt } from "@bookbuddy/api-contract";
+import { getJobRatingEligibilityRoute, submitRatingRoute, type RatingEligibility, type RatingReceipt } from "@planpal/api-contract";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { Button, Card, Dock, SegmentedControl } from "../../ui";

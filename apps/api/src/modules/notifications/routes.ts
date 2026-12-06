@@ -1,4 +1,4 @@
-import { deletePushInstallationRoute, notificationReadRoute, notificationsRoute, operationIdHeader, putPushInstallationRoute } from "@bookbuddy/api-contract";
+import { deletePushInstallationRoute, notificationReadRoute, notificationsRoute, operationIdHeader, putPushInstallationRoute } from "@planpal/api-contract";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import type { ApiEnv } from "../../bindings";

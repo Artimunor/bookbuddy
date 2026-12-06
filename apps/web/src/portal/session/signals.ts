@@ -1,7 +1,7 @@
-import { idSchema } from "@bookbuddy/api-contract";
+import { idSchema } from "@planpal/api-contract";
 import type { PortalIdentity } from "./api";
 
-const topic = "bookbuddy.portal-session.v1";
+const topic = "planpal.portal-session.v1";
 export type SessionSignal = ({ kind: "changed" } & PortalIdentity) | { kind: "signed_out"; sessionId: string };
 export type SessionSignals = { publish: (signal: SessionSignal) => void; close: () => void };
 

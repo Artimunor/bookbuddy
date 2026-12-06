@@ -1,4 +1,4 @@
-import { assignmentBriefingSchema } from "@bookbuddy/api-contract";
+import { assignmentBriefingSchema } from "@planpal/api-contract";
 import type { ScreenPreview } from "../../preview/screens/types";
 import { BriefingView } from "./Screen";
 const start = Date.UTC(2026, 10, 24, 8); const version = { id: "version2", no: 2, issuedByName: "Mateo Ruiz", issuedAt: start - 19 * 60000 }; const link = { instructionId: "instruction1", version };

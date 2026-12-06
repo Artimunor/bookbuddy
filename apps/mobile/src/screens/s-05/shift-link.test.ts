@@ -1,4 +1,4 @@
-import { shiftLinkDetailSchema } from "@bookbuddy/api-contract";
+import { shiftLinkDetailSchema } from "@planpal/api-contract";
 import { expect, test } from "bun:test";
 import { shiftLinkDestination } from "./shift-link";
 

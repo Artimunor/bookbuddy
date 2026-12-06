@@ -1,4 +1,4 @@
-import { appendCaseEventRoute, getJobCompletionRoute, getProblemCaseRoute, listJobCasesRoute, submitProblemCaseRoute, type CompletionProjection, type LinkOpening, type ProblemCaseProjection, type RouteRequest } from "@bookbuddy/api-contract";
+import { appendCaseEventRoute, getJobCompletionRoute, getProblemCaseRoute, listJobCasesRoute, submitProblemCaseRoute, type CompletionProjection, type LinkOpening, type ProblemCaseProjection, type RouteRequest } from "@planpal/api-contract";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { ActionLink, Badge, Button, Card, Dock, SegmentedControl, Select, SwitchRow } from "../../ui";

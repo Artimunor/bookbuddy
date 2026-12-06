@@ -1,11 +1,11 @@
-import { getSessionRoute, sessionListingIdSchema, type CustomerSessionDetail } from "@bookbuddy/api-contract";
+import { getSessionRoute, sessionListingIdSchema, type CustomerSessionDetail } from "@planpal/api-contract";
 import { Redirect, useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { View } from "react-native";
 import { useRemote } from "../../api";
 import { useT } from "../../i18n";
 import { Card, Dock, Screen } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
-import { native } from "@bookbuddy/design-tokens";
+import { native } from "@planpal/design-tokens";
 import { useBeaconTheme } from "../../ui/theme";
 import { browseHref, holdHref, Separator, SessionFact, SessionState, useSessionDisplay, useSessionsBack } from "../l-01/common";
 

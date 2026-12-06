@@ -1,5 +1,5 @@
-import { native } from "@bookbuddy/design-tokens";
-import { projectStatusCard } from "@bookbuddy/domain";
+import { native } from "@planpal/design-tokens";
+import { projectStatusCard } from "@planpal/domain";
 import { View } from "react-native";
 import { useLocale, useT } from "../../i18n";
 import { nativeCard, type StatusCardSource } from "../../system/status-cards/model";

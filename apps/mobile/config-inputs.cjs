@@ -25,7 +25,7 @@ function readLocales(projectRoot) {
 exports.readBuildInputs = function readBuildInputs(projectRoot) {
   const locales = readLocales(projectRoot);
   return {
-    linkHost: process.env.BOOKBUDDY_LINK_HOST,
+    linkHost: process.env.PLANPAL_LINK_HOST,
     supportedLocales: Object.keys(locales),
     supportsRTL: Object.values(locales).some(({ dir }) => dir === "rtl"),
   };

@@ -3,11 +3,11 @@ import { readBuildInputs } from "./config-inputs.cjs";
 
 export default function configureApp({ projectRoot }: ConfigContext): ExpoConfig {
   const { linkHost, supportedLocales, supportsRTL } = readBuildInputs(projectRoot);
-  const freeLocalSigning = process.env.BOOKBUDDY_LOCAL_FREE_SIGNING === "1";
-  const skipLiveActivities = process.env.BOOKBUDDY_SKIP_LIVE_ACTIVITIES === "1";
-  const identifier = process.env.BOOKBUDDY_IOS_BUNDLE_ID || "app.bookbuddy.mobile";
-  const appleTeamId = process.env.BOOKBUDDY_APPLE_TEAM_ID || undefined;
-  const apiBaseUrl = process.env.BOOKBUDDY_API_BASE_URL
+  const freeLocalSigning = process.env.PLANPAL_LOCAL_FREE_SIGNING === "1";
+  const skipLiveActivities = process.env.PLANPAL_SKIP_LIVE_ACTIVITIES === "1";
+  const identifier = process.env.PLANPAL_IOS_BUNDLE_ID || "app.planpal.mobile";
+  const appleTeamId = process.env.PLANPAL_APPLE_TEAM_ID || undefined;
+  const apiBaseUrl = process.env.PLANPAL_API_BASE_URL
     ?? (process.env.APP_ENV === "local" ? "http://localhost:8787/api/v1" : undefined);
 
   const plugins: NonNullable<ExpoConfig["plugins"]> = [
@@ -15,15 +15,15 @@ export default function configureApp({ projectRoot }: ConfigContext): ExpoConfig
     "expo-dev-client",
     ...(!freeLocalSigning ? ["expo-notifications" as const] : []),
     ["expo-image-picker", {
-      cameraPermission: "Allow BookBuddy to take photos you choose to attach.",
-      photosPermission: "Allow BookBuddy to open photos you choose to attach.",
+      cameraPermission: "Allow Plan Pal to take photos you choose to attach.",
+      photosPermission: "Allow Plan Pal to open photos you choose to attach.",
     }],
     ["expo-audio", {
-      microphonePermission: "Allow BookBuddy to record a voice note when you choose to record.",
+      microphonePermission: "Allow Plan Pal to record a voice note when you choose to record.",
       enableBackgroundRecording: false, enableBackgroundPlayback: false,
     }],
     ["expo-location", {
-      locationWhenInUsePermission: "Allow BookBuddy to share your live arrival location only while you opt in on the way.",
+      locationWhenInUsePermission: "Allow Plan Pal to share your live arrival location only while you opt in on the way.",
       locationAlwaysAndWhenInUsePermission: false,
       locationAlwaysPermission: false,
       motionUsagePermission: false,
@@ -33,7 +33,7 @@ export default function configureApp({ projectRoot }: ConfigContext): ExpoConfig
       isAndroidMotionActivityEnabled: false,
     }],
     ["expo-localization", { supportedLocales, supportsRTL }],
-    ["expo-local-authentication", { faceIDPermission: "Allow BookBuddy to unlock saved work with Face ID." }],
+    ["expo-local-authentication", { faceIDPermission: "Allow Plan Pal to unlock saved work with Face ID." }],
     ["expo-sqlite", { useSQLCipher: true }],
     "./src/repository/with-ios-offline-directory.cjs",
     "./plugins/with-disable-script-sandboxing.cjs",
@@ -42,9 +42,9 @@ export default function configureApp({ projectRoot }: ConfigContext): ExpoConfig
   ];
 
   return {
-    name: "BookBuddy",
-    slug: "bookbuddy",
-    scheme: "bookbuddy",
+    name: "Plan Pal",
+    slug: "planpal",
+    scheme: "planpal",
     ios: {
       bundleIdentifier: identifier,
       ...(appleTeamId && { appleTeamId }),
@@ -58,7 +58,7 @@ export default function configureApp({ projectRoot }: ConfigContext): ExpoConfig
       }),
     },
     android: {
-      package: "app.bookbuddy.mobile",
+      package: "app.planpal.mobile",
       allowBackup: false,
       ...(linkHost && {
         intentFilters: [

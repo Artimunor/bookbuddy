@@ -1,4 +1,4 @@
-import { syncLimits } from "@bookbuddy/api-contract";
+import { syncLimits } from "@planpal/api-contract";
 import type { CommandStatement } from "../../db/commit";
 import { accessClock, at, liveTerm } from "../access/policy";
 import type { SessionAccess } from "../auth/session";

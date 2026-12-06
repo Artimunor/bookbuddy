@@ -1,5 +1,5 @@
-import type { ArrivalMap, LiveTravelerMarker } from "@bookbuddy/api-contract";
-import { native } from "@bookbuddy/design-tokens";
+import type { ArrivalMap, LiveTravelerMarker } from "@planpal/api-contract";
+import { native } from "@planpal/design-tokens";
 import {
   DEFAULT_MAP_TILE_URLS,
   buildSlippyTileGrid,
@@ -9,7 +9,7 @@ import {
   haversineMeters,
   projectToViewport,
   type MapViewport,
-} from "@bookbuddy/domain";
+} from "@planpal/domain";
 import { memo, useMemo, useState } from "react";
 import { Image, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useBeaconTheme } from "../theme";

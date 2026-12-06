@@ -1,4 +1,4 @@
-import type { MessageKey, MessageValues } from "@bookbuddy/i18n";
+import type { MessageKey, MessageValues } from "@planpal/i18n";
 import type { Href } from "expo-router";
 import type { ComponentRef, RefObject } from "react";
 import type { View } from "react-native";

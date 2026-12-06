@@ -1,4 +1,4 @@
-import { dropoutAssignmentRoute, getHomeRoute, getShiftRoute, getWorkerFieldShiftRoute } from "@bookbuddy/api-contract";
+import { dropoutAssignmentRoute, getHomeRoute, getShiftRoute, getWorkerFieldShiftRoute } from "@planpal/api-contract";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";

@@ -1,6 +1,6 @@
-import type { ClockParts } from "@bookbuddy/domain";
-import type { LocaleTag } from "@bookbuddy/i18n/locales";
-import { createMobileTranslator } from "@bookbuddy/i18n/mobile";
+import type { ClockParts } from "@planpal/domain";
+import type { LocaleTag } from "@planpal/i18n/locales";
+import { createMobileTranslator } from "@planpal/i18n/mobile";
 
 const regions: Record<string, string> = {
   "Europe/Madrid": "ES", "Atlantic/Canary": "ES",

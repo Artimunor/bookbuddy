@@ -1,4 +1,4 @@
-import type { JobDetail } from "@bookbuddy/api-contract";
+import type { JobDetail } from "@planpal/api-contract";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router";
 import { Button, Card, Dock, JobLine, Stamp, StatusBanner } from "../../ui";

@@ -1,4 +1,4 @@
-import { idSchemaFor, localeTagSchema } from "@bookbuddy/api-contract";
+import { idSchemaFor, localeTagSchema } from "@planpal/api-contract";
 import { useRouter, type Href } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { SymbolView } from "expo-symbols";

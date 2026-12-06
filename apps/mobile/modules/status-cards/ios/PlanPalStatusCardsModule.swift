@@ -3,9 +3,9 @@ import ExpoModulesCore
 import Foundation
 import UIKit
 
-public final class BookBuddyStatusCardsModule: Module {
+public final class PlanPalStatusCardsModule: Module {
   public func definition() -> ModuleDefinition {
-    Name("BookBuddyStatusCards")
+    Name("PlanPalStatusCards")
 
     AsyncFunction("start") { (id: String, json: String) async throws -> Bool in
       try await MainActor.run {
@@ -70,7 +70,7 @@ private struct CardLink: Decodable { let url: URL }
 
 private func cardURL(_ json: String) -> URL? {
   guard let url = try? JSONDecoder().decode(CardLink.self, from: Data(json.utf8)).url,
-        url.scheme == "bookbuddy", url.host == nil || url.host == "",
+        url.scheme == "planpal", url.host == nil || url.host == "",
         url.path.hasPrefix("/c/jobs/") || url.path.hasPrefix("/c/session-bookings/") ||
         url.path.hasPrefix("/w/shifts/") || url.path.hasPrefix("/f/cover/") else { return nil }
   return url

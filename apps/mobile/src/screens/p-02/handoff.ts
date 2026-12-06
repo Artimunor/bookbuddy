@@ -1,4 +1,4 @@
-import type { getJobRoute, offerJobHandoffRoute, RouteResponse } from "@bookbuddy/api-contract";
+import type { getJobRoute, offerJobHandoffRoute, RouteResponse } from "@planpal/api-contract";
 import type { ApiError } from "../../api/requests";
 
 export type ProviderJob = Extract<Extract<RouteResponse<typeof getJobRoute.output>, { audience: "provider_admin" }>["job"], { view: "whole" }>;

@@ -1,4 +1,4 @@
-import { customerCompletionSchema } from "@bookbuddy/api-contract";
+import { customerCompletionSchema } from "@planpal/api-contract";
 import type { ScreenPreview } from "../../preview/screens/types";
 import { CompletionView } from "./Screen";
 export const job = { jobId: "job-1042", reference: "BB-1042", title: "Terrace door repair", placeAlias: "Villa Mar", siteZone: "Europe/Madrid", providerDisplayName: "Reformas Ruiz" };

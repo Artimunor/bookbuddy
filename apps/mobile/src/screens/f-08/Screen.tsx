@@ -1,4 +1,4 @@
-import { getHomeRoute, listCrewRoute, type CrewRoster } from "@bookbuddy/api-contract";
+import { getHomeRoute, listCrewRoute, type CrewRoster } from "@planpal/api-contract";
 import { useRouter, type Href } from "expo-router";
 import { useState, type ReactNode } from "react";
 import { View } from "react-native";

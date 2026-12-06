@@ -1,4 +1,4 @@
-import { staffQuoteVersionSchema } from "@bookbuddy/api-contract";
+import { staffQuoteVersionSchema } from "@planpal/api-contract";
 import { useFormat, useT } from "../../i18n";
 import type { ScreenPreview } from "../../preview/screens/types";
 import { Badge, BookingCard, Button, Card, Dock, ListRow, Screen, SegmentedControl, TextField } from "../../ui/controls";

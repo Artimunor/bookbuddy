@@ -1,15 +1,15 @@
 import { expect, spyOn, test } from "bun:test";
 import {
   cachedAssignmentBriefingSchema, customerLiveVisitSchema, foremanVisitControlSchema, operationIdHeader, resultSchema, syncRoute,
-} from "@bookbuddy/api-contract";
-import type { SyncPage, SyncRequest } from "@bookbuddy/api-contract";
+} from "@planpal/api-contract";
+import type { SyncPage, SyncRequest } from "@planpal/api-contract";
 import { createApp } from "../src/app";
 import type { Bindings } from "../src/bindings";
 import { randomToken } from "../src/modules/auth/crypto";
 import { hashSessionCredential } from "../src/modules/auth/session";
 import { createTestD1 } from "./d1";
 
-const origin = "https://bookbuddy.test";
+const origin = "https://planpal.test";
 const now = Date.parse("2026-11-24T08:00:00Z");
 const minute = 60_000;
 const start = now - minute;
@@ -63,7 +63,7 @@ async function fixture() {
       db.prepare(`INSERT INTO place_grants (id, place_id, account_id, capability, issuer_id, valid_from)
         VALUES ('approved', 'place', 'customer', 'approve', 'customer', 1)`),
       db.prepare(`INSERT INTO jobs (id, reference, business_id, place_id, requester_id, accountable_foreman_membership_id, trade, origin, state)
-        VALUES ('job', 'BB-1', 'business', 'place', 'customer', 'foreman-member', 'carpentry', 'bookbuddy', 'open')`),
+        VALUES ('job', 'BB-1', 'business', 'place', 'customer', 'foreman-member', 'carpentry', 'planpal', 'open')`),
       db.prepare(`INSERT INTO requests (job_id, original_text, original_language, arrival_arrangement, safe_note, submitted_at)
         VALUES ('job', 'Private request', 'es', 'requester', 'Private arrival note', 2)`),
       db.prepare("INSERT INTO visits (id, job_id, kind, state) VALUES ('visit', 'job', 'work', 'booked')"),

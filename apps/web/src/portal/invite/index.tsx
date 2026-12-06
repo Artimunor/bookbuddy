@@ -1,5 +1,5 @@
-import { createAccessClient } from "@bookbuddy/api-client";
-import type { InvitationOpening } from "@bookbuddy/api-contract";
+import { createAccessClient } from "@planpal/api-client";
+import type { InvitationOpening } from "@planpal/api-contract";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useParams } from "react-router";
 import { Button, Card, Dialog, Dock, StatusBanner } from "../../ui";

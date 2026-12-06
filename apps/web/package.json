@@ -1,5 +1,5 @@
 {
-  "name": "@bookbuddy/web",
+  "name": "@planpal/web",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,11 +8,11 @@
     "deploy": "bun run --cwd ../.. check:wrangler --deploy && bun run build && bun scripts/headers.ts && cd ../api && bunx --no-install wrangler deploy --config ../web/wrangler.jsonc"
   },
   "dependencies": {
-    "@bookbuddy/api-client": "workspace:*",
-    "@bookbuddy/api-contract": "workspace:*",
-    "@bookbuddy/design-tokens": "workspace:*",
-    "@bookbuddy/domain": "workspace:*",
-    "@bookbuddy/i18n": "workspace:*",
+    "@planpal/api-client": "workspace:*",
+    "@planpal/api-contract": "workspace:*",
+    "@planpal/design-tokens": "workspace:*",
+    "@planpal/domain": "workspace:*",
+    "@planpal/i18n": "workspace:*",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-router": "8.5.2"

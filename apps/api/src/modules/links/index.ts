@@ -1,5 +1,5 @@
-import { linkOpeningSchema } from "@bookbuddy/api-contract";
-import type { LinkOpening } from "@bookbuddy/api-contract";
+import { linkOpeningSchema } from "@planpal/api-contract";
+import type { LinkOpening } from "@planpal/api-contract";
 import type { CommandStatement } from "../../db/commit";
 import { at, scopedStatement } from "../access/policy";
 import { hashSessionCredential } from "../auth/session";

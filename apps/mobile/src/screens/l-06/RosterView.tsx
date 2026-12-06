@@ -1,4 +1,4 @@
-import type { BusinessPeople, ProviderSessionDetail, ProviderSessionRoster } from "@bookbuddy/api-contract";
+import type { BusinessPeople, ProviderSessionDetail, ProviderSessionRoster } from "@planpal/api-contract";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import type { RemoteStatus } from "../../api";

@@ -1,8 +1,8 @@
 import type {
   RouteResponse, confirmNoFundsRoute, correctPaymentRoute, deferCollectionRoute, getJobBillRoute,
   issueBillRoute, recordCheckingRoute, recordPaidRoute, releaseDeferralRoute,
-} from "@bookbuddy/api-contract";
-import { AFTERCARE_TARGETS } from "@bookbuddy/domain";
+} from "@planpal/api-contract";
+import { AFTERCARE_TARGETS } from "@planpal/domain";
 import type { CommandStatement } from "../../db/commit";
 import type { OperationSpec } from "../../db/operations";
 import type { RequestScope } from "../../db/scope";

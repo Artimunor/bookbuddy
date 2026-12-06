@@ -1,5 +1,5 @@
-import { activeContextSchema, contextRoleSchema, sessionBootstrapSchema } from "@bookbuddy/api-contract";
-import type { ActiveContext, SessionBootstrap } from "@bookbuddy/api-contract";
+import { activeContextSchema, contextRoleSchema, sessionBootstrapSchema } from "@planpal/api-contract";
+import type { ActiveContext, SessionBootstrap } from "@planpal/api-contract";
 
 export const offlineWindow = 72 * 60 * 60 * 1000;
 export const contextSummarySchema = activeContextSchema.options[1].pick({ contextId: true, businessName: true })

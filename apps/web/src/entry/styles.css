@@ -1,4 +1,4 @@
 @import "tailwindcss";
 @source "..";
-@import "@bookbuddy/design-tokens/css";
+@import "@planpal/design-tokens/css";
 @import "../ui/beacon.css";

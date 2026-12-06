@@ -1,4 +1,4 @@
-import { idSchema } from "@bookbuddy/api-contract";
+import { idSchema } from "@planpal/api-contract";
 import { Link, useParams, useSearchParams } from "react-router";
 import { ActionLink, Button, Card, Dock, LiveArrivalMap, Stamp, StatusBanner } from "../../ui";
 import { jobTitle, Frame, momentLabel, usePortal, usePortalViewerZone } from "../now/common";

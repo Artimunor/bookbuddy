@@ -1,5 +1,5 @@
-import type { HomeProjection, JobDetail } from "@bookbuddy/api-contract";
-import type { ChangeVersionState, QuoteVersionState } from "@bookbuddy/domain";
+import type { HomeProjection, JobDetail } from "@planpal/api-contract";
+import type { ChangeVersionState, QuoteVersionState } from "@planpal/domain";
 import type { CommandStatement } from "../../db/commit";
 import { at, currentCheck, displayName, eligibilityStatus, liveTerm, scopedStatement } from "../access/policy";
 import type { SessionAccess } from "../auth/session";

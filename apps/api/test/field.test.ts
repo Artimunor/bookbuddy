@@ -3,8 +3,8 @@ import { copyFile, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { customerLiveVisitSchema, customerUpdateSchema, recordAttendanceRoute } from "@bookbuddy/api-contract";
-import { ATTENDANCE_REVIEW_POLICY } from "@bookbuddy/domain";
+import { customerLiveVisitSchema, customerUpdateSchema, recordAttendanceRoute } from "@planpal/api-contract";
+import { ATTENDANCE_REVIEW_POLICY } from "@planpal/domain";
 import { createTestD1 } from "./d1";
 
 const startsAt = 9 * 3_600_000;
@@ -14,7 +14,7 @@ async function fieldDatabase() {
   const migrations = new URL("../migrations/", import.meta.url);
   const names = (await readdir(migrations)).filter((name) => /^000[1-8]_.*\.sql$/.test(name));
   expect(names).toHaveLength(8);
-  const dir = await mkdtemp(join(tmpdir(), "bookbuddy-field-"));
+  const dir = await mkdtemp(join(tmpdir(), "planpal-field-"));
   try {
     await Promise.all(names.map((name) => copyFile(new URL(name, migrations), join(dir, name))));
     const db = await createTestD1(pathToFileURL(`${dir}/`));
@@ -32,7 +32,7 @@ async function fieldDatabase() {
           VALUES ('place', 'foreman', 'Site', 'Test address', 'pending_verification')`),
         db.prepare("INSERT INTO place_people (place_id, account_id, verified_from, history_from) VALUES ('place', 'foreman', 1, 1)"),
         db.prepare(`INSERT INTO jobs (id, reference, business_id, place_id, requester_id, accountable_foreman_membership_id, origin, state)
-          VALUES ('job', 'BB-1', 'business', 'place', 'foreman', 'lead', 'bookbuddy', 'open')`),
+          VALUES ('job', 'BB-1', 'business', 'place', 'foreman', 'lead', 'planpal', 'open')`),
         db.prepare("INSERT INTO visits (id, job_id, kind, state) VALUES ('visit', 'job', 'work', 'booked'), ('other', 'job', 'work', 'booked')"),
         db.prepare(`INSERT INTO shifts (id, visit_id, starts_at, ends_at, skill, briefing_language, state)
           VALUES ('shift', 'visit', ?, ?, 'joinery', 'es', 'planned')`).bind(startsAt, endsAt),

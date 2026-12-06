@@ -1,6 +1,6 @@
-import { createAccessClient, createPlacesClient, type ApiResult } from "@bookbuddy/api-client";
-import type { PlaceDetails, PlaceList, PlacePersonPatch } from "@bookbuddy/api-contract";
-import { looksLikeAccessCode } from "@bookbuddy/domain";
+import { createAccessClient, createPlacesClient, type ApiResult } from "@planpal/api-client";
+import type { PlaceDetails, PlaceList, PlacePersonPatch } from "@planpal/api-contract";
+import { looksLikeAccessCode } from "@planpal/domain";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { Button, Card, Dialog, Dock, Glyph, Select, TextField } from "../../ui";

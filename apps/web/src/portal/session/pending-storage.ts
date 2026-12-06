@@ -1,9 +1,9 @@
-import { idSchema, operationIdSchema } from "@bookbuddy/api-contract";
+import { idSchema, operationIdSchema } from "@planpal/api-contract";
 
-const prefixes = ["bookbuddy.pending-operation.v3:", "bookbuddy.pending-operation.v2:", "bookbuddy.pending-operation.v1:"] as const;
+const prefixes = ["planpal.pending-operation.v3:", "planpal.pending-operation.v2:", "planpal.pending-operation.v1:"] as const;
 const [prefix] = prefixes;
 const scopeKey = `${prefix}scope`;
-const obsolete = /^(bookbuddy\.quote-decision\.v1:|bb\.(change|manage|window|withdrawal):)/;
+const obsolete = /^(planpal\.quote-decision\.v1:|bb\.(change|manage|window|withdrawal):)/;
 export const anonymousSupportScope = "anonymous";
 export const supportIntent = "support-intake";
 let scope: string | null = null;

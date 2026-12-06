@@ -1,4 +1,4 @@
-import { getHomeRoute, getJobRoute, notificationsRoute } from "@bookbuddy/api-contract";
+import { getHomeRoute, getJobRoute, notificationsRoute } from "@planpal/api-contract";
 import { expect, test } from "bun:test";
 import { draftExpiresAfter, draftWarnAfter, snapshotWindow } from "./cache";
 import { cacheRemoteResponse, remoteReadKey } from "./remote-cache";

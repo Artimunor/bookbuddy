@@ -1,6 +1,6 @@
-import { createAuthClient } from "@bookbuddy/api-client";
-import { emailStartRoute, type EmailAttempt, type RouteRequest, type SessionBootstrap } from "@bookbuddy/api-contract";
-import { formatSiteDateTime } from "@bookbuddy/domain";
+import { createAuthClient } from "@planpal/api-client";
+import { emailStartRoute, type EmailAttempt, type RouteRequest, type SessionBootstrap } from "@planpal/api-contract";
+import { formatSiteDateTime } from "@planpal/domain";
 import { uuid } from "expo";
 import { useNetworkState } from "expo-network";
 import { type Href } from "expo-router";
@@ -65,7 +65,7 @@ export function newAttemptId(): string {
 
 let device: Promise<string> | undefined;
 async function loadDeviceId() {
-  const key = "bookbuddy.otp-device-id.v1";
+  const key = "planpal.otp-device-id.v1";
   const stored = await localPreferenceStorage.read(key);
   if (stored && /^[a-z0-9-]{36}$/i.test(stored)) return stored;
   const id = uuid.v4();

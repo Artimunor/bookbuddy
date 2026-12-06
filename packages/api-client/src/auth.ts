@@ -1,8 +1,8 @@
 import {
   accountSettingsRoute, emailResendRoute, emailStartRoute, emailStatusRoute,
   emailVerifyRoute, sessionContextRoute, sessionEndRoute, sessionRevokeRoute, sessionRoute,
-} from "@bookbuddy/api-contract";
-import type { RouteRequest } from "@bookbuddy/api-contract";
+} from "@planpal/api-contract";
+import type { RouteRequest } from "@planpal/api-contract";
 import type { ApiClient, RequestOptions } from "./client";
 
 export function createAuthClient(api: ApiClient) {

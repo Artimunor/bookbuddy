@@ -1,4 +1,4 @@
-import { customerQuoteVersionSchema } from "@bookbuddy/api-contract";
+import { customerQuoteVersionSchema } from "@planpal/api-contract";
 import type { ScreenPreview } from "../../preview/screens/types";
 import { QuoteView } from "./Screen";
 

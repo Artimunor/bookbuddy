@@ -1,5 +1,5 @@
-import { getPlaceRoute, listPlacesRoute, type PlaceDetails, type PlaceSummary } from "@bookbuddy/api-contract";
-import { looksLikeAccessCode } from "@bookbuddy/domain";
+import { getPlaceRoute, listPlacesRoute, type PlaceDetails, type PlaceSummary } from "@planpal/api-contract";
+import { looksLikeAccessCode } from "@planpal/domain";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { useRemote } from "../../api";

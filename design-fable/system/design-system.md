@@ -152,7 +152,7 @@ Decisions, hierarchy and wording are the same on both platforms. Chrome, safe ar
 
 All system surfaces follow three rules: they **open a record and never perform an action**; they show **no address, access detail, price, message text or worker position**; and missing permission, dismissal or expiry **never blocks or changes** a booking, a shift or attendance. Limits are from the [Live Activities research](../../research/tech-stack/live-activities-and-geofenced-attendance.md).
 
-At launch, an ordinary push can open the record after unlock, and a status push can update a running card. Neither starts a visit card. iOS supports push-to-start from 17.2; Beacon does not use it at launch. On this phone, **Hide details** in S-18 starts on: a followed visit shows “BookBuddy visit · On the way”, without names, reference, arrival time or photos. An ordinary locked notification says “BookBuddy · You have an update”. Following and allowing more detail are separate choices; the OS may still hide the preview.
+At launch, an ordinary push can open the record after unlock, and a status push can update a running card. Neither starts a visit card. iOS supports push-to-start from 17.2; Beacon does not use it at launch. On this phone, **Hide details** in S-18 starts on: a followed visit shows “Plan Pal visit · On the way”, without names, reference, arrival time or photos. An ordinary locked notification says “Plan Pal · You have an update”. Following and allowing more detail are separate choices; the OS may still hide the preview.
 
 | Surface | Starts | Ends | Updates |
 | --- | --- | --- | --- |
@@ -182,7 +182,7 @@ At launch, an ordinary push can open the record after unlock, and a status push 
 
 | Layout | Content |
 | --- | --- |
-| Collapsed | Small icon (stage glyph), "BookBuddy", time. Title: "Crew on the way · about 14 min". Text: "Terrace door repair · arriving 09:10–09:20". Determinate progress. |
+| Collapsed | Small icon (stage glyph), "Plan Pal", time. Title: "Crew on the way · about 14 min". Text: "Terrace door repair · arriving 09:10–09:20". Determinate progress. |
 | Expanded | Adds the crew line ("Mateo Ruiz and 1 more · Reformas Ruiz"), provenance and two actions that open the app: **Open visit**, **Message Mateo**. |
 | Android 16 Live Update | `ProgressStyle` with the five day-line points and a tracker; status chip text "14 min". Requested only for user-initiated, time-sensitive phases. Falls back to the standard notification. |
 | Worker shift | Chronometer "Since check-in 09:14", site alias, "Safety hold — open app" when relevant, one action **Check out** that opens W-06. |

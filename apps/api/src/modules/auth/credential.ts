@@ -1,6 +1,6 @@
-import { authTokenPattern } from "@bookbuddy/api-contract";
+import { authTokenPattern } from "@planpal/api-contract";
 
-export const sessionCookieName = "__Host-bookbuddy_session";
+export const sessionCookieName = "__Host-planpal_session";
 
 export function isTrustedOrigin(request: Request): boolean {
   const { origin } = new URL(request.url);

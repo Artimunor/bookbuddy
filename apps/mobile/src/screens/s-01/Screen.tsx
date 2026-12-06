@@ -1,4 +1,4 @@
-import { type LocaleTag } from "@bookbuddy/i18n/locales";
+import { type LocaleTag } from "@planpal/i18n/locales";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect } from "react";
 import { View } from "react-native";

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { createAuthClient, createJobsClient } from "@bookbuddy/api-client";
-import { expectedContextHeader, expectedSessionHeader, getOperationRoute, operationIdHeader, sessionEndRoute } from "@bookbuddy/api-contract";
+import { createAuthClient, createJobsClient } from "@planpal/api-client";
+import { expectedContextHeader, expectedSessionHeader, getOperationRoute, operationIdHeader, sessionEndRoute } from "@planpal/api-contract";
 import { createPortalApi } from "./api";
 
 test("a stale response reloads identity once, and a receipt check is bound without a body", async () => {

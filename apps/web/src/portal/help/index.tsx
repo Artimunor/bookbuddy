@@ -1,6 +1,6 @@
-import { createJobsClient } from "@bookbuddy/api-client";
-import { submitSupportRoute } from "@bookbuddy/api-contract";
-import { createWebTranslator } from "@bookbuddy/i18n/web";
+import { createJobsClient } from "@planpal/api-client";
+import { submitSupportRoute } from "@planpal/api-contract";
+import { createWebTranslator } from "@planpal/i18n/web";
 import { useMemo, useState, type FormEvent } from "react";
 import { ActionLink, Button, Card, Dialog, TextField } from "../../ui";
 import "../auth/styles.css";
@@ -12,7 +12,7 @@ export function Help() {
   const { bootstrap, locale, reload, status } = useSession();
   const { t } = createWebTranslator(locale);
   return <main id="main" className="auth-page">
-    <div className="auth-brand">BookBuddy</div>
+    <div className="auth-brand">Plan Pal</div>
     <div className="auth-panel">
       <h1>{t("web.portal.help.title")}</h1>
       <Card title={t("web.portal.help.account")}><p>{t("web.portal.help.accountDetail")}</p></Card>

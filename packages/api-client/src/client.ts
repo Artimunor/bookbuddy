@@ -1,4 +1,4 @@
-import { expectedContextHeader, expectedSessionHeader, idSchema, livePath, liveTopicName, localeTagSchema, noExpectedContext, operationIdHeader, operationIdSchema, parseResult } from "@bookbuddy/api-contract";
+import { expectedContextHeader, expectedSessionHeader, idSchema, livePath, liveTopicName, localeTagSchema, noExpectedContext, operationIdHeader, operationIdSchema, parseResult } from "@planpal/api-contract";
 import type {
   LiveTopicKey,
   RequestParts,
@@ -8,7 +8,7 @@ import type {
   RouteDefinition,
   RouteRequest,
   RouteResponse,
-} from "@bookbuddy/api-contract";
+} from "@planpal/api-contract";
 
 type TransportRequest = RequestInit & { redirect?: "error" | "follow" | "manual" };
 export type ApiFetch = (url: string, init: TransportRequest) => Promise<Response>;
@@ -52,7 +52,7 @@ function normalizeBaseUrl(value: string): string {
   if (/[\s\\?#]/.test(value) || (!absolute && (!value.startsWith("/") || value.startsWith("//")))) {
     throw new TypeError("API base URL must be absolute HTTP(S) or origin-relative, without query or fragment");
   }
-  const url = new URL(value, "https://bookbuddy.invalid");
+  const url = new URL(value, "https://planpal.invalid");
   if (url.username || url.password) throw new TypeError("API base URL cannot contain credentials");
   return (absolute ? url.origin : "") + url.pathname.replace(/\/+$/, "");
 }

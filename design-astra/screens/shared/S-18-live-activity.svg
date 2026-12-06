@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844" role="img" aria-labelledby="title description" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
 <title id="title">S-18 Live Activity — customer Lock Screen</title>
-<desc id="description">iPhone Lock Screen after a customer chose Follow live. BookBuddy shows a generic service visit, crew reported on site at 09:12 Spain time. No location, people, address or private activity. Open after unlock for the authorised timeline.</desc>
+<desc id="description">iPhone Lock Screen after a customer chose Follow live. Plan Pal shows a generic service visit, crew reported on site at 09:12 Spain time. No location, people, address or private activity. Open after unlock for the authorised timeline.</desc>
 <g id="system-wallpaper">
   <rect x="0" y="0" width="390" height="844" rx="0" fill="#203C33"/>
   <path d="M0 458C84 421 118 328 190 329c79 1 120 105 200 68v447H0z" fill="#253833" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
@@ -23,7 +23,7 @@
 <g id="lock-screen-live-activity">
   <rect x="16" y="545" width="358" height="155" rx="22" fill="#123C33"/>
   <g transform="translate(34 560) scale(0.78)" aria-hidden="true"><path d="M1 9 11 3l10 6v13H1z M7 22V11h8v11" fill="none" stroke="#C9F2CC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>
-  <text x="61" y="578" font-size="13" font-weight="650" fill="#FFFFFF">BookBuddy</text>
+  <text x="61" y="578" font-size="13" font-weight="650" fill="#FFFFFF">Plan Pal</text>
   <text x="354" y="578" font-size="13" font-weight="550" fill="#C9F2CC" text-anchor="end">Service visit</text>
   <text x="36" y="616" font-size="28" font-weight="700" fill="#FFFFFF">Crew on site</text>
   <g aria-hidden="true">

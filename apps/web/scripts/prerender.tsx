@@ -1,4 +1,4 @@
-import { enabledLocales } from "@bookbuddy/i18n/locales";
+import { enabledLocales } from "@planpal/i18n/locales";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { renderToString } from "react-dom/server";
 import { createStaticHandler, createStaticRouter, StaticRouterProvider } from "react-router";

@@ -1,4 +1,4 @@
-import { jobIdSchema, linkTokenSchema, openLinkRoute, sessionContextRoute, type SessionBootstrap } from "@bookbuddy/api-contract";
+import { jobIdSchema, linkTokenSchema, openLinkRoute, sessionContextRoute, type SessionBootstrap } from "@planpal/api-contract";
 import { Redirect, Stack, useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useRef, useState } from "react";
 import { View } from "react-native";

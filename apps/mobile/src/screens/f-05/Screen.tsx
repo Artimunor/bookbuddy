@@ -1,5 +1,5 @@
-import { finishVisitWorkRoute, getJobRoute, getVisitLiveRoute, startVisitWorkRoute, type ForemanVisitControl, type JobDetail } from "@bookbuddy/api-contract";
-import { formatSiteDateTime, JOURNEY_STEPS, type ClockParts, type SiteDateTime } from "@bookbuddy/domain";
+import { finishVisitWorkRoute, getJobRoute, getVisitLiveRoute, startVisitWorkRoute, type ForemanVisitControl, type JobDetail } from "@planpal/api-contract";
+import { formatSiteDateTime, JOURNEY_STEPS, type ClockParts, type SiteDateTime } from "@planpal/domain";
 import { uuid } from "expo";
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useCallback, useRef, useState } from "react";

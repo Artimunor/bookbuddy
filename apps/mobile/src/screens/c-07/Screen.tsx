@@ -1,4 +1,4 @@
-import { approveQuoteVersionRoute, declineQuoteVersionRoute, getQuoteVersionRoute } from "@bookbuddy/api-contract";
+import { approveQuoteVersionRoute, declineQuoteVersionRoute, getQuoteVersionRoute } from "@planpal/api-contract";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";

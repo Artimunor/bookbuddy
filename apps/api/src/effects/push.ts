@@ -1,5 +1,5 @@
-import { createOpaqueLink } from "@bookbuddy/api-contract";
-import { createPushTranslator } from "@bookbuddy/i18n/push";
+import { createOpaqueLink } from "@planpal/api-contract";
+import { createPushTranslator } from "@planpal/i18n/push";
 import type { Bindings } from "../bindings";
 import { at } from "../modules/access/policy";
 import { liveContextPredicate } from "../modules/auth/session";

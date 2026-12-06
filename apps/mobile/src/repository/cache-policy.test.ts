@@ -1,5 +1,5 @@
-import { sessionBootstrapSchema } from "@bookbuddy/api-contract";
-import type { SyncPage } from "@bookbuddy/api-contract";
+import { sessionBootstrapSchema } from "@planpal/api-contract";
+import type { SyncPage } from "@planpal/api-contract";
 import { expect, test } from "bun:test";
 import { offlineWindow, projectOfflineBootstrap } from "../session/offline-bootstrap";
 import { cachePolicy } from "./cache-policy";

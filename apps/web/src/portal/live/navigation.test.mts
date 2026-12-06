@@ -1,6 +1,6 @@
 import { expect, spyOn, test } from "bun:test";
-import { customerLiveVisitSchema, homeProjectionSchema, jobIdSchema } from "@bookbuddy/api-contract";
-import { createWebTranslator } from "@bookbuddy/i18n/web";
+import { customerLiveVisitSchema, homeProjectionSchema, jobIdSchema } from "@planpal/api-contract";
+import { createWebTranslator } from "@planpal/i18n/web";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";

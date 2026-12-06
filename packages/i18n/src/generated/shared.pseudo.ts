@@ -9,7 +9,7 @@ export default {
     "shared.action.continue": [{"type":0,"value":"\u202eContinue\u202c"}],
     "shared.action.retry": [{"type":0,"value":"\u202eRetry\u202c"}],
     "shared.action.save": [{"type":0,"value":"\u202eSave\u202c"}],
-    "shared.app.name": [{"type":0,"value":"\u202eBookBuddy\u202c"}],
+    "shared.app.name": [{"type":0,"value":"\u202ePlan Pal\u202c"}],
     "shared.sessionCategory.massage": [{"type":0,"value":"\u202eMassage\u202c"}],
     "shared.sessionCategory.other": [{"type":0,"value":"\u202eOther sessions\u202c"}],
     "shared.sessionCategory.pilates": [{"type":0,"value":"\u202ePilates\u202c"}],

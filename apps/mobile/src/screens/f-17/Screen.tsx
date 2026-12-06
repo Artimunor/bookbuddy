@@ -1,4 +1,4 @@
-import { attachmentIdSchema, getJobRoute, getVisitLiveRoute, idSchema, localeTagSchema, publishVisitUpdateRoute, type ForemanVisitControl } from "@bookbuddy/api-contract";
+import { attachmentIdSchema, getJobRoute, getVisitLiveRoute, idSchema, localeTagSchema, publishVisitUpdateRoute, type ForemanVisitControl } from "@planpal/api-contract";
 import { uuid } from "expo";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";

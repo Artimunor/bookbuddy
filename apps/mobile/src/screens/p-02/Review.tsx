@@ -2,7 +2,7 @@ import {
   getChangeVersionRoute, getQuoteVersionRoute, issueChangeVersionRoute, issueQuoteVersionRoute,
   returnChangeVersionRoute, returnQuoteVersionRoute, submitChangeReviewRoute, submitQuoteReviewRoute,
   type ChangeVersion, type QuoteVersion,
-} from "@bookbuddy/api-contract";
+} from "@planpal/api-contract";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { BackHandler } from "react-native";

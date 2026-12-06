@@ -1,4 +1,4 @@
-import type { CustomerSessionBooking, SessionHoldProjection } from "@bookbuddy/api-contract";
+import type { CustomerSessionBooking, SessionHoldProjection } from "@planpal/api-contract";
 import type { Href } from "expo-router";
 import { useSession } from "../../session";
 

@@ -1,12 +1,12 @@
-import type { RouteResponse, submitRatingRoute } from "@bookbuddy/api-contract";
-import { AFTERCARE_TARGETS } from "@bookbuddy/domain";
+import type { RouteResponse, submitRatingRoute } from "@planpal/api-contract";
+import { AFTERCARE_TARGETS } from "@planpal/domain";
 import type { RequestScope } from "../../db/scope";
 import { at, scopedStatement } from "../access/policy";
 import type { SessionAccess } from "../auth/session";
 import { customer } from "../commercial/policy";
 import { aftercareAccess, aftercareJobValue, aftercareReceipt, authored, calendarDeadline, withAftercareSiteClock } from "./completion";
 
-const audience = `json_object('author', json('true'), 'bookBuddyFeedbackTeam', json('true'), 'providerFeedbackLead', json('true'))`;
+const audience = `json_object('author', json('true'), 'planPalFeedbackTeam', json('true'), 'providerFeedbackLead', json('true'))`;
 const ratingValue = `json_object('id', r.id, 'jobId', r.job_id, 'stars', r.stars, 'submittedAt', r.submitted_at,
   'state', r.state, 'comment', json(${authored("r.original_comment", "r.original_language")}), 'audience', ${audience})`;
 

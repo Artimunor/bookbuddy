@@ -1,5 +1,5 @@
-import { attachmentIdSchema, operationIdSchema, scopeHeaderSchema } from "@bookbuddy/api-contract";
-import type { OpOutcome, SyncRequest } from "@bookbuddy/api-contract";
+import { attachmentIdSchema, operationIdSchema, scopeHeaderSchema } from "@planpal/api-contract";
+import type { OpOutcome, SyncRequest } from "@planpal/api-contract";
 import { expect, test } from "bun:test";
 import { MediaQueue } from "../media/queue";
 import type { AttachmentId, MediaTransferState } from "../media/types";

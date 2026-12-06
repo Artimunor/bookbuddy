@@ -1,4 +1,4 @@
-import { threadSummarySchema } from "@bookbuddy/api-contract";
+import { threadSummarySchema } from "@planpal/api-contract";
 import type { ScreenPreview } from "../../preview/screens/types";
 import { MessagesView } from "./Screen";
 import { details, translated } from "../s-10/preview";

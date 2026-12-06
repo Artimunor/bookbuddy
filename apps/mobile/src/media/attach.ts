@@ -1,5 +1,5 @@
-import { attachmentIdSchema, mediaFileSchema, mediaLimits, mediaScopeSchema, mediaStageIdSchema, operationIdSchema } from "@bookbuddy/api-contract";
-import type { MediaCaller } from "@bookbuddy/api-contract";
+import { attachmentIdSchema, mediaFileSchema, mediaLimits, mediaScopeSchema, mediaStageIdSchema, operationIdSchema } from "@planpal/api-contract";
+import type { MediaCaller } from "@planpal/api-contract";
 import { uuid } from "expo";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";

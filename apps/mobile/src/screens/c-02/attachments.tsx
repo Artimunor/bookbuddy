@@ -1,4 +1,4 @@
-import type { MediaCaller } from "@bookbuddy/api-contract";
+import type { MediaCaller } from "@planpal/api-contract";
 import { useRouter, type Href } from "expo-router";
 import type { ReactNode } from "react";
 import { Image, Pressable, View } from "react-native";

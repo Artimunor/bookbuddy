@@ -4,11 +4,11 @@ import {
   getSessionBookingRoute, getSessionHostOffersRoute, getSessionRosterRoute, getSessionRoute, listSessionsRoute, moveSessionBookingRoute,
   publishSessionRoute, recordSessionAttendanceRoute, releaseSessionHoldRoute, replyToSessionHostOfferRoute, respondToSessionChangeRoute,
   updateSessionRosterRoute,
-} from "@bookbuddy/api-contract";
+} from "@planpal/api-contract";
 import {
   isSessionHoldActive, requiresSessionChangeConsent, sessionFeatureScopeKey, sessionHoldExpiresAt, sessionTotalMinor,
-} from "@bookbuddy/domain";
-import type { SessionCommitment } from "@bookbuddy/domain";
+} from "@planpal/domain";
+import type { SessionCommitment } from "@planpal/domain";
 import { and, eq } from "drizzle-orm";
 import { openDb } from "../src/db/d1";
 import { sessionFeatureFlagPredicate, sessionListings } from "../src/db/schema/sessions";

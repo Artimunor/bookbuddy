@@ -1,6 +1,6 @@
 /// <reference types="bun" />
-import { cursorSchema, scopeHeaderSchema } from "@bookbuddy/api-contract";
-import type { SyncPage, SyncProjection } from "@bookbuddy/api-contract";
+import { cursorSchema, scopeHeaderSchema } from "@planpal/api-contract";
+import type { SyncPage, SyncProjection } from "@planpal/api-contract";
 import { Database } from "bun:sqlite";
 import { MobileRepository } from "./repository";
 import { createSqliteExecutor } from "./sqlite";

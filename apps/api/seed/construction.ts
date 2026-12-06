@@ -11,9 +11,9 @@ export function constructionSql(until: Checkpoint): string {
   // This checkpoint illustrates the independent sign-off path with no bill reference.
   const billDraft = until === "signed-off" ? "NULL,NULL,NULL,NULL" : `'RR-0412',24000,${q(ids.mateo)},${q("seed-mateo-issue_bill")}`;
   const parts: string[][] = [
-    [`INSERT INTO jobs (id,reference,business_id,place_id,requester_id,accountable_foreman_membership_id,trade,origin,state) VALUES (${q(ids.job)},'BB-1042',${q(ids.business)},${q(ids.villa)},${q(ids.claire)},${q(`${ids.mateo}-member`)},'carpentry','bookbuddy','open');`,
+    [`INSERT INTO jobs (id,reference,business_id,place_id,requester_id,accountable_foreman_membership_id,trade,origin,state) VALUES (${q(ids.job)},'BB-1042',${q(ids.business)},${q(ids.villa)},${q(ids.claire)},${q(`${ids.mateo}-member`)},'carpentry','planpal','open');`,
       `INSERT INTO requests (job_id,original_text,original_language,arrival_arrangement,submitted_at) VALUES (${q(ids.job)},'The terrace door needs repair.','en','requester',${mon("08:05")});`,
-      `INSERT INTO jobs (id,reference,business_id,place_id,requester_id,trade,origin,state) VALUES (${q(ids.otherJob)},'BB-1031',${q(ids.business)},${q(ids.casa)},${q(ids.claire)},'carpentry','bookbuddy','open');`,
+      `INSERT INTO jobs (id,reference,business_id,place_id,requester_id,trade,origin,state) VALUES (${q(ids.otherJob)},'BB-1031',${q(ids.business)},${q(ids.casa)},${q(ids.claire)},'carpentry','planpal','open');`,
       `INSERT INTO requests (job_id,original_text,original_language,arrival_arrangement,submitted_at) VALUES (${q(ids.otherJob)},'Please inspect the door.','en','requester',${mon("08:00")});`,
       `INSERT INTO job_handoffs (id,job_id,business_id,recipient_id,issuer_id,policy,offered_at,expires_at,state) VALUES ('seed-handoff-1031',${q(ids.otherJob)},${q(ids.business)},${q(`${ids.ines}-member`)},${q(ids.mateo)},'standard',${mon("08:00")},${mon("10:00")},'offered');`],
     [`INSERT INTO visits (id,job_id,kind,state) VALUES ('seed-assessment-1042',${q(ids.job)},'assessment','finished');`,

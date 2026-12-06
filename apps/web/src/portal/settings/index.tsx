@@ -1,4 +1,4 @@
-import type { AccountSettingsPatch } from "@bookbuddy/api-contract";
+import type { AccountSettingsPatch } from "@planpal/api-contract";
 import { Button, Card, SegmentedControl, Select, SwitchRow } from "../../ui";
 import { Frame, SignOutControl, usePortal } from "../now/common";
 import { usePortalAuth } from "../session";

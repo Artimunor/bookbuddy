@@ -1,4 +1,4 @@
-import { BUSINESS_STATES, CURRENCIES, ELIGIBILITY_DISPLAY_STATES, MEMBERSHIP_ROLES, VISIT_STEPS } from "@bookbuddy/domain";
+import { BUSINESS_STATES, CURRENCIES, ELIGIBILITY_DISPLAY_STATES, MEMBERSHIP_ROLES, VISIT_STEPS } from "@planpal/domain";
 import { z } from "zod";
 import {
   activeContextSchema, businessIdSchema, commandInputSchema, cursorSchema, idSchemaFor,

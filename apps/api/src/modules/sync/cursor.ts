@@ -1,5 +1,5 @@
-import { syncCursorClaimsSchema } from "@bookbuddy/api-contract";
-import type { SyncCursor } from "@bookbuddy/api-contract";
+import { syncCursorClaimsSchema } from "@planpal/api-contract";
+import type { SyncCursor } from "@planpal/api-contract";
 
 export type CursorPosition =
   | { phase: "delta"; seq: number; through?: number }

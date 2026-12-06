@@ -1,4 +1,4 @@
-import { native } from "@bookbuddy/design-tokens";
+import { native } from "@planpal/design-tokens";
 import type { ComponentRef, Ref } from "react";
 import { ActivityIndicator, I18nManager, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useBeaconTheme } from "../theme";

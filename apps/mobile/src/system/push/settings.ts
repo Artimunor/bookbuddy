@@ -1,6 +1,6 @@
 import { localPreferenceStorage } from "../../i18n/storage";
 
-const key = "bookbuddy-push-settings";
+const key = "planpal-push-settings";
 export type PushIntent = { accountId: string; installationId: string; operationId: string; expectedRevision: number; prefsHash: string } & (
   | { kind: "put"; sessionId: string; token: string; platform: "ios" | "android" }
   | { kind: "delete" }

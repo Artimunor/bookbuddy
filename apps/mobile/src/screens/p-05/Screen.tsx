@@ -1,4 +1,4 @@
-import { getBusinessPeopleRoute, inviteBusinessMemberRoute, patchBusinessMemberRolesRoute, reissueInvitationRoute, revokeBusinessMemberRoute, withdrawInvitationRoute, type BusinessMemberRolesPatch, type businessMemberSchema, type RouteResponse } from "@bookbuddy/api-contract";
+import { getBusinessPeopleRoute, inviteBusinessMemberRoute, patchBusinessMemberRolesRoute, reissueInvitationRoute, revokeBusinessMemberRoute, withdrawInvitationRoute, type BusinessMemberRolesPatch, type businessMemberSchema, type RouteResponse } from "@planpal/api-contract";
 import { Stack, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { View } from "react-native";

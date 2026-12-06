@@ -1,4 +1,4 @@
-import { shiftDetailSchema } from "@bookbuddy/api-contract";
+import { shiftDetailSchema } from "@planpal/api-contract";
 import type { ScreenPreview } from "../../preview/screens/types";
 import { ShiftView } from "./Screen";
 const start = Date.UTC(2026, 10, 24, 8); const minute = 60000;

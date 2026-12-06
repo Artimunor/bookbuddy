@@ -1,6 +1,6 @@
 # L-01–L-06 · Later-category sessions
 
-These six surfaces extend BookBuddy to appointment and group services once a category is active for the selected market. They are not in the construction release. Do not add a tab, change a role’s shell or show a disabled Browse entry at launch. Later, C-01 links to Browse and shows authorised session bookings alongside repairs; P-01 and a designated coordinator’s F-01 lead to session operations. Five screens are pushed; L-03 is a sheet over its caller. None has a tab bar. The repair `BB-1042 · Terrace door repair` stays a separate Reformas Ruiz job; no property, estimate, construction stages or crew records carry into these sessions.
+These six surfaces extend Plan Pal to appointment and group services once a category is active for the selected market. They are not in the construction release. Do not add a tab, change a role’s shell or show a disabled Browse entry at launch. Later, C-01 links to Browse and shows authorised session bookings alongside repairs; P-01 and a designated coordinator’s F-01 lead to session operations. Five screens are pushed; L-03 is a sheet over its caller. None has a tab bar. The repair `BB-1042 · Terrace door repair` stays a separate Reformas Ruiz job; no property, estimate, construction stages or crew records carry into these sessions.
 
 ## Fixtures and shared rules
 

@@ -1,5 +1,5 @@
-import { getJobsRoute, listPlacesRoute, type JobsPage, type PlaceSummary } from "@bookbuddy/api-contract";
-import { JOURNEY_STEPS } from "@bookbuddy/domain";
+import { getJobsRoute, listPlacesRoute, type JobsPage, type PlaceSummary } from "@planpal/api-contract";
+import { JOURNEY_STEPS } from "@planpal/domain";
 import { useRouter, type Href } from "expo-router";
 import { useState } from "react";
 import type { ReactNode } from "react";

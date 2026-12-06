@@ -1,4 +1,4 @@
-import { native } from "@bookbuddy/design-tokens";
+import { native } from "@planpal/design-tokens";
 import { createContext, useContext, type ReactNode } from "react";
 import { Platform, useColorScheme, type ViewStyle } from "react-native";
 

@@ -1,4 +1,4 @@
-import { getCoverRoute, getSessionBookingRoute, getVisitLiveRoute, type CustomerSessionBooking } from "@bookbuddy/api-contract";
+import { getCoverRoute, getSessionBookingRoute, getVisitLiveRoute, type CustomerSessionBooking } from "@planpal/api-contract";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AppState, Platform } from "react-native";
 import { useRemote } from "../../api";

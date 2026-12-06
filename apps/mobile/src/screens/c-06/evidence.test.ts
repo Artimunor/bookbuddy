@@ -1,4 +1,4 @@
-import { attachmentIdSchema } from "@bookbuddy/api-contract";
+import { attachmentIdSchema } from "@planpal/api-contract";
 import { expect, test } from "bun:test";
 import { quoteEvidenceOpeners } from "./evidence";
 

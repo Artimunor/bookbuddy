@@ -1,7 +1,7 @@
 import type {
   ErrorBody, RouteResponse, getJobCompletionRoute, returnCompletionRoute, signOffCompletionRoute, submitCompletionRoute,
-} from "@bookbuddy/api-contract";
-import { AFTERCARE_TARGETS } from "@bookbuddy/domain";
+} from "@planpal/api-contract";
+import { AFTERCARE_TARGETS } from "@planpal/domain";
 import type { CommandInput, CommandStatement } from "../../db/commit";
 import { planOperation, recordEffectIntents } from "../../db/operations";
 import type { OperationResult, OperationSpec } from "../../db/operations";

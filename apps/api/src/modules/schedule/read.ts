@@ -1,4 +1,4 @@
-import type { BusinessSchedule, CrewAvailability } from "@bookbuddy/api-contract";
+import type { BusinessSchedule, CrewAvailability } from "@planpal/api-contract";
 import type { CommandStatement } from "../../db/commit";
 import { at, displayName, scopedStatement } from "../access/policy";
 import type { SessionAccess } from "../auth/session";

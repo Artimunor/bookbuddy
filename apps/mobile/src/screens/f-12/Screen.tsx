@@ -1,4 +1,4 @@
-import { confirmCoverRoute, getCoverRoute, type ForemanCover } from "@bookbuddy/api-contract";
+import { confirmCoverRoute, getCoverRoute, type ForemanCover } from "@planpal/api-contract";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";

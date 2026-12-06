@@ -1,5 +1,5 @@
-import type { ApiResult } from "@bookbuddy/api-client";
-import type { RequestSchema, ResponseSchema, RouteDefinition, RouteRequest, RouteResponse } from "@bookbuddy/api-contract";
+import type { ApiResult } from "@planpal/api-client";
+import type { RequestSchema, ResponseSchema, RouteDefinition, RouteRequest, RouteResponse } from "@planpal/api-contract";
 import { uuid } from "expo";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRepository } from "../repository/hooks";

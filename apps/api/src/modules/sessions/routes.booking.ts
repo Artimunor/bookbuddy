@@ -1,8 +1,8 @@
 import {
   bookSessionHoldRoute, cancelSessionBookingRoute, createSessionHoldRoute, getSessionBookingRoute, getSessionRoute,
   listSessionsRoute, moveSessionBookingRoute, operationIdHeader, releaseSessionHoldRoute, respondToSessionChangeRoute, submitSessionBookingFeedbackRoute,
-} from "@bookbuddy/api-contract";
-import type { OperationId, ResponseSchema, RouteResponse } from "@bookbuddy/api-contract";
+} from "@planpal/api-contract";
+import type { OperationId, ResponseSchema, RouteResponse } from "@planpal/api-contract";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import type { ApiEnv } from "../../bindings";

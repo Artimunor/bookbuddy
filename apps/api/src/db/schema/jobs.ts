@@ -1,7 +1,7 @@
 import {
   ARRIVAL_ARRANGEMENTS, HANDOFF_POLICIES, HANDOFF_STATES, JOB_GRANT_CAPABILITIES, JOB_ORIGINS,
   JOB_STATES, SUPPORT_CASE_KINDS, SUPPORT_CASE_STATES,
-} from "@bookbuddy/domain";
+} from "@planpal/domain";
 import { sql } from "drizzle-orm";
 import { check, foreignKey, index, integer, primaryKey, sqliteTable, text, unique, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { accountContexts, businesses, memberships, placePeople, places } from "./access";
@@ -22,7 +22,7 @@ export const jobs = sqliteTable("jobs", {
   closedAt: integer("closed_at"),
 }, (t) => [
   check("jobs_reference", sql`${t.reference} GLOB 'BB-[A-Z0-9]*' AND substr(${t.reference}, 4) NOT GLOB '*[^A-Z0-9]*'`),
-  check("jobs_origin", sql`${t.origin} IN ('bookbuddy', 'provider')`),
+  check("jobs_origin", sql`${t.origin} IN ('planpal', 'provider')`),
   check("jobs_state", sql`${t.state} IN ('open', 'cancelled', 'closed')`),
   check("jobs_closed_at", sql`${t.closedAt} IS NULL OR (typeof(${t.closedAt}) = 'integer' AND ${t.state} = 'closed')`),
   check("jobs_revision", sql`typeof(${t.revision}) = 'integer' AND ${t.revision} >= 0`),

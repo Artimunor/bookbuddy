@@ -1,4 +1,4 @@
-import { customerLiveVisitSchema, type CustomerLiveVisit } from "@bookbuddy/api-contract";
+import { customerLiveVisitSchema, type CustomerLiveVisit } from "@planpal/api-contract";
 import type { ScreenPreview } from "../../preview/screens/types";
 import { SegmentedControl } from "../../ui/controls";
 import { LiveVisitView } from "./Screen";

@@ -1,4 +1,4 @@
-import { attachmentIdSchema, chatEntryIdSchema } from "@bookbuddy/api-contract";
+import { attachmentIdSchema, chatEntryIdSchema } from "@planpal/api-contract";
 import { expect, test } from "bun:test";
 import { chatEntryMedia } from "./entry-media";
 

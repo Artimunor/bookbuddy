@@ -1,5 +1,5 @@
-import { mediaFileSchema, mediaLimits } from "@bookbuddy/api-contract";
-import type { MediaCaller } from "@bookbuddy/api-contract";
+import { mediaFileSchema, mediaLimits } from "@planpal/api-contract";
+import type { MediaCaller } from "@planpal/api-contract";
 import { accessClock, at, liveTerm } from "../access/policy";
 import { casePacketExists, caseProviderGrant, caseSteward } from "../aftercare/case-policy";
 import type { SessionAccess } from "../auth/session";

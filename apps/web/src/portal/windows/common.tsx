@@ -1,5 +1,5 @@
-import { createFieldClient, createScheduleClient } from "@bookbuddy/api-client";
-import type { JobWindows } from "@bookbuddy/api-contract";
+import { createFieldClient, createScheduleClient } from "@planpal/api-client";
+import type { JobWindows } from "@planpal/api-contract";
 import { useEffect, useMemo, useState } from "react";
 import { usePortal, PortalClock, usePortalViewerZone } from "../now/common";
 

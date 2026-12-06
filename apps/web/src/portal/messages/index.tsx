@@ -1,4 +1,4 @@
-import { appendThreadEntriesRoute, getThreadEntriesRoute, listThreadsRoute, markThreadReadRoute, type ChatEntryProjection, type ThreadEntriesPage, type ThreadSummary } from "@bookbuddy/api-contract";
+import { appendThreadEntriesRoute, getThreadEntriesRoute, listThreadsRoute, markThreadReadRoute, type ChatEntryProjection, type ThreadEntriesPage, type ThreadSummary } from "@planpal/api-contract";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { Badge, Button, Card, Dock, Glyph, Stamp, TextField, TwinBubble, type TwinContent } from "../../ui";

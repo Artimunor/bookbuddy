@@ -2,8 +2,8 @@ import {
   appendCaseEventRoute, confirmNoFundsRoute, correctPaymentRoute, deferCollectionRoute, getJobBillRoute, getJobCompletionRoute,
   getJobRatingEligibilityRoute, getProblemCaseRoute, issueBillRoute, listJobCasesRoute, recordCheckingRoute, recordPaidRoute,
   releaseDeferralRoute, returnCompletionRoute, signOffCompletionRoute, submitCompletionRoute, submitProblemCaseRoute, submitRatingRoute,
-} from "@bookbuddy/api-contract";
-import type { RouteRequest } from "@bookbuddy/api-contract";
+} from "@planpal/api-contract";
+import type { RouteRequest } from "@planpal/api-contract";
 import type { ApiClient, RequestOptions } from "./client";
 
 export function createAftercareClient(api: ApiClient) {

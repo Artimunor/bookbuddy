@@ -1,4 +1,4 @@
-import { getJobRatingEligibilityRoute, idSchemaFor, submitRatingRoute, type RatingEligibility, type RatingReceipt } from "@bookbuddy/api-contract";
+import { getJobRatingEligibilityRoute, idSchemaFor, submitRatingRoute, type RatingEligibility, type RatingReceipt } from "@planpal/api-contract";
 import { uuid } from "expo";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";

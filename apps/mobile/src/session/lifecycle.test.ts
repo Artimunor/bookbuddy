@@ -1,5 +1,5 @@
-import { createApiClient } from "@bookbuddy/api-client";
-import { accountIdSchema, sessionBootstrapSchema } from "@bookbuddy/api-contract";
+import { createApiClient } from "@planpal/api-client";
+import { accountIdSchema, sessionBootstrapSchema } from "@planpal/api-contract";
 import { expect, test } from "bun:test";
 import { createRepositoryAccess } from "../repository/open-policy";
 import { expireOfflineView, readUnlockedSession, sessionView, watchBackgroundLock } from "./lifecycle";

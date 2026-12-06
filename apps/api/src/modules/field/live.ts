@@ -1,4 +1,4 @@
-import type { RouteResponse, finishVisitWorkRoute, publishVisitUpdateRoute, startVisitWorkRoute } from "@bookbuddy/api-contract";
+import type { RouteResponse, finishVisitWorkRoute, publishVisitUpdateRoute, startVisitWorkRoute } from "@planpal/api-contract";
 import type { CommandStatement } from "../../db/commit";
 import type { OperationWrites } from "../../db/operations";
 import type { RequestScope } from "../../db/scope";

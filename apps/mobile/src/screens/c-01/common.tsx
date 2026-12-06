@@ -1,6 +1,6 @@
-import type { HomeProjection, JobsPage } from "@bookbuddy/api-contract";
-import { JOURNEY_STEPS } from "@bookbuddy/domain";
-import type { Translator } from "@bookbuddy/i18n";
+import type { HomeProjection, JobsPage } from "@planpal/api-contract";
+import { JOURNEY_STEPS } from "@planpal/domain";
+import type { Translator } from "@planpal/i18n";
 import type { CachedRead } from "../../repository/remote-cache";
 import { useFormat, useT } from "../../i18n";
 import { Badge, BookingCard, Button, Card, IdentityChip, StatusBanner } from "../../ui/controls";

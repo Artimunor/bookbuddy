@@ -1,4 +1,4 @@
-import { getBusinessScheduleRoute, proposeVisitWindowsRoute, type BusinessSchedule } from "@bookbuddy/api-contract";
+import { getBusinessScheduleRoute, proposeVisitWindowsRoute, type BusinessSchedule } from "@planpal/api-contract";
 import { uuid } from "expo";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useEffect, useRef, useState } from "react";

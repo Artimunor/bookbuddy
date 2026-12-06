@@ -1,4 +1,4 @@
-package app.bookbuddy.statuscards
+package app.planpal.statuscards
 
 import android.app.Notification
 import android.app.NotificationManager
@@ -13,15 +13,15 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import org.json.JSONObject
 
-private const val CHANNEL = "bookbuddy-status-cards"
-private const val TAG = "bookbuddy-status-card"
+private const val CHANNEL = "planpal-status-cards"
+private const val TAG = "planpal-status-card"
 private const val NUMBER = 1
-private const val CARD_ID = "app.bookbuddy.statuscards.cardId"
-private const val EXPIRES = "app.bookbuddy.statuscards.expiresAt"
+private const val CARD_ID = "app.planpal.statuscards.cardId"
+private const val EXPIRES = "app.planpal.statuscards.expiresAt"
 
-class BookBuddyStatusCardsModule : Module() {
+class PlanPalStatusCardsModule : Module() {
   override fun definition() = ModuleDefinition {
-    Name("BookBuddyStatusCards")
+    Name("PlanPalStatusCards")
 
     AsyncFunction("start") { id: String, json: String ->
       val activity = appContext.currentActivity
@@ -90,7 +90,7 @@ class BookBuddyStatusCardsModule : Module() {
     if (!manager.areNotificationsEnabled() || (manager.getNotificationChannel(CHANNEL)?.importance ?: 0) == NotificationManager.IMPORTANCE_NONE) return false
     val url = Uri.parse(card.getString("url"))
     val path = url.path ?: return false
-    if (url.scheme != "bookbuddy" || !url.host.isNullOrEmpty() || !(path.startsWith("/c/jobs/") ||
+    if (url.scheme != "planpal" || !url.host.isNullOrEmpty() || !(path.startsWith("/c/jobs/") ||
         path.startsWith("/c/session-bookings/") || path.startsWith("/w/shifts/") || path.startsWith("/f/cover/"))) return false
     val launcher = context.packageManager.getLaunchIntentForPackage(context.packageName)?.component ?: return false
     val open = Intent(Intent.ACTION_VIEW, url).setComponent(launcher)

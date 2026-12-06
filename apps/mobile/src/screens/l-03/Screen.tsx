@@ -1,4 +1,4 @@
-import { createSessionHoldRoute, getSessionBookingRoute, getSessionRoute, releaseSessionHoldRoute, sessionBookingIdSchema, type CustomerSessionDetail } from "@bookbuddy/api-contract";
+import { createSessionHoldRoute, getSessionBookingRoute, getSessionRoute, releaseSessionHoldRoute, sessionBookingIdSchema, type CustomerSessionDetail } from "@planpal/api-contract";
 import { uuid } from "expo";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";

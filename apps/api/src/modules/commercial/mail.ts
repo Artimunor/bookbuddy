@@ -1,4 +1,4 @@
-import { formatMoney } from "@bookbuddy/domain";
+import { formatMoney } from "@planpal/domain";
 import type { EffectHandler } from "../../effects/index";
 import { commercialMailKind } from "./signals";
 
@@ -53,7 +53,7 @@ export const commercialMailEffect: EffectHandler = {
     const lang = copy.locale.split("-", 1)[0]?.toLowerCase();
     const title = titles[copy.kind][lang === "es" || lang === "pt" ? lang : "en"];
     const money = (minor: number) => formatMoney(minor, "EUR", copy.locale);
-    const subject = `BookBuddy ${copy.reference} · ${title}`;
+    const subject = `Plan Pal ${copy.reference} · ${title}`;
     const text = [title, `${copy.reference} · v${copy.version} · ${copy.id}`, new Date(copy.at).toISOString(), copy.provider,
       copy.noticeText, copy.scope, copy.exclusions, copy.affectedItems, copy.timing,
       copy.items.map((i) => [i.quantity + " × " + i.label, `${money(i.net)} + ${money(i.tax)}`, i.rule, i.alternative]

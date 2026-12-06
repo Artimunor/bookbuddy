@@ -3,8 +3,8 @@ import {
   bookSessionHoldRoute, cancelSessionBookingRoute, createSessionHoldRoute, getSessionBookingFeedbackRoute, getSessionBookingRoute,
   getSessionRoute, listSessionsRoute, moveSessionBookingRoute, openLinkRoute, operationIdHeader, recordSessionAttendanceRoute,
   releaseSessionHoldRoute, respondToSessionChangeRoute, resultSchema, submitSessionBookingFeedbackRoute, syncRoute,
-} from "@bookbuddy/api-contract";
-import type { ResponseSchema } from "@bookbuddy/api-contract";
+} from "@planpal/api-contract";
+import type { ResponseSchema } from "@planpal/api-contract";
 import { createApp } from "../src/app";
 import type { Bindings } from "../src/bindings";
 import { randomToken } from "../src/modules/auth/crypto";
@@ -13,7 +13,7 @@ import { createCursorCodec } from "../src/modules/sync/cursor";
 import { createTestD1 } from "./d1";
 import type { TestD1 } from "./d1";
 
-const origin = "https://bookbuddy.test";
+const origin = "https://planpal.test";
 const cursorSecret = "a-test-only-sync-cursor-key-for-sessions";
 const now = Date.parse("2026-11-23T09:41:00Z");
 const minute = 60_000;

@@ -1,4 +1,4 @@
-import { getSessionHostOffersRoute, listMySessionHostOffersRoute, replyToSessionHostOfferRoute, sessionHostAssignmentIdSchema, sessionListingIdSchema, sessionSlotIdSchema, type RouteResponse } from "@bookbuddy/api-contract";
+import { getSessionHostOffersRoute, listMySessionHostOffersRoute, replyToSessionHostOfferRoute, sessionHostAssignmentIdSchema, sessionListingIdSchema, sessionSlotIdSchema, type RouteResponse } from "@planpal/api-contract";
 import { useRouter, type Href } from "expo-router";
 import { useRef, useState } from "react";
 import { useCommand, useRemote } from "../../api";

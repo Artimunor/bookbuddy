@@ -1,5 +1,5 @@
 {
-  "name": "@bookbuddy/design-tokens",
+  "name": "@planpal/design-tokens",
   "private": true,
   "type": "module",
   "exports": {

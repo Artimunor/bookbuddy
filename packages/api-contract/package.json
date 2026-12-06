@@ -1,12 +1,12 @@
 {
-  "name": "@bookbuddy/api-contract",
+  "name": "@planpal/api-contract",
   "private": true,
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@bookbuddy/domain": "workspace:*",
+    "@planpal/domain": "workspace:*",
     "zod": "4.6.7"
   }
 }

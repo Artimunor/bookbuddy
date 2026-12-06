@@ -1,6 +1,6 @@
-import { getBusinessEligibilityRoute } from "@bookbuddy/api-contract";
-import { tradeLabelKey } from "@bookbuddy/domain";
-import { sharedEnumLabel } from "@bookbuddy/i18n/shared";
+import { getBusinessEligibilityRoute } from "@planpal/api-contract";
+import { tradeLabelKey } from "@planpal/domain";
+import { sharedEnumLabel } from "@planpal/i18n/shared";
 import { useRouter, type Href } from "expo-router";
 import { useState } from "react";
 import { useRemote } from "../../api";

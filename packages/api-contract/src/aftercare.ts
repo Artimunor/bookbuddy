@@ -1,7 +1,7 @@
 import {
   BILL_DEFERRAL_DISPOSITIONS, BILL_PAYMENT_STATUSES, BILL_STATES, CASE_EVENT_KINDS, CASE_PROVIDER_AUDIENCES,
   COMPLETION_STATES, PAID_RECORD_KINDS, PROBLEM_CASE_CATEGORIES, PROBLEM_CASE_STATES, RATING_STATES,
-} from "@bookbuddy/domain";
+} from "@planpal/domain";
 import { z } from "zod";
 import { changeVersionIdSchema, quoteVersionIdSchema } from "./commercial";
 import {
@@ -216,7 +216,7 @@ export const jobCasesProjectionSchema = z.strictObject({
   newCaseAudience: z.strictObject({ businessId: businessIdSchema, providerName: name }).nullable(),
 });
 
-const ratingAudience = z.strictObject({ author: z.literal(true), bookBuddyFeedbackTeam: z.literal(true), providerFeedbackLead: z.literal(true) });
+const ratingAudience = z.strictObject({ author: z.literal(true), planPalFeedbackTeam: z.literal(true), providerFeedbackLead: z.literal(true) });
 const ratingStars = z.int().min(1).max(5);
 export const ratingReceiptSchema = z.strictObject({
   id: ratingIdSchema, jobId: jobIdSchema, stars: ratingStars, comment: authored.nullable(), submittedAt: timestampSchema,

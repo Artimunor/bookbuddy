@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { getShiftRoute, getWorkerFieldShiftRoute, type WorkerFieldShift } from "@bookbuddy/api-contract";
+import { getShiftRoute, getWorkerFieldShiftRoute, type WorkerFieldShift } from "@planpal/api-contract";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useRemote } from "../../api";
 import { useFormat, useT } from "../../i18n";

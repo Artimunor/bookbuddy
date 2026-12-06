@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844" role="img" aria-labelledby="screen-title screen-desc" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
 <title id="screen-title">C-16 Open issue case</title>
-<desc id="screen-desc">Durable receipt for Case 01, submitted by Claire at 10:28. Ana Costa acknowledged it at 10:42 and is Claire’s BookBuddy case contact. No work or collection hold is recorded. A case does not sign off work or alter a bill.</desc>
+<desc id="screen-desc">Durable receipt for Case 01, submitted by Claire at 10:28. Ana Costa acknowledged it at 10:42 and is Claire’s Plan Pal case contact. No work or collection hold is recorded. A case does not sign off work or alter a bill.</desc>
 <rect x="0" y="0" width="390" height="844" rx="0" fill="#FAF7EF"/>
 <g id="status-bar" aria-hidden="true" fill="#152C26">
     <text x="20" y="29" font-size="15" font-weight="700">9:41</text>
@@ -31,7 +31,7 @@
 <circle cx="56" cy="398" r="19" fill="#DCF2EA"/>
 <text x="56" y="403" font-size="12" font-weight="700" fill="#0B5747" text-anchor="middle">AC</text>
 <text x="91" y="397" font-size="16" font-weight="650" fill="#152C26">Ana Costa</text>
-<text x="91" y="420" font-size="13" font-weight="450" fill="#425B52">BookBuddy · Local case handler</text>
+<text x="91" y="420" font-size="13" font-weight="450" fill="#425B52">Plan Pal · Local case handler</text>
 <text x="36" y="448" font-size="13" font-weight="450" fill="#425B52">Reformas Ruiz is responsible for the repair.</text>
 <text x="20" y="519" font-size="20" font-weight="650" fill="#152C26">What this affects</text>
 <path d="M20 536h350" fill="none" stroke="#D4E1DB" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>

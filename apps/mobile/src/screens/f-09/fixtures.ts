@@ -1,4 +1,4 @@
-import { crewMemberSchema, crewRosterSchema, shiftCandidatesSchema } from "@bookbuddy/api-contract";
+import { crewMemberSchema, crewRosterSchema, shiftCandidatesSchema } from "@planpal/api-contract";
 const start = Date.UTC(2026, 10, 24, 8); const hour = 3600000;
 const scope = { businessId: "business1", businessName: "Costa Services", siteZone: "Europe/Madrid" };
 const good = { state: "approved", validUntil: Date.UTC(2027, 2, 31) }; const pending = { state: "pending", validUntil: null };

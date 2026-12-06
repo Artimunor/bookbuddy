@@ -1,7 +1,7 @@
-import { createAuthClient } from "@bookbuddy/api-client";
-import { formatMoney, formatSiteDateTime, formatSyncAge, formatTwoClock } from "@bookbuddy/domain";
-import { defaultLocale, directionOf, enabledLocales, resolveLocale, type LocaleTag } from "@bookbuddy/i18n/locales";
-import { createMobileTranslator } from "@bookbuddy/i18n/mobile";
+import { createAuthClient } from "@planpal/api-client";
+import { formatMoney, formatSiteDateTime, formatSyncAge, formatTwoClock } from "@planpal/domain";
+import { defaultLocale, directionOf, enabledLocales, resolveLocale, type LocaleTag } from "@planpal/i18n/locales";
+import { createMobileTranslator } from "@planpal/i18n/mobile";
 import { uuid } from "expo";
 import { useLocales } from "expo-localization";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -11,7 +11,7 @@ import { useSession } from "../session";
 import { localPreferenceStorage } from "./storage";
 import { zoneLabel } from "./time";
 
-const signedOutKey = "bookbuddy.ui-locale.v1";
+const signedOutKey = "planpal.ui-locale.v1";
 const accountKey = (id: string) => `${signedOutKey}.${id}`;
 
 function enabled(value: unknown): value is LocaleTag {

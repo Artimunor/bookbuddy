@@ -1,4 +1,4 @@
-import { DIRECT_RESCHEDULE_NOTICE_MS } from "@bookbuddy/domain";
+import { DIRECT_RESCHEDULE_NOTICE_MS } from "@planpal/domain";
 import { accessClock, at, currentCheck, eligibilityCutoff, liveTerm } from "../access/policy";
 import type { SessionAccess } from "../auth/session";
 import { businessCapability, currentMembership } from "../jobs/projections";

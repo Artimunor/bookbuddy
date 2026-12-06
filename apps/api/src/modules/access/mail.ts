@@ -1,4 +1,4 @@
-import { createOpaqueLink } from "@bookbuddy/api-contract";
+import { createOpaqueLink } from "@planpal/api-contract";
 import type { CommandStatement } from "../../db/commit";
 import type { Bindings } from "../../bindings";
 import type { EffectHandler } from "../../effects/index";
@@ -71,9 +71,9 @@ export const invitationMailEffect: EffectHandler = {
       const portuguese = /^pt(?:-|$)/i.test(locale ?? "");
       return {
         to,
-        subject: portuguese ? "Convite BookBuddy" : "BookBuddy invitation",
-        text: portuguese ? `Tem um convite no BookBuddy. Abra-o com esta conta de email: ${link}`
-          : `You have a BookBuddy invitation. Open it with this email account: ${link}`,
+        subject: portuguese ? "Convite Plan Pal" : "Plan Pal invitation",
+        text: portuguese ? `Tem um convite no Plan Pal. Abra-o com esta conta de email: ${link}`
+          : `You have a Plan Pal invitation. Open it with this email account: ${link}`,
       };
     } catch {
       return null;

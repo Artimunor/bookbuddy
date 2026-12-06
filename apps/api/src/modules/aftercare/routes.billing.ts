@@ -1,9 +1,9 @@
 import {
   appendCaseEventRoute, confirmNoFundsRoute, correctPaymentRoute, deferCollectionRoute, getJobBillRoute, getProblemCaseRoute,
   issueBillRoute, listJobCasesRoute, operationIdHeader, recordCheckingRoute, recordPaidRoute, releaseDeferralRoute, submitProblemCaseRoute,
-} from "@bookbuddy/api-contract";
-import type { ErrorBody, ResponseSchema } from "@bookbuddy/api-contract";
-import { looksLikeAccessCode } from "@bookbuddy/domain";
+} from "@planpal/api-contract";
+import type { ErrorBody, ResponseSchema } from "@planpal/api-contract";
+import { looksLikeAccessCode } from "@planpal/domain";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import type { ApiEnv } from "../../bindings";

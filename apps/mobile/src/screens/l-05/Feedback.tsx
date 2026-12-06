@@ -1,4 +1,4 @@
-import type { CustomerSessionBooking } from "@bookbuddy/api-contract";
+import type { CustomerSessionBooking } from "@planpal/api-contract";
 import { View } from "react-native";
 import { useT } from "../../i18n";
 import { Dock, Sheet, TextField } from "../../ui/controls";

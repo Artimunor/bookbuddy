@@ -1,4 +1,4 @@
-import { contractNoticeSchema, idSchemaFor, jobDetailSchema } from "@bookbuddy/api-contract";
+import { contractNoticeSchema, idSchemaFor, jobDetailSchema } from "@planpal/api-contract";
 import type { ScreenPreview } from "../../preview/screens/types";
 import { JobHomeView, WithdrawalReceiptList } from "./Screen";
 

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844" role="img" aria-labelledby="title description" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
 <title id="title">S-18 Live Activity — minimal Dynamic Island</title>
-<desc id="description">Two activities share the Island. BookBuddy uses the separate trailing minimal circle with its service glyph and spoken label: Service visit, crew on site. The other activity is unrelated.</desc>
+<desc id="description">Two activities share the Island. Plan Pal uses the separate trailing minimal circle with its service glyph and spoken label: Service visit, crew on site. The other activity is unrelated.</desc>
 <g id="system-wallpaper">
   <rect x="0" y="0" width="390" height="844" rx="0" fill="#203C33"/>
   <path d="M0 458C84 421 118 328 190 329c79 1 120 105 200 68v447H0z" fill="#253833" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>

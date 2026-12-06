@@ -1,4 +1,4 @@
-import { looksLikeAccessCode } from "@bookbuddy/domain";
+import { looksLikeAccessCode } from "@planpal/domain";
 
 export interface TranslationBindings {
   /** JSON array of [source locale, target locale]; absent means originals only. */

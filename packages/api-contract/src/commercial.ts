@@ -1,7 +1,7 @@
 import {
   APPROVAL_DECISIONS, CHANGE_VERSION_STATES, COMMERCIAL_REVIEW_STATES, CONTRACT_NOTICE_KINDS,
   CUSTOMER_CHANGE_VERSION_STATES, CUSTOMER_QUOTE_VERSION_STATES, EFFECT_STATES, QUOTE_VERSION_STATES,
-} from "@bookbuddy/domain";
+} from "@planpal/domain";
 import { z } from "zod";
 import {
   commandInputSchema, evidenceReferenceSchema, idSchemaFor, localeTagSchema, paginationInputSchema, paginationSchema,

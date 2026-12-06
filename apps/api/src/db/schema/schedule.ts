@@ -1,7 +1,7 @@
 import {
   AVAILABILITY_KINDS, AVAILABILITY_SOURCES, RESCHEDULE_REQUEST_STATES, SHIFT_STATES,
   VISIT_KINDS, VISIT_STATES, VISIT_WINDOW_STATES,
-} from "@bookbuddy/domain";
+} from "@planpal/domain";
 import { sql } from "drizzle-orm";
 import { check, foreignKey, index, integer, sqliteTable, text, unique, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { memberships } from "./access";

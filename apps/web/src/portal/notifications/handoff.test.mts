@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { linkOpeningSchema } from "@bookbuddy/api-contract";
+import { linkOpeningSchema } from "@planpal/api-contract";
 import { requiresNativeApp } from "./handoff";
 
 const shift = {

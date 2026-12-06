@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { accountSettingsPatchSchema } from "@bookbuddy/api-contract";
-import { createWebTranslator } from "@bookbuddy/i18n/web";
+import { accountSettingsPatchSchema } from "@planpal/api-contract";
+import { createWebTranslator } from "@planpal/i18n/web";
 import { initialSetupClocks } from "./flow";
 
 test.each([["Europe/Madrid", false], ["Europe/Lisbon", true]] as const)(

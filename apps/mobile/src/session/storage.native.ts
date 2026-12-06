@@ -1,6 +1,6 @@
 import { deleteItemAsync, getItemAsync, setItemAsync, WHEN_UNLOCKED_THIS_DEVICE_ONLY } from "expo-secure-store";
 
-const key = "bookbuddy.session.v1";
+const key = "planpal.session.v1";
 const options = { keychainAccessible: WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 
 export const sessionStorage = {

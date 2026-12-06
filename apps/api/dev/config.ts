@@ -1,6 +1,6 @@
 import { parseEnv } from "node:util";
 
-const lanEnabled = process.env.BOOKBUDDY_DEV_LAN === "1";
+const lanEnabled = process.env.PLANPAL_DEV_LAN === "1";
 
 export const hostname = lanEnabled ? "0.0.0.0" : "127.0.0.1";
 export const port = 8787;

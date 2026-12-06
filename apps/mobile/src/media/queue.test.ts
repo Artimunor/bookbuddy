@@ -1,9 +1,9 @@
 /// <reference types="bun" />
 /// <reference lib="es2024.promise" />
-import type { ApiResult } from "@bookbuddy/api-client";
-import type { MediaUploadGrant } from "@bookbuddy/api-contract";
-import { attachmentIdSchema, mediaStageIdSchema, operationIdSchema } from "@bookbuddy/api-contract";
-import type { MediaFile } from "@bookbuddy/api-contract";
+import type { ApiResult } from "@planpal/api-client";
+import type { MediaUploadGrant } from "@planpal/api-contract";
+import { attachmentIdSchema, mediaStageIdSchema, operationIdSchema } from "@planpal/api-contract";
+import type { MediaFile } from "@planpal/api-contract";
 import { expect, test } from "bun:test";
 import { pendingHoldAfter } from "../repository/pending-work";
 import type { ScopedRepository } from "../repository/repository";

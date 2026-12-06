@@ -10,13 +10,13 @@ import { createRepositoryAccess } from "./open-policy";
 import { MobileRepository } from "./repository";
 import { createSqliteExecutor } from "./sqlite";
 
-const databaseName = "bookbuddy.sqlite";
-const keyName = "bookbuddy.sqlite-key.v1";
+const databaseName = "planpal.sqlite";
+const keyName = "planpal.sqlite-key.v1";
 let opening: Promise<MobileRepository> | undefined;
 let memory: MobileRepository | undefined;
 
 async function open() {
-  const directory = new Directory(Paths.document, "BookBuddyOffline");
+  const directory = new Directory(Paths.document, "PlanPalOffline");
   if (Platform.OS === "ios" && !new File(directory, ".no-backup").exists) throw new Error("Offline storage is not excluded from backup");
   const keychain = { keychainAccessible: AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY };
   let key = await getItemAsync(keyName, keychain);
@@ -61,7 +61,7 @@ function openMemoryRepository(): MobileRepository {
 
 const access = createRepositoryAccess({
   eligible: async () => await getEnrolledLevelAsync() !== SecurityLevel.NONE,
-  existing: () => new File(new Directory(Paths.document, "BookBuddyOffline"), databaseName).exists,
+  existing: () => new File(new Directory(Paths.document, "PlanPalOffline"), databaseName).exists,
   authenticate: async (promptMessage) => (await authenticateAsync({ promptMessage, disableDeviceFallback: false })).success,
   sweepEphemeral: clearEphemeralStagedFiles,
   persistent: openPersistentRepository,

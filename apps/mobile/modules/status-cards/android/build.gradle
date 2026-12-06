@@ -3,9 +3,9 @@ plugins {
   id 'expo-module-gradle-plugin'
 }
 
-group = 'app.bookbuddy.statuscards'
+group = 'app.planpal.statuscards'
 version = '1.0.0'
 
 android {
-  namespace 'app.bookbuddy.statuscards'
+  namespace 'app.planpal.statuscards'
 }

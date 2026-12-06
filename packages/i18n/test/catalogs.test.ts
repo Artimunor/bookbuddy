@@ -62,7 +62,7 @@ test("pseudo changes literals without altering nested argument names, selectors 
 });
 
 test("contribution keys pass extraction before merge and merge updates both catalogs, context and types", async () => {
-  const workspace = await mkdtemp(join(tmpdir(), "bookbuddy-locale-"));
+  const workspace = await mkdtemp(join(tmpdir(), "planpal-locale-"));
   try {
     const root = join(workspace, "packages", "i18n");
     await mkdir(join(root, "contributions"), { recursive: true });
@@ -99,7 +99,7 @@ test("contribution keys pass extraction before merge and merge updates both cata
 });
 
 test("replacement contributions revise only existing keys after validation", async () => {
-  const workspace = await mkdtemp(join(tmpdir(), "bookbuddy-locale-"));
+  const workspace = await mkdtemp(join(tmpdir(), "planpal-locale-"));
   try {
     const root = join(workspace, "packages", "i18n");
     await mkdir(join(root, "contributions"), { recursive: true });

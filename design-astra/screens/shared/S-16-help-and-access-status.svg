@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844" role="img" aria-labelledby="help-title help-desc" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
 <title id="help-title">S-16 Help and access status — link unavailable</title>
-<desc id="help-desc">An unavailable conversation link opened from Messages reveals no job or participant information. The user can contact BookBuddy or return to Messages.</desc>
+<desc id="help-desc">An unavailable conversation link opened from Messages reveals no job or participant information. The user can contact Plan Pal or return to Messages.</desc>
 <rect x="0" y="0" width="390" height="844" rx="0" fill="#F4F7F6"/>
 <rect x="0" y="0" width="390" height="108" rx="0" fill="#FFFFFF"/>
   <g id="status-bar" aria-hidden="true" fill="#152C26">
@@ -19,7 +19,7 @@
 <g id="header">
 <path d="m34 64-10 10 10 10" fill="none" stroke="#0B5747" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="64" y="74" font-size="20" font-weight="650" fill="#152C26" text-anchor="start">Help and access status</text>
-<text x="64" y="94" font-size="13" font-weight="450" fill="#425B52" text-anchor="start">BookBuddy support</text>
+<text x="64" y="94" font-size="13" font-weight="450" fill="#425B52" text-anchor="start">Plan Pal support</text>
 <path d="M0 107.5H390" fill="none" stroke="#D4E1DB" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
 <g id="content">
@@ -45,7 +45,7 @@
 <path d="M20 624h350" stroke="#D4E1DB"/>
 <text x="20" y="660" font-size="16" font-weight="650" fill="#152C26" text-anchor="start">Immediate danger?</text>
 <text x="20" y="684" font-size="15" font-weight="400" fill="#425B52" text-anchor="start">Follow site emergency procedures or call 112.</text>
-<text x="20" y="708" font-size="13" font-weight="450" fill="#425B52" text-anchor="start">BookBuddy is not an emergency service.</text>
+<text x="20" y="708" font-size="13" font-weight="450" fill="#425B52" text-anchor="start">Plan Pal is not an emergency service.</text>
 </g>
 <rect id="home-indicator" x="128" y="831" width="134" height="5" rx="2.5" fill="#152C26" aria-hidden="true"/>
 </svg>

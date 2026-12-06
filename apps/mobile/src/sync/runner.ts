@@ -1,5 +1,5 @@
-import type { ApiResult } from "@bookbuddy/api-client";
-import type { SyncPage, SyncRequest } from "@bookbuddy/api-contract";
+import type { ApiResult } from "@planpal/api-client";
+import type { SyncPage, SyncRequest } from "@planpal/api-contract";
 import type { AttachmentId } from "../media/types";
 import type { ScopedRepository } from "../repository/repository";
 

@@ -1,5 +1,5 @@
-import { getCrewAvailabilityRoute, getHomeRoute, getJobsRoute, listShiftsRoute, notificationsRoute } from "@bookbuddy/api-contract";
-import type { RouteDefinition, RouteResponse } from "@bookbuddy/api-contract";
+import { getCrewAvailabilityRoute, getHomeRoute, getJobsRoute, listShiftsRoute, notificationsRoute } from "@planpal/api-contract";
+import type { RouteDefinition, RouteResponse } from "@planpal/api-contract";
 import { selectFields } from "./cache";
 import type { Field, SelectFields } from "./cache";
 

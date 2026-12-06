@@ -1,4 +1,4 @@
-import { linkOpeningSchema } from "@bookbuddy/api-contract";
+import { linkOpeningSchema } from "@planpal/api-contract";
 import { at } from "../access/policy";
 import { availabilityJson, availabilityWeekFilter, projectAvailability, weekBounds } from "../schedule/availability";
 import { projectShiftLinkSql } from "../schedule/shifts";

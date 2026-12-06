@@ -1,4 +1,4 @@
-import { jobsPageSchema } from "@bookbuddy/api-contract";
+import { jobsPageSchema } from "@planpal/api-contract";
 import { View } from "react-native";
 import { useT } from "../../i18n";
 import type { ScreenPreview } from "../../preview/screens/types";

@@ -1,4 +1,4 @@
-import type { HomeProjection, JobDetail } from "@bookbuddy/api-contract";
+import type { HomeProjection, JobDetail } from "@planpal/api-contract";
 
 type CustomerHome = Extract<HomeProjection, { audience: "customer" }>;
 type WholeJob = Extract<Extract<JobDetail, { audience: "customer" }>["job"], { view: "whole" }>;
