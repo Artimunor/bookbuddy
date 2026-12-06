@@ -36,7 +36,7 @@ export default {
     "shared.action.continue": [{"type":0,"value":"Çôñţïñüë~~~"}],
     "shared.action.retry": [{"type":0,"value":"Řëţřÿ~~"}],
     "shared.action.save": [{"type":0,"value":"Šáṽë~~"}],
-    "shared.app.name": [{"type":0,"value":"ɃôôķɃüďďÿ~~~~"}],
+    "shared.app.name": [{"type":0,"value":"Þľáñ Þáľ~~~"}],
     "shared.sessionCategory.massage": [{"type":0,"value":"Ṁáššáğë~~~"}],
     "shared.sessionCategory.other": [{"type":0,"value":"Ôţħëř šëššïôñš~~~~~~"}],
     "shared.sessionCategory.pilates": [{"type":0,"value":"Þïľáţëš~~~"}],

@@ -9,9 +9,9 @@ export default {
     "push.placeInvite.body": [{"type":0,"value":"\u202eYou have an invitation. Open Plan Pal to review it.\u202c"}],
   },
   "en-XA": {
-    "push.coverOffer.body": [{"type":0,"value":"Ÿôü ħáṽë á çôṽëř ôƒƒëř. Ôþëñ ɃôôķɃüďďÿ ţô řëṽïëŵ ïţ.~~~~~~~~~~~~~~~~~~~~~"}],
+    "push.coverOffer.body": [{"type":0,"value":"Ÿôü ħáṽë á çôṽëř ôƒƒëř. Ôþëñ Þľáñ Þáľ ţô řëṽïëŵ ïţ.~~~~~~~~~~~~~~~~~~~~"}],
     "push.generic.body": [{"type":0,"value":"Ÿôü ħáṽë áñ üþďáţë.~~~~~~~~"}],
-    "push.generic.title": [{"type":0,"value":"ɃôôķɃüďďÿ~~~~"}],
-    "push.placeInvite.body": [{"type":0,"value":"Ÿôü ħáṽë áñ ïñṽïţáţïôñ. Ôþëñ ɃôôķɃüďďÿ ţô řëṽïëŵ ïţ.~~~~~~~~~~~~~~~~~~~~~"}],
+    "push.generic.title": [{"type":0,"value":"Þľáñ Þáľ~~~"}],
+    "push.placeInvite.body": [{"type":0,"value":"Ÿôü ħáṽë áñ ïñṽïţáţïôñ. Ôþëñ Þľáñ Þáľ ţô řëṽïëŵ ïţ.~~~~~~~~~~~~~~~~~~~~"}],
   },
 } satisfies Catalogs;
