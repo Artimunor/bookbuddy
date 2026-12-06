@@ -1,6 +1,7 @@
 import type { HomeProjection, JobDetail } from "@planpal/api-contract";
 import type { ChangeVersionState, QuoteVersionState } from "@planpal/domain";
 import type { CommandStatement } from "../../db/commit";
+import { scalar } from "../../db/subquery";
 import { at, currentCheck, displayName, eligibilityStatus, liveTerm, scopedStatement } from "../access/policy";
 import type { SessionAccess } from "../auth/session";
 import { approvedInvoice, invoiceLines, paymentHead } from "../aftercare/invoice";
@@ -41,12 +42,12 @@ function page(items: { position: Position }[]) {
   return { hasMore, cursor: hasMore && last ? `${last.rank}~${last.time}~${last.id}` : null };
 }
 
-const jsonRows = (projection: string, query: string) => `(SELECT json_group_array(json(payload)) FROM (
-  SELECT ${projection} AS payload ${query}))`;
+const jsonRows = (projection: string, query: string) => scalar(`SELECT json_group_array(json(payload)) FROM (
+  SELECT ${projection} AS payload ${query})`);
 const placePacket = (p: string) => `json_object('placeId', ${p}.id, 'alias', ${p}.alias, 'siteZone', ${p}.site_zone)`;
 const position = (r: string) => `json_object('rank', ${r}.rank, 'time', ${r}.time, 'id', ${r}.id)`;
 const after = (r: string) => `(${r}.rank, ${r}.time, ${r}.id) > (SELECT rank, time, cursor_id FROM input)`;
-const nameOf = (account: string) => `(SELECT ${displayName("named")} FROM accounts named WHERE named.id = ${account})`;
+const nameOf = (account: string) => scalar(`SELECT ${displayName("named")} FROM accounts named WHERE named.id = ${account}`);
 const stamp = (time: string, account: string) => `json_object('at', ${time}, 'by', ${nameOf(account)})`;
 
 const latestQuote = `SELECT q.id FROM quote_versions q WHERE q.job_id = j.id AND q.issued_at <= ${at}

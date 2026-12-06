@@ -301,9 +301,9 @@ export function readCover(session: SessionAccess, now: number, gapId: string): C
 }
 
 function linkProjection(gap: string, projection: string) {
-  return `(SELECT json_object('kind', 'cover', 'cover', json(value)) FROM (
+  return scalar(`SELECT json_object('kind', 'cover', 'cover', json(value)) FROM (
     SELECT ${projection} AS value FROM (${target(`g.id = ${gap}`)}) g LIMIT 1
-  ) WHERE value IS NOT NULL)`;
+  ) WHERE value IS NOT NULL`);
 }
 
 export const coverLinkResolver = {

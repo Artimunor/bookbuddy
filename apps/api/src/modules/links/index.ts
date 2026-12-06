@@ -1,6 +1,7 @@
 import { linkOpeningSchema } from "@planpal/api-contract";
 import type { LinkOpening } from "@planpal/api-contract";
 import type { CommandStatement } from "../../db/commit";
+import { scalar } from "../../db/subquery";
 import { at, scopedStatement } from "../access/policy";
 import { hashSessionCredential } from "../auth/session";
 import type { SessionAccess } from "../auth/session";
@@ -66,7 +67,8 @@ function linkSql(): [LinkQuery, ...LinkQuery[]] {
   const encoder = new TextEncoder();
   const ordered = [...grouped].sort(([a], [b]) => Number(!!b.legacyResource) - Number(!!a.legacyResource));
   for (const [resolver, kinds] of ordered) {
-    const sql = `WHEN t.kind IN (${kinds.map((kind) => `'${kind}'`).join(", ")}) THEN (${resolver.project("t.resource_id", "t")})`;
+    // The CASE over every resolver is as deep as its deepest branch; a FROM clause keeps each branch's depth its own.
+    const sql = `WHEN t.kind IN (${kinds.map((kind) => `'${kind}'`).join(", ")}) THEN ${scalar(`SELECT (${resolver.project("t.resource_id", "t")})`)}`;
     const bytes = encoder.encode(sql).byteLength;
     if (bytes > maxProjectionBytes) throw new TypeError(`Link resolver exceeds the D1 projection budget: ${kinds[0]}`);
     if (size + bytes > maxProjectionBytes) {
