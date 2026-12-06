@@ -8,6 +8,7 @@ import type { SessionCommitment } from "@planpal/domain";
 import type { CommandInput, CommandStatement } from "../../db/commit";
 import { planOperation } from "../../db/operations";
 import type { OperationResult, OperationSpec } from "../../db/operations";
+import { exists } from "../../db/subquery";
 import { accessClock, at, currentCheck, displayName, eligibilityCutoff, scopedStatement } from "../access/policy";
 import type { SessionAccess } from "../auth/session";
 import { currentMembership } from "../jobs/projections";
@@ -24,18 +25,18 @@ const admin = (scope: string, business: string) => `(${scope}.role = 'provider_a
 const managesSlot = (scope: string, slot: string) => `(${admin(scope, `${slot}.business_id`)} OR
   (${scope}.role = 'foreman' AND ${scope}.business_id = ${slot}.business_id AND ${currentMembership(scope, at)} = ${slot}.coordinator_membership_id))`;
 const confirmation = (time: string, person: string) => `json_object('at', ${time}, 'byName', ${displayName(person)})`;
-const eligibleMemberRole = (id: string, business: string, role: "foreman" | "worker", extra = "1") => `EXISTS (
+const eligibleMemberRole = (id: string, business: string, role: "foreman" | "worker", extra = "1") => exists(`
   SELECT 1 FROM memberships m JOIN accounts a ON a.id = m.account_id AND a.state = 'active'
   JOIN membership_roles r ON r.membership_id = m.id AND r.role = '${role}' AND r.revoked_at IS NULL AND r.granted_at <= ${at}
-  WHERE m.id = ${id} AND m.business_id = ${business} AND m.state = 'active' AND (${extra}))`;
+  WHERE m.id = ${id} AND m.business_id = ${business} AND m.state = 'active' AND (${extra})`);
 
 function eligibleHost(id: string, business: string, category: string, language: string, slot?: string) {
   const through = slot ? `${slot}.ends_at` : at;
   return eligibleMemberRole(id, business, "worker", `EXISTS (SELECT 1 FROM member_skills sk WHERE sk.membership_id = m.id AND sk.tag = ${category})
     AND EXISTS (SELECT 1 FROM member_languages ml WHERE ml.membership_id = m.id AND ml.tag = ${language} COLLATE NOCASE)
-    AND EXISTS (SELECT 1 FROM eligibility_checks e WHERE e.business_id = m.business_id AND e.membership_id = m.id
+    AND ${exists(`SELECT 1 FROM eligibility_checks e WHERE e.business_id = m.business_id AND e.membership_id = m.id
       AND e.trade = ${category} AND e.work_language = ${language} COLLATE NOCASE AND e.scope = 'internal' AND e.state = 'approved'
-      AND e.checked_at <= ${at} AND ${eligibilityCutoff("e")} >= ${through} AND ${currentCheck("e")})${slot ? `
+      AND e.checked_at <= ${at} AND ${eligibilityCutoff("e")} >= ${through} AND ${currentCheck("e")}`)}${slot ? `
     AND NOT EXISTS (SELECT 1 FROM availability_intervals off WHERE off.membership_id = m.id AND off.kind = 'unavailable'
       AND off.recorded_at <= ${at} AND off.starts_at < ${slot}.ends_at AND off.ends_at > ${slot}.starts_at)
     AND NOT EXISTS (SELECT 1 FROM session_host_assignments busy JOIN session_slots occupied ON occupied.id = busy.slot_id
@@ -472,7 +473,7 @@ export function publishSession(now: number, session: SessionAccess, input: Publi
   return hostingCommand(now, access, {
     operationId: body.operationId, command: `session.${p.kind}`, input, resultRef: p.slotId,
     authorize: p.kind === "publish" ? adminSlotAuthorization : hostingSlotAuthorization,
-    eligible: { sql: `EXISTS (SELECT 1 FROM hosting_slot sl CROSS JOIN hosting_input i WHERE sl.revision = i.slot_revision AND (${eligibility}))` },
+    eligible: { sql: exists(`SELECT 1 FROM hosting_slot sl CROSS JOIN hosting_input i WHERE sl.revision = i.slot_revision AND (${eligibility})`) },
     writes: (guard) => {
       if (p.kind === "publish") return { statements: [bumpSlot(access, guard, "'published'")],
         changes: bookingChanges(access, currentBookers) };

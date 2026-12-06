@@ -8,6 +8,7 @@ import type { CommandInput, CommandStatement } from "../../db/commit";
 import { planOperation } from "../../db/operations";
 import type { OperationResult, OperationSpec } from "../../db/operations";
 import type { RequestScope } from "../../db/scope";
+import { scalar } from "../../db/subquery";
 import { accessClock, at, displayName, scopedStatement } from "../access/policy";
 import type { SessionAccess } from "../auth/session";
 import type { SyncProjectionReader } from "../sync/registry";
@@ -154,10 +155,10 @@ function bookingSyncSummary(now: string): string {
 }
 
 function scopedBookingValue(id: string, scope: string, now: string, summary = false): string {
-  return `(SELECT ${summary ? bookingSyncSummary(now) : bookingJson(now)} FROM ${bookingTables()}
+  return scalar(`SELECT ${summary ? bookingSyncSummary(now) : bookingJson(now)} FROM ${bookingTables()}
     ${summary ? "" : "JOIN accounts booker ON booker.id = b.booker_id"}
     WHERE b.id = ${id} AND b.booker_id = ${scope}.account_id AND ${scope}.role = 'customer'
-      AND ${customerTarget("b.booker_id", "venue", "l", now)})`;
+      AND ${customerTarget("b.booker_id", "venue", "l", now)}`);
 }
 
 export const sessionBookingValue = (id: string, scope: string): string => scopedBookingValue(id, scope, at);
