@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "bunx --bun --no-install vite",
-    "build": "bunx --bun --no-install vite build && bun scripts/prerender.tsx"
+    "build": "bunx --bun --no-install vite build && bun scripts/prerender.tsx",
+    "deploy": "bun run --cwd ../.. check:wrangler --deploy && bun run build && bun scripts/headers.ts && cd ../api && bunx --no-install wrangler deploy --config ../web/wrangler.jsonc"
   },
   "dependencies": {
     "@bookbuddy/api-client": "workspace:*",

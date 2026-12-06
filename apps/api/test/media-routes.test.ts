@@ -336,6 +336,19 @@ test("retention expires unlinked reservations and deletes due objects in one bat
   expect(f.r2.deletions).toHaveLength(1);
 }));
 
+test("without a bucket binding, grants, settle, recover and the sweep answer without spending a D1 call", () => withFixture(async (f) => {
+  delete f.env.EVIDENCE;
+  const settle = { stageId: "draft", files: [settling("absent")] };
+  const recover = { stageId: "draft", files: [{ ...requested("absent"), unknown: "put" }] };
+  for (const [path, body] of [["/grants", { stageId: "draft", scope, files: [attachment("absent")] }],
+    ["/settle", settle], ["/recover", recover]] as const) {
+    expect((await f.call(path, body, 0)).status).toBe(503);
+  }
+  const before = { ...f.db.calls };
+  await sweepMediaRetention(f.env, now + expiry);
+  expect(f.db.calls).toEqual(before);
+}));
+
 test("job close schedules ordinary media and a hold preserves bytes without extending read access", () => withFixture(async (f) => {
   const ordinaryDue = now + 180 * 86_400_000;
   f.r2.put(await firstGrant(f, "linked"));

@@ -7,6 +7,8 @@ const deleteClaimMs = 120_000;
 interface DueAttachment { id: string; object_key: string | null }
 
 export async function sweepMediaRetention(env: Pick<Bindings, "DB" | "EVIDENCE">, now = Date.now()): Promise<void> {
+  const bucket = env.EVIDENCE;
+  if (!bucket) return;
   const db = env.DB;
   const claim = now + deleteClaimMs;
   const [batch] = await db.batch<DueAttachment>([db.prepare(`WITH clock(now, claim) AS (VALUES (?, ?)),
@@ -31,7 +33,7 @@ export async function sweepMediaRetention(env: Pick<Bindings, "DB" | "EVIDENCE">
   const objects = batch!.results.filter((item): item is DueAttachment & { object_key: string } => item.object_key !== null);
   if (!objects.length) return;
   // Mark unavailable before deleting, and leave a bounded retry deadline on any failed deletion.
-  await env.EVIDENCE.delete(objects.map(({ object_key }) => object_key));
+  await bucket.delete(objects.map(({ object_key }) => object_key));
   await db.batch([db.prepare(`UPDATE attachments SET delete_after = NULL WHERE state = 'expired' AND delete_after = ?
     AND id IN (SELECT value FROM json_each(?))`).bind(claim, JSON.stringify(objects.map(({ id }) => id)))]);
 }

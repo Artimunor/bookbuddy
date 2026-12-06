@@ -31,11 +31,11 @@ To issue a first quote through the app, seed through `assessment-done` instead. 
 
 See [Cloudflare account and Wrangler profile](../../docs/operations/cloudflare-auth.md) for account setup and deployment, and [Worker secrets and environment](../../docs/operations/secrets-and-environment.md) for resource names, secrets, and local overrides.
 
-Outbound mail uses the `SEND_EMAIL` Workers binding and the `MAIL_FROM` sender. Follow the [Email Sending setup](../../docs/operations/secrets-and-environment.md#cloudflare-email-sending) before enabling live OTP or invitation commands. The Bun-only demo does not use either production setting.
+The deployed pilot has no sending domain, so mail goes to the operator's live log; see [the pilot decision](../../docs/decisions/2026-12-06-free-plan-pilot.md). Real mail is set up in [Email Sending](../../docs/operations/secrets-and-environment.md#cloudflare-email-sending). The Bun-only demo uses neither.
 
 ## Production live upgrades
 
-Before exposing `/api/v1/live`, add a Cloudflare rate-limiting rule for `GET` requests whose URI path is exactly `/api/v1/live`. Count by source IP, not topic or credential. Start at 60 requests per IP per minute with a one-minute block; check the limit against pilot traffic behind shared networks. Apply the rule on every public hostname that routes to the Worker. The Worker rejects malformed credentials before routing, but only the edge rule limits requests carrying well-formed, unknown credentials.
+The Worker rejects malformed credentials before routing, but only an edge rule can limit requests carrying well-formed, unknown credentials. A `workers.dev` deployment has no zone and so no such rule; the pilot accepts that ([decision](../../docs/decisions/2026-12-06-free-plan-pilot.md)). Once a domain exists, add a rate-limiting rule for `GET` requests whose URI path is exactly `/api/v1/live`, counted by source IP, before the URL leaves the pilot group.
 
 The pilot uses one hibernating Durable Object with a pool of 128 open sockets. Each business may use 32 sockets; each customer account may use 4. A session may use 4 sockets across all topics. If a new socket would exceed the session limit, it replaces that session's oldest socket, provided the pool and the destination bucket have room after replacement. The object rejects a full pool or a known full bucket before reading D1. For an opaque credential it has not seen on an open socket, it checks the bucket after the single authorization read, before accepting the socket.
 

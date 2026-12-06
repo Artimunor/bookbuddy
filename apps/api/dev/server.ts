@@ -53,7 +53,6 @@ const server = Bun.serve({
       ...config,
       [localMailDelivery]: fixtureMail,
       DB,
-      get EVIDENCE() { return unavailable("Evidence storage"); },
       LIVE: live,
       EFFECTS: {
         async send(wake) {

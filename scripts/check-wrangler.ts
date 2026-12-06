@@ -9,15 +9,37 @@ function object(value: unknown): Record<string, unknown> | undefined {
   return typeof value === "object" && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
 }
 
-function checkApiMail(config: Record<string, unknown>, path: string, problems: string[]): void {
+export function checkApiMail(config: Record<string, unknown>, path: string, problems: string[]): void {
   const production = object(object(config.env)?.production);
   const email = production?.send_email;
-  if (!Array.isArray(email) || !email.some((binding: unknown) => object(binding)?.name === "SEND_EMAIL")) {
-    problems.push(`${path}.env.production.send_email: missing SEND_EMAIL binding`);
+  const binding = Array.isArray(email) && email.some((entry: unknown) => object(entry)?.name === "SEND_EMAIL");
+  const vars = object(production?.vars);
+  const sender = vars?.MAIL_FROM;
+  const handoff = vars?.MAIL_OPERATOR_HANDOFF;
+  if (handoff === undefined) {
+    if (!binding) problems.push(`${path}.env.production.send_email: missing SEND_EMAIL binding`);
+    if (typeof sender !== "string" || !sender.trim()) problems.push(`${path}.env.production.vars: missing MAIL_FROM`);
+  } else {
+    // Handoff prints sign-in codes, so the log must not be stored anywhere and real mail must not be half-configured beside it.
+    if (handoff !== "tail") problems.push(`${path}.env.production.vars.MAIL_OPERATOR_HANDOFF: must be "tail"`);
+    if (binding || sender !== undefined) {
+      problems.push(`${path}.env.production: MAIL_OPERATOR_HANDOFF cannot be combined with send_email or MAIL_FROM`);
+    }
+    // Wrangler may or may not inherit these keys, so the environment value wins and the top level is the fallback.
+    const effective = (key: string) => production !== undefined && key in production ? production[key] : config[key];
+    const observability = object(effective("observability"));
+    if (!observability || Object.keys(observability).join() !== "enabled" || observability.enabled !== false) {
+      problems.push(`${path}: observability must be exactly { "enabled": false } while MAIL_OPERATOR_HANDOFF prints sign-in codes`);
+    }
+    if (effective("logpush") === true) problems.push(`${path}: logpush must not be on while MAIL_OPERATOR_HANDOFF prints sign-in codes`);
+    for (const key of ["tail_consumers", "streaming_tail_consumers"]) {
+      const consumers = effective(key);
+      if (consumers !== undefined && !(Array.isArray(consumers) && consumers.length === 0)) {
+        problems.push(`${path}: ${key} must be empty while MAIL_OPERATOR_HANDOFF prints sign-in codes`);
+      }
+    }
   }
-  const sender = object(production?.vars)?.MAIL_FROM;
-  if (typeof sender !== "string" || !sender.trim()) problems.push(`${path}.env.production.vars: missing MAIL_FROM`);
-  if (config.send_email !== undefined || object(config.vars)?.MAIL_FROM !== undefined) {
+  if (config.send_email !== undefined || object(config.vars)?.MAIL_FROM !== undefined || object(config.vars)?.MAIL_OPERATOR_HANDOFF !== undefined) {
     problems.push(`${path}: mail must be configured only in env.production, never in local Wrangler`);
   }
 }
@@ -86,4 +108,4 @@ async function run(args: string[]): Promise<void> {
   }
 }
 
-await run(process.argv.slice(2));
+if (import.meta.main) await run(process.argv.slice(2));

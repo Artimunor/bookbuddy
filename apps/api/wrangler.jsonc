@@ -8,6 +8,8 @@
   "compatibility_flags": [],
   "workers_dev": false,
   "preview_urls": false,
+  // Stated because new Workers default to it on, and handoff mail prints sign-in codes to the log.
+  "observability": { "enabled": false },
   "d1_databases": [
     {
       "binding": "DB",
@@ -44,8 +46,6 @@
           "migrations_dir": "migrations"
         }
       ],
-      "r2_buckets": [{ "binding": "EVIDENCE", "bucket_name": "bookbuddy-evidence" }],
-      "send_email": [{ "name": "SEND_EMAIL" }],
       "queues": {
         "producers": [{ "binding": "EFFECTS", "queue": "bookbuddy-effects" }],
         "consumers": [{ "queue": "bookbuddy-effects" }]
@@ -54,10 +54,9 @@
         "bindings": [{ "name": "LIVE", "class_name": "LiveTopic" }]
       },
       "vars": {
-        "PUBLIC_APP_ORIGIN": "<PUBLIC_APP_ORIGIN>",
-        "R2_ACCOUNT_ID": "95eb2daa756131f49b8427e26a4e5462",
-        "R2_EVIDENCE_BUCKET": "bookbuddy-evidence",
-        "MAIL_FROM": "<MAIL_FROM>"
+        "PUBLIC_APP_ORIGIN": "https://bookbuddy-web.bookbuddy.workers.dev",
+        // No sending domain exists. Mail is handed to the operator's live log.
+        "MAIL_OPERATOR_HANDOFF": "tail"
       }
     }
   }

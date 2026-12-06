@@ -647,9 +647,8 @@ test("Wrangler exposes mail only in the production environment", async () => {
   };
   expect(config.send_email).toBeUndefined();
   expect(config.vars).not.toHaveProperty("MAIL_FROM");
-  expect(config.env.production).toMatchObject({
-    name: "bookbuddy-api", send_email: [{ name: "SEND_EMAIL" }], vars: { MAIL_FROM: expect.any(String) },
-  });
+  expect(config.vars).not.toHaveProperty("MAIL_OPERATOR_HANDOFF");
+  expect(config.env.production).toMatchObject({ name: "bookbuddy-api", vars: { MAIL_OPERATOR_HANDOFF: "tail" } });
 });
 
 test("email start and resend fail closed without the binding or sender configuration", async () => {
@@ -721,6 +720,46 @@ test("Worker mail fails closed with a dev flag even when the binding is configur
   expect(db.calls.query - query).toBe(0);
   expect(provider).not.toHaveBeenCalled();
   expect((await data<EmailAttempt>(await req(emailPath(attemptId, "status")))).delivery).toBe("failed");
+});
+
+test("operator handoff logs one line per mail and the logged code verifies", async () => {
+  const { db, env, req, wakes, provider } = await fixture();
+  const log = spyOn(console, "log").mockImplementation(() => {});
+  delete env.SEND_EMAIL;
+  delete env.MAIL_FROM;
+  env.MAIL_OPERATOR_HANDOFF = "tail";
+  const { attemptId } = await data<EmailAttempt>(await req(start, "POST", person));
+  await runEffectBatch(env, wakes, now);
+  expect(log).toHaveBeenCalledTimes(1);
+  const line = JSON.parse(log.mock.calls[0]![0] as string) as { event: string; to: string; text: string };
+  expect(line).toMatchObject({ event: "bookbuddy.mail.operator_handoff", to: person.email });
+  const code = /\b\d{6}\b/.exec(line.text)![0];
+  expect(await db.prepare("SELECT provider_ref FROM effect_claims WHERE effect_id = ?").bind(wakes[0]!).first<string>("provider_ref"))
+    .toBe("operator-handoff");
+  await data<Verified>(await req(emailPath(attemptId, "verify"), "POST", verify(code)));
+  expect(provider).not.toHaveBeenCalled();
+});
+
+test("operator handoff is disabled by a fixture flag", async () => {
+  const { env, req } = await fixture();
+  delete env.SEND_EMAIL;
+  delete env.MAIL_FROM;
+  env.MAIL_OPERATOR_HANDOFF = "tail";
+  env.OTP_MAIL_DEV = "false";
+  expect((await error(await req(start, "POST", person), 503)).code).toBe("UNAVAILABLE");
+  env.OTP_MAIL_DEV = undefined;
+  env.MAIL_OPERATOR_HANDOFF = "true";
+  expect((await error(await req(start, "POST", person), 503)).code).toBe("UNAVAILABLE");
+});
+
+test("a configured mail binding wins over operator handoff and nothing is logged", async () => {
+  const { env, req, wakes, provider } = await fixture();
+  const log = spyOn(console, "log").mockImplementation(() => {});
+  env.MAIL_OPERATOR_HANDOFF = "tail";
+  await data<EmailAttempt>(await req(start, "POST", person));
+  await runEffectBatch(env, wakes, now);
+  expect(provider).toHaveBeenCalledTimes(1);
+  expect(log).not.toHaveBeenCalled();
 });
 
 test("native revocation proof cannot authenticate, expires independently and acknowledges a lost response", async () => {

@@ -60,8 +60,9 @@ export async function grantMedia(ctx: RequestScope, session: SessionAccess, env:
       return "VALIDATION_FAILED";
     }
   }
+  const bucket = env.EVIDENCE;
   const signer = createR2Presigner(env);
-  if (!signer) return "UNAVAILABLE";
+  if (!bucket || !signer) return "UNAVAILABLE";
   const { status, rows, newClaims } = await reserve(ctx, session, body);
   if (!status.signed_in) return "UNAUTHENTICATED";
   if (!status.in_scope) return "NOT_FOUND";
@@ -75,7 +76,7 @@ export async function grantMedia(ctx: RequestScope, session: SessionAccess, env:
   if (newClaims.size) {
     const created = (await Promise.all(rows.filter(({ id }) => newClaims.has(id)).map(async (row): Promise<MediaResult | null> => {
       try {
-        const { uploadId } = await env.EVIDENCE.createMultipartUpload(row.object_key, {
+        const { uploadId } = await bucket.createMultipartUpload(row.object_key, {
           httpMetadata: { contentType: row.mime, cacheControl: PRIVATE_CACHE_CONTROL },
         });
         return { id: row.id, upload_generation: row.upload_generation, state: "uploading", uploadId };
@@ -122,6 +123,8 @@ function etagWithoutQuotes(etag: string) {
 
 export async function settleMedia(ctx: RequestScope, session: SessionAccess, env: Bindings,
   { stageId, files }: SettleInput): Promise<Acknowledgement[] | MediaFailure> {
+  const bucket = env.EVIDENCE;
+  if (!bucket) return "UNAVAILABLE";
   const access = stageAccess(ctx, session, stageId);
   const { status, rows, claimed } = await claim(ctx, access, files, "settle");
   if (!status.signed_in) return "UNAUTHENTICATED";
@@ -130,8 +133,8 @@ export async function settleMedia(ctx: RequestScope, session: SessionAccess, env
   const results = (await Promise.all(files.filter(({ attachmentId }) => claimed.has(attachmentId)).map(async (file) => {
     const row = byId.get(file.attachmentId)!;
     try {
-      const object = file.kind === "single" ? await env.EVIDENCE.head(row.object_key)
-        : await env.EVIDENCE.resumeMultipartUpload(row.object_key, row.r2_upload_id!).complete(file.parts
+      const object = file.kind === "single" ? await bucket.head(row.object_key)
+        : await bucket.resumeMultipartUpload(row.object_key, row.r2_upload_id!).complete(file.parts
           .map(({ partNumber, etag }) => ({ partNumber, etag: etagWithoutQuotes(etag) })).sort((a, b) => a.partNumber - b.partNumber));
       return object ? verified(row, object) : null;
     } catch {
@@ -174,6 +177,8 @@ async function listParts(signer: R2Presigner, row: AttachmentRow, now: number): 
 
 export async function recoverMedia(ctx: RequestScope, session: SessionAccess, env: Bindings,
   { stageId, files }: RecoverInput): Promise<Recovery[] | MediaFailure> {
+  const bucket = env.EVIDENCE;
+  if (!bucket) return "UNAVAILABLE";
   const access = stageAccess(ctx, session, stageId);
   const { status, rows, claimed } = await claim(ctx, access, files, "recover");
   if (!status.signed_in) return "UNAUTHENTICATED";
@@ -185,7 +190,7 @@ export async function recoverMedia(ctx: RequestScope, session: SessionAccess, en
     const multipart = row.bytes > singleBytes;
     try {
       if (claimed.has(row.id)) {
-        const object = await env.EVIDENCE.head(row.object_key);
+        const object = await bucket.head(row.object_key);
         if (object) return { row, result: verified(row, object) };
         if (!multipart) return { row, result: { id: row.id, upload_generation: row.upload_generation, state: "uploading" } as const,
           transfer: { kind: "single", object: "missing" } as const };
