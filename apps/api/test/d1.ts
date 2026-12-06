@@ -97,17 +97,24 @@ class SqliteStatement implements D1PreparedStatement {
 }
 
 // Expression depth is only observable by preparing under SQLite's limit; the suite
-// preload checks each distinct statement once, named by the stack that first built it.
-export const preparedStatements = new Map<string, string>();
+// preload checks each distinct statement once against the schema it was prepared on,
+// named by the stack that first built it.
+export const preparedStatements = new Map<string, Map<string, string>>();
 
 export class TestD1 implements D1Database {
   readonly calls: D1CallCounts = { prepare: 0, batch: 0, query: 0 };
 
-  constructor(private readonly sqlite: Database) {}
+  private readonly prepared: Map<string, string>;
+
+  constructor(private readonly sqlite: Database, schema: string) {
+    let prepared = preparedStatements.get(schema);
+    if (!prepared) preparedStatements.set(schema, prepared = new Map());
+    this.prepared = prepared;
+  }
 
   prepare(sql: string): D1PreparedStatement {
     checkStatement(sql);
-    if (!preparedStatements.has(sql)) preparedStatements.set(sql, new Error().stack ?? "");
+    if (!this.prepared.has(sql)) this.prepared.set(sql, new Error().stack ?? "");
     this.calls.prepare++;
     return new SqliteStatement(this, sql);
   }
@@ -177,11 +184,13 @@ export async function createTestD1(migrations = new URL("../migrations/", import
     sqlite.run("PRAGMA foreign_keys = ON");
     const files = await readdir(migrations, { withFileTypes: true });
     const names = files.filter((file) => file.isFile() && file.name.endsWith(".sql")).map((file) => file.name).sort();
+    const schema: string[] = [];
     for (const name of names) {
       const sql = await Bun.file(new URL(name, migrations)).text();
       sqlite.transaction(() => sqlite.run(sql))();
+      schema.push(sql);
     }
-    return new TestD1(sqlite);
+    return new TestD1(sqlite, schema.join("\n;\n"));
   } catch (error) {
     sqlite.close();
     throw error;

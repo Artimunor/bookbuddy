@@ -2,7 +2,7 @@ import { expect, spyOn, test } from "bun:test";
 import {
   acceptCoverRoute, closeCoverRoute, confirmCoverRoute, declineCoverRoute, getBusinessScheduleRoute, getCoverRoute, getHomeRoute,
   getJobWindowsRoute, getVisitLiveRoute, issueCoverRoute, listShiftsRoute, operationIdHeader, publishVisitUpdateRoute,
-  releaseCoverRoute, resultSchema, withdrawCoverRoute,
+  openLinkRoute, releaseCoverRoute, resultSchema, withdrawCoverRoute,
 } from "@planpal/api-contract";
 import type { ResponseSchema } from "@planpal/api-contract";
 import { createApp } from "../src/app";
@@ -417,5 +417,29 @@ test("foreman release keeps the original winner and lets a sibling answer withou
     });
     expect(await f.offer("second")).toMatchObject({ roundNo: 2, revision: 3 });
     expect(f.wakes.map((keys) => keys.length)).toEqual([2, 1]);
+  } finally { f.close(); }
+});
+
+test("cover and cover-offer links open for their recipient and not for another member", async () => {
+  const f = await fixture();
+  try {
+    const token = async (kind: string, scope: string) =>
+      (await f.db.prepare(`SELECT token FROM link_targets WHERE kind = ? AND required_scope = ?`).bind(kind, scope).first<string>("token"))!;
+    const open = async (actor: Actor, opaque: string) => {
+      const { batch, query } = f.db.calls;
+      const opening = data(await f.call(actor, { ...openLinkRoute, path: `/links/${opaque}` }, undefined, true));
+      expect([f.db.calls.batch - batch, f.db.calls.query - query]).toEqual([1, 0]);
+      return opening;
+    };
+    await f.issue();
+    const offer = await f.offer("first");
+    const offerLink = await token("cover_offer", "first-context");
+    expect(await open("first", offerLink)).toMatchObject({ kind: "cover", cover: { audience: "worker", offer: { offerId: offer.offerId } } });
+    expect(await open("second", offerLink)).toMatchObject({ kind: "unavailable" });
+
+    data(await f.call("first", acceptCoverRoute, command("take", 1, 1, { offerId: offer.offerId })));
+    const coverLink = await token("cover", "foreman-context");
+    expect(await open("foreman", coverLink)).toMatchObject({ kind: "cover", cover: { audience: "foreman", gapId: "gap" } });
+    expect(await open("first", coverLink)).toMatchObject({ kind: "unavailable" });
   } finally { f.close(); }
 });

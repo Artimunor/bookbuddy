@@ -6,5 +6,6 @@ export const exists = (select: string) => `EXISTS (SELECT 1 FROM (${select}))`;
 // `select` must yield one column and at most one row by construction (LIMIT 1,
 // an aggregate without GROUP BY, or a unique-key lookup): with several rows the
 // row a scalar subquery takes is unspecified, and the two forms could differ.
-// Not for `IN (...)` or row values.
+// Not for `IN (...)` or row values. A JSON result loses its subtype when SQLite
+// cannot merge `select` into the wrapper, so consume it through `json()`.
 export const scalar = (select: string) => `(SELECT * FROM (${select}))`;
