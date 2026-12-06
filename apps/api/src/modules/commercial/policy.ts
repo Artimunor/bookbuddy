@@ -1,5 +1,5 @@
 import { CUSTOMER_CHANGE_VERSION_STATES, CUSTOMER_QUOTE_VERSION_STATES } from "@planpal/domain";
-import { exists } from "../../db/subquery";
+import { exists, scalar } from "../../db/subquery";
 import { accessClock, at, liveTerm } from "../access/policy";
 import type { SessionAccess } from "../auth/session";
 import { currentPerson, placeCapability } from "../places/policy";
@@ -94,11 +94,11 @@ export const actionableDecision = (kind: CommercialKind, scope: string) => `${jo
 export const bookedWork = `FROM visits visit JOIN visit_windows w ON w.visit_id = visit.id AND w.state = 'confirmed'
   WHERE visit.job_id = j.id AND visit.kind = 'work' AND visit.state IN ('booked', 'finished') AND w.confirmed_at <= ${at}`;
 
-export const approvedTotal = (base: string) => `(SELECT base.total_minor + coalesce((
+export const approvedTotal = (base: string) => scalar(`SELECT base.total_minor + coalesce((
     SELECT sum(agreed.delta_minor) FROM change_proposals cp
     JOIN change_versions agreed ON agreed.proposal_id = cp.id AND agreed.state = 'approved'
     WHERE cp.base_quote_version_id = base.id AND cp.job_id = j.id
-  ), 0) FROM quote_versions base WHERE base.id = ${base} AND base.job_id = j.id AND base.state = 'approved')`;
+  ), 0) FROM quote_versions base WHERE base.id = ${base} AND base.job_id = j.id AND base.state = 'approved'`);
 const changeStillCurrent = `v.total_minor = v.delta_minor + ${approvedTotal("(SELECT base_quote_version_id FROM change_proposals WHERE id = v.proposal_id)")}`;
 
 export const noApproved = (kind: CommercialKind) => `NOT EXISTS (SELECT 1 FROM ${models[kind].versions} agreed

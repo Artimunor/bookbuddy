@@ -1,4 +1,5 @@
 import type { CommandStatement } from "../../db/commit";
+import { scalar } from "../../db/subquery";
 import { at, displayName, scopedStatement } from "../access/policy";
 import type { SessionAccess } from "../auth/session";
 import { linkTables, readyAttachmentSql } from "../media/policy";
@@ -60,8 +61,8 @@ function detail(kind: CommercialKind, audience: "customer" | "staff"): string {
   const spec = models[kind];
   const fields = audience === "customer" ? `'audience', 'customer',
     'viewerIsNamedApprover', ${bool("j.named_approver_id = scope.account_id AND EXISTS (" + decisionGrantSql + ")")},
-    'actions', json((SELECT json_object('approve', json(enabled), 'decline', json(enabled))
-      FROM (SELECT CASE WHEN (${actionableDecision(kind, "scope")}) THEN 'true' ELSE 'false' END AS enabled)))
+    'actions', json(${scalar(`SELECT json_object('approve', json(enabled), 'decline', json(enabled))
+      FROM (SELECT CASE WHEN (${actionableDecision(kind, "scope")}) THEN 'true' ELSE 'false' END AS enabled)`)})
     ${kind === "quote" ? `, 'hasProposedWindows', ${bool(availableWindows)}` : ""}`
     : `'audience', ${versionAudience("scope")}, 'authorDisplayName', ${name("v.author_id")},
       'reviewRouting', json(CASE WHEN review.id IS NOT NULL THEN json_object(${reviewNames("review")})
@@ -89,7 +90,7 @@ export function readVersion(session: SessionAccess, now: number, kind: Commercia
   const access = commercialAccess(session, now, job);
   const projection = versionProjection(kind, id);
   return scopedStatement(access, `, ${routing}
-    SELECT (SELECT (${projection.sql}) FROM commercial_actor scope) AS value FROM acting_session`, ...projection.params!);
+    SELECT (SELECT ${scalar(projection.sql)} FROM commercial_actor scope) AS value FROM acting_session`, ...projection.params!);
 }
 
 export function readVersionList(session: SessionAccess, now: number, kind: CommercialKind, job: string, cursor?: string): CommandStatement | null {
