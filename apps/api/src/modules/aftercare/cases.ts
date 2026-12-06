@@ -4,6 +4,7 @@ import type { CommandStatement } from "../../db/commit";
 import { recordEffectIntents } from "../../db/operations";
 import type { OperationWrites } from "../../db/operations";
 import type { RequestScope } from "../../db/scope";
+import { scalar } from "../../db/subquery";
 import { accessClock, at, liveTerm, scopedStatement } from "../access/policy";
 import { liveContextPredicate } from "../auth/session";
 import type { SessionAccess } from "../auth/session";
@@ -72,7 +73,7 @@ function caseValue(s: string, useCursor = false): string {
   const timeline = (condition: string) => rows(`SELECT CASE WHEN e.kind = 'correction_requested'
     THEN json_set(${eventValue}, '$.completionId', e.completion_id) ELSE ${eventValue} END AS value
     FROM shown e WHERE ${condition} ORDER BY e.stamp DESC, e.id DESC`);
-  return `(WITH audience AS MATERIALIZED (SELECT CASE WHEN ${reporter(s)} THEN 'reporter' WHEN ${caseSteward(s)} THEN 'case_owner'
+  return scalar(`WITH audience AS MATERIALIZED (SELECT CASE WHEN ${reporter(s)} THEN 'reporter' WHEN ${caseSteward(s)} THEN 'case_owner'
     ELSE pc.provider_audience END AS kind), page_rows AS MATERIALIZED (
       SELECT e.*, e.at AS stamp FROM case_events e WHERE e.case_id = pc.id AND e.at <= ${at} AND e.kind <> 'reported'
         AND CASE WHEN ${participant} THEN e.audience = 'reporter_and_owner'
@@ -88,7 +89,7 @@ function caseValue(s: string, useCursor = false): string {
            AND EXISTS (SELECT 1 FROM completions c WHERE c.job_id = j.id AND c.state = 'submitted')`)}))
     ELSE json_object('audience', (SELECT kind FROM audience), 'job', json_object('jobId', j.id, 'reference', j.reference, 'siteZone', j.site_zone),
       'receipt', ${receipt}, 'packets', json(${timeline("e.kind = 'provider_packet'")}), 'replies', json(${timeline("e.kind = 'substantive_update'")}),
-      'page', ${pageInfo}, 'canRespond', ${flag(`${activeCase} AND ${casePacketExists}`)}) END)`;
+      'page', ${pageInfo}, 'canRespond', ${flag(`${activeCase} AND ${casePacketExists}`)}) END`);
 }
 
 function caseAccess(session: SessionAccess, now: number, id: string, event: string | null, revision?: number, jobId?: string): SessionAccess {

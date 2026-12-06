@@ -6,6 +6,7 @@ import { AFTERCARE_TARGETS } from "@planpal/domain";
 import type { CommandStatement } from "../../db/commit";
 import type { OperationSpec } from "../../db/operations";
 import type { RequestScope } from "../../db/scope";
+import { exists, scalar } from "../../db/subquery";
 import { accessClock, at, liveTerm, scopedStatement } from "../access/policy";
 import type { SessionAccess } from "../auth/session";
 import { currentMembership } from "../jobs/projections";
@@ -60,8 +61,8 @@ const transitions = {
 } as const;
 type PaymentKind = keyof typeof transitions;
 const acceptsPayment = (kind: PaymentKind) => `${kind === "corrected" ? "1" : "b.state = 'issued'"} AND (${transitions[kind]})`;
-const deferral = (scope: string) => `json_object('id', d.id, 'caseId', (SELECT pc.id FROM problem_cases pc
-  WHERE pc.id = d.case_id AND ${mayReadCase(scope)}), 'amountMinor', d.amount_minor,
+const deferral = (scope: string) => `json_object('id', d.id, 'caseId', ${scalar(`SELECT pc.id FROM problem_cases pc
+  WHERE pc.id = d.case_id AND ${mayReadCase(scope)}`)}, 'amountMinor', d.amount_minor,
   'reviewAt', d.review_at, 'at', d.at, 'actorDisplayName', ${nameOf("d.actor_id")})`;
 const activeDispute = `pc.job_id = b.job_id AND (pc.bill_id IS NULL OR pc.bill_id = b.id) AND pc.state IN ('open', 'awaiting_plan')
   AND pc.opened_at <= ${at}`;
@@ -70,7 +71,7 @@ const disputedLines = "line.bill_id = b.id AND line.case_id = pc.id";
 function billValue(s: string, selection: string): string {
   const history = (withReference: boolean) => rows(`SELECT ${stamp("h", withReference)} AS value FROM history h ORDER BY h.depth DESC`);
   const r = `(${selection})`;
-  return `(WITH RECURSIVE chosen AS MATERIALIZED (
+  return scalar(`WITH RECURSIVE chosen AS MATERIALIZED (
     SELECT b.* FROM bills b WHERE b.job_id = j.id AND b.issued_at <= ${at}
       AND CASE WHEN ${r} IS NULL THEN b.state = 'issued' ELSE b.id = ${r} END
   ), history AS (
@@ -92,8 +93,8 @@ function billValue(s: string, selection: string): string {
       '$.actions', json_set(CASE WHEN b.can_record THEN b.payment_actions ELSE
         '{"recordPaid":false,"correctPayment":false,"recordChecking":false,"confirmNoFunds":false}' END,
         '$.deferCollection', ${flag(`b.can_defer AND b.state = 'issued' AND (b.head_kind IS NULL OR b.head_kind = 'no_funds_received')
-          AND b.deferred_minor IS NULL AND EXISTS (SELECT 1 FROM problem_cases pc WHERE ${activeDispute} AND ${mayUseCasePacket(s)}
-            AND EXISTS (SELECT 1 FROM bill_disputed_lines line WHERE ${disputedLines} AND line.amount_minor > 0))`)},
+          AND b.deferred_minor IS NULL AND ${exists(`SELECT 1 FROM problem_cases pc WHERE ${activeDispute} AND ${mayUseCasePacket(s)}
+            AND EXISTS (SELECT 1 FROM bill_disputed_lines line WHERE ${disputedLines} AND line.amount_minor > 0)`)}`)},
         '$.releaseDeferral', ${flag("b.can_defer AND b.deferred_minor IS NOT NULL")}),
       '$.history', json(CASE WHEN b.can_record THEN ${history(true)} ELSE '[]' END),
       '$.deferrals', json(CASE WHEN b.can_defer THEN ${rows(`SELECT json_set(${deferral(s)}, '$.basis', d.basis,
@@ -109,7 +110,7 @@ function billValue(s: string, selection: string): string {
         'state', pc.state) AS value FROM problem_cases pc WHERE pc.job_id = j.id AND pc.bill_id = b.id
         AND pc.state IN ('open', 'awaiting_plan') AND pc.reporter_id = ${s}.account_id ORDER BY pc.opened_at, pc.id`)})) END
     FROM packet b))) AS base)
-  WHERE ${r} IS NULL OR EXISTS (SELECT 1 FROM chosen))`;
+  WHERE ${r} IS NULL OR EXISTS (SELECT 1 FROM chosen)`);
 }
 
 export function readBill(session: SessionAccess, now: number, { params, query }: ReadBill) {
