@@ -1,5 +1,6 @@
 import type { BusinessSchedule, CrewAvailability } from "@planpal/api-contract";
 import type { CommandStatement } from "../../db/commit";
+import { exists } from "../../db/subquery";
 import { at, displayName, scopedStatement } from "../access/policy";
 import type { SessionAccess } from "../auth/session";
 import { confirmedAssignments, weekBounds } from "./availability";
@@ -19,16 +20,16 @@ const quoteJson = (q: string) => `CASE WHEN ${q}.id IS NOT NULL THEN json_object
 
 export function visitJson(j: string, v: string, booked: string, scope: string) {
   const mayManage = `(${visitManager(scope)} AND ${unstarted(v, booked)})`;
-  const activeRequest = `EXISTS (SELECT 1 FROM reschedule_requests pending WHERE pending.visit_id = ${v}.id
-    AND pending.state IN ('requested', 'proposed') AND pending.reply_by > ${at})`;
-  const needsCrew = `EXISTS (SELECT 1 FROM shifts sh JOIN shift_slots slot ON slot.shift_id = sh.id
-    WHERE sh.visit_id = ${v}.id AND sh.state = 'planned' AND NOT EXISTS (
+  const activeRequest = exists(`SELECT 1 FROM reschedule_requests pending WHERE pending.visit_id = ${v}.id
+    AND pending.state IN ('requested', 'proposed') AND pending.reply_by > ${at}`);
+  const needsCrew = exists(`SELECT 1 FROM shifts sh JOIN shift_slots slot ON slot.shift_id = sh.id
+    WHERE sh.visit_id = ${v}.id AND sh.state = 'planned' AND NOT ${exists(`
       SELECT 1 FROM assignments a JOIN memberships m ON m.id = a.worker_membership_id
       JOIN accounts worker ON worker.id = m.account_id AND worker.state = 'active'
       WHERE a.slot_id = slot.id AND a.state = 'confirmed' AND a.confirmed_at <= ${at}
         AND m.state = 'active' AND m.business_id = ${j}.business_id
-        AND EXISTS (SELECT 1 FROM membership_roles mr WHERE mr.membership_id = m.id AND mr.role = 'worker'
-          AND mr.revoked_at IS NULL AND mr.granted_at <= ${at})))`;
+        AND ${exists(`SELECT 1 FROM membership_roles mr WHERE mr.membership_id = m.id AND mr.role = 'worker'
+          AND mr.revoked_at IS NULL AND mr.granted_at <= ${at}`)}`)}`);
   return `json_object('id', ${v}.id, 'kind', ${v}.kind, 'state', ${v}.state, 'revision', ${v}.revision,
     'bookedWindow', json(CASE WHEN ${booked}.id IS NOT NULL THEN json_object('id', ${booked}.id,
       'startsAt', ${booked}.starts_at, 'endsAt', ${booked}.ends_at, 'confirmedAt', ${booked}.confirmed_at,

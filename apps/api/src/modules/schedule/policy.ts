@@ -1,4 +1,5 @@
 import { DIRECT_RESCHEDULE_NOTICE_MS } from "@planpal/domain";
+import { exists, scalar } from "../../db/subquery";
 import { accessClock, at, currentCheck, eligibilityCutoff, liveTerm } from "../access/policy";
 import type { SessionAccess } from "../auth/session";
 import { businessCapability, currentMembership } from "../jobs/projections";
@@ -101,8 +102,8 @@ export function eligibleWorkers(j: string, ends: string) {
     JOIN eligibility_checks e ON e.business_id = m.business_id AND e.membership_id = m.id AND e.trade = skill.tag
     JOIN member_languages lang ON lang.membership_id = m.id AND lang.tag = e.work_language
     WHERE m.business_id = ${j}.business_id AND m.state = 'active'
-      AND EXISTS (SELECT 1 FROM membership_roles mr WHERE mr.membership_id = m.id AND mr.role = 'worker'
-        AND mr.revoked_at IS NULL AND mr.granted_at <= ${at})
+      AND ${exists(`SELECT 1 FROM membership_roles mr WHERE mr.membership_id = m.id AND mr.role = 'worker'
+        AND mr.revoked_at IS NULL AND mr.granted_at <= ${at}`)}
       AND e.scope = 'internal' AND e.state = 'approved' AND e.checked_at <= ${at}
       AND ${eligibilityCutoff("e")} >= ${ends} AND ${currentCheck("e")}`;
 }
@@ -136,14 +137,14 @@ export function freeWorkers(j: string, visitId: string, starts: string, ends: st
 export function capacity(j: string, visitId: string, starts: string, ends: string) {
   const other = `other.id <> ${visitId} AND other.state = 'booked'`;
   const overlap = (alias: string) => `${alias}.starts_at < ${ends} AND ${alias}.ends_at > ${starts}`;
-  return `(NOT EXISTS (SELECT 1 FROM jobs same_place JOIN visits other ON other.job_id = same_place.id
+  return `(NOT ${exists(`SELECT 1 FROM jobs same_place JOIN visits other ON other.job_id = same_place.id
     JOIN visit_windows w ON w.visit_id = other.id AND w.state = 'confirmed'
-    WHERE same_place.place_id = ${j}.place_id AND ${other} AND ${overlap("w")})
-    AND (SELECT count(DISTINCT free.id) FROM (${freeWorkers(j, visitId, starts, ends)}) free) > (
+    WHERE same_place.place_id = ${j}.place_id AND ${other} AND ${overlap("w")}`)}
+    AND ${scalar(`SELECT count(DISTINCT free.id) FROM (${freeWorkers(j, visitId, starts, ends)}) free`)} > ${scalar(`
       SELECT count(*) FROM jobs same_business JOIN visits other ON other.job_id = same_business.id
       JOIN shifts sh ON sh.visit_id = other.id AND sh.state IN ('planned', 'active') JOIN shift_slots slot ON slot.shift_id = sh.id
       WHERE same_business.business_id = ${j}.business_id AND ${other} AND ${overlap("sh")}
-        AND NOT EXISTS (SELECT 1 FROM assignments a WHERE a.slot_id = slot.id AND a.state = 'confirmed')))`;
+        AND NOT EXISTS (SELECT 1 FROM assignments a WHERE a.slot_id = slot.id AND a.state = 'confirmed')`)})`;
 }
 
 export function likeForLike(j: string, booked: string, starts: string, ends: string) {
@@ -156,7 +157,7 @@ export function likeForLike(j: string, booked: string, starts: string, ends: str
 export function confirmationMode(j: string, visit: string, w: string, booked: string) {
   return `CASE WHEN ${w}.state = 'proposed' AND ${w}.provider_authorized = 1 AND ${w}.proposed_at <= ${at}
     AND ${w}.expires_at > ${at} AND ${w}.starts_at > ${at} AND ${jobOpen(j)} AND ${unstarted(visit, booked)}
-    AND EXISTS (SELECT 1 FROM quote_versions q WHERE ${approvedVersion(j)} AND ${noWithdrawal()})
+    AND ${exists(`SELECT 1 FROM quote_versions q WHERE ${approvedVersion(j)} AND ${noWithdrawal()}`)}
     AND ${capacity(j, `${visit}.id`, `${w}.starts_at`, `${w}.ends_at`)} THEN CASE
       WHEN ${visit}.state = 'planned' AND ${booked}.id IS NULL AND ${w}.replaces_window_id IS NULL THEN 'booking'
       WHEN ${visit}.state = 'booked' AND ${w}.replaces_window_id = ${booked}.id THEN CASE
