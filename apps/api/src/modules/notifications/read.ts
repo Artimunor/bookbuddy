@@ -1,13 +1,14 @@
 import { idSchema, notificationSchema, timestampSchema } from "@planpal/api-contract";
 import type { NotificationProjection } from "@planpal/api-contract";
 import type { CommandStatement } from "../../db/commit";
+import { exists } from "../../db/subquery";
 import { accessClock } from "../access/policy";
 import type { SessionAccess } from "../auth/session";
 import type { SyncProjectionReader } from "../sync/registry";
 import { inboxNoticeAllowed, noticeLink, scopedNoticeReader } from "./policy";
 
 const pageSize = 50;
-const visible = `EXISTS (SELECT 1 FROM link_targets l WHERE ${noticeLink} AND (${inboxNoticeAllowed}))`;
+const visible = exists(`SELECT 1 FROM link_targets l WHERE ${noticeLink} AND (${inboxNoticeAllowed})`);
 
 export const notificationSyncProjection: SyncProjectionReader = {
   kind: "notification",

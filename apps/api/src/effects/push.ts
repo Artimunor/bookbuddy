@@ -1,6 +1,7 @@
 import { createOpaqueLink } from "@planpal/api-contract";
 import { createPushTranslator } from "@planpal/i18n/push";
 import type { Bindings } from "../bindings";
+import { exists } from "../db/subquery";
 import { at } from "../modules/access/policy";
 import { liveContextPredicate } from "../modules/auth/session";
 import { noticeLink, pushNoticeAllowed } from "../modules/notifications/policy";
@@ -23,8 +24,8 @@ const liveInstallation = `i.account_id = scope.account_id AND i.state = 'active'
 const afterCursor = (cursor: string) => `i.id > coalesce(${cursor}, '')`;
 
 export function remainingPush(cursor: string) {
-  return `EXISTS (SELECT 1 FROM ${input} WHERE ${eligible}
-    AND EXISTS (SELECT 1 FROM ${liveInstallations} WHERE ${liveInstallation} AND ${afterCursor(cursor)}))`;
+  return exists(`SELECT 1 FROM ${input} WHERE ${eligible}
+    AND EXISTS (SELECT 1 FROM ${liveInstallations} WHERE ${liveInstallation} AND ${afterCursor(cursor)})`);
 }
 
 const maxExpoSendCalls = 2;
