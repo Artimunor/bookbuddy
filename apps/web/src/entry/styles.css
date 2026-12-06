@@ -2,3 +2,8 @@
 @source "..";
 @import "@planpal/design-tokens/css";
 @import "../ui/beacon.css";
+
+@layer components {
+  .public-page { display: flex; flex-direction: column; align-items: flex-start; gap: 1.5rem; min-block-size: 100vh; padding: clamp(1.25rem, 5vw, 3rem); background: var(--beacon-color-canvas); color: var(--beacon-color-ink); font-family: var(--font-system); }
+  .public-brand { font-size: var(--text-section-title); font-weight: 800; }
+}

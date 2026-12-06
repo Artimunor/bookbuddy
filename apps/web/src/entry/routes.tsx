@@ -1,6 +1,8 @@
 import { enabledLocales, type LocaleTag } from "@planpal/i18n/locales";
+import { createWebTranslator } from "@planpal/i18n/web";
 import { useEffect } from "react";
 import { Outlet, useLoaderData, type RouteObject } from "react-router";
+import { ActionLink } from "../ui/controls";
 import { publicPaths } from "./public-paths";
 
 type WebLocale = (typeof enabledLocales)[number];
@@ -17,7 +19,12 @@ function PublicLayout() {
     document.documentElement.dir = locale.dir;
   }, [locale]);
 
-  return <main id="main"><Outlet context={locale} /></main>;
+  // The public page modules have not landed; the shell keeps the one working destination reachable.
+  return <main id="main" className="public-page">
+    <p className="public-brand">Plan Pal</p>
+    <ActionLink to="/portal/sign-in">{createWebTranslator(locale.tag).t("web.portal.auth.signIn")}</ActionLink>
+    <Outlet context={locale} />
+  </main>;
 }
 
 function publicRoutes(locale: WebLocale): RouteObject {

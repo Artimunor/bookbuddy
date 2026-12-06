@@ -1,6 +1,6 @@
 # Web shell
 
-Run `bun run dev:web` from the repository root. Vite serves the web shell and proxies `/api` (including WebSocket upgrades) to the local Worker on port 8787. Run `bun run build:web` to build `apps/web/dist/`. The build writes `index.html` for the portal and link shell, `<locale>/index.html` for localized home pages, and `<locale>/<page>.html` for other public pages. The public documents contain only the route shell until their page modules land.
+Run `bun run dev:web` from the repository root. Vite serves the web shell and proxies `/api` (including WebSocket upgrades) to the local Worker on port 8787. Run `bun run build:web` to build `apps/web/dist/`. The build writes `index.html` for the portal and link shell, `<locale>/index.html` for localized home pages, and `<locale>/<page>.html` for other public pages. Until their page modules land, the public documents show only the brand and a link to the portal sign-in, so the first page a visitor reaches is never blank.
 
 ## Hosting on Cloudflare
 
