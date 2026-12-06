@@ -96,6 +96,10 @@ class SqliteStatement implements D1PreparedStatement {
   }
 }
 
+// Expression depth is only observable by preparing under SQLite's limit; the suite
+// preload checks each distinct statement once, named by the stack that first built it.
+export const preparedStatements = new Map<string, string>();
+
 export class TestD1 implements D1Database {
   readonly calls: D1CallCounts = { prepare: 0, batch: 0, query: 0 };
 
@@ -103,6 +107,7 @@ export class TestD1 implements D1Database {
 
   prepare(sql: string): D1PreparedStatement {
     checkStatement(sql);
+    if (!preparedStatements.has(sql)) preparedStatements.set(sql, new Error().stack ?? "");
     this.calls.prepare++;
     return new SqliteStatement(this, sql);
   }

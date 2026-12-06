@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "bunx --no-install wrangler dev --local --persist-to .wrangler/state",
     "dev:lan": "bunx --no-install wrangler dev --local --ip 0.0.0.0 --persist-to .wrangler/state",
-    "deploy": "bun run db:migrate:remote && bunx --no-install wrangler deploy --env production",
+    "deploy": "bun run --cwd ../.. check:wrangler --deploy && bun test && bun run db:migrate:remote && bunx --no-install wrangler deploy --env production",
     "db:migrate:local": "bunx --bun --no-install wrangler d1 migrations apply DB --local --persist-to .wrangler/state",
     "db:migrate:remote": "bun run --cwd ../.. check:wrangler --deploy && sh ../../scripts/wrangler-auth-warmup.sh && bunx --no-install wrangler d1 migrations apply DB --remote --env production"
   },

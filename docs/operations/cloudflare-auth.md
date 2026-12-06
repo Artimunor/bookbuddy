@@ -26,7 +26,9 @@ From the repository root:
 bun run --cwd apps/api deploy
 ```
 
-The script checks both Worker configs, warms the profile, applies remote D1 migrations, and runs `wrangler deploy --env production` for `planpal-api`. To apply only the migrations, run `bun run --cwd apps/api db:migrate:remote`; it targets the same environment. The warm-up waits three seconds only if Wrangler refreshes the token; D1 can briefly reject a newly refreshed token with HTTP 403 (code 7403). If authentication fails, the script stops before migrating.
+To apply only the migrations, run `bun run --cwd apps/api db:migrate:remote`; it targets the same environment. The warm-up waits three seconds only if Wrangler refreshes the token; D1 can briefly reject a newly refreshed token with HTTP 403 (code 7403). If authentication fails, the script stops before migrating.
+
+Production D1 rejects a statement whose expression tree is deeper than 100 (`SQLITE_ERROR`), although Cloudflare's [limits page](https://developers.cloudflare.com/d1/platform/limits/) does not list it; probes against `planpal-db` established this on 6 December 2026. Local SQLite allows 1,000, so the API suite enforces a margin below 100.
 
 Before the API's first deploy, the account needs a `workers.dev` subdomain: open **Workers & Pages** in the dashboard once, and read or change it there. It becomes part of the public origin, so set `PUBLIC_APP_ORIGIN` to `https://planpal-web.<subdomain>.workers.dev`.
 
