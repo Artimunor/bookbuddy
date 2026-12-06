@@ -1,5 +1,6 @@
 import { INVITATION_POLICY } from "@planpal/domain";
 import type { CommandStatement } from "../../db/commit";
+import { exists } from "../../db/subquery";
 import type { SessionAccess } from "../auth/session";
 
 export function accessClock(access: SessionAccess, now: number): SessionAccess {
@@ -22,21 +23,21 @@ const currentPlaceInvite = (invite: string) => `EXISTS (SELECT 1 FROM places p
 
 // A membership management capability is distinct from viewing the P roster.
 export function managesBusiness(account: string, business: string): string {
-  return `EXISTS (SELECT 1 FROM memberships admin
+  return exists(`SELECT 1 FROM memberships admin
     JOIN accounts a ON a.id = admin.account_id AND a.state = 'active'
     JOIN businesses b ON b.id = admin.business_id AND b.state = 'approved'
     JOIN membership_roles r ON r.membership_id = admin.id AND r.role = 'provider_admin' AND r.revoked_at IS NULL AND r.granted_at <= ${at}
     JOIN business_grants g ON g.membership_id = admin.id AND g.capability = 'membership_admin'
-    WHERE admin.account_id = ${account} AND admin.business_id = ${business} AND admin.state = 'active' AND ${liveTerm("g")})`;
+    WHERE admin.account_id = ${account} AND admin.business_id = ${business} AND admin.state = 'active' AND ${liveTerm("g")}`);
 }
 
 // An ordinary view invitation may be delegated; a transfer may never be.
 export function managesPlace(account: string, place: string, ownerOnly: string): string {
-  return `EXISTS (SELECT 1 FROM places p
+  return exists(`SELECT 1 FROM places p
     JOIN place_people pp ON pp.place_id = p.id AND pp.account_id = ${account} AND pp.ends_at IS NULL AND pp.verified_from <= ${at}
     JOIN accounts a ON a.id = pp.account_id AND a.state = 'active'
     WHERE p.id = ${place} AND p.state IN ('in_area', 'out_of_area') AND (p.owner_id = pp.account_id OR
-      (NOT (${ownerOnly}) AND ${delegatesPlaceView("p.id", "pp.account_id")})))`;
+      (NOT (${ownerOnly}) AND ${delegatesPlaceView("p.id", "pp.account_id")}))`);
 }
 
 export function mayManageInvite(invite: string, scope = "scope"): string {
@@ -120,10 +121,10 @@ export function eligibilityStatus(check: string): string {
 }
 
 export function currentCheck(check: string): string {
-  return `NOT EXISTS (SELECT 1 FROM eligibility_checks newer WHERE newer.business_id = ${check}.business_id
+  return `NOT ${exists(`SELECT 1 FROM eligibility_checks newer WHERE newer.business_id = ${check}.business_id
     AND newer.membership_id IS ${check}.membership_id AND newer.trade = ${check}.trade
     AND newer.work_language = ${check}.work_language AND newer.scope = ${check}.scope
-    AND (coalesce(newer.checked_at, -1), newer.id) > (coalesce(${check}.checked_at, -1), ${check}.id))`;
+    AND (coalesce(newer.checked_at, -1), newer.id) > (coalesce(${check}.checked_at, -1), ${check}.id)`)}`;
 }
 
 export const checkPriority = (status: string) => `CASE ${status} WHEN 'suspended' THEN 0 WHEN 'rejected' THEN 1

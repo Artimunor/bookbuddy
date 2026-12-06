@@ -1,4 +1,5 @@
 import type { CommandStatement } from "../../db/commit";
+import { exists } from "../../db/subquery";
 import { at, delegatesPlaceView, liveTerm } from "../access/policy";
 
 export const activePlace = (p: string) => `${p}.state IN ('in_area', 'out_of_area')`;
@@ -6,8 +7,8 @@ export const placeOwner = (p: string, actor: string) => `${p}.owner_id = ${actor
 export const currentPerson = (person: string, clock = at) => `${person}.ends_at IS NULL AND ${person}.verified_from <= ${clock}`;
 
 export const placeCapability = (place: string, account: string, capability: string, clock = at) =>
-  `EXISTS (SELECT 1 FROM place_grants g WHERE g.place_id = ${place} AND g.account_id = ${account}
-    AND g.capability = '${capability}' AND ${liveTerm("g", clock)})`;
+  exists(`SELECT 1 FROM place_grants g WHERE g.place_id = ${place} AND g.account_id = ${account}
+    AND g.capability = '${capability}' AND ${liveTerm("g", clock)}`);
 
 export const placeViewer = (p: string, account: string, clock = at) =>
   `(${placeOwner(p, account)} OR ${placeCapability(`${p}.id`, account, "view", clock)})`;

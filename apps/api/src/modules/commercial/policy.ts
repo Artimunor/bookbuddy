@@ -1,4 +1,5 @@
 import { CUSTOMER_CHANGE_VERSION_STATES, CUSTOMER_QUOTE_VERSION_STATES } from "@planpal/domain";
+import { exists } from "../../db/subquery";
 import { accessClock, at, liveTerm } from "../access/policy";
 import type { SessionAccess } from "../auth/session";
 import { currentPerson, placeCapability } from "../places/policy";
@@ -32,10 +33,10 @@ export const jobOpen = `(j.state = 'open' AND j.business_state = 'approved' AND 
 export const foreman = (scope: string) => `(${scope}.role = 'foreman' AND ${scope}.business_id = j.business_id
   AND ${scope}.membership_id = j.accountable_foreman_membership_id)`;
 
-export const customer = (scope: string) => `(${scope}.role = 'customer' AND j.place_state <> 'restricted' AND EXISTS (
+export const customer = (scope: string) => `(${scope}.role = 'customer' AND j.place_state <> 'restricted' AND ${exists(`
   SELECT 1 FROM place_people pp WHERE pp.place_id = j.place_id AND pp.account_id = ${scope}.account_id
     AND ${currentPerson("pp")} AND (j.owner_id = ${scope}.account_id OR ${placeCapability("j.place_id", `${scope}.account_id`, "view")})
-    AND (j.requester_id = pp.account_id OR j.submitted_at >= pp.history_from)))`;
+    AND (j.requester_id = pp.account_id OR j.submitted_at >= pp.history_from)`)})`;
 
 // A staff context and a business-wide capability alone cannot open a private version.
 export const businessGrant = (scope: string, capability: "review_commercial" | "publish_commercial") => `EXISTS (

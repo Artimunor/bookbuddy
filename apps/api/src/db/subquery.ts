@@ -3,3 +3,8 @@
 // a deep predicate is embedded through one. `select` is a complete SELECT; its
 // outer references resolve as before, and no alias is introduced.
 export const exists = (select: string) => `EXISTS (SELECT 1 FROM (${select}))`;
+// `select` must yield one column and at most one row by construction (LIMIT 1,
+// an aggregate without GROUP BY, or a unique-key lookup): with several rows the
+// row a scalar subquery takes is unspecified, and the two forms could differ.
+// Not for `IN (...)` or row values.
+export const scalar = (select: string) => `(SELECT * FROM (${select}))`;

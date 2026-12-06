@@ -1,5 +1,6 @@
 import type { CrewMember, CrewRoster } from "@planpal/api-contract";
 import type { CommandStatement } from "../../db/commit";
+import { exists } from "../../db/subquery";
 import { accessClock, at, checkPriority, displayName, eligibilityCutoff, eligibilityStatus, scopedStatement } from "../access/policy";
 import type { SessionAccess } from "../auth/session";
 import { chatParticipants, chatTargets } from "../chat/policy";
@@ -16,7 +17,7 @@ const bool = (sql: string) => `json(CASE WHEN ${sql} THEN 'true' ELSE 'false' EN
 export const tags = (table: "member_skills" | "member_languages", member: string) => `(SELECT json_group_array(tag) FROM (
   SELECT tag FROM ${table} WHERE membership_id = ${member} ORDER BY tag))`;
 
-export const approvedJob = (j: string) => `EXISTS (SELECT 1 FROM quote_versions q WHERE ${approvedVersion(j)} AND ${noWithdrawal()})`;
+export const approvedJob = (j: string) => exists(`SELECT 1 FROM quote_versions q WHERE ${approvedVersion(j)} AND ${noWithdrawal()}`);
 export const staffingForeman = (scope: string, j: string) => `(${currentMembership(scope, at)} IS NOT NULL AND ${foreman(scope, j)})`;
 
 // No site access, private contact, or customer fields belong in this selection.

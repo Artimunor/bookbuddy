@@ -8,6 +8,7 @@ import type { CommandInput, CommandStatement } from "../../db/commit";
 import { planOperation, recordSyncChanges } from "../../db/operations";
 import type { OperationResult, OperationSpec } from "../../db/operations";
 import type { RequestScope } from "../../db/scope";
+import { exists, scalar } from "../../db/subquery";
 import { accessClock, at, currentCheck, displayName, eligibilityCutoff, eligibilityStatus, scopedStatement } from "../access/policy";
 import { randomToken } from "../auth/crypto";
 import { liveContextPredicate } from "../auth/session";
@@ -60,8 +61,8 @@ function target(gap: string) {
 const workerScope = (scope: string, g: string) => `(${scope}.role = 'worker' AND ${scope}.business_id = ${g}.business_id)`;
 const ownsOffer = (scope: string, g: string, offer: string) => `${workerScope(scope, g)} AND ${offer}.recipient_id = ${currentMembership(scope, at)}`;
 const foremanScope = (scope: string, g: string) => `(${currentMembership(scope, at)} IS NOT NULL AND ${foreman(scope, g)})`;
-const slotWithoutCommitment = (g: string) => `NOT EXISTS (SELECT 1 FROM assignments a WHERE a.slot_id = ${g}.slot_id AND a.state = 'confirmed')
-  AND NOT EXISTS (SELECT 1 FROM assignment_offers a WHERE a.slot_id = ${g}.slot_id AND a.state = 'offered' AND a.expires_at > ${at})`;
+const slotWithoutCommitment = (g: string) => `NOT ${exists(`SELECT 1 FROM assignments a WHERE a.slot_id = ${g}.slot_id AND a.state = 'confirmed'`)}
+  AND NOT ${exists(`SELECT 1 FROM assignment_offers a WHERE a.slot_id = ${g}.slot_id AND a.state = 'offered' AND a.expires_at > ${at}`)}`;
 const vacant = (g: string) => `(${jobOpen(g)} AND ${approvedJob(g)} AND ${g}.visit_state = 'booked' AND ${g}.shift_state = 'planned'
   AND ${g}.starts_at > ${at} AND ${slotWithoutCommitment(g)})`;
 const cutoff = (g: string) => `min(${g}.safe_cutoff, ${g}.starts_at)`;
@@ -117,14 +118,14 @@ function busyWindow(g: string) {
 }
 
 function fits(g: string, predicate: string) {
-  const check = `(SELECT e.id FROM eligibility_checks e WHERE e.business_id = m.business_id AND e.membership_id = m.id
+  const check = scalar(`SELECT e.id FROM eligibility_checks e WHERE e.business_id = m.business_id AND e.membership_id = m.id
     AND e.trade = ${g}.skill AND e.work_language = ${g}.briefing_language AND e.scope = 'internal'
-    AND (e.checked_at IS NULL OR e.checked_at <= ${at}) AND ${currentCheck("e")} LIMIT 1)`;
+    AND (e.checked_at IS NULL OR e.checked_at <= ${at}) AND ${currentCheck("e")} LIMIT 1`);
   return workerContexts(g, `m.id <> ${g}.prior_worker AND (${predicate})`, `m.id, ${displayName("a")} AS name,
     EXISTS (SELECT 1 FROM member_skills sk WHERE sk.membership_id = m.id AND sk.tag = ${g}.skill) AS skilled,
     EXISTS (SELECT 1 FROM member_languages l WHERE l.membership_id = m.id AND l.tag = ${g}.briefing_language) AS briefable,
-    (SELECT ${eligibilityCutoff("e")} FROM eligibility_checks e WHERE e.id = ${check}) AS valid_until,
-    coalesce((SELECT ${eligibilityStatus("e")} FROM eligibility_checks e WHERE e.id = ${check}), 'pending') AS eligibility,
+    ${scalar(`SELECT ${eligibilityCutoff("e")} FROM eligibility_checks e WHERE e.id = ${check}`)} AS valid_until,
+    coalesce(${scalar(`SELECT ${eligibilityStatus("e")} FROM eligibility_checks e WHERE e.id = ${check}`)}, 'pending') AS eligibility,
     ${timing(g)}, ${busyWindow(g)} AS busy_window`);
 }
 
@@ -132,7 +133,7 @@ const available = (f: string) => `(${f}.covered AND NOT ${f}.unavailable AND ${f
 const eligible = (f: string, g: string) => `(${f}.skilled AND ${f}.briefable AND ${f}.eligibility IN ('approved', 'expiring')
   AND ${f}.valid_until >= ${g}.ends_at)`;
 const fitToCover = (f: string, g: string) => `(${eligible(f, g)} AND ${available(f)} AND ${f}.on_duty)`;
-const canCover = (g: string, member: string) => `EXISTS (SELECT 1 FROM (${fits(g, `m.id = ${member}`)}) f WHERE ${fitToCover("f", g)})`;
+const canCover = (g: string, member: string) => exists(`SELECT 1 FROM (${fits(g, `m.id = ${member}`)}) f WHERE ${fitToCover("f", g)}`);
 const bool = (sql: string) => `json(CASE WHEN ${sql} THEN 'true' ELSE 'false' END)`;
 const span = (row: string) => `json_object('startsAt', ${row}.starts_at, 'endsAt', ${row}.ends_at)`;
 const list = (rows: string) => `(SELECT json_group_array(json(value)) FROM (${rows}))`;
@@ -150,14 +151,14 @@ const fitJson = (f: string, g: string) => `json_object('result', CASE
   'availability', json(${availabilityJson(f)}), 'eligibility', json_object('state', coalesce(${f}.eligibility, 'pending'), 'validUntil', ${f}.valid_until))`;
 
 const unanswered = (o: string) => `(${o}.state = 'offered' AND ${o}.expires_at > ${at}
-  AND NOT EXISTS (SELECT 1 FROM cover_rounds won WHERE won.gap_id = ${o}.gap_id
-    AND won.dispatch_no = ${o}.dispatch_no AND won.winner_offer_id = ${o}.id))`;
+  AND NOT ${exists(`SELECT 1 FROM cover_rounds won WHERE won.gap_id = ${o}.gap_id
+    AND won.dispatch_no = ${o}.dispatch_no AND won.winner_offer_id = ${o}.id`)})`;
 const liveOffers = (g: string) => `(${g}.dispatch_state = 'open' AND ${g}.reply_until > ${at}
-  AND EXISTS (SELECT 1 FROM cover_offers o WHERE o.gap_id = ${g}.gap_id AND o.dispatch_no = ${g}.dispatch_no AND ${unanswered("o")}))`;
+  AND ${exists(`SELECT 1 FROM cover_offers o WHERE o.gap_id = ${g}.gap_id AND o.dispatch_no = ${g}.dispatch_no AND ${unanswered("o")}`)})`;
 const reusableDispatch = (g: string) => `(${vacant(g)} AND ${liveOffers(g)}
   AND min(${g}.reply_until, ${cutoff(g)} - ${confirmationMs}) >= ${at} + ${minimumReplyMs}
-  AND EXISTS (SELECT 1 FROM cover_offers o WHERE o.gap_id = ${g}.gap_id AND o.dispatch_no = ${g}.dispatch_no
-    AND ${unanswered("o")} AND ${canCover(g, "o.recipient_id")}))`;
+  AND ${exists(`SELECT 1 FROM cover_offers o WHERE o.gap_id = ${g}.gap_id AND o.dispatch_no = ${g}.dispatch_no
+    AND ${unanswered("o")} AND ${canCover(g, "o.recipient_id")}`)})`;
 const hasOffersOut = (g: string) => `(${g}.gap_state = 'open' AND ${g}.round_state = 'open' AND ${liveOffers(g)} AND ${vacant(g)})`;
 const anotherDispatchFits = (g: string, count: string) => `(${count} < ${maxDispatchesPerGap}
   AND ${replyDeadline(g)} >= ${at} + ${minimumReplyMs})`;
@@ -169,17 +170,17 @@ const publishableShortage = (g: string, booked: string, dispatches: string, hasC
   AND ${g}.visit_state = 'booked' AND ${g}.shift_state = 'planned' AND ${g}.gap_state <> 'filled' AND ${g}.dropped_at <= ${at}
   AND ${booked}.starts_at <= ${g}.starts_at AND ${booked}.ends_at >= ${g}.ends_at AND ${slotWithoutCommitment(g)}
   AND NOT coalesce(${holdAlive(g)}, 0)
-  AND NOT EXISTS (SELECT 1 FROM customer_updates u WHERE u.visit_id = ${g}.visit_id
-    AND u.kind IN ('on_site', 'working', 'finished') AND u.recorded_at <= ${at})
+  AND NOT ${exists(`SELECT 1 FROM customer_updates u WHERE u.visit_id = ${g}.visit_id
+    AND u.kind IN ('on_site', 'working', 'finished') AND u.recorded_at <= ${at}`)}
   AND (${g}.gap_state = 'closed' OR (NOT coalesce(${hasOffersOut(g)}, 0) AND NOT coalesce(${reusableDispatch(g)}, 0)
     AND NOT (${anotherDispatchFits(g, dispatches)} AND ${hasCandidate}))))`;
 
 // The publishing command must recheck the same gap and window as the preview.
 export function coverAllowsShortage(gap: string, visit: string, booked: string) {
   const count = "(SELECT count(*) FROM cover_dispatches d WHERE d.gap_id = g.gap_id)";
-  const hasCandidate = `EXISTS (SELECT 1 FROM (${fits("g", "1")}) f WHERE ${fitToCover("f", "g")})`;
-  return `EXISTS (SELECT 1 FROM (${target(`g.id = ${gap}`)}) g
-    WHERE g.visit_id = ${visit} AND ${publishableShortage("g", booked, count, hasCandidate)})`;
+  const hasCandidate = exists(`SELECT 1 FROM (${fits("g", "1")}) f WHERE ${fitToCover("f", "g")}`);
+  return exists(`SELECT 1 FROM (${target(`g.id = ${gap}`)}) g
+    WHERE g.visit_id = ${visit} AND ${publishableShortage("g", booked, count, hasCandidate)}`);
 }
 
 const joinedOffer = (g: string, predicate: string) => `FROM cover_offers o
@@ -219,7 +220,7 @@ const terminalOffer = (g: string, state: string, ended: string) => `json_object(
 
 function workerOffer(g: string, scope: string, exact = "1") {
   const state = offerState(g);
-  return `(SELECT CASE ${state}
+  return scalar(`SELECT CASE ${state}
     WHEN 'confirmed' THEN ${confirmedOffer(g)}
     WHEN 'held' THEN json_object(${heldOffer(g, "won", `${g}.revision`)}, ${offerDetails(g)})
     WHEN 'on_hold' THEN json_object(${offerSummary(g)}, 'state', 'on_hold')
@@ -227,18 +228,18 @@ function workerOffer(g: string, scope: string, exact = "1") {
       'gapId', ${g}.gap_id, 'roundNo', ${g}.current_round_no, 'revision', ${g}.revision, 'availability', json(coalesce(
         (SELECT ${availabilityJson("f")} FROM (${fits(g, "m.id = o.recipient_id")}) f), json_object('state', 'unknown'))))
     ELSE ${terminalOffer(g, state, offerEndedAt(g, state))} END
-    ${joinedOffer(g, `${ownsOffer(scope, g, "o")} AND (${exact})`)})`;
+    ${joinedOffer(g, `${ownsOffer(scope, g, "o")} AND (${exact})`)}`);
 }
 
-const candidateResponse = (g: string) => `(SELECT json_object('offerId', o.id, 'state', ${offerState(g)},
+const candidateResponse = (g: string) => scalar(`SELECT json_object('offerId', o.id, 'state', ${offerState(g)},
   'at', coalesce(o.responded_at, assigned.confirmed_at, CASE ${offerState(g)} WHEN 'held' THEN won.accepted_at
     WHEN 'on_hold' THEN ${g}.accepted_at WHEN 'offered' THEN d.issued_at ELSE ${offerEndedAt(g, offerState(g))} END),
-  'declineReason', o.decline_reason) ${joinedOffer(g, "o.recipient_id = f.id")})`;
+  'declineReason', o.decline_reason) ${joinedOffer(g, "o.recipient_id = f.id")}`);
 
 const customerUpdateId = (kind: "cover_arranging" | "crew_updated", gap: string) => `'${kind}-' || ${gap}`;
 function foremanCover(g: string, scope: string) {
-  const hasCandidate = `EXISTS (SELECT 1 FROM crew f WHERE ${fitToCover("f", g)})`;
-  return `(WITH crew AS MATERIALIZED (${fits(g, "1")}), dispatches AS (
+  const hasCandidate = exists(`SELECT 1 FROM crew f WHERE ${fitToCover("f", g)}`);
+  return scalar(`WITH crew AS MATERIALIZED (${fits(g, "1")}), dispatches AS (
     SELECT count(*) AS used FROM cover_dispatches d WHERE d.gap_id = ${g}.gap_id
   ), holder AS MATERIALIZED (
     SELECT o.recipient_id, f.* FROM cover_offers o LEFT JOIN crew f ON f.id = o.recipient_id WHERE o.id = ${g}.winner_offer_id
@@ -277,17 +278,17 @@ function foremanCover(g: string, scope: string) {
       AND u.id IN (${customerUpdateId("crew_updated", `${g}.gap_id`)}, ${customerUpdateId("cover_arranging", `${g}.gap_id`)},
         (SELECT shortage_id FROM booked))
       ORDER BY u.recorded_at DESC, u.rowid DESC LIMIT 1), json_object('state', 'not_shared'))),
-    'noCrewUpdate', json((SELECT json_object('visitId', ${g}.visit_id, 'bookedWindowId', booked.id, 'expectedRevision', ${g}.visit_revision)
-      FROM booked WHERE booked.shortage_id IS NULL AND ${publishableShortage(g, "booked", "dispatches.used", hasCandidate)})),
+    'noCrewUpdate', json(${scalar(`SELECT json_object('visitId', ${g}.visit_id, 'bookedWindowId', booked.id, 'expectedRevision', ${g}.visit_revision)
+      FROM booked WHERE booked.shortage_id IS NULL AND ${publishableShortage(g, "booked", "dispatches.used", hasCandidate)}`)}),
     'actions', json_object('canIssue', ${bool("issue_now.allowed")}, 'canClose', ${bool(`${g}.gap_state IN ('open', 'accepted_pending_confirmation')
       AND NOT coalesce(${holdAlive(g)}, 0)`)}, 'canRelease', ${bool(`${g}.gap_state = 'accepted_pending_confirmation'`)},
-      'canConfirm', ${bool(`${holdAlive(g)} AND ${vacant(g)} AND EXISTS (SELECT 1 FROM holder h WHERE ${fitToCover("h", g)})`)}))
-    FROM dispatches CROSS JOIN issue_now)`;
+      'canConfirm', ${bool(`${holdAlive(g)} AND ${vacant(g)} AND ${exists(`SELECT 1 FROM holder h WHERE ${fitToCover("h", g)}`)}`)}))
+    FROM dispatches CROSS JOIN issue_now`);
 }
 
 function workerView(g: string, scope: string, exact?: string) {
-  return `(SELECT json_object('audience', 'worker', 'offer', json(offer))
-    FROM (SELECT ${workerOffer(g, scope, exact)} AS offer LIMIT 1) WHERE offer IS NOT NULL)`;
+  return scalar(`SELECT json_object('audience', 'worker', 'offer', json(offer))
+    FROM (SELECT ${workerOffer(g, scope, exact)} AS offer LIMIT 1) WHERE offer IS NOT NULL`);
 }
 
 function view(g: string, scope: string) {
@@ -295,8 +296,8 @@ function view(g: string, scope: string) {
 }
 
 export function readCover(session: SessionAccess, now: number, gapId: string): CommandStatement {
-  return scopedStatement(accessClock(session, now), `SELECT (SELECT ${view("g", "scope")}
-    FROM live_scope scope CROSS JOIN (${target("g.id = ?")}) g) AS value FROM acting_session`, gapId);
+  return scopedStatement(accessClock(session, now), `SELECT ${scalar(`SELECT ${view("g", "scope")}
+    FROM live_scope scope CROSS JOIN (${target("g.id = ?")}) g`)} AS value FROM acting_session`, gapId);
 }
 
 function linkProjection(gap: string, projection: string) {
@@ -313,8 +314,8 @@ export const coverLinkResolver = {
 } as const;
 
 function coverAudience(scope: string, g: string) {
-  return `(${foremanScope(scope, g)} OR (${workerScope(scope, g)} AND EXISTS (SELECT 1 FROM cover_offers o
-    WHERE o.gap_id = ${g}.gap_id AND ${ownsOffer(scope, g, "o")})))`;
+  return `(${foremanScope(scope, g)} OR (${workerScope(scope, g)} AND ${exists(`SELECT 1 FROM cover_offers o
+    WHERE o.gap_id = ${g}.gap_id AND ${ownsOffer(scope, g, "o")}`)}))`;
 }
 
 export const coverSyncProjection: SyncProjectionReader = {
