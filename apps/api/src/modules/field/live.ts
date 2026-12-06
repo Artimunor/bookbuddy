@@ -2,6 +2,7 @@ import type { RouteResponse, finishVisitWorkRoute, publishVisitUpdateRoute, star
 import type { CommandStatement } from "../../db/commit";
 import type { OperationWrites } from "../../db/operations";
 import type { RequestScope } from "../../db/scope";
+import { exists, scalar } from "../../db/subquery";
 import { accessClock, at, displayName, scopedStatement } from "../access/policy";
 import type { SessionAccess } from "../auth/session";
 import { currentMembership } from "../jobs/projections";
@@ -27,11 +28,11 @@ const leadAssignment = (scope: string) => `(SELECT a.id ${visitAssignments} WHER
   AND slot.is_lead = 1 AND ${scope}.role = 'worker' AND ${scope}.business_id = j.business_id
   AND member.id = ${currentMembership(scope, at)} AND worker.id = ${scope}.account_id
   ORDER BY a.ends_at <= ${at}, a.starts_at, a.id LIMIT 1)`;
-const onSite = `EXISTS (SELECT 1 ${visitAssignments} WHERE ${roster} AND member.state = 'active' AND worker.state = 'active'
-  AND EXISTS (SELECT 1 FROM attendance_events arrival WHERE arrival.assignment_id = a.id AND arrival.kind = 'arrival'
-    AND arrival.actual_at <= ${at} AND ${effectiveAttendance("arrival")})
-  AND NOT EXISTS (SELECT 1 FROM attendance_events departure WHERE departure.assignment_id = a.id AND departure.kind = 'departure'
-    AND departure.actual_at <= ${at} AND ${effectiveAttendance("departure")}))`;
+const onSite = exists(`SELECT 1 ${visitAssignments} WHERE ${roster} AND member.state = 'active' AND worker.state = 'active'
+  AND ${exists(`SELECT 1 FROM attendance_events arrival WHERE arrival.assignment_id = a.id AND arrival.kind = 'arrival'
+    AND arrival.actual_at <= ${at} AND ${effectiveAttendance("arrival")}`)}
+  AND NOT ${exists(`SELECT 1 FROM attendance_events departure WHERE departure.assignment_id = a.id AND departure.kind = 'departure'
+    AND departure.actual_at <= ${at} AND ${effectiveAttendance("departure")}`)}`);
 const blockedAssignments = `SELECT assignment.id FROM (SELECT a.id, ${currentSafetyVersion("a.id")} AS version_id
   ${visitAssignments} WHERE ${roster}) assignment WHERE ${activeHold("assignment.id", "assignment.version_id")}
   OR (assignment.version_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM safety_acknowledgements ack
@@ -42,7 +43,7 @@ export function customerStampSql(stamp: string, providerName: string): string {
   const band = `json_object('startsAt', ${stamp}.band_start, 'endsAt', ${stamp}.band_end)`;
   return `CASE WHEN ${stamp}.kind = 'on_site'
     THEN json_set(${base}, '$.occurredAt', ${stamp}.occurred_at)
-    ELSE (WITH stamp_base AS (SELECT json_set(${base}, '$.sharedByName', coalesce((
+    ELSE ${scalar(`WITH stamp_base AS (SELECT json_set(${base}, '$.sharedByName', coalesce((
       SELECT nullif(trim(actor.display_name), '') FROM accounts actor WHERE actor.id = ${stamp}.actor_id), ${providerName})) AS value)
       SELECT CASE ${stamp}.kind
         WHEN 'on_the_way' THEN json_set(value, '$.band', json(${band}))
@@ -50,15 +51,15 @@ export function customerStampSql(stamp: string, providerName: string): string {
         WHEN 'arrival_withdrawn' THEN json_set(value, '$.correctsId', ${stamp}.corrects_id)
         WHEN 'paused' THEN json_set(value, '$.nextUpdateAt', ${stamp}.next_update_at)
         WHEN 'cover_arranging' THEN json_set(value, '$.nextUpdateAt', ${stamp}.next_update_at)
-        WHEN 'photo' THEN (SELECT json_set(stamp_base.value, '$.photo',
+        WHEN 'photo' THEN ${scalar(`SELECT json_set(stamp_base.value, '$.photo',
           json_object('attachmentId', media.id, 'availability', CASE WHEN ${readyPhotoSql("media")}
             AND ${mediaLinkAvailable(`(SELECT job_id FROM visits WHERE id = ${stamp}.visit_id)`, "media.id", "ordinary")}
             THEN 'available' ELSE 'unavailable' END),
           '$.caption', json(CASE WHEN ${stamp}.caption IS NOT NULL THEN json_object('original',
             json_object('language', ${stamp}.caption_language, 'text', ${stamp}.caption), 'reading', NULL) END))
           FROM update_attachments linked JOIN attachments media ON media.id = linked.attachment_id
-          WHERE linked.update_id = ${stamp}.id ORDER BY media.id LIMIT 1)
-        ELSE value END FROM stamp_base) END`;
+          WHERE linked.update_id = ${stamp}.id ORDER BY media.id LIMIT 1`)}
+        ELSE value END FROM stamp_base`)} END`;
 }
 const travelKinds = "'on_the_way', 'arrival_revised', 'arrival_withdrawn', 'cover_arranging', 'no_crew_available'";
 const latestStamp = (kinds: string) => `(SELECT cu.id FROM customer_updates cu WHERE cu.visit_id = v.id AND cu.kind IN (${kinds})
@@ -78,7 +79,7 @@ const confirmedNames = `(SELECT json_group_array(name) FROM (SELECT DISTINCT wor
   ORDER BY name COLLATE NOCASE, name))`;
 
 // Only published facts feed the customer capsule. Expiry quiets an estimate; it never suggests a check-in.
-const customerLiveSelection = (arrivalSql: string, projection: string) => `(WITH stamps AS MATERIALIZED (
+const customerLiveSelection = (arrivalSql: string, projection: string) => scalar(`WITH stamps AS MATERIALIZED (
   SELECT ${latestStamp("'on_site', 'working', 'finished'")} AS step_id,
     ${latestStamp(travelKinds)} AS arrival_id,
     ${latestStamp("'crew_confirmed', 'crew_updated', 'cover_arranging'")} AS crew_id,
@@ -104,7 +105,7 @@ const customerLiveSelection = (arrivalSql: string, projection: string) => `(WITH
   LEFT JOIN customer_updates crew ON crew.id = stamps.crew_id LEFT JOIN customer_updates status ON status.id = stamps.status_id
 )
 SELECT ${projection}
-FROM basis LEFT JOIN customer_updates source ON source.id = basis.source_id LEFT JOIN accounts actor ON actor.id = source.actor_id)`;
+FROM basis LEFT JOIN customer_updates source ON source.id = basis.source_id LEFT JOIN accounts actor ON actor.id = source.actor_id`);
 
 const liveSource = (providerName: string) => `CASE WHEN source.id IS NOT NULL THEN json_object('at', coalesce(source.occurred_at, source.recorded_at),
   'sharedByName', CASE WHEN source.kind <> 'on_site' THEN coalesce(nullif(trim(actor.display_name), ''), ${providerName}) END) END`;
@@ -126,7 +127,7 @@ export function customerJobVisitOpeningSql(scope: string, providerName: string, 
 }
 
 function customerVisitSql(cursorAt: string, cursorId: string): string {
-  return `(WITH visit_page AS MATERIALIZED (
+  return scalar(`WITH visit_page AS MATERIALIZED (
     SELECT cu.id, cu.recorded_at AS at, ${customerStampSql("cu", "j.provider_name")} AS value FROM customer_updates cu
     WHERE cu.visit_id = v.id AND ${publishedCustomerUpdate("cu")} AND (cu.kind <> 'photo' OR EXISTS (
       SELECT 1 FROM update_attachments linked WHERE linked.update_id = cu.id))
@@ -140,7 +141,7 @@ function customerVisitSql(cursorAt: string, cursorId: string): string {
       AND c.submitted_at <= ${at} ORDER BY c.no DESC LIMIT 1),
     '$.moments', json(${jsonRows(`SELECT value FROM visit_page ORDER BY at DESC, id DESC LIMIT ${pageSize}`)}),
     '$.page', json(${pageSql("visit_page")}),
-    '$.arrivalMap', json(${customerArrivalMapSql(beforeOnSite)})))`;
+    '$.arrivalMap', json(${customerArrivalMapSql(beforeOnSite)}))`);
 }
 
 const crewControl = jsonRows(`SELECT json_object('assignmentId', crew.id, 'workerName', crew.name, 'state', crew.state,
@@ -152,7 +153,7 @@ const crewControl = jsonRows(`SELECT json_object('assignmentId', crew.id, 'worke
     ORDER BY sh.starts_at, slot.number, a.id) crew`);
 
 function visitControlProjection(includeCustomerZone: boolean, scope = "scope") {
-  return `(WITH work AS MATERIALIZED (${workRows("v.id")}), blocked AS MATERIALIZED (${blockedAssignments})
+  return scalar(`WITH work AS MATERIALIZED (${workRows("v.id")}), blocked AS MATERIALIZED (${blockedAssignments})
   SELECT json_object('visitId', v.id, 'revision', v.revision, 'job', json(${headingSql("j")}), 'siteZone', j.site_zone,
     ${includeCustomerZone ? `'customerZone', ${optedInCustomerZone},` : ""}
     'customerName', j.customer_name, 'window', json(${windowSql("booked")}), 'customerPreview', json(${customerSummary}),
@@ -168,7 +169,7 @@ function visitControlProjection(includeCustomerZone: boolean, scope = "scope") {
       UNION ALL SELECT 'arrival_withdrawn' WHERE ${beforeOnSite} AND ${travelCurrent(latestStamp(travelKinds))}
       UNION ALL SELECT 'paused' WHERE (SELECT kind FROM work) = 'work_started'
       UNION ALL SELECT 'photo') WHERE v.state = 'booked' AND ${jobOpen()})),
-    'arrivalMap', json(${foremanArrivalMapSql(scope)})))`;
+    'arrivalMap', json(${foremanArrivalMapSql(scope)}))`);
 }
 
 const controlProjection = visitControlProjection(false);
@@ -176,7 +177,7 @@ const shareUpdateProjection = visitControlProjection(true);
 
 // Reused by the foreman's online site log; neither grants access via a cast nor requests a second read.
 export function foremanControlSql(visit: string, scope: string): string {
-  return `(SELECT ${visitControlProjection(false, scope)} ${visitFrom} WHERE v.id = ${visit} AND ${visitReadable} AND ${foreman(scope)})`;
+  return scalar(`SELECT ${visitControlProjection(false, scope)} ${visitFrom} WHERE v.id = ${visit} AND ${visitReadable} AND ${foreman(scope)}`);
 }
 
 export function readVisitLive(session: SessionAccess, now: number, id: string, cursor?: string): CommandStatement | null {
@@ -311,8 +312,8 @@ export function publishUpdate(ctx: RequestScope, session: SessionAccess, { param
   return fieldReceipt(ctx, access, {
     operationId: body.operationId, command: "field.publish_update", input: [id, body], resultRef: payload.id,
     authorize: pause || photo || shortage ? authorizeForeman : authorizeWork,
-    eligible: { sql: `EXISTS (SELECT 1 ${visitFrom} WHERE ${eligibleVisit} AND (${allowed})
-      ${band ? `AND ? > ${at}` : ""}${nextUpdateAt === null ? "" : ` AND ? > ${at}`})`,
+    eligible: { sql: exists(`SELECT 1 ${visitFrom} WHERE ${eligibleVisit} AND (${allowed})
+      ${band ? `AND ? > ${at}` : ""}${nextUpdateAt === null ? "" : ` AND ? > ${at}`}`),
     params: [expectedRevision, ...(photo ? [photo.attachmentId, ...(photo.progressEventId ? [photo.progressEventId] : [])] : []),
       ...(shortage ? [shortage.bookedWindowId, shortage.gapId] : []),
       ...(correctsId === null ? [] : [correctsId]), ...(band ? [band.endsAt] : []), ...(nextUpdateAt === null ? [] : [nextUpdateAt])] },
