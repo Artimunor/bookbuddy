@@ -15,6 +15,7 @@ type SharpFn = (input: Buffer) => SharpInstance;
 
 const root = resolve(import.meta.dir, "..");
 const mobileIconsDir = resolve(root, "apps/mobile/assets/icons");
+const webPublicDir = resolve(root, "apps/web/public");
 const checkOnly = Bun.argv.includes("--check");
 
 function loadSharp(): SharpFn {
@@ -186,6 +187,25 @@ const androidMonochromeSvg = monochromeSvg(0.65, 118, 56);
 // Notification small icon scales down to 24px mdpi; larger mark and cleaner separation keep it sharp at 24dp.
 const notificationIconSvg = monochromeSvg(1.22, 126, 58);
 
+// Compact vector favicon for modern browsers (clean SVG with rounded squircle silhouette)
+const webFaviconSvg = primaryIconSvg(1, true)
+  .replace('width="1024" height="1024" ', "");
+
+const webManifest = `${JSON.stringify({
+  name: "Plan Pal",
+  short_name: "Plan Pal",
+  description: "Repairs and local crew visits you can follow live.",
+  start_url: "/",
+  display: "standalone",
+  background_color: "#F3F8F5",
+  theme_color: "#0F5E45",
+  icons: [
+    { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+    { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+    { src: "/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+  ],
+}, null, 2)}\n`;
+
 interface OutputSpec {
   path: string;
   render: () => Promise<Buffer>;
@@ -211,6 +231,15 @@ const outputs: OutputSpec[] = [
   { path: resolve(mobileIconsDir, "android-monochrome.png"), render: () => renderPng(androidMonochromeSvg, 1024) },
   { path: resolve(mobileIconsDir, "notification-icon.png"), render: () => renderPng(notificationIconSvg, 96) },
   { path: resolve(mobileIconsDir, "favicon.png"), render: () => renderPng(primaryIconSvg(1, true), 48) },
+
+  // Web & mobile browser / PWA icons (apps/web/public)
+  { path: resolve(webPublicDir, "favicon.svg"), render: async () => Buffer.from(`${webFaviconSvg}\n`, "utf8") },
+  { path: resolve(webPublicDir, "favicon-32x32.png"), render: () => renderPng(primaryIconSvg(1, true), 32) },
+  { path: resolve(webPublicDir, "apple-touch-icon.png"), render: () => renderPng(primaryIconSvg(1, false), 180, "#091D17") },
+  { path: resolve(webPublicDir, "icon-192.png"), render: () => renderPng(primaryIconSvg(1, false), 192, "#091D17") },
+  { path: resolve(webPublicDir, "icon-512.png"), render: () => renderPng(primaryIconSvg(1, false), 512, "#091D17") },
+  { path: resolve(webPublicDir, "icon-maskable-512.png"), render: () => renderPng(primaryIconSvg(0.8, false), 512, "#091D17") },
+  { path: resolve(webPublicDir, "site.webmanifest"), render: async () => Buffer.from(webManifest, "utf8") },
 ];
 
 let outOfDate = false;

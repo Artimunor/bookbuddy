@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="mainBg" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0%" stop-color="#198261"/>
+      <stop offset="52%" stop-color="#0F5E45"/>
+      <stop offset="100%" stop-color="#083628"/>
+    </linearGradient>
+    <radialGradient id="mainTopGlow" cx="50%" cy="6%" r="72%">
+      <stop offset="0%" stop-color="#5EE4B6" stop-opacity="0.32"/>
+      <stop offset="65%" stop-color="#187C5C" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#091D17" stop-opacity="0"/>
+    </radialGradient><clipPath id="sq"><rect width="1024" height="1024" rx="229" ry="229"/></clipPath></defs>
+  <g clip-path="url(#sq)"><rect width="1024" height="1024" fill="url(#mainBg)"/>
+    <rect width="1024" height="1024" fill="url(#mainTopGlow)"/>
+    <defs>
+    <radialGradient id="mainLimeAmbient" cx="514" cy="416" r="260" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#D8FA3A" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#D8FA3A" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="mainPFill" x1="286" y1="202" x2="728" y2="822" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#E4F4EC"/>
+    </linearGradient>
+    <linearGradient id="mainWellFill" x1="514" y1="304" x2="514" y2="528" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0E2C22"/>
+      <stop offset="100%" stop-color="#071712"/>
+    </linearGradient>
+    <linearGradient id="mainLimeCore" x1="456" y1="358" x2="572" y2="474" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EAFF75"/>
+      <stop offset="55%" stop-color="#D8FA3A"/>
+      <stop offset="100%" stop-color="#BFE61B"/>
+    </linearGradient>
+    <mask id="mainPMask">
+      <rect width="1024" height="1024" fill="black"/>
+      <path d="M341 202 H514 A214 214 0 0 1 514 630 H430 A34 34 0 0 0 396 664 V767 A55 55 0 0 1 286 767 V257 A55 55 0 0 1 341 202 Z" fill="white"/>
+      <circle cx="514" cy="416" r="112" fill="black"/>
+    </mask>
+  </defs>
+  <g>
+    <rect width="1024" height="1024" fill="url(#mainLimeAmbient)"/>
+    <path d="M341 202 H514 A214 214 0 0 1 514 630 H430 A34 34 0 0 0 396 664 V767 A55 55 0 0 1 286 767 V257 A55 55 0 0 1 341 202 Z" fill="#052118" fill-opacity="0.22" transform="translate(0 14)"/>
+    <rect width="1024" height="1024" fill="url(#mainPFill)" mask="url(#mainPMask)"/>
+    <circle cx="514" cy="416" r="112" fill="url(#mainWellFill)"/>
+    <circle cx="514" cy="416" r="86" fill="none" stroke="#D8FA3A" stroke-opacity="0.42" stroke-width="12"/>
+    <circle cx="514" cy="416" r="58" fill="url(#mainLimeCore)"/>
+  </g></g>
+</svg>

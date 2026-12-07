@@ -5,6 +5,7 @@ import configureApp from "../apps/mobile/app.config";
 
 const root = resolve(import.meta.dir, "..");
 const mobileRoot = resolve(root, "apps/mobile");
+const webRoot = resolve(root, "apps/web");
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -80,4 +81,43 @@ test("mobile icon PNGs match required dimensions and alpha channel rules", () =>
 
   // Primary icon must not be a tiny blank solid-color square.
   expect(readFileSync(resolve(mobileRoot, "assets/icons/icon.png")).length).toBeGreaterThan(20_000);
+});
+
+test("web HTML and manifest reference valid favicon, Apple touch, and PWA icons", () => {
+  const html = readFileSync(resolve(webRoot, "index.html"), "utf8");
+  expect(html).toContain('href="/favicon.svg"');
+  expect(html).toContain('href="/favicon-32x32.png"');
+  expect(html).toContain('rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"');
+  expect(html).toContain('rel="manifest" href="/site.webmanifest"');
+
+  const svg = readFileSync(resolve(webRoot, "public/favicon.svg"), "utf8");
+  expect(svg).toContain("<svg");
+  expect(svg).toContain("#D8FA3A");
+
+  const manifest = JSON.parse(readFileSync(resolve(webRoot, "public/site.webmanifest"), "utf8")) as {
+    name: string;
+    icons: Array<{ src: string; sizes: string; purpose?: string }>;
+  };
+  expect(manifest.name).toBe("Plan Pal");
+  expect(manifest.icons.length).toBeGreaterThanOrEqual(3);
+
+  const webPngs: Array<{ file: string; size: number; colorType: number }> = [
+    { file: "public/favicon-32x32.png", size: 32, colorType: 6 },
+    { file: "public/apple-touch-icon.png", size: 180, colorType: 2 },
+    { file: "public/icon-192.png", size: 192, colorType: 2 },
+    { file: "public/icon-512.png", size: 512, colorType: 2 },
+    { file: "public/icon-maskable-512.png", size: 512, colorType: 2 },
+  ];
+  for (const spec of webPngs) {
+    const header = readPngHeader(resolve(webRoot, spec.file));
+    expect({ file: spec.file, width: header.width, height: header.height, colorType: header.colorType }).toEqual({
+      file: spec.file,
+      width: spec.size,
+      height: spec.size,
+      colorType: spec.colorType,
+    });
+  }
+  for (const icon of manifest.icons) {
+    expect(existsSync(resolve(webRoot, "public", icon.src.replace(/^\//, "")))).toBe(true);
+  }
 });
