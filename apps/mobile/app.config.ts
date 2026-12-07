@@ -13,7 +13,13 @@ export default function configureApp({ projectRoot }: ConfigContext): ExpoConfig
   const plugins: NonNullable<ExpoConfig["plugins"]> = [
     "expo-router",
     "expo-dev-client",
-    ...(!freeLocalSigning ? ["expo-notifications" as const] : []),
+    ...(!freeLocalSigning ? [[
+      "expo-notifications",
+      {
+        icon: "./assets/icons/notification-icon.png",
+        color: "#0F5E45",
+      },
+    ] as [string, { icon: string; color: string }]] : []),
     ["expo-image-picker", {
       cameraPermission: "Allow Plan Pal to take photos you choose to attach.",
       photosPermission: "Allow Plan Pal to open photos you choose to attach.",
@@ -45,8 +51,15 @@ export default function configureApp({ projectRoot }: ConfigContext): ExpoConfig
     name: "Plan Pal",
     slug: "planpal",
     scheme: "planpal",
+    icon: "./assets/icons/icon.png",
+    primaryColor: "#0F5E45",
     ios: {
       bundleIdentifier: identifier,
+      icon: {
+        light: "./assets/icons/icon.png",
+        dark: "./assets/icons/ios-dark.png",
+        tinted: "./assets/icons/ios-tinted.png",
+      },
       ...(appleTeamId && { appleTeamId }),
       ...(!freeLocalSigning && linkHost && { associatedDomains: [`applinks:${linkHost}`] }),
       ...(freeLocalSigning && {
@@ -60,6 +73,13 @@ export default function configureApp({ projectRoot }: ConfigContext): ExpoConfig
     android: {
       package: "app.planpal.mobile",
       allowBackup: false,
+      icon: "./assets/icons/icon.png",
+      adaptiveIcon: {
+        foregroundImage: "./assets/icons/android-foreground.png",
+        backgroundImage: "./assets/icons/android-background.png",
+        backgroundColor: "#0F5E45",
+        monochromeImage: "./assets/icons/android-monochrome.png",
+      },
       ...(linkHost && {
         intentFilters: [
           {
@@ -71,7 +91,7 @@ export default function configureApp({ projectRoot }: ConfigContext): ExpoConfig
         ],
       }),
     },
-    web: { bundler: "metro", output: "single" },
+    web: { bundler: "metro", output: "single", favicon: "./assets/icons/favicon.png" },
     extra: { apiBaseUrl, ...(process.env.EAS_PROJECT_ID ? { eas: { projectId: process.env.EAS_PROJECT_ID } } : {}) },
     plugins,
     experiments: { typedRoutes: true },

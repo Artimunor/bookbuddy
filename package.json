@@ -12,6 +12,8 @@
     "i18n:check": "bun packages/i18n/scripts/build.ts --check",
     "tokens:build": "bun packages/design-tokens/scripts/build.ts",
     "tokens:check": "bun packages/design-tokens/scripts/build.ts --check",
+    "icons:build": "bun scripts/generate-icons.ts",
+    "icons:check": "bun scripts/generate-icons.ts --check",
     "db:migrate:local": "bun run --cwd apps/api db:migrate:local",
     "seed": "bun scripts/seed.ts",
     "dev": "bun run dev:web",
