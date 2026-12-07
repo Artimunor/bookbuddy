@@ -4,6 +4,7 @@ import {
   detectLanIp,
   findRealNode,
   freeSigningEnv,
+  loadMobileEnv,
   prebuild,
   printPlan,
   projectPath,
@@ -20,9 +21,13 @@ const developerDir = requireXcode();
 const realNode = findRealNode();
 if (!noInstall) requireBuildTools(realNode, "bun run ios:local");
 
+// The dev client gets its API address from Metro, which serves the LAN API by
+// default; the address in apps/mobile/.env is the deployed one for deploy:ios.
+const shellApiBaseUrl = process.env.PLANPAL_API_BASE_URL;
+loadMobileEnv();
 const lanIp = detectLanIp();
 const inputs = {
-  apiBaseUrl: process.env.PLANPAL_API_BASE_URL ?? (lanIp ? `http://${lanIp}:8787/api/v1` : "http://localhost:8787/api/v1"),
+  apiBaseUrl: shellApiBaseUrl ?? (lanIp ? `http://${lanIp}:8787/api/v1` : "http://localhost:8787/api/v1"),
   bundleId: process.env.PLANPAL_IOS_BUNDLE_ID ?? defaultBundleId(),
   appleTeamId: process.env.PLANPAL_APPLE_TEAM_ID || undefined,
 };

@@ -5,6 +5,7 @@ import {
   defaultBundleId,
   findRealNode,
   freeSigningEnv,
+  loadMobileEnv,
   mobileDir,
   prebuild,
   printPlan,
@@ -13,19 +14,20 @@ import {
   workspacePath,
 } from "./ios-prebuild";
 
-const usage = `Usage: PLANPAL_API_BASE_URL=<url> bun run deploy:ios [options]
+const usage = `Usage: bun run deploy:ios [options]
 
 Builds Plan Pal in Release with its JavaScript embedded, signs it with your free
-Personal Team, then installs and launches it on the iPhone connected to this Mac.
+Personal Team, then installs and launches it on your iPhone.
 
 Options:
-  --device <udid|name>  Pick the iPhone when more than one is connected.
+  --device <udid|name>  iPhone to deploy to; overrides PLANPAL_IOS_DEVICE.
   --no-prebuild         Build the existing apps/mobile/ios project instead of regenerating it.
   -h, --help            Show this help.
 
-Environment:
-  PLANPAL_API_BASE_URL   API the app talks to (required), e.g. https://planpal-web.planpal.workers.dev/api/v1
-  PLANPAL_APPLE_TEAM_ID  Signing team; defaults to the one free Personal Team signed in to Xcode.
+Read from apps/mobile/.env (copy apps/mobile/.env.example); a variable set in the shell wins:
+  PLANPAL_IOS_DEVICE     iPhone UDID (required unless --device is given).
+  PLANPAL_APPLE_TEAM_ID  Personal Team id that signs the app (required).
+  PLANPAL_API_BASE_URL   API the app talks to (required).
   PLANPAL_IOS_BUNDLE_ID  Bundle id; defaults to ${defaultBundleId()}.`;
 
 function fail(message: string): never {
@@ -56,25 +58,12 @@ function run(cmd: string[], env?: Record<string, string>): { code: number; outpu
   return { code: proc.exitCode, output: `${proc.stdout.toString()}${proc.stderr.toString()}`.trim() };
 }
 
-function personalTeamId(): string {
-  const fromEnv = process.env.PLANPAL_APPLE_TEAM_ID;
-  if (fromEnv) return fromEnv;
-  const prefs = run(["sh", "-c", "defaults export com.apple.dt.Xcode - | plutil -extract IDEProvisioningTeamByIdentifier json -o - -"]);
-  const accounts: Record<string, { teamID: string; isFreeProvisioningTeam?: boolean }[]> = prefs.code === 0 ? JSON.parse(prefs.output) : {};
-  const teams = [...new Set(Object.values(accounts).flat().filter((team) => team.isFreeProvisioningTeam).map((team) => team.teamID))];
-  if (teams.length === 1) return teams[0]!;
-  if (teams.length === 0) {
-    fail("No free Personal Team found in Xcode. Sign in under Xcode → Settings → Accounts, or set PLANPAL_APPLE_TEAM_ID.");
-  }
-  fail(`Several Personal Teams are signed in to Xcode (${teams.join(", ")}); set PLANPAL_APPLE_TEAM_ID to one of them.`);
-}
-
 interface Device {
   name: string;
   udid: string;
 }
 
-function connectedIphone(wanted: string | undefined): Device {
+function connectedIphone(wanted: string): Device {
   const dir = mkdtempSync(join(tmpdir(), "planpal-devices-"));
   const jsonPath = join(dir, "devices.json");
   try {
@@ -92,18 +81,13 @@ function connectedIphone(wanted: string | undefined): Device {
     const phones = result.devices.filter(
       (d) => d.hardwareProperties.reality === "physical"
         && d.hardwareProperties.deviceType === "iPhone"
-        && d.connectionProperties.tunnelState === "connected"
-        && (!wanted || d.hardwareProperties.udid === wanted || d.deviceProperties.name === wanted),
+        && d.connectionProperties.tunnelState === "connected",
     );
-    if (phones.length === 0) {
-      fail(wanted
-        ? `No connected iPhone matches ${wanted}. Plug it in by USB and unlock it.`
-        : "No iPhone is connected. Plug it in by USB, unlock it, and tap Trust if it asks about this Mac.");
+    const phone = phones.find((d) => d.hardwareProperties.udid === wanted || d.deviceProperties.name === wanted);
+    if (!phone) {
+      const connected = phones.map((d) => `  ${d.hardwareProperties.udid}  ${d.deviceProperties.name}`).join("\n");
+      fail(`The iPhone ${wanted} is not connected. Plug it in by USB, unlock it, and tap Trust if it asks about this Mac.${connected ? `\nConnected iPhones:\n${connected}` : ""}`);
     }
-    if (phones.length > 1) {
-      fail(`Several iPhones are connected; pick one with --device:\n${phones.map((d) => `  ${d.hardwareProperties.udid}  ${d.deviceProperties.name}`).join("\n")}`);
-    }
-    const phone = phones[0]!;
     if (phone.connectionProperties.pairingState !== "paired") {
       fail(`${phone.deviceProperties.name} is not paired with this Mac. Unlock it and tap Trust.`);
     }
@@ -117,21 +101,23 @@ function connectedIphone(wanted: string | undefined): Device {
 }
 
 const options = parseArgs(Bun.argv.slice(2));
-const apiBaseUrl = process.env.PLANPAL_API_BASE_URL
-  || fail("PLANPAL_API_BASE_URL is required, e.g. PLANPAL_API_BASE_URL=https://planpal-web.planpal.workers.dev/api/v1 bun run deploy:ios");
-const developerDir = requireXcode();
-const device = connectedIphone(options.device);
+loadMobileEnv();
+const missing = (name: string) => fail(`${name} is not set. Add it to apps/mobile/.env (see apps/mobile/.env.example) or set it in the shell.`);
+const deviceId = options.device || process.env.PLANPAL_IOS_DEVICE || missing("PLANPAL_IOS_DEVICE");
 const inputs = {
-  apiBaseUrl,
+  apiBaseUrl: process.env.PLANPAL_API_BASE_URL || missing("PLANPAL_API_BASE_URL"),
   bundleId: process.env.PLANPAL_IOS_BUNDLE_ID ?? defaultBundleId(),
-  appleTeamId: personalTeamId(),
+  appleTeamId: process.env.PLANPAL_APPLE_TEAM_ID || missing("PLANPAL_APPLE_TEAM_ID"),
 };
+const apiBaseUrl = inputs.apiBaseUrl;
+const developerDir = requireXcode();
 const realNode = findRealNode();
+printPlan(developerDir, realNode, inputs);
+console.log(`  Device:         ${deviceId}\n`);
+
+const device = connectedIphone(deviceId);
 requireBuildTools(realNode, "bun run deploy:ios");
 const env = freeSigningEnv(inputs, developerDir, realNode);
-
-printPlan(developerDir, realNode, inputs);
-console.log(`  Device:         ${device.name} (${device.udid})\n`);
 
 if (options.prebuild) await prebuild(env, realNode, true);
 else if (!existsSync(workspacePath)) fail("apps/mobile/ios is missing; run without --no-prebuild.");

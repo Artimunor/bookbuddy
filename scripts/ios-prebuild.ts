@@ -6,6 +6,20 @@ export const root = resolve(import.meta.dir, "..");
 export const mobileDir = resolve(root, "apps/mobile");
 export const workspacePath = resolve(mobileDir, "ios/PlanPal.xcworkspace");
 export const projectPath = resolve(mobileDir, "ios/PlanPal.xcodeproj");
+export const mobileEnvPath = resolve(mobileDir, ".env");
+
+/**
+ * Loads this machine's `apps/mobile/.env` into `process.env`; a variable already
+ * set in the shell wins. Expo reads the same file when it evaluates
+ * `app.config.ts`, so scripts and builds see one set of values.
+ */
+export function loadMobileEnv(): void {
+  try {
+    process.loadEnvFile(mobileEnvPath);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+}
 
 export function detectLanIp(): string | null {
   const ifaces = networkInterfaces();
