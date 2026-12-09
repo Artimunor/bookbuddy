@@ -3,7 +3,7 @@ import { idSchema, operationIdSchema } from "@plannearby/api-contract";
 const prefixes = ["plannearby.pending-operation.v3:", "plannearby.pending-operation.v2:", "plannearby.pending-operation.v1:"] as const;
 const [prefix] = prefixes;
 const scopeKey = `${prefix}scope`;
-const obsolete = /^(plannearby\.quote-decision\.v1:|bb\.(change|manage|window|withdrawal):)/;
+const obsolete = /^plannearby\.quote-decision\.v1:/;
 export const anonymousSupportScope = "anonymous";
 export const supportIntent = "support-intake";
 let scope: string | null = null;
