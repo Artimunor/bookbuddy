@@ -306,8 +306,8 @@ function monochromeSvg(
 const androidMonochromeSvg = monochromeSvg(0.65, 68, {
   outerOrbit: true,
   innerOrbit: true,
-  collarRing: false,
-  pulseRing: false,
+  collarRing: true,
+  pulseRing: true,
   ripple: true,
 });
 // Notification small icon scales down to 24px mdpi; clean single orbital ring and bold silhouette keep it sharp at 24dp.
