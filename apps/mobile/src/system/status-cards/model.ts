@@ -240,5 +240,5 @@ export function nativeCard(source: StatusCardSource, copy: CardCopy, hideDetails
     staleAt = Math.min(expiresAt, detailed.startsAt);
     staleDetails = surface({ ...detailed, stage: "last_confirmed" }, words);
   }
-  return { url: `planpal://${source.target.path}`, expiresAt, staleAt, openLabel: words.open, preview, details, stalePreview, staleDetails };
+  return { url: `plannearby://${source.target.path}`, expiresAt, staleAt, openLabel: words.open, preview, details, stalePreview, staleDetails };
 }

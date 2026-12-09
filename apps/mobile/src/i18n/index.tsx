@@ -11,7 +11,7 @@ import { useSession } from "../session";
 import { localPreferenceStorage } from "./storage";
 import { zoneLabel } from "./time";
 
-const signedOutKey = "planpal.ui-locale.v1";
+const signedOutKey = "plannearby.ui-locale.v1";
 const accountKey = (id: string) => `${signedOutKey}.${id}`;
 
 function enabled(value: unknown): value is LocaleTag {

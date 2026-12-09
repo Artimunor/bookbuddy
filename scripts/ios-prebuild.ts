@@ -4,8 +4,8 @@ import { dirname, resolve } from "node:path";
 
 export const root = resolve(import.meta.dir, "..");
 export const mobileDir = resolve(root, "apps/mobile");
-export const workspacePath = resolve(mobileDir, "ios/PlanPal.xcworkspace");
-export const projectPath = resolve(mobileDir, "ios/PlanPal.xcodeproj");
+export const workspacePath = resolve(mobileDir, "ios/PlanNearby.xcworkspace");
+export const projectPath = resolve(mobileDir, "ios/PlanNearby.xcodeproj");
 export const mobileEnvPath = resolve(mobileDir, ".env");
 
 /**
@@ -38,7 +38,7 @@ export function detectLanIp(): string | null {
 
 export function defaultBundleId(): string {
   const raw = userInfo().username.toLowerCase().replace(/[^a-z0-9]/g, "") || "dev";
-  return `app.planpal.mobile.${raw}.local`;
+  return `app.plannearby.mobile.${raw}.local`;
 }
 
 export function requireXcode(): string {
@@ -123,20 +123,20 @@ export function freeSigningEnv(inputs: FreeSigningInputs, developerDir: string, 
     PATH: toolPath(realNode),
     APP_ENV: "local",
     DEVELOPER_DIR: developerDir,
-    PLANPAL_LOCAL_FREE_SIGNING: "1",
-    PLANPAL_IOS_BUNDLE_ID: inputs.bundleId,
-    PLANPAL_API_BASE_URL: inputs.apiBaseUrl,
+    PLANNEARBY_LOCAL_FREE_SIGNING: "1",
+    PLANNEARBY_IOS_BUNDLE_ID: inputs.bundleId,
+    PLANNEARBY_API_BASE_URL: inputs.apiBaseUrl,
   };
-  if (inputs.appleTeamId) env.PLANPAL_APPLE_TEAM_ID = inputs.appleTeamId;
+  if (inputs.appleTeamId) env.PLANNEARBY_APPLE_TEAM_ID = inputs.appleTeamId;
   return env;
 }
 
 export function printPlan(developerDir: string, realNode: string | null, inputs: FreeSigningInputs): void {
-  console.log("Preparing Plan Pal for free local Xcode signing:");
+  console.log("Preparing Plan Nearby for free local Xcode signing:");
   console.log(`  Xcode:          ${developerDir}`);
   if (realNode) console.log(`  Node:           ${realNode}`);
   console.log(`  Bundle ID:      ${inputs.bundleId}`);
-  if (process.env.PLANPAL_SKIP_LIVE_ACTIVITIES !== "1") {
+  if (process.env.PLANNEARBY_SKIP_LIVE_ACTIVITIES !== "1") {
     console.log(`  Widget ID:      ${inputs.bundleId}.status-widget`);
   }
   if (inputs.appleTeamId) console.log(`  Apple Team:     ${inputs.appleTeamId}`);
@@ -155,7 +155,7 @@ export async function prebuild(env: Record<string, string>, realNode: string | n
   const exitCode = await proc.exited;
   if (exitCode !== 0) process.exit(exitCode);
   if (install && !existsSync(workspacePath)) {
-    console.error("\nCocoaPods did not generate ios/PlanPal.xcworkspace. Check the pod install output above.");
+    console.error("\nCocoaPods did not generate ios/PlanNearby.xcworkspace. Check the pod install output above.");
     process.exit(1);
   }
 }

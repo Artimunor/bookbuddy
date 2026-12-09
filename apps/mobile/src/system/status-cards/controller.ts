@@ -16,8 +16,8 @@ interface StatusCardsNative {
   /** End any activity other than the one verified against device preferences and the current scope. */
   clear(keeping: string | null): Promise<boolean>;
 }
-const bridge = Platform.OS === "ios" || Platform.OS === "android" ? requireOptionalNativeModule<StatusCardsNative>("PlanPalStatusCards") : null;
-const preferenceKey = "planpal-status-cards-v1";
+const bridge = Platform.OS === "ios" || Platform.OS === "android" ? requireOptionalNativeModule<StatusCardsNative>("PlanNearbyStatusCards") : null;
+const preferenceKey = "plannearby-status-cards-v1";
 export type CardPreferences = { statusCardsEnabled: boolean; hideDetails: boolean; workerOptIn: boolean | null; coverOptIn: boolean };
 export type CardScope = { key: string; expiresAt: number; role: "customer" | "worker" | "foreman" };
 export type ActiveCard = { id: string; scopeKey: string; target: StatusCardTarget; expiresAt: number; stopPending?: true };
@@ -178,8 +178,8 @@ export function setStatusCardPreferences(prefs: Partial<CardPreferences>, expect
 
 async function allowAndroidCard(channelName: string) {
   if (Platform.OS !== "android") return true;
-  const existing = await Notifications.getNotificationChannelAsync("planpal-status-cards");
-  if (!existing) await Notifications.setNotificationChannelAsync("planpal-status-cards", {
+  const existing = await Notifications.getNotificationChannelAsync("plannearby-status-cards");
+  if (!existing) await Notifications.setNotificationChannelAsync("plannearby-status-cards", {
     name: channelName, importance: Notifications.AndroidImportance.LOW, showBadge: false, enableVibrate: false, lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE,
   });
   if (existing?.importance === Notifications.AndroidImportance.NONE) return false;

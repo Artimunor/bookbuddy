@@ -65,7 +65,7 @@ export function newAttemptId(): string {
 
 let device: Promise<string> | undefined;
 async function loadDeviceId() {
-  const key = "planpal.otp-device-id.v1";
+  const key = "plannearby.otp-device-id.v1";
   const stored = await localPreferenceStorage.read(key);
   if (stored && /^[a-z0-9-]{36}$/i.test(stored)) return stored;
   const id = uuid.v4();

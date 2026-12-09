@@ -3,11 +3,11 @@ import { readBuildInputs } from "./config-inputs.cjs";
 
 export default function configureApp({ projectRoot }: ConfigContext): ExpoConfig {
   const { linkHost, supportedLocales, supportsRTL } = readBuildInputs(projectRoot);
-  const freeLocalSigning = process.env.PLANPAL_LOCAL_FREE_SIGNING === "1";
-  const skipLiveActivities = process.env.PLANPAL_SKIP_LIVE_ACTIVITIES === "1";
-  const identifier = process.env.PLANPAL_IOS_BUNDLE_ID || "app.planpal.mobile";
-  const appleTeamId = process.env.PLANPAL_APPLE_TEAM_ID || undefined;
-  const apiBaseUrl = process.env.PLANPAL_API_BASE_URL
+  const freeLocalSigning = process.env.PLANNEARBY_LOCAL_FREE_SIGNING === "1";
+  const skipLiveActivities = process.env.PLANNEARBY_SKIP_LIVE_ACTIVITIES === "1";
+  const identifier = process.env.PLANNEARBY_IOS_BUNDLE_ID || "app.plannearby.mobile";
+  const appleTeamId = process.env.PLANNEARBY_APPLE_TEAM_ID || undefined;
+  const apiBaseUrl = process.env.PLANNEARBY_API_BASE_URL
     ?? (process.env.APP_ENV === "local" ? "http://localhost:8787/api/v1" : undefined);
 
   const plugins: NonNullable<ExpoConfig["plugins"]> = [
@@ -21,15 +21,15 @@ export default function configureApp({ projectRoot }: ConfigContext): ExpoConfig
       },
     ] as [string, { icon: string; color: string }]] : []),
     ["expo-image-picker", {
-      cameraPermission: "Allow Plan Pal to take photos you choose to attach.",
-      photosPermission: "Allow Plan Pal to open photos you choose to attach.",
+      cameraPermission: "Allow Plan Nearby to take photos you choose to attach.",
+      photosPermission: "Allow Plan Nearby to open photos you choose to attach.",
     }],
     ["expo-audio", {
-      microphonePermission: "Allow Plan Pal to record a voice note when you choose to record.",
+      microphonePermission: "Allow Plan Nearby to record a voice note when you choose to record.",
       enableBackgroundRecording: false, enableBackgroundPlayback: false,
     }],
     ["expo-location", {
-      locationWhenInUsePermission: "Allow Plan Pal to share your live arrival location only while you opt in on the way.",
+      locationWhenInUsePermission: "Allow Plan Nearby to share your live arrival location only while you opt in on the way.",
       locationAlwaysAndWhenInUsePermission: false,
       locationAlwaysPermission: false,
       motionUsagePermission: false,
@@ -39,7 +39,7 @@ export default function configureApp({ projectRoot }: ConfigContext): ExpoConfig
       isAndroidMotionActivityEnabled: false,
     }],
     ["expo-localization", { supportedLocales, supportsRTL }],
-    ["expo-local-authentication", { faceIDPermission: "Allow Plan Pal to unlock saved work with Face ID." }],
+    ["expo-local-authentication", { faceIDPermission: "Allow Plan Nearby to unlock saved work with Face ID." }],
     ["expo-sqlite", { useSQLCipher: true }],
     "./src/repository/with-ios-offline-directory.cjs",
     "./plugins/with-disable-script-sandboxing.cjs",
@@ -48,9 +48,9 @@ export default function configureApp({ projectRoot }: ConfigContext): ExpoConfig
   ];
 
   return {
-    name: "Plan Pal",
-    slug: "planpal",
-    scheme: "planpal",
+    name: "Plan Nearby",
+    slug: "plannearby",
+    scheme: "plannearby",
     icon: "./assets/icons/icon.png",
     primaryColor: "#0F5E45",
     ios: {
@@ -71,7 +71,7 @@ export default function configureApp({ projectRoot }: ConfigContext): ExpoConfig
       }),
     },
     android: {
-      package: "app.planpal.mobile",
+      package: "app.plannearby.mobile",
       allowBackup: false,
       icon: "./assets/icons/icon.png",
       adaptiveIcon: {

@@ -23,8 +23,8 @@ function readPngHeader(path: string): { width: number; height: number; colorType
 }
 
 test("mobile app.config wires iOS, Android adaptive, notification, and web icons", () => {
-  const prevFree = process.env.PLANPAL_LOCAL_FREE_SIGNING;
-  delete process.env.PLANPAL_LOCAL_FREE_SIGNING;
+  const prevFree = process.env.PLANNEARBY_LOCAL_FREE_SIGNING;
+  delete process.env.PLANNEARBY_LOCAL_FREE_SIGNING;
   try {
     const config = configureApp({ config: {}, projectRoot: mobileRoot, staticConfigPath: null, packageJsonPath: null });
     expect(config.icon).toBe("./assets/icons/icon.png");
@@ -52,7 +52,7 @@ test("mobile app.config wires iOS, Android adaptive, notification, and web icons
       color: "#0F5E45",
     });
   } finally {
-    if (prevFree !== undefined) process.env.PLANPAL_LOCAL_FREE_SIGNING = prevFree;
+    if (prevFree !== undefined) process.env.PLANNEARBY_LOCAL_FREE_SIGNING = prevFree;
   }
 });
 

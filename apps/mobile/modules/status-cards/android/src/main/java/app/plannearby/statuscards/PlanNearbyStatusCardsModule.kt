@@ -1,4 +1,4 @@
-package app.planpal.statuscards
+package app.plannearby.statuscards
 
 import android.app.Notification
 import android.app.NotificationManager
@@ -13,15 +13,15 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import org.json.JSONObject
 
-private const val CHANNEL = "planpal-status-cards"
-private const val TAG = "planpal-status-card"
+private const val CHANNEL = "plannearby-status-cards"
+private const val TAG = "plannearby-status-card"
 private const val NUMBER = 1
-private const val CARD_ID = "app.planpal.statuscards.cardId"
-private const val EXPIRES = "app.planpal.statuscards.expiresAt"
+private const val CARD_ID = "app.plannearby.statuscards.cardId"
+private const val EXPIRES = "app.plannearby.statuscards.expiresAt"
 
-class PlanPalStatusCardsModule : Module() {
+class PlanNearbyStatusCardsModule : Module() {
   override fun definition() = ModuleDefinition {
-    Name("PlanPalStatusCards")
+    Name("PlanNearbyStatusCards")
 
     AsyncFunction("start") { id: String, json: String ->
       val activity = appContext.currentActivity
@@ -90,7 +90,7 @@ class PlanPalStatusCardsModule : Module() {
     if (!manager.areNotificationsEnabled() || (manager.getNotificationChannel(CHANNEL)?.importance ?: 0) == NotificationManager.IMPORTANCE_NONE) return false
     val url = Uri.parse(card.getString("url"))
     val path = url.path ?: return false
-    if (url.scheme != "planpal" || !url.host.isNullOrEmpty() || !(path.startsWith("/c/jobs/") ||
+    if (url.scheme != "plannearby" || !url.host.isNullOrEmpty() || !(path.startsWith("/c/jobs/") ||
         path.startsWith("/c/session-bookings/") || path.startsWith("/w/shifts/") || path.startsWith("/f/cover/"))) return false
     val launcher = context.packageManager.getLaunchIntentForPackage(context.packageName)?.component ?: return false
     val open = Intent(Intent.ACTION_VIEW, url).setComponent(launcher)

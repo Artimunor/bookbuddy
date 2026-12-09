@@ -3,7 +3,7 @@ import type { AttachmentId, PreparedMedia } from "./types";
 import type { TransferFiles } from "./queue";
 
 function stagingDirectory(persistent: boolean) {
-  return persistent ? new Directory(Paths.document, "PlanPalOffline", "staged-media") : new Directory(Paths.cache, "PlanPalStagedMedia");
+  return persistent ? new Directory(Paths.document, "PlanNearbyOffline", "staged-media") : new Directory(Paths.cache, "PlanNearbyStagedMedia");
 }
 
 export function listStagedFiles(persistent = true): string[] {

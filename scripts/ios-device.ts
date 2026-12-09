@@ -16,19 +16,19 @@ import {
 
 const usage = `Usage: bun run deploy:ios [options]
 
-Builds Plan Pal in Release with its JavaScript embedded, signs it with your free
+Builds Plan Nearby in Release with its JavaScript embedded, signs it with your free
 Personal Team, then installs and launches it on your iPhone.
 
 Options:
-  --device <udid|name>  iPhone to deploy to; overrides PLANPAL_IOS_DEVICE.
+  --device <udid|name>  iPhone to deploy to; overrides PLANNEARBY_IOS_DEVICE.
   --no-prebuild         Build the existing apps/mobile/ios project instead of regenerating it.
   -h, --help            Show this help.
 
 Read from apps/mobile/.env (copy apps/mobile/.env.example); a variable set in the shell wins:
-  PLANPAL_IOS_DEVICE     iPhone UDID (required unless --device is given).
-  PLANPAL_APPLE_TEAM_ID  Personal Team id that signs the app (required).
-  PLANPAL_API_BASE_URL   API the app talks to (required).
-  PLANPAL_IOS_BUNDLE_ID  Bundle id; defaults to ${defaultBundleId()}.`;
+  PLANNEARBY_IOS_DEVICE     iPhone UDID (required unless --device is given).
+  PLANNEARBY_APPLE_TEAM_ID  Personal Team id that signs the app (required).
+  PLANNEARBY_API_BASE_URL   API the app talks to (required).
+  PLANNEARBY_IOS_BUNDLE_ID  Bundle id; defaults to ${defaultBundleId()}.`;
 
 function fail(message: string): never {
   console.error(message);
@@ -64,7 +64,7 @@ interface Device {
 }
 
 function connectedIphone(wanted: string): Device {
-  const dir = mkdtempSync(join(tmpdir(), "planpal-devices-"));
+  const dir = mkdtempSync(join(tmpdir(), "plannearby-devices-"));
   const jsonPath = join(dir, "devices.json");
   try {
     const listed = run(["xcrun", "devicectl", "list", "devices", "--json-output", jsonPath]);
@@ -103,11 +103,11 @@ function connectedIphone(wanted: string): Device {
 const options = parseArgs(Bun.argv.slice(2));
 loadMobileEnv();
 const missing = (name: string) => fail(`${name} is not set. Add it to apps/mobile/.env (see apps/mobile/.env.example) or set it in the shell.`);
-const deviceId = options.device || process.env.PLANPAL_IOS_DEVICE || missing("PLANPAL_IOS_DEVICE");
+const deviceId = options.device || process.env.PLANNEARBY_IOS_DEVICE || missing("PLANNEARBY_IOS_DEVICE");
 const inputs = {
-  apiBaseUrl: process.env.PLANPAL_API_BASE_URL || missing("PLANPAL_API_BASE_URL"),
-  bundleId: process.env.PLANPAL_IOS_BUNDLE_ID ?? defaultBundleId(),
-  appleTeamId: process.env.PLANPAL_APPLE_TEAM_ID || missing("PLANPAL_APPLE_TEAM_ID"),
+  apiBaseUrl: process.env.PLANNEARBY_API_BASE_URL || missing("PLANNEARBY_API_BASE_URL"),
+  bundleId: process.env.PLANNEARBY_IOS_BUNDLE_ID ?? defaultBundleId(),
+  appleTeamId: process.env.PLANNEARBY_APPLE_TEAM_ID || missing("PLANNEARBY_APPLE_TEAM_ID"),
 };
 const apiBaseUrl = inputs.apiBaseUrl;
 const developerDir = requireXcode();
@@ -123,14 +123,14 @@ if (options.prebuild) await prebuild(env, realNode, true);
 else if (!existsSync(workspacePath)) fail("apps/mobile/ios is missing; run without --no-prebuild.");
 
 // Kept outside apps/mobile/ios so `prebuild --clean` does not discard incremental build products.
-const derivedData = join(homedir(), "Library/Developer/Xcode/DerivedData/PlanPal-device");
+const derivedData = join(homedir(), "Library/Developer/Xcode/DerivedData/PlanNearby-device");
 const logPath = join(derivedData, "xcodebuild.log");
 const started = performance.now();
 console.log(`Building Release for ${device.name}; log: ${logPath}`);
 const build = Bun.spawn([
   "xcodebuild",
   "-workspace", workspacePath,
-  "-scheme", "PlanPal",
+  "-scheme", "PlanNearby",
   "-configuration", "Release",
   "-destination", `id=${device.udid}`,
   "-derivedDataPath", derivedData,
@@ -153,7 +153,7 @@ if (buildCode !== 0) {
 }
 console.log(`Build succeeded in ${minutes} min.`);
 
-const appPath = join(derivedData, "Build/Products/Release-iphoneos/PlanPal.app");
+const appPath = join(derivedData, "Build/Products/Release-iphoneos/PlanNearby.app");
 const embeddedConfigPath = join(appPath, "EXConstants.bundle/app.config");
 const embedded = existsSync(embeddedConfigPath)
   ? (JSON.parse(readFileSync(embeddedConfigPath, "utf8")) as { extra?: { apiBaseUrl?: unknown }; ios?: { bundleIdentifier?: unknown } })
