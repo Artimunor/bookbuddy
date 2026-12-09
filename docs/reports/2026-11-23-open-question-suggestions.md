@@ -12,7 +12,7 @@ Suggested defaults for every open question in the idea document, the architectur
 
 ## Decide first
 
-1. **Operating model.** Local providers contract with and bill the customer directly. Plan Pal coordinates and does not supply labour. This keeps the pilot clear of staffing-agency and employer obligations.
+1. **Operating model.** Local providers contract with and bill the customer directly. Plan Nearby coordinates and does not supply labour. This keeps the pilot clear of staffing-agency and employer obligations.
 2. **Pilot scope.** Eight weeks in Torrevieja–Guardamar, with five vetted providers, about 25 customer accounts and a narrow list of repair types.
 3. **Payments.** Customers pay the provider directly at first. Settle VAT invoicing, refunds and reconciliation before integrating a marketplace payment provider such as Stripe Connect.
 4. **Replacement.** Own-team cover only during the pilot, with capped cover windows and staffed duty lines. Offers to workers outside the provider's own team stay off until the legal route for external cover is confirmed.
@@ -25,6 +25,6 @@ Suggested defaults for every open question in the idea document, the architectur
 
 ## Points that change the idea
 
-- **The vetted replacement pool is the core differentiator, but the workforce suggestion keeps it off for the pilot.** Offering work to individual workers outside a provider's own crew raises labour-intermediation and agency-work questions in Spain. The pilot therefore proves own-team cover first. If that fails, the provider proposes a revised visit, or Plan Pal introduces another verified local business under a new agreement. External cover follows once a lawyer has confirmed a compliant route.
-- **Plan Pal earns no payment margin in the pilot.** The commercial suggestion is a per-job provider fee instead: the first 30 completed paid jobs are free. After that, a paid trial charges €25 plus VAT per Plan Pal-sourced, signed-off, paid job of at least €150 before VAT, billed monthly to the provider. The trial continues only if at least three of the first five providers choose to pay. These figures are a hypothesis to test, not a validated price.
+- **The vetted replacement pool is the core differentiator, but the workforce suggestion keeps it off for the pilot.** Offering work to individual workers outside a provider's own crew raises labour-intermediation and agency-work questions in Spain. The pilot therefore proves own-team cover first. If that fails, the provider proposes a revised visit, or Plan Nearby introduces another verified local business under a new agreement. External cover follows once a lawyer has confirmed a compliant route.
+- **Plan Nearby earns no payment margin in the pilot.** The commercial suggestion is a per-job provider fee instead: the first 30 completed paid jobs are free. After that, a paid trial charges €25 plus VAT per Plan Nearby-sourced, signed-off, paid job of at least €150 before VAT, billed monthly to the provider. The trial continues only if at least three of the first five providers choose to pay. These figures are a hypothesis to test, not a validated price.
 - **Location-based attendance stays out of the pilot,** in line with the [Live Activities research](../../research/tech-stack/live-activities-and-geofenced-attendance.md). The live shift card after a deliberate check-in remains.

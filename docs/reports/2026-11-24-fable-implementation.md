@@ -1,8 +1,8 @@
-# Plan Pal Fable (Beacon): overnight delivery
+# Plan Nearby Fable (Beacon): overnight delivery
 
 ## Summary
 
-Plan Pal now implements the owner-approved [Fable design](../../design-fable/screens/inventory.md) across the Hono API, four Expo role shells and the customer portal, following the [implementation plan](../architecture/fable-implementation-plan.md) and [accepted stack](../architecture/mobile-tech-stack.md). The inventory covers 73 construction and eight gated Later surfaces, including OS surfaces.
+Plan Nearby now implements the owner-approved [Fable design](../../design-fable/screens/inventory.md) across the Hono API, four Expo role shells and the customer portal, following the [implementation plan](../architecture/fable-implementation-plan.md) and [accepted stack](../architecture/mobile-tech-stack.md). The inventory covers 73 construction and eight gated Later surfaces, including OS surfaces.
 Both BB-1042 journeys passed in [round 5](2026-11-24-e2e.md#final-regression-round-5): exact-version quote issuance and approval, and approved quote through attendance, sign-off and provider-recorded payment.
 The final independent review at `1cb2d65` found **no open High or Medium defects**. One Low remains in P-02’s deadline display.
 **Pilot readiness is not yet proven.** The browser evidence covers the app and SQL on Bun/SQLite, not signed devices, deployed Cloudflare bindings or external delivery. See [remaining limits](#remaining-limits) and [pilot verification](#before-a-pilot).

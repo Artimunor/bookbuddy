@@ -132,7 +132,7 @@ These are recommendations, not legal advice. Numbers are proposed pilot threshol
 
 **Confirm with:** Owner preference and a scheduling task with UK, German and North American owners, including DST and a date rollover; verify settings stay discoverable with a screen reader. **Confidence:** High.
 
-### 10. Translation provider and what leaves Plan Pal
+### 10. Translation provider and what leaves Plan Nearby
 
 **Question:** Which provider should translate, which content is eligible, and how are corrections and originals treated? [Architecture questions](../../architecture/mobile-tech-stack.md#open-questions) and [business questions](../2026-11-21-builders-company-idea.md#open-questions); C-02/C-04/C-06/C-15, F-03, S-10–S-13, S-15, W-09.
 
@@ -158,7 +158,7 @@ These are recommendations, not legal advice. Numbers are proposed pilot threshol
 
 **Alternatives:** Publish a higher supported production floor only if signed tests, security maintenance or the actual provider fleet justifies it; publish the reason and replacement route.
 
-**Evidence:** [Expo SDK 58 support table](https://docs.expo.dev/versions/v58.0.0/#support-for-android-and-ios-versions) (checked 23 November 2026; Android compile SDK 37 and target 36 are not device floors); [Android user-initiated data transfers](https://developer.android.com/develop/background-work/background-tasks/uidt) (checked 23 November 2026); [existing signed-build readiness criteria](../../architecture/mobile-tech-stack.md#validation-milestones). Plan Pal compatibility on real devices [unverified].
+**Evidence:** [Expo SDK 58 support table](https://docs.expo.dev/versions/v58.0.0/#support-for-android-and-ios-versions) (checked 23 November 2026; Android compile SDK 37 and target 36 are not device floors); [Android user-initiated data transfers](https://developer.android.com/develop/background-work/background-tasks/uidt) (checked 23 November 2026); [existing signed-build readiness criteria](../../architecture/mobile-tech-stack.md#validation-milestones). Plan Nearby compatibility on real devices [unverified].
 
 **Confirm with:** Release owner and the five providers; run the architecture’s four bounded readiness spikes and record exact plugin, OS and model. **Confidence:** Medium on the fleet and compatibility recommendation; the SDK floors are documented.
 
@@ -172,7 +172,7 @@ These are recommendations, not legal advice. Numbers are proposed pilot threshol
 
 **Alternatives:** In-app status only during pilot, then an opt-in field trial; background proximity only under the distinct Workforce/privacy/store gates.
 
-**Evidence:** [Apple ActivityKit lifecycle and time limits](https://developer.apple.com/documentation/activitykit/displaying-live-data-with-live-activities) and [Android notification permission](https://developer.android.com/develop/ui/views/notifications/notification-permission) (living docs cited in the 23 November 2026 research); [repo matrix and fallbacks](../../../research/tech-stack/live-activities-and-geofenced-attendance.md#product-design-and-real-device-gates). Plan Pal delivery and device behaviour [unverified].
+**Evidence:** [Apple ActivityKit lifecycle and time limits](https://developer.apple.com/documentation/activitykit/displaying-live-data-with-live-activities) and [Android notification permission](https://developer.android.com/develop/ui/views/notifications/notification-permission) (living docs cited in the 23 November 2026 research); [repo matrix and fallbacks](../../../research/tech-stack/live-activities-and-geofenced-attendance.md#product-design-and-real-device-gates). Plan Nearby delivery and device behaviour [unverified].
 
 **Confirm with:** Release owner and field leads; apply the signed-build criteria above. A decision on location boundaries, raw evidence and timekeeping remains with Workforce/privacy. **Confidence:** High.
 

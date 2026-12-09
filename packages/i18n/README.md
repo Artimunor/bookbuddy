@@ -1,17 +1,17 @@
-# Plan Pal UI catalogs
+# Plan Nearby UI catalogs
 
 Use `createTranslator(surface, locale).t("literal.key", values)` for bundled UI copy. English is the source and fallback; `pt-PT` is European Portuguese. `MessageKey<Surface>` includes the shared keys plus the requested surface's keys. TypeScript checks each message's ICU values.
 
 In production apps, import the bound factory so the bundle includes only its surface and `shared`:
 
 ```ts
-import { createMobileTranslator } from "@planpal/i18n/mobile";
+import { createMobileTranslator } from "@plannearby/i18n/mobile";
 
 const { t } = createMobileTranslator("pt-PT");
 t("shared.status.lastConfirmed", { time: "14:35" });
 ```
 
-The web and Worker entries are `@planpal/i18n/web` (`createWebTranslator`) and `@planpal/i18n/push` (`createPushTranslator`). The root `@planpal/i18n` entry is for consumers that need to select from all surfaces. Development and tests can import `createTranslator` from `@planpal/i18n/dev` to try `en-XA` (approximately 40% wider) or `ar-XB` (use `directionOf` to set the layout to RTL). Do not import that entry in production code.
+The web and Worker entries are `@plannearby/i18n/web` (`createWebTranslator`) and `@plannearby/i18n/push` (`createPushTranslator`). The root `@plannearby/i18n` entry is for consumers that need to select from all surfaces. Development and tests can import `createTranslator` from `@plannearby/i18n/dev` to try `en-XA` (approximately 40% wider) or `ar-XB` (use `directionOf` to set the layout to RTL). Do not import that entry in production code.
 
 ## Contribute copy
 
