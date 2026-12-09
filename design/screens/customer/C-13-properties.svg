@@ -17,7 +17,7 @@
 <g id="header">
     <circle cx="36" cy="76" r="16" fill="#DCF2EA"/>
     <path d="M29 76.5l7-6 7 6m-12.5-1v7h11v-7m-8 3.5 2.1 2 3.1-3.5" fill="none" stroke="#0B5747" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-    <text x="60" y="75" fill="#152C26" font-size="16" font-weight="700">Plan Pal</text>
+    <text x="60" y="75" fill="#152C26" font-size="16" font-weight="700">Plan Nearby</text>
     <text x="60" y="94" fill="#425B52" font-size="13" font-weight="450">Costa Blanca</text>
     <rect x="322" y="52" width="48" height="48" rx="12" fill="#FFFFFF" stroke="#70877D"/>
     <path d="M339 79h14l-1.5-2v-4a5.5 5.5 0 0 0-11 0v4zm4.5 3a2.5 2.5 0 0 0 5 0" fill="none" stroke="#152C26" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>

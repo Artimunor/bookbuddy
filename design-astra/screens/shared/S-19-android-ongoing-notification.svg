@@ -30,7 +30,7 @@
 <rect x="12" y="244" width="366" height="120" rx="24" fill="#FFFFFF"/>
 <circle cx="42" cy="271" r="12" fill="#0B6250"/>
 <g transform="translate(35 263) scale(0.66)" aria-hidden="true"><path d="M1 9 11 3l10 6v13H1z M7 22V11h8v11" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>
-<text x="65" y="276" font-size="13" font-weight="650" fill="#425B52" text-anchor="start">Plan Pal</text>
+<text x="65" y="276" font-size="13" font-weight="650" fill="#425B52" text-anchor="start">Plan Nearby</text>
 <text x="147" y="276" font-size="13" font-weight="450" fill="#425B52" text-anchor="start">· 27m</text>
 <circle cx="350" cy="271" r="13" fill="#EBF2EF"/>
 <path d="m345 269 5 5 5-5" fill="none" stroke="#425B52" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>

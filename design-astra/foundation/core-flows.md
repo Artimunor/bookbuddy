@@ -1,6 +1,6 @@
 # Core flows
 
-The [inventory](../screens/inventory.md) names the screens; [Personas and roles](personas-and-roles.md) defines who may act. The named provider contracts with, invoices and is paid by the customer. Plan Pal coordinates the booking and helps resolve exceptions. The [owner’s decisions](../../docs/decisions/2026-11-23-open-questions.md) govern launch, including where they supersede an earlier architecture example.
+The [inventory](../screens/inventory.md) names the screens; [Personas and roles](personas-and-roles.md) defines who may act. The named provider contracts with, invoices and is paid by the customer. Plan Nearby coordinates the booking and helps resolve exceptions. The [owner’s decisions](../../docs/decisions/2026-11-23-open-questions.md) govern launch, including where they supersede an earlier architecture example.
 
 ## Shared state and offline rules
 
@@ -45,7 +45,7 @@ sequenceDiagram
     alt Customer signs off on the approved work
         C->>A: Confirm sign-off as the authorised approver
         A-->>C: C-11 Provider invoice, due date or explicit hold
-        opt Customer pays provider directly outside Plan Pal
+        opt Customer pays provider directly outside Plan Nearby
             C->>A: Record payment sent against the current bill
             A-->>C: Await provider match; show paid only on confirmed reconciliation
         end
@@ -154,7 +154,7 @@ sequenceDiagram
 
 - The foreman selects from **this provider’s own eligible crew only**. Ordinary named offers and urgent internal cover rounds have distinct deadlines. For urgent cover, at most three eligible on-duty people per round, normally 15 minutes to reply and at most one more round if safe. The first valid server-recorded acceptance reserves the place. Foreman or authorised backup has up to five minutes after that reply, capped at the safe staffing cutoff and before shift start, to recheck scope, availability, eligibility and overlap and confirm once. No promotion of a losing reply on timeout.
 - A candidate cannot travel, enter or work from a provisional acceptance. Correction, expiry, withdrawal or failed recheck reopens the gap, not a silent assignment. Newly confirmed staff need their own versioned briefing and attendance. On material delivery risk notify the customer immediately, with next update within 15 minutes or sooner as required; a new window needs separate agreement.
-- **F-11 and all vetted-pool offers are later**, with no launch entry/link or deadline unlock. If own crew cannot cover, propose a revised visit. If the provider cannot deliver, resolve the old agreement; Plan Pal may introduce a separately verified local business for a **new agreement**, never switch contractors or combine employers' crews in place.
+- **F-11 and all vetted-pool offers are later**, with no launch entry/link or deadline unlock. If own crew cannot cover, propose a revised visit. If the provider cannot deliver, resolve the old agreement; Plan Nearby may introduce a separately verified local business for a **new agreement**, never switch contractors or combine employers' crews in place.
 - Customer notices name only the confirmed, customer-visible crew and accurate arrival window. If coverage is unresolved and timing materially at risk, say `Crew cover being arranged` and identify the foreman and next update. When scope or timing changes, route through C-08/C-15 as appropriate. Do not promise instant cover or show an external pool to customers.
 
 ## 5. Multilingual chat and safety-critical confirmation
@@ -240,7 +240,7 @@ flowchart TD
 
 A change is not a comment. Show the approved original and a separately published proposal with cost delta, new total, timing, affected work and deadline. Keep prior terms and unaffected work; apply only an approved version. For eligible unstarted visits with no work performed, cancellation is **fee-free**. Rescheduling is fee-free: at least 24 hours out, confirm a current like-for-like authorised window; inside 24 hours or if terms/capacity differ, request provider agreement. Keep the original until confirmed. Started work goes to the provider/case with any work already performed itemised, not a cancellation fee. Where applicable offer statutory withdrawal separately with a durable receipt; never turn it into a request for permission. An issue does not imply sign-off, refund or billing hold.
 
-**Provider pricing, not customer checkout.** The first 30 completed paid jobs carry no Plan Pal fee. Under new accepted paid-trial terms, bill the provider monthly: €25 plus applicable VAT per Plan Pal-sourced, signed-off, paid job of at least €150 before VAT. No fee on leads, cancelled or fully refunded jobs or provider-sourced work; credit a later full refund. No customer surcharge or worker fee. P-01/P-02 can show eligibility and statement context, never a deduction from the customer's service invoice. Pricing is a hypothesis, not a guaranteed ongoing tariff.
+**Provider pricing, not customer checkout.** The first 30 completed paid jobs carry no Plan Nearby fee. Under new accepted paid-trial terms, bill the provider monthly: €25 plus applicable VAT per Plan Nearby-sourced, signed-off, paid job of at least €150 before VAT. No fee on leads, cancelled or fully refunded jobs or provider-sourced work; credit a later full refund. No customer surcharge or worker fee. P-01/P-02 can show eligibility and statement context, never a deduction from the customer's service invoice. Pricing is a hypothesis, not a guaranteed ongoing tariff.
 
 ## 8. Later category: book a Pilates class or massage
 

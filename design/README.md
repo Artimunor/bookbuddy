@@ -1,4 +1,4 @@
-# Plan Pal app design
+# Plan Nearby app design
 
 Design for a mobile-first, locally managed repair service on Android and iPhone. The first release follows a customer request through one accountable foreman to a named crew. Later sessions reuse the booking shell without adding construction steps.
 

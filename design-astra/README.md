@@ -1,4 +1,4 @@
-# Plan Pal mobile design · Astra
+# Plan Nearby mobile design · Astra
 
 This track improves Sol’s repair flows. A customer can follow what the foreman reports about a visit; the worker sees a separate, private shift record. The provider remains responsible for the work and bills the customer directly. Start with the [improvement plan and nine-slice checklist](foundation/improvement-plan.md).
 

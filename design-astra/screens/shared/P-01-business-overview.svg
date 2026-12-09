@@ -41,7 +41,7 @@
 <rect x="20" y="411" width="350" height="121" rx="16" fill="#DCF2EA"/>
 <g transform="translate(36 429)" aria-hidden="true"><path d="M5 2h14v20l-4-2-3 2-3-2-4 2z M8 7h8m-8 4h8m-8 4h5" fill="none" stroke="#0B5747" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>
 <text x="74" y="445" font-size="13" font-weight="650" fill="#0B5747">November · Free start</text>
-<text x="36" y="478" font-size="22" font-weight="700" fill="#152C26">€0 Plan Pal fee</text>
+<text x="36" y="478" font-size="22" font-weight="700" fill="#152C26">€0 Plan Nearby fee</text>
 <text x="36" y="508" font-size="15" font-weight="400" fill="#152C26">First 30 completed paid jobs: no fee.</text>
 <path d="m346 465 5 5-5 5" fill="none" stroke="#0B5747" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 </g>

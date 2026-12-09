@@ -35,7 +35,7 @@ Use fictional sample content; do not use real addresses, access codes, phone num
 | --- | --- |
 | Job and property | `BB-1042 · Terrace door repair`, `Villa Mar · Xàbia` |
 | Customer and provider crew | `Claire Martin` (Customer), `Mateo Ruiz` (Foreman and Provider admin), `Nadia Benali` (Worker) |
-| Provider, app and region | `Reformas Ruiz` is Mateo’s business in Xàbia. Use that name for business labels, invitations, quotes and receipts. `Plan Pal` is the platform brand; `Costa Blanca` is the region. |
+| Provider, app and region | `Reformas Ruiz` is Mateo’s business in Xàbia. Use that name for business labels, invitations, quotes and receipts. `Plan Nearby` is the platform brand; `Costa Blanca` is the region. |
 | Timing | Job day `Tue, 24 Nov · 09:00–10:00` Spain time (`Europe/Madrid`); an abroad view can also show `08:00–09:00 your time` if using UK time. The chat reference is the preceding day. |
 | Quote | Version 1, `€240.00` in the English fixture; a separate proposed change can show `+€40.00`, `€280.00` new total. These are sample amounts, not rate guidance. |
 | Chat | Worker viewer, English reading preference, in Job conversation. Claire writes in French, Mateo in Spanish; both translations and labelled originals are visible. The worker-only briefing cue opens S-11. |

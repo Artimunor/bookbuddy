@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844" role="img" aria-labelledby="S-01-welcome-and-app-language--portuguese-title S-01-welcome-and-app-language--portuguese-desc" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
   <title id="S-01-welcome-and-app-language--portuguese-title">S-01 Welcome and app language — Portuguese</title>
-  <desc id="S-01-welcome-and-app-language--portuguese-desc">Ecrã de boas-vindas em português de Portugal. No exemplo da aplicação, a equipa está a caminho e chega entre as 09:10 e as 09:20, hora de Espanha. Ao seguir a visita, o ecrã de bloqueio mostra apenas a etapa. Mostrar detalhes é uma opção de privacidade separada. Os avisos dizem apenas «Plan Pal · Tem uma atualização». Português é o idioma selecionado; English também está disponível. Começar abre o início de sessão.</desc>
+  <desc id="S-01-welcome-and-app-language--portuguese-desc">Ecrã de boas-vindas em português de Portugal. No exemplo da aplicação, a equipa está a caminho e chega entre as 09:10 e as 09:20, hora de Espanha. Ao seguir a visita, o ecrã de bloqueio mostra apenas a etapa. Mostrar detalhes é uma opção de privacidade separada. Os avisos dizem apenas «Plan Nearby · Tem uma atualização». Português é o idioma selecionado; English também está disponível. Começar abre o início de sessão.</desc>
   <rect width="390" height="844" fill="#F6F3EC"/>
   <g id="status-bar" aria-hidden="true" fill="#15171C"><text x="20" y="29" font-size="15" font-weight="700">9:41</text><rect x="301" y="24" width="3" height="4" rx="1"/><rect x="306" y="22" width="3" height="6" rx="1"/><rect x="311" y="19" width="3" height="9" rx="1"/><rect x="316" y="16" width="3" height="12" rx="1"/><path d="M324 20a11 11 0 0 1 16 0m-13 3a7 7 0 0 1 10 0m-7 3a3 3 0 0 1 4 0" fill="none" stroke="#15171C" stroke-width="1.75" stroke-linecap="round"/><circle cx="332" cy="29" r="1.1"/><rect x="347.5" y="16.5" width="21" height="12" rx="3" fill="none" stroke="#15171C"/><rect x="349.5" y="18.5" width="17" height="8" rx="1.5"/><path d="M370 20v5c2-1 2-4 0-5z"/></g>
   <g id="brand">
     <circle cx="40" cy="76" r="20" fill="#15171C"/><circle cx="40" cy="76" r="9" fill="none" stroke="#D6F33C" stroke-width="1.5"/><circle cx="40" cy="76" r="5" fill="#D6F33C"/>
-    <text x="72" y="82" font-size="17" font-weight="700" fill="#15171C">Plan Pal</text>
+    <text x="72" y="82" font-size="17" font-weight="700" fill="#15171C">Plan Nearby</text>
   </g>
   <g id="intro">
     <text x="20" y="150" font-size="28" font-weight="800" fill="#15171C">Reparações que pode</text>
@@ -32,7 +32,7 @@
   </g>
   <text x="20" y="494" font-size="14" font-weight="500" fill="#555A66">Siga a visita para ver a etapa no ecrã bloqueado.</text>
   <text x="20" y="514" font-size="14" font-weight="500" fill="#555A66">Os detalhes só aparecem se os ativar em Privacidade.</text>
-  <text x="20" y="534" font-size="14" font-weight="500" fill="#555A66">Avisos: «Plan Pal · Tem uma atualização».</text>
+  <text x="20" y="534" font-size="14" font-weight="500" fill="#555A66">Avisos: «Plan Nearby · Tem uma atualização».</text>
   <g id="app-language" transform="translate(0 26)">
     <rect x="20.5" y="524.5" width="349" height="135" rx="24" fill="#FFFFFF" stroke="#DED8CB"/>
     <path transform="translate(40 538)" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm-9 9h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" fill="none" stroke="#15171C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>

@@ -1,6 +1,6 @@
-# Plan Pal app design: Beacon
+# Plan Nearby app design: Beacon
 
-A second, independent design for the Plan Pal app on iPhone and Android, for comparison with the [reference design](../design/README.md). Beacon treats every booking as one live object: a dark capsule with a lime progress line that looks the same in the app, on the Lock Screen, in the Dynamic Island and in the Android notification shade.
+A second, independent design for the Plan Nearby app on iPhone and Android, for comparison with the [reference design](../design/README.md). Beacon treats every booking as one live object: a dark capsule with a lime progress line that looks the same in the app, on the Lock Screen, in the Dynamic Island and in the Android notification shade.
 
 ## Foundation
 

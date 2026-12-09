@@ -2,7 +2,7 @@
 
 ## Brand direction
 
-Plan Pal should feel like a well-run local service: **trustworthy, calm and practical**, not luxury-glam. Use generous spacing, a restrained green accent, plain-language statuses and concrete next steps. A real date, a named contact or a useful progress photo builds more trust than a decorative badge. Avoid gloss, gold, gradients, promotional photography behind text and status conveyed by colour alone.
+Plan Nearby should feel like a well-run local service: **trustworthy, calm and practical**, not luxury-glam. Use generous spacing, a restrained green accent, plain-language statuses and concrete next steps. A real date, a named contact or a useful progress photo builds more trust than a decorative badge. Avoid gloss, gold, gradients, promotional photography behind text and status conveyed by colour alone.
 
 ## Colour tokens
 

@@ -24,13 +24,13 @@
 </g>
 <g id="content">
 <text x="20" y="150" font-size="28" font-weight="700" fill="#152C26">Business overview</text>
-<text x="20" y="177" font-size="15" font-weight="400" fill="#425B52">Plan Pal fees · November 2026</text>
+<text x="20" y="177" font-size="15" font-weight="400" fill="#425B52">Plan Nearby fees · November 2026</text>
 <g id="monthly-statement">
 <rect x="20" y="198" width="350" height="176" rx="16" fill="#FFFFFF" stroke="#D4E1DB"/>
 <rect x="36" y="214" width="36" height="36" rx="9" fill="#DCF2EA"/>
 <g transform="translate(42 220)" aria-hidden="true"><path d="M5 2h14v20l-4-2-3 2-3-2-4 2z M8 7h8m-8 4h8m-8 4h5" fill="none" stroke="#0B5747" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>
 <text x="84" y="229" font-size="13" font-weight="650" fill="#425B52">MONTHLY PROVIDER STATEMENT</text>
-<text x="84" y="249" font-size="13" font-weight="450" fill="#425B52">Plan Pal bills Reformas Ruiz</text>
+<text x="84" y="249" font-size="13" font-weight="450" fill="#425B52">Plan Nearby bills Reformas Ruiz</text>
 <text x="36" y="292" font-size="32" font-weight="700" fill="#152C26">€0.00</text>
 <text x="36" y="317" font-size="15" font-weight="450" fill="#425B52">Net fees before VAT</text>
 <path d="M36 334H354" fill="none" stroke="#D4E1DB" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>

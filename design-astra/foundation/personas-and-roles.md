@@ -1,6 +1,6 @@
 # Personas and roles
 
-Design for managed repairs and small renovations, with one named foreman the customer can reach even if the crew changes. The provider is the contractor and biller; Plan Pal coordinates bookings and exceptions. The [owner’s decisions](../../docs/decisions/2026-11-23-open-questions.md) settle those responsibilities and the launch UI languages (English and European Portuguese). The profiles from the [product brief](../../docs/reports/2026-11-21-builders-company-idea.md) are hypotheses, not interviews. The example sites do not select a pilot location, size or duration.
+Design for managed repairs and small renovations, with one named foreman the customer can reach even if the crew changes. The provider is the contractor and biller; Plan Nearby coordinates bookings and exceptions. The [owner’s decisions](../../docs/decisions/2026-11-23-open-questions.md) settle those responsibilities and the launch UI languages (English and European Portuguese). The profiles from the [product brief](../../docs/reports/2026-11-21-builders-company-idea.md) are hypotheses, not interviews. The example sites do not select a pilot location, size or duration.
 
 ## Customer personas
 
@@ -39,4 +39,4 @@ A persona describes a need; a role describes what someone is authorised to do in
 
 ## Internal operations (not a mobile role)
 
-Plan Pal’s local operations team verifies providers and privileged grants, coordinates exceptions and helps with access, disputes and no-cover situations. Mobile users see status and a human contact, not the investigation queue or documents. The named provider directs and pays its own crew, retains its statutory working-time register, invoices its customer and handles remedies. If it cannot deliver, operations may introduce another verified business only for a new agreement after the original is resolved; it does not dispatch individual workers or move customer funds.
+Plan Nearby’s local operations team verifies providers and privileged grants, coordinates exceptions and helps with access, disputes and no-cover situations. Mobile users see status and a human contact, not the investigation queue or documents. The named provider directs and pays its own crew, retains its statutory working-time register, invoices its customer and handles remedies. If it cannot deliver, operations may introduce another verified business only for a new agreement after the original is resolved; it does not dispatch individual workers or move customer funds.

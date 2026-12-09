@@ -1,6 +1,6 @@
 # Concept and principles
 
-This is the second, independent design for Plan Pal. Its working name is **Beacon**. It serves the same product as the [reference design](../../design/README.md): managed repairs and small renovations, an accountable handoff from customer to foreman and crew, multilingual communication and last-minute replacement. The example repair takes place in Xàbia on the Costa Blanca; it does not establish launch coverage. See the [product brief](../../docs/reports/2026-11-21-builders-company-idea.md), the [accepted stack](../../docs/architecture/mobile-tech-stack.md) and the [Live Activities and attendance research](../../research/tech-stack/live-activities-and-geofenced-attendance.md).
+This is the second, independent design for Plan Nearby. Its working name is **Beacon**. It serves the same product as the [reference design](../../design/README.md): managed repairs and small renovations, an accountable handoff from customer to foreman and crew, multilingual communication and last-minute replacement. The example repair takes place in Xàbia on the Costa Blanca; it does not establish launch coverage. See the [product brief](../../docs/reports/2026-11-21-builders-company-idea.md), the [accepted stack](../../docs/architecture/mobile-tech-stack.md) and the [Live Activities and attendance research](../../research/tech-stack/live-activities-and-geofenced-attendance.md).
 
 ## Direction
 
@@ -9,7 +9,7 @@ This is the second, independent design for Plan Pal. Its working name is **Beaco
 Three things make it feel different from the reference and from most field-service apps:
 
 - **A calm page with one lit thing.** The app is warm paper, ink type and white cards. Only what is live right now wears the hi-vis lime, borrowed from a site vest. Lime is never decoration, so a glance at any screen answers "is something happening?".
-- **Moments, not maps.** Uber shows a car on a map. Plan Pal must not track workers, so the live view is built from deliberate human acts: "On my way", a check-in, a shared photo, a sign-off. Each one is a stamp with a name and a time. The result is live without surveillance, and it is honest when nothing new is known.
+- **Moments, not maps.** Uber shows a car on a map. Plan Nearby must not track workers, so the live view is built from deliberate human acts: "On my way", a check-in, a shared photo, a sign-off. Each one is a stamp with a name and a time. The result is live without surveillance, and it is honest when nothing new is known.
 - **One next step.** Every screen has one primary action in a fixed dock at the bottom. The dock changes as the booking moves on. People do not hunt through a record to find what is expected of them.
 
 The mood is Mediterranean daylight and site kit: warm, plain, high-contrast, rounded, a little bold. It should feel like a service that is awake, not a filing cabinet.
@@ -77,7 +77,7 @@ These were settled by the reference reviews and are not reopened:
 
 ## Owner decisions applied
 
-- **Operating model.** The local provider contracts with and bills the customer; Plan Pal coordinates. At launch the customer pays the provider directly. C-11 shows the provider's bill and its paid status; there is no in-app checkout.
+- **Operating model.** The local provider contracts with and bills the customer; Plan Nearby coordinates. At launch the customer pays the provider directly. C-11 shows the provider's bill and its paid status; there is no in-app checkout.
 - **Replacement at launch.** Cover comes only from the provider's own crew and is confirmed by the authorised foreman. If nobody in the crew can cover, the provider proposes a revised visit. The vetted pool (F-11) is designed as a later rung of the cover ladder and has no launch navigation.
 - **Languages.** The UI ships in English (default) and Portuguese. Layouts tolerate 30 to 40% text expansion and RTL so further languages can be added. Translated messages always show the original beneath the translation.
 - **Unchanged.** A named approver approves the quote. Cancelling and rescheduling are free. The safety briefing is given by a person and verified by teach-back. Attendance needs no location.

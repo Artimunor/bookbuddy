@@ -66,7 +66,7 @@
 <rect x="0" y="691" width="390" height="153" rx="0" fill="#FFFFFF"/>
 <path d="M0 691h390" stroke="#D4E1DB"/>
 <text x="20" y="718" font-size="16" font-weight="650" fill="#152C26" text-anchor="start">Notifications are off</text>
-<text x="20" y="742" font-size="14" font-weight="400" fill="#425B52" text-anchor="start">Android hasn’t allowed Plan Pal notifications.</text>
+<text x="20" y="742" font-size="14" font-weight="400" fill="#425B52" text-anchor="start">Android hasn’t allowed Plan Nearby notifications.</text>
 <rect x="20.5" y="756.5" width="349" height="47" rx="12" fill="#FFFFFF" stroke="#70877D"/>
 <text x="195" y="787" font-size="16" font-weight="650" fill="#0B5747" text-anchor="middle">Open app notification settings</text>
 </g>
