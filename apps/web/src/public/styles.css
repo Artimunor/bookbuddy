@@ -980,6 +980,52 @@
     color: #A9C6BA;
   }
 
+  .pn-slide-hidden {
+    display: none;
+  }
+
+  .pn-cap {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.55rem;
+    border-radius: var(--radius-pill);
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+
+  .pn-cap--yes {
+    background: var(--beacon-color-success-soft);
+    color: var(--beacon-color-success-ink);
+  }
+
+  .pn-cap--part {
+    background: var(--beacon-color-attention-soft);
+    color: var(--beacon-color-attention-ink);
+  }
+
+  .pn-cap--nd {
+    background: var(--beacon-color-subtle);
+    color: var(--beacon-color-muted);
+  }
+
+  .pn-geo-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.65rem;
+  }
+
+  .pn-geo-item {
+    display: flex;
+    align-items: start;
+    gap: 0.75rem;
+    padding: 0.65rem 0.85rem;
+    border-radius: var(--radius-input);
+    border: 1px solid var(--beacon-color-separator);
+    background: var(--beacon-color-canvas);
+  }
+
   /* Scoreboard Bars & Data Visualizations */
   .pn-score-list {
     display: grid;
@@ -1271,6 +1317,9 @@
       min-block-size: auto !important;
       margin-block-end: 1.5rem;
       border: 1px solid #C8DAD2 !important;
+    }
+    .pn-slide-hidden {
+      display: grid !important;
     }
     .pn-slide:last-child {
       break-after: auto;
