@@ -31,17 +31,60 @@ function loadSharp(): SharpFn {
 
 const sharp = loadSharp();
 
-// Plan Nearby "Beacon P" geometry on a 1024x1024 master grid (Pine & Volt tokens).
-// C1 tangent-continuous geometric P:
-//   stem x in [286, 396] (w=110, r=55), bowl center (514, 416), outer R=214, aperture R=112,
-//   concave neck fillet r=34 from (430, 630) to (396, 664).
-// Bounds: x in [286, 728] (optical center 507), y in [202, 822] (center 512).
-const pSilhouettePath = "M341 202 H514 A214 214 0 0 1 514 630 H430 A34 34 0 0 0 396 664 V767 A55 55 0 0 1 286 767 V257 A55 55 0 0 1 341 202 Z";
+// Plan Nearby "Teardrop-Cheek Beacon P" (B2) on a 1024x1024 master grid (Pine & Volt tokens).
+// Dead-centered P silhouette: x in [292, 732] (exact optical center x = 512).
+// Straight upright vertical stem x in [292, 374] (w = 82, center x = 333) tapering at the foot
+// into a plumb-line waypoint tip (333, 814) directly above the grounded arrival ripple (333, 852).
+// Exact C1 tangent diagonal right cheek (52.2 deg) aims straight at the pin tip across the open
+// Volt terminal conduit cap (472, 663.2). Full 360-degree concentric rings around (514, 408):
+//   core r=75, pulse r=104, well r=132, full 360deg Mint collar r=168,
+//   inner orbital radar r=210 (outer edge 217 < P outer R=218), mid radar r=262, outer radar r=308.
 const bowlCx = 514;
-const bowlCy = 416;
-const apertureR = 112;
-const pulseRingR = 86;
-const coreR = 58;
+const bowlCy = 408;
+const stemX = 333;
+const tipY = 814;
+const ripY = 852;
+const collarR = 168;
+const wellR = 132;
+const pulseRingR = 104;
+const coreR = 75;
+const innerOrbitR = 210;
+const midOrbitR = 262;
+const outerOrbitR = 308;
+
+const cheekAngle = (52.2 * Math.PI) / 180;
+const cheekCos = Math.cos(cheekAngle);
+const cheekSin = Math.sin(cheekAngle);
+const outerTanX = +(bowlCx + 218 * cheekCos).toFixed(1);
+const outerTanY = +(bowlCy + 218 * cheekSin).toFixed(1);
+const innerTanX = +(bowlCx + 140 * cheekCos).toFixed(1);
+const innerTanY = +(bowlCy + 140 * cheekSin).toFixed(1);
+const capOuterX = +(outerTanX - 192 * cheekSin).toFixed(1);
+const capOuterY = +(outerTanY + 192 * cheekCos).toFixed(1);
+const capInnerX = +(innerTanX - 192 * cheekSin).toFixed(1);
+const capInnerY = +(innerTanY + 192 * cheekCos).toFixed(1);
+const capCx = +((capOuterX + capInnerX) / 2).toFixed(1);
+const capCy = +((capOuterY + capInnerY) / 2).toFixed(1);
+
+const pinPPath =
+  `M 364 ${bowlCy - 218} H ${bowlCx} A 218 218 0 0 1 ${outerTanX} ${outerTanY} L ${capOuterX} ${capOuterY} A 39 39 0 0 1 ${capInnerX} ${capInnerY} L ${innerTanX} ${innerTanY} A 140 140 0 1 0 374 ${bowlCy} V ${tipY - 96} C 374 ${tipY - 52} 355 ${tipY - 14} ${stemX} ${tipY} C 311 ${tipY - 14} 292 ${tipY - 52} 292 ${tipY - 96} V ${bowlCy - 146} A 72 72 0 0 1 364 ${bowlCy - 218} Z`;
+
+const northDiamondPath = `M ${bowlCx} ${bowlCy - 164} L ${bowlCx + 10} ${bowlCy - 154} L ${bowlCx} ${bowlCy - 144} L ${bowlCx - 10} ${bowlCy - 154} Z`;
+
+function polarPoint(cx: number, cy: number, r: number, deg: number): [number, number] {
+  const rad = (deg * Math.PI) / 180;
+  return [+(cx + r * Math.cos(rad)).toFixed(2), +(cy + r * Math.sin(rad)).toFixed(2)];
+}
+
+function compassTicks(stroke: string, strokeOpacity: number): string {
+  return [0, 90, 180, 270]
+    .map((deg) => {
+      const [x1, y1] = polarPoint(bowlCx, bowlCy, 92, deg);
+      const [x2, y2] = polarPoint(bowlCx, bowlCy, 112, deg);
+      return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-opacity="${strokeOpacity}" stroke-width="9" stroke-linecap="round"/>`;
+    })
+    .join("\n    ");
+}
 
 function scaleTransform(scale: number): string {
   if (scale === 1) return "";
@@ -50,49 +93,118 @@ function scaleTransform(scale: number): string {
 
 function pineBackdropDefs(prefix: string): string {
   return `
-    <linearGradient id="${prefix}Bg" x1="0.15" y1="0" x2="0.85" y2="1">
+    <linearGradient id="${prefix}Bg" x1="0.12" y1="0" x2="0.88" y2="1">
       <stop offset="0%" stop-color="#198261"/>
       <stop offset="52%" stop-color="#0F5E45"/>
-      <stop offset="100%" stop-color="#083628"/>
+      <stop offset="100%" stop-color="#073325"/>
     </linearGradient>
-    <radialGradient id="${prefix}TopGlow" cx="50%" cy="6%" r="72%">
-      <stop offset="0%" stop-color="#5EE4B6" stop-opacity="0.32"/>
+    <radialGradient id="${prefix}TopGlow" cx="50%" cy="4%" r="74%">
+      <stop offset="0%" stop-color="#5EE4B6" stop-opacity="0.34"/>
       <stop offset="65%" stop-color="#187C5C" stop-opacity="0.06"/>
       <stop offset="100%" stop-color="#091D17" stop-opacity="0"/>
     </radialGradient>`;
 }
 
-function beaconMarkLight(prefix: string, scale: number, withAmbientGlow: boolean): string {
+function beaconPinMark(
+  prefix: string,
+  scale: number,
+  options: { dark: boolean; withAmbientGlow: boolean; withDropShadow: boolean },
+): string {
+  const { dark, withAmbientGlow, withDropShadow } = options;
   return `<defs>
-    ${withAmbientGlow ? `<radialGradient id="${prefix}LimeAmbient" cx="${bowlCx}" cy="${bowlCy}" r="260" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#D8FA3A" stop-opacity="0.22"/>
+    ${
+      withAmbientGlow
+        ? `<radialGradient id="${prefix}LimeAmbient" cx="${bowlCx}" cy="${bowlCy}" r="360" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#D8FA3A" stop-opacity="${dark ? "0.24" : "0.30"}"/>
+      <stop offset="55%" stop-color="#5EE4B6" stop-opacity="0.09"/>
       <stop offset="100%" stop-color="#D8FA3A" stop-opacity="0"/>
-    </radialGradient>` : ""}
-    <linearGradient id="${prefix}PFill" x1="286" y1="202" x2="728" y2="822" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FFFFFF"/>
-      <stop offset="100%" stop-color="#E4F4EC"/>
+    </radialGradient>`
+        : ""
+    }
+    <linearGradient id="${prefix}PFill" x1="296" y1="${bowlCy - 218}" x2="566" y2="${tipY}" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="${dark ? "#9AFAD9" : "#FFFFFF"}"/>
+      <stop offset="38%" stop-color="${dark ? "#6BEAC0" : "#F3FBF7"}"/>
+      <stop offset="74%" stop-color="${dark ? "#3EC396" : "#D3ECE1"}"/>
+      <stop offset="100%" stop-color="${dark ? "#238F6A" : "#A9D9C6"}"/>
     </linearGradient>
-    <linearGradient id="${prefix}WellFill" x1="${bowlCx}" y1="${bowlCy - apertureR}" x2="${bowlCx}" y2="${bowlCy + apertureR}" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#0E2C22"/>
-      <stop offset="100%" stop-color="#071712"/>
+    <linearGradient id="${prefix}Arch" x1="356" y1="${bowlCy - 218}" x2="732" y2="${bowlCy + 218}" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="${dark ? "#A6FCE0" : "#FFFFFF"}" stop-opacity="0.72"/>
+      <stop offset="55%" stop-color="${dark ? "#6FECC2" : "#F2FAF6"}" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="${dark ? "#279973" : "#B3DFCD"}" stop-opacity="0.18"/>
     </linearGradient>
+    <linearGradient id="${prefix}CrownFacet" x1="292" y1="${bowlCy - 218}" x2="410" y2="${bowlCy - 66}" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="${dark ? "0.34" : "0.86"}"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="${prefix}StemShade" x1="292" y1="${bowlCy + 110}" x2="406" y2="${tipY + 10}" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#083829" stop-opacity="0"/>
+      <stop offset="55%" stop-color="#083829" stop-opacity="${dark ? "0.14" : "0.09"}"/>
+      <stop offset="100%" stop-color="#062B1F" stop-opacity="${dark ? "0.28" : "0.20"}"/>
+    </linearGradient>
+    <linearGradient id="${prefix}OrbitInner" x1="${bowlCx - innerOrbitR}" y1="${bowlCy + innerOrbitR}" x2="${bowlCx + innerOrbitR}" y2="${bowlCy - innerOrbitR}" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#D8FA3A" stop-opacity="0.82"/>
+      <stop offset="55%" stop-color="#5EE4B6" stop-opacity="0.56"/>
+      <stop offset="100%" stop-color="#D8FA3A" stop-opacity="0.45"/>
+    </linearGradient>
+    <linearGradient id="${prefix}OrbitMid" x1="${bowlCx - midOrbitR}" y1="${bowlCy - midOrbitR}" x2="${bowlCx + midOrbitR}" y2="${bowlCy + midOrbitR}" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5EE4B6" stop-opacity="0.34"/>
+      <stop offset="45%" stop-color="#D8FA3A" stop-opacity="0.90"/>
+      <stop offset="100%" stop-color="#5EE4B6" stop-opacity="0.32"/>
+    </linearGradient>
+    <linearGradient id="${prefix}OrbitOuter" x1="${bowlCx + outerOrbitR}" y1="${bowlCy - outerOrbitR}" x2="${bowlCx - outerOrbitR}" y2="${bowlCy + outerOrbitR}" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#8DF7D4" stop-opacity="0.58"/>
+      <stop offset="55%" stop-color="#5EE4B6" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#D8FA3A" stop-opacity="0.38"/>
+    </linearGradient>
+    <linearGradient id="${prefix}MintCollar" x1="${bowlCx - 110}" y1="${bowlCy - 165}" x2="${bowlCx + 120}" y2="${bowlCy + 165}" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="${dark ? "#3BA883" : "#C4F3E3"}"/>
+      <stop offset="55%" stop-color="${dark ? "#23785B" : "#89D9BE"}"/>
+      <stop offset="100%" stop-color="${dark ? "#134C39" : "#56BC9A"}"/>
+    </linearGradient>
+    <radialGradient id="${prefix}WellFill" cx="${bowlCx}" cy="${bowlCy}" r="${wellR}" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22765A"/>
+      <stop offset="64%" stop-color="#0F3E2E"/>
+      <stop offset="100%" stop-color="#071F17"/>
+    </radialGradient>
     <linearGradient id="${prefix}LimeCore" x1="${bowlCx - coreR}" y1="${bowlCy - coreR}" x2="${bowlCx + coreR}" y2="${bowlCy + coreR}" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#EAFF75"/>
-      <stop offset="55%" stop-color="#D8FA3A"/>
-      <stop offset="100%" stop-color="#BFE61B"/>
+      <stop offset="0%" stop-color="#F4FF9A"/>
+      <stop offset="50%" stop-color="#D8FA3A"/>
+      <stop offset="100%" stop-color="#B5DF14"/>
     </linearGradient>
-    <mask id="${prefix}PMask">
-      <rect width="1024" height="1024" fill="black"/>
-      <path d="${pSilhouettePath}" fill="white"/>
-      <circle cx="${bowlCx}" cy="${bowlCy}" r="${apertureR}" fill="black"/>
-    </mask>
+    <clipPath id="${prefix}PClip">
+      <path d="${pinPPath}"/>
+    </clipPath>
   </defs>
   <g${scaleTransform(scale)}>
     ${withAmbientGlow ? `<rect width="1024" height="1024" fill="url(#${prefix}LimeAmbient)"/>` : ""}
-    <path d="${pSilhouettePath}" fill="#052118" fill-opacity="0.22" transform="translate(0 14)"/>
-    <rect width="1024" height="1024" fill="url(#${prefix}PFill)" mask="url(#${prefix}PMask)"/>
-    <circle cx="${bowlCx}" cy="${bowlCy}" r="${apertureR}" fill="url(#${prefix}WellFill)"/>
-    <circle cx="${bowlCx}" cy="${bowlCy}" r="${pulseRingR}" fill="none" stroke="#D8FA3A" stroke-opacity="0.42" stroke-width="12"/>
+    <circle cx="${bowlCx}" cy="${bowlCy}" r="${outerOrbitR}" fill="none" stroke="url(#${prefix}OrbitOuter)" stroke-width="12"/>
+    <circle cx="${bowlCx}" cy="${bowlCy}" r="${midOrbitR}" fill="none" stroke="url(#${prefix}OrbitMid)" stroke-width="16"/>
+    <circle cx="${bowlCx}" cy="${bowlCy}" r="${innerOrbitR}" fill="none" stroke="url(#${prefix}OrbitInner)" stroke-width="14"/>
+    <ellipse cx="${stemX}" cy="${ripY}" rx="88" ry="22" fill="none" stroke="#5EE4B6" stroke-opacity="0.52" stroke-width="8"/>
+    <ellipse cx="${stemX}" cy="${ripY}" rx="54" ry="14" fill="#062118" fill-opacity="${dark ? "0.56" : "0.48"}"/>
+    <ellipse cx="${stemX}" cy="${ripY}" rx="31" ry="8" fill="#D8FA3A" fill-opacity="0.96"/>
+    ${withDropShadow ? `<path d="${pinPPath}" fill="#041D15" fill-opacity="0.30" transform="translate(0 18)"/>` : ""}
+    ${withDropShadow ? `<circle cx="${bowlCx}" cy="${bowlCy}" r="${collarR}" fill="#041D15" fill-opacity="0.24" transform="translate(0 12)"/>` : ""}
+    <circle cx="${bowlCx}" cy="${bowlCy}" r="${collarR}" fill="url(#${prefix}MintCollar)"/>
+    <circle cx="${bowlCx}" cy="${bowlCy}" r="${collarR - 2}" fill="none" stroke="#FFFFFF" stroke-opacity="${dark ? "0.18" : "0.35"}" stroke-width="4"/>
+    <path d="${pinPPath}" fill="url(#${prefix}PFill)"/>
+    <g clip-path="url(#${prefix}PClip)">
+      <path d="M 364 ${bowlCy - 218} H ${bowlCx} A 218 218 0 0 1 732 ${bowlCy} L 466 ${bowlCy + 326} V ${bowlCy - 218} Z" fill="url(#${prefix}Arch)"/>
+      <path d="M 292 ${bowlCy - 218} H 418 L 292 ${bowlCy - 70} Z" fill="url(#${prefix}CrownFacet)"/>
+      <path d="M 292 ${bowlCy - 70} L 418 ${bowlCy - 218}" stroke="#0F5E45" stroke-opacity="${dark ? "0.18" : "0.09"}" stroke-width="3"/>
+      <path d="M 292 ${bowlCy + 132} L 392 ${bowlCy + 50} V ${tipY + 10} H 292 Z" fill="url(#${prefix}StemShade)"/>
+      <path d="M 292 ${bowlCy + 132} L 374 ${bowlCy + 65}" stroke="#0F5E45" stroke-opacity="${dark ? "0.22" : "0.12"}" stroke-width="3"/>
+      <path d="M 364 ${bowlCy - 212} H ${bowlCx} A 212 212 0 0 1 722 ${bowlCy - 18}" fill="none" stroke="#FFFFFF" stroke-opacity="${dark ? "0.34" : "0.84"}" stroke-width="7" stroke-linecap="round"/>
+      <circle cx="${bowlCx}" cy="${bowlCy}" r="${collarR}" fill="url(#${prefix}MintCollar)"/>
+      <path d="${northDiamondPath}" fill="${dark ? "#D8FA3A" : "#0A4834"}"/>
+    </g>
+    <line x1="${stemX}" y1="${bowlCy + 162}" x2="${stemX}" y2="${tipY - 74}" stroke="${dark ? "#08291E" : "#0F5E45"}" stroke-opacity="${dark ? "0.34" : "0.20"}" stroke-width="12" stroke-linecap="round"/>
+    <circle cx="${capCx}" cy="${capCy}" r="20" fill="#0B3B2B"/>
+    <circle cx="${capCx}" cy="${capCy}" r="11" fill="#D8FA3A"/>
+    <circle cx="${bowlCx}" cy="${bowlCy}" r="${wellR}" fill="url(#${prefix}WellFill)"/>
+    <circle cx="${bowlCx}" cy="${bowlCy}" r="${wellR - 3}" fill="none" stroke="#5EE4B6" stroke-opacity="0.38" stroke-width="5"/>
+    <circle cx="${bowlCx}" cy="${bowlCy}" r="${pulseRingR}" fill="none" stroke="#D8FA3A" stroke-opacity="0.54" stroke-width="7"/>
+    ${compassTicks("#5EE4B6", 0.92)}
     <circle cx="${bowlCx}" cy="${bowlCy}" r="${coreR}" fill="url(#${prefix}LimeCore)"/>
   </g>`;
 }
@@ -104,7 +216,7 @@ function primaryIconSvg(scale = 1, squircleClip = false): string {
     : "";
   const body = `<rect width="1024" height="1024" fill="url(#mainBg)"/>
     <rect width="1024" height="1024" fill="url(#mainTopGlow)"/>
-    ${beaconMarkLight("main", scale, true)}`;
+    ${beaconPinMark("main", scale, { dark: false, withAmbientGlow: true, withDropShadow: true })}`;
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <defs>${pineBackdropDefs("main")}${clipDef}</defs>
@@ -114,44 +226,49 @@ function primaryIconSvg(scale = 1, squircleClip = false): string {
 
 // 2. iOS Dark Mode icon (transparent background per Apple HIG so iOS applies native dark backing)
 const iosDarkSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <defs>
-    <linearGradient id="darkPFill" x1="286" y1="202" x2="728" y2="822" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#7AF3CA"/>
-      <stop offset="55%" stop-color="#5EE4B6"/>
-      <stop offset="100%" stop-color="#35BA8D"/>
-    </linearGradient>
-    <linearGradient id="darkLimeCore" x1="${bowlCx - coreR}" y1="${bowlCy - coreR}" x2="${bowlCx + coreR}" y2="${bowlCy + coreR}" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#ECFF7A"/>
-      <stop offset="55%" stop-color="#D8FA3A"/>
-      <stop offset="100%" stop-color="#C2EA1D"/>
-    </linearGradient>
-    <mask id="darkPMask">
-      <rect width="1024" height="1024" fill="black"/>
-      <path d="${pSilhouettePath}" fill="white"/>
-      <circle cx="${bowlCx}" cy="${bowlCy}" r="${apertureR}" fill="black"/>
-    </mask>
-  </defs>
-  <rect width="1024" height="1024" fill="url(#darkPFill)" mask="url(#darkPMask)"/>
-  <circle cx="${bowlCx}" cy="${bowlCy}" r="${pulseRingR}" fill="none" stroke="#D8FA3A" stroke-opacity="0.46" stroke-width="12"/>
-  <circle cx="${bowlCx}" cy="${bowlCy}" r="${coreR}" fill="url(#darkLimeCore)"/>
+  ${beaconPinMark("dark", 1, { dark: true, withAmbientGlow: false, withDropShadow: false })}
 </svg>`;
 
 // 3. iOS Tinted Mode icon (opaque grayscale on solid black; Expo strips alpha on tinted icons)
 const iosTintedSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <defs>
-    <linearGradient id="tintedPFill" x1="286" y1="202" x2="728" y2="822" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#E0E0E0"/>
-      <stop offset="100%" stop-color="#ACACAC"/>
+    <linearGradient id="tintedPFill" x1="296" y1="${bowlCy - 218}" x2="566" y2="${tipY}" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EBEBEB"/>
+      <stop offset="45%" stop-color="#D4D4D4"/>
+      <stop offset="100%" stop-color="#9E9E9E"/>
     </linearGradient>
-    <mask id="tintedPMask">
-      <rect width="1024" height="1024" fill="black"/>
-      <path d="${pSilhouettePath}" fill="white"/>
-      <circle cx="${bowlCx}" cy="${bowlCy}" r="${apertureR}" fill="black"/>
-    </mask>
+    <linearGradient id="tintedCollar" x1="${bowlCx - 110}" y1="${bowlCy - 165}" x2="${bowlCx + 120}" y2="${bowlCy + 165}" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#969696"/>
+      <stop offset="100%" stop-color="#6B6B6B"/>
+    </linearGradient>
+    <radialGradient id="tintedWell" cx="${bowlCx}" cy="${bowlCy}" r="${wellR}" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#222222"/>
+      <stop offset="100%" stop-color="#0A0A0A"/>
+    </radialGradient>
+    <clipPath id="tintedPClip">
+      <path d="${pinPPath}"/>
+    </clipPath>
   </defs>
   <rect width="1024" height="1024" fill="#000000"/>
-  <rect width="1024" height="1024" fill="url(#tintedPFill)" mask="url(#tintedPMask)"/>
-  <circle cx="${bowlCx}" cy="${bowlCy}" r="${pulseRingR}" fill="none" stroke="#858585" stroke-width="12"/>
+  <circle cx="${bowlCx}" cy="${bowlCy}" r="${outerOrbitR}" fill="none" stroke="#6E6E6E" stroke-width="12"/>
+  <circle cx="${bowlCx}" cy="${bowlCy}" r="${midOrbitR}" fill="none" stroke="#BEBEBE" stroke-width="16"/>
+  <circle cx="${bowlCx}" cy="${bowlCy}" r="${innerOrbitR}" fill="none" stroke="#969696" stroke-width="14"/>
+  <ellipse cx="${stemX}" cy="${ripY}" rx="88" ry="22" fill="none" stroke="#7A7A7A" stroke-width="8"/>
+  <ellipse cx="${stemX}" cy="${ripY}" rx="31" ry="8" fill="#FFFFFF"/>
+  <circle cx="${bowlCx}" cy="${bowlCy}" r="${collarR}" fill="url(#tintedCollar)"/>
+  <path d="${pinPPath}" fill="url(#tintedPFill)"/>
+  <g clip-path="url(#tintedPClip)">
+    <path d="M 292 ${bowlCy - 218} H 418 L 292 ${bowlCy - 70} Z" fill="#FFFFFF" fill-opacity="0.28"/>
+    <path d="M 292 ${bowlCy + 132} L 392 ${bowlCy + 50} V ${tipY + 10} H 292 Z" fill="#000000" fill-opacity="0.16"/>
+    <circle cx="${bowlCx}" cy="${bowlCy}" r="${collarR}" fill="url(#tintedCollar)"/>
+    <path d="${northDiamondPath}" fill="#1A1A1A"/>
+  </g>
+  <line x1="${stemX}" y1="${bowlCy + 162}" x2="${stemX}" y2="${tipY - 74}" stroke="#303030" stroke-opacity="0.35" stroke-width="12" stroke-linecap="round"/>
+  <circle cx="${capCx}" cy="${capCy}" r="20" fill="#181818"/>
+  <circle cx="${capCx}" cy="${capCy}" r="11" fill="#FFFFFF"/>
+  <circle cx="${bowlCx}" cy="${bowlCy}" r="${wellR}" fill="url(#tintedWell)"/>
+  <circle cx="${bowlCx}" cy="${bowlCy}" r="${pulseRingR}" fill="none" stroke="#808080" stroke-width="7"/>
+  ${compassTicks("#A8A8A8", 0.9)}
   <circle cx="${bowlCx}" cy="${bowlCy}" r="${coreR}" fill="#FFFFFF"/>
 </svg>`;
 
@@ -163,29 +280,44 @@ const androidBackgroundSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="102
 </svg>`;
 
 const androidForegroundSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  ${beaconMarkLight("af", 0.65, false)}
+  ${beaconPinMark("af", 0.65, { dark: false, withAmbientGlow: false, withDropShadow: true })}
 </svg>`;
 
 // 5. Android 13+ Monochrome Themed Icon (pure white silhouette on transparent inside 66dp safe circle)
-function monochromeSvg(scale: number, cutoutR: number, dotR: number): string {
+function monochromeSvg(
+  scale: number,
+  dotR: number,
+  options: { outerOrbit: boolean; innerOrbit: boolean; collarRing: boolean; pulseRing: boolean; ripple: boolean },
+): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <defs>
-    <mask id="monoMask">
-      <rect width="1024" height="1024" fill="black"/>
-      <path d="${pSilhouettePath}" fill="white"/>
-      <circle cx="${bowlCx}" cy="${bowlCy}" r="${cutoutR}" fill="black"/>
-    </mask>
-  </defs>
   <g${scaleTransform(scale)}>
-    <rect width="1024" height="1024" fill="#FFFFFF" mask="url(#monoMask)"/>
+    ${options.outerOrbit ? `<circle cx="${bowlCx}" cy="${bowlCy}" r="${outerOrbitR}" fill="none" stroke="#FFFFFF" stroke-opacity="0.42" stroke-width="14"/>` : ""}
+    <circle cx="${bowlCx}" cy="${bowlCy}" r="${midOrbitR}" fill="none" stroke="#FFFFFF" stroke-opacity="0.78" stroke-width="18"/>
+    ${options.innerOrbit ? `<circle cx="${bowlCx}" cy="${bowlCy}" r="${innerOrbitR}" fill="none" stroke="#FFFFFF" stroke-opacity="0.58" stroke-width="14"/>` : ""}
+    ${options.collarRing ? `<circle cx="${bowlCx}" cy="${bowlCy}" r="160" fill="none" stroke="#FFFFFF" stroke-opacity="0.52" stroke-width="12"/>` : ""}
+    ${options.pulseRing ? `<circle cx="${bowlCx}" cy="${bowlCy}" r="108" fill="none" stroke="#FFFFFF" stroke-opacity="0.76" stroke-width="12"/>` : ""}
+    ${options.ripple ? `<ellipse cx="${stemX}" cy="${ripY}" rx="54" ry="14" fill="#FFFFFF" fill-opacity="0.85"/>` : ""}
+    <path d="${pinPPath}" fill="#FFFFFF"/>
     <circle cx="${bowlCx}" cy="${bowlCy}" r="${dotR}" fill="#FFFFFF"/>
   </g>
 </svg>`;
 }
 
-const androidMonochromeSvg = monochromeSvg(0.65, 118, 56);
-// Notification small icon scales down to 24px mdpi; larger mark and cleaner separation keep it sharp at 24dp.
-const notificationIconSvg = monochromeSvg(1.22, 126, 58);
+const androidMonochromeSvg = monochromeSvg(0.65, 68, {
+  outerOrbit: true,
+  innerOrbit: true,
+  collarRing: false,
+  pulseRing: false,
+  ripple: true,
+});
+// Notification small icon scales down to 24px mdpi; clean single orbital ring and bold silhouette keep it sharp at 24dp.
+const notificationIconSvg = monochromeSvg(1.12, 78, {
+  outerOrbit: false,
+  innerOrbit: false,
+  collarRing: false,
+  pulseRing: false,
+  ripple: false,
+});
 
 // Compact vector favicon for modern browsers (clean SVG with rounded squircle silhouette)
 const webFaviconSvg = primaryIconSvg(1, true)

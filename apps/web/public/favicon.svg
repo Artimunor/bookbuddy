@@ -1,47 +1,110 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
   <defs>
-    <linearGradient id="mainBg" x1="0.15" y1="0" x2="0.85" y2="1">
+    <linearGradient id="mainBg" x1="0.12" y1="0" x2="0.88" y2="1">
       <stop offset="0%" stop-color="#198261"/>
       <stop offset="52%" stop-color="#0F5E45"/>
-      <stop offset="100%" stop-color="#083628"/>
+      <stop offset="100%" stop-color="#073325"/>
     </linearGradient>
-    <radialGradient id="mainTopGlow" cx="50%" cy="6%" r="72%">
-      <stop offset="0%" stop-color="#5EE4B6" stop-opacity="0.32"/>
+    <radialGradient id="mainTopGlow" cx="50%" cy="4%" r="74%">
+      <stop offset="0%" stop-color="#5EE4B6" stop-opacity="0.34"/>
       <stop offset="65%" stop-color="#187C5C" stop-opacity="0.06"/>
       <stop offset="100%" stop-color="#091D17" stop-opacity="0"/>
     </radialGradient><clipPath id="sq"><rect width="1024" height="1024" rx="229" ry="229"/></clipPath></defs>
   <g clip-path="url(#sq)"><rect width="1024" height="1024" fill="url(#mainBg)"/>
     <rect width="1024" height="1024" fill="url(#mainTopGlow)"/>
     <defs>
-    <radialGradient id="mainLimeAmbient" cx="514" cy="416" r="260" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#D8FA3A" stop-opacity="0.22"/>
+    <radialGradient id="mainLimeAmbient" cx="514" cy="408" r="360" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#D8FA3A" stop-opacity="0.30"/>
+      <stop offset="55%" stop-color="#5EE4B6" stop-opacity="0.09"/>
       <stop offset="100%" stop-color="#D8FA3A" stop-opacity="0"/>
     </radialGradient>
-    <linearGradient id="mainPFill" x1="286" y1="202" x2="728" y2="822" gradientUnits="userSpaceOnUse">
+    <linearGradient id="mainPFill" x1="296" y1="190" x2="566" y2="814" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#FFFFFF"/>
-      <stop offset="100%" stop-color="#E4F4EC"/>
+      <stop offset="38%" stop-color="#F3FBF7"/>
+      <stop offset="74%" stop-color="#D3ECE1"/>
+      <stop offset="100%" stop-color="#A9D9C6"/>
     </linearGradient>
-    <linearGradient id="mainWellFill" x1="514" y1="304" x2="514" y2="528" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#0E2C22"/>
-      <stop offset="100%" stop-color="#071712"/>
+    <linearGradient id="mainArch" x1="356" y1="190" x2="732" y2="626" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.72"/>
+      <stop offset="55%" stop-color="#F2FAF6" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#B3DFCD" stop-opacity="0.18"/>
     </linearGradient>
-    <linearGradient id="mainLimeCore" x1="456" y1="358" x2="572" y2="474" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#EAFF75"/>
-      <stop offset="55%" stop-color="#D8FA3A"/>
-      <stop offset="100%" stop-color="#BFE61B"/>
+    <linearGradient id="mainCrownFacet" x1="292" y1="190" x2="410" y2="342" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.86"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
     </linearGradient>
-    <mask id="mainPMask">
-      <rect width="1024" height="1024" fill="black"/>
-      <path d="M341 202 H514 A214 214 0 0 1 514 630 H430 A34 34 0 0 0 396 664 V767 A55 55 0 0 1 286 767 V257 A55 55 0 0 1 341 202 Z" fill="white"/>
-      <circle cx="514" cy="416" r="112" fill="black"/>
-    </mask>
+    <linearGradient id="mainStemShade" x1="292" y1="518" x2="406" y2="824" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#083829" stop-opacity="0"/>
+      <stop offset="55%" stop-color="#083829" stop-opacity="0.09"/>
+      <stop offset="100%" stop-color="#062B1F" stop-opacity="0.20"/>
+    </linearGradient>
+    <linearGradient id="mainOrbitInner" x1="304" y1="618" x2="724" y2="198" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#D8FA3A" stop-opacity="0.82"/>
+      <stop offset="55%" stop-color="#5EE4B6" stop-opacity="0.56"/>
+      <stop offset="100%" stop-color="#D8FA3A" stop-opacity="0.45"/>
+    </linearGradient>
+    <linearGradient id="mainOrbitMid" x1="252" y1="146" x2="776" y2="670" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5EE4B6" stop-opacity="0.34"/>
+      <stop offset="45%" stop-color="#D8FA3A" stop-opacity="0.90"/>
+      <stop offset="100%" stop-color="#5EE4B6" stop-opacity="0.32"/>
+    </linearGradient>
+    <linearGradient id="mainOrbitOuter" x1="822" y1="100" x2="206" y2="716" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#8DF7D4" stop-opacity="0.58"/>
+      <stop offset="55%" stop-color="#5EE4B6" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#D8FA3A" stop-opacity="0.38"/>
+    </linearGradient>
+    <linearGradient id="mainMintCollar" x1="404" y1="243" x2="634" y2="573" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C4F3E3"/>
+      <stop offset="55%" stop-color="#89D9BE"/>
+      <stop offset="100%" stop-color="#56BC9A"/>
+    </linearGradient>
+    <radialGradient id="mainWellFill" cx="514" cy="408" r="132" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22765A"/>
+      <stop offset="64%" stop-color="#0F3E2E"/>
+      <stop offset="100%" stop-color="#071F17"/>
+    </radialGradient>
+    <linearGradient id="mainLimeCore" x1="439" y1="333" x2="589" y2="483" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F4FF9A"/>
+      <stop offset="50%" stop-color="#D8FA3A"/>
+      <stop offset="100%" stop-color="#B5DF14"/>
+    </linearGradient>
+    <clipPath id="mainPClip">
+      <path d="M 364 190 H 514 A 218 218 0 0 1 647.6 580.3 L 495.9 698 A 39 39 0 0 1 448.1 636.3 L 599.8 518.6 A 140 140 0 1 0 374 408 V 718 C 374 762 355 800 333 814 C 311 800 292 762 292 718 V 262 A 72 72 0 0 1 364 190 Z"/>
+    </clipPath>
   </defs>
   <g>
     <rect width="1024" height="1024" fill="url(#mainLimeAmbient)"/>
-    <path d="M341 202 H514 A214 214 0 0 1 514 630 H430 A34 34 0 0 0 396 664 V767 A55 55 0 0 1 286 767 V257 A55 55 0 0 1 341 202 Z" fill="#052118" fill-opacity="0.22" transform="translate(0 14)"/>
-    <rect width="1024" height="1024" fill="url(#mainPFill)" mask="url(#mainPMask)"/>
-    <circle cx="514" cy="416" r="112" fill="url(#mainWellFill)"/>
-    <circle cx="514" cy="416" r="86" fill="none" stroke="#D8FA3A" stroke-opacity="0.42" stroke-width="12"/>
-    <circle cx="514" cy="416" r="58" fill="url(#mainLimeCore)"/>
+    <circle cx="514" cy="408" r="308" fill="none" stroke="url(#mainOrbitOuter)" stroke-width="12"/>
+    <circle cx="514" cy="408" r="262" fill="none" stroke="url(#mainOrbitMid)" stroke-width="16"/>
+    <circle cx="514" cy="408" r="210" fill="none" stroke="url(#mainOrbitInner)" stroke-width="14"/>
+    <ellipse cx="333" cy="852" rx="88" ry="22" fill="none" stroke="#5EE4B6" stroke-opacity="0.52" stroke-width="8"/>
+    <ellipse cx="333" cy="852" rx="54" ry="14" fill="#062118" fill-opacity="0.48"/>
+    <ellipse cx="333" cy="852" rx="31" ry="8" fill="#D8FA3A" fill-opacity="0.96"/>
+    <path d="M 364 190 H 514 A 218 218 0 0 1 647.6 580.3 L 495.9 698 A 39 39 0 0 1 448.1 636.3 L 599.8 518.6 A 140 140 0 1 0 374 408 V 718 C 374 762 355 800 333 814 C 311 800 292 762 292 718 V 262 A 72 72 0 0 1 364 190 Z" fill="#041D15" fill-opacity="0.30" transform="translate(0 18)"/>
+    <circle cx="514" cy="408" r="168" fill="#041D15" fill-opacity="0.24" transform="translate(0 12)"/>
+    <circle cx="514" cy="408" r="168" fill="url(#mainMintCollar)"/>
+    <circle cx="514" cy="408" r="166" fill="none" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="4"/>
+    <path d="M 364 190 H 514 A 218 218 0 0 1 647.6 580.3 L 495.9 698 A 39 39 0 0 1 448.1 636.3 L 599.8 518.6 A 140 140 0 1 0 374 408 V 718 C 374 762 355 800 333 814 C 311 800 292 762 292 718 V 262 A 72 72 0 0 1 364 190 Z" fill="url(#mainPFill)"/>
+    <g clip-path="url(#mainPClip)">
+      <path d="M 364 190 H 514 A 218 218 0 0 1 732 408 L 466 734 V 190 Z" fill="url(#mainArch)"/>
+      <path d="M 292 190 H 418 L 292 338 Z" fill="url(#mainCrownFacet)"/>
+      <path d="M 292 338 L 418 190" stroke="#0F5E45" stroke-opacity="0.09" stroke-width="3"/>
+      <path d="M 292 540 L 392 458 V 824 H 292 Z" fill="url(#mainStemShade)"/>
+      <path d="M 292 540 L 374 473" stroke="#0F5E45" stroke-opacity="0.12" stroke-width="3"/>
+      <path d="M 364 196 H 514 A 212 212 0 0 1 722 390" fill="none" stroke="#FFFFFF" stroke-opacity="0.84" stroke-width="7" stroke-linecap="round"/>
+      <circle cx="514" cy="408" r="168" fill="url(#mainMintCollar)"/>
+      <path d="M 514 244 L 524 254 L 514 264 L 504 254 Z" fill="#0A4834"/>
+    </g>
+    <line x1="333" y1="570" x2="333" y2="740" stroke="#0F5E45" stroke-opacity="0.20" stroke-width="12" stroke-linecap="round"/>
+    <circle cx="472" cy="667.1" r="20" fill="#0B3B2B"/>
+    <circle cx="472" cy="667.1" r="11" fill="#D8FA3A"/>
+    <circle cx="514" cy="408" r="132" fill="url(#mainWellFill)"/>
+    <circle cx="514" cy="408" r="129" fill="none" stroke="#5EE4B6" stroke-opacity="0.38" stroke-width="5"/>
+    <circle cx="514" cy="408" r="104" fill="none" stroke="#D8FA3A" stroke-opacity="0.54" stroke-width="7"/>
+    <line x1="606" y1="408" x2="626" y2="408" stroke="#5EE4B6" stroke-opacity="0.92" stroke-width="9" stroke-linecap="round"/>
+    <line x1="514" y1="500" x2="514" y2="520" stroke="#5EE4B6" stroke-opacity="0.92" stroke-width="9" stroke-linecap="round"/>
+    <line x1="422" y1="408" x2="402" y2="408" stroke="#5EE4B6" stroke-opacity="0.92" stroke-width="9" stroke-linecap="round"/>
+    <line x1="514" y1="316" x2="514" y2="296" stroke="#5EE4B6" stroke-opacity="0.92" stroke-width="9" stroke-linecap="round"/>
+    <circle cx="514" cy="408" r="75" fill="url(#mainLimeCore)"/>
   </g></g>
 </svg>
