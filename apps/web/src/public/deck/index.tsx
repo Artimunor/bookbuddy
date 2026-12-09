@@ -1,6 +1,6 @@
 import { createWebTranslator } from "@plannearby/i18n/web";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useOutletContext, useSearchParams } from "react-router";
+import { useOutletContext, useSearchParams } from "react-router";
 import type { WebLocale } from "../locale";
 import { DECK_SLIDE_COUNT, parseSlideParam } from "./data";
 import { buildDeckSlides } from "./slides";
@@ -83,34 +83,29 @@ export function Deck() {
             </button>
           </div>
 
-          <div className="pn-deck-toolbar-group">
-            {mode === "slides" && (
-              <>
-                <span className="pn-deck-counter">
-                  {t("web.public.deck.slideOf", { current: activeIndex + 1, total: slides.length })}
-                </span>
-                <button
-                  type="button"
-                  className="pn-btn pn-btn--secondary"
-                  disabled={activeIndex === 0}
-                  onClick={() => goTo(activeIndex - 1)}
-                >
-                  ← {t("web.public.deck.prev")}
-                </button>
-                <button
-                  type="button"
-                  className="pn-btn pn-btn--secondary"
-                  disabled={activeIndex === slides.length - 1}
-                  onClick={() => goTo(activeIndex + 1)}
-                >
-                  {t("web.public.deck.next")} →
-                </button>
-              </>
-            )}
-            <Link to="/portal/sign-in" className="pn-btn pn-btn--live">
-              {t("web.public.nav.openApp")}
-            </Link>
-          </div>
+          {mode === "slides" && (
+            <div className="pn-deck-toolbar-group">
+              <span className="pn-deck-counter">
+                {t("web.public.deck.slideOf", { current: activeIndex + 1, total: slides.length })}
+              </span>
+              <button
+                type="button"
+                className="pn-btn pn-btn--secondary"
+                disabled={activeIndex === 0}
+                onClick={() => goTo(activeIndex - 1)}
+              >
+                ← {t("web.public.deck.prev")}
+              </button>
+              <button
+                type="button"
+                className="pn-btn pn-btn--secondary"
+                disabled={activeIndex === slides.length - 1}
+                onClick={() => goTo(activeIndex + 1)}
+              >
+                {t("web.public.deck.next")} →
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="pn-deck-progress" aria-hidden="true">

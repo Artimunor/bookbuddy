@@ -46,3 +46,11 @@ test("localized /deck pages prerender all 12 slides and live app links in en and
   expect(ptHtml).toContain("€25 + IVA / trabalho");
   expect(ptHtml).toContain('href="/portal/register"');
 });
+
+test("deck toolbar omits duplicate Open app link already present in the sticky header", async () => {
+  const enHtml = await renderPath("/en/deck");
+  const toolbarMatch = enHtml.match(/<div class="pn-deck-toolbar">[\s\S]*?<div class="pn-deck-progress"/);
+  expect(toolbarMatch).not.toBeNull();
+  expect(toolbarMatch![0]).not.toContain('href="/portal/');
+  expect(toolbarMatch![0]).not.toContain("Open app");
+});
