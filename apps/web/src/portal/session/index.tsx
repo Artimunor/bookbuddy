@@ -3,6 +3,7 @@ import type { SessionBootstrap } from "@plannearby/api-contract";
 import { createWebTranslator } from "@plannearby/i18n/web";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Navigate, Outlet, useLocation } from "react-router";
+import { readLocaleCookie, saveLocalePreference } from "../../public/locale";
 import { authDraft } from "../auth/flow";
 import { clearCheckedOpenings } from "../notifications/handoff";
 import { placeSearch } from "../places/search";
@@ -12,10 +13,15 @@ import { connectSessionSignals, type SessionSignals } from "./signals";
 
 type Locale = "en" | "pt-PT";
 function browserLocale(): Locale {
+  if (typeof document !== "undefined") {
+    const cookieLocale = readLocaleCookie(document.cookie);
+    if (cookieLocale === "en" || cookieLocale === "pt-PT") return cookieLocale;
+  }
   return typeof navigator !== "undefined" && navigator.language.toLowerCase().startsWith("pt") ? "pt-PT" : "en";
 }
-function supportedLocale(locale: string | null | undefined): Locale {
-  return locale?.toLowerCase().startsWith("pt") ? "pt-PT" : locale ? "en" : browserLocale();
+function supportedLocale(locale: string | null | undefined, guestOverride: Locale | null): Locale {
+  if (locale) return locale.toLowerCase().startsWith("pt") ? "pt-PT" : "en";
+  return guestOverride ?? browserLocale();
 }
 type SessionContext = {
   bootstrap: SessionBootstrap | null;
@@ -24,6 +30,7 @@ type SessionContext = {
   preferences: SessionBootstrap["preferences"] | null;
   status: "loading" | "authenticated" | "unauthenticated" | "error";
   locale: Locale;
+  setGuestLocale: (locale: Locale) => void;
   api: ApiClient;
   acceptBootstrap: (session: SessionBootstrap) => boolean;
   markUnauthenticated: () => void;
@@ -46,15 +53,21 @@ export function PortalSessionProvider({ children }: { children: ReactNode }) {
   const [bootstrap, setBootstrap] = useState<SessionBootstrap | null>(null);
   const [status, setStatus] = useState<SessionContext["status"]>("loading");
   const [generation, setGeneration] = useState(0);
+  const [guestLocale, setGuestLocaleState] = useState<Locale | null>(null);
   const [signOutStatus, setSignOutStatus] = useState<SessionContext["signOutStatus"]>("idle");
   const identity = useRef<PortalIdentity | null>(null);
   const epoch = useRef(0);
   const pendingSignOut = useRef<number | null>(null);
   const endedSession = useRef<string | null>(null);
   const signals = useRef<SessionSignals | null>(null);
-  const locale = supportedLocale(bootstrap?.preferences.uiLocale);
+  const locale = supportedLocale(bootstrap?.preferences.uiLocale, guestLocale);
   const requestLocale = useRef(locale);
   requestLocale.current = locale;
+
+  const setGuestLocale = useCallback((next: Locale) => {
+    saveLocalePreference(next);
+    setGuestLocaleState(next);
+  }, []);
 
   const resetView = useCallback(() => {
     epoch.current++;
@@ -63,6 +76,7 @@ export function PortalSessionProvider({ children }: { children: ReactNode }) {
     placeSearch.query = "";
     authDraft.challenge = null;
     authDraft.email = "";
+    authDraft.displayName = "";
     setSignOutStatus("idle");
     setBootstrap(null);
   }, []);
@@ -157,8 +171,8 @@ export function PortalSessionProvider({ children }: { children: ReactNode }) {
   }, [bootstrap?.preferences.theme, bootstrap?.preferences.fieldMode]);
   const value = useMemo<SessionContext>(() => ({ bootstrap, account: bootstrap?.account ?? null,
     activeContext: bootstrap?.activeContext ?? null, preferences: bootstrap?.preferences ?? null,
-    status, locale, api, acceptBootstrap, markUnauthenticated, reload, signOut, signOutStatus,
-  }), [bootstrap, status, locale, api, acceptBootstrap, markUnauthenticated, reload, signOut, signOutStatus]);
+    status, locale, setGuestLocale, api, acceptBootstrap, markUnauthenticated, reload, signOut, signOutStatus,
+  }), [bootstrap, status, locale, setGuestLocale, api, acceptBootstrap, markUnauthenticated, reload, signOut, signOutStatus]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 export function PortalLayout() { return <PortalSessionProvider><Outlet /></PortalSessionProvider>; }

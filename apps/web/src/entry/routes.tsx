@@ -1,6 +1,6 @@
 import { enabledLocales, type LocaleTag } from "@plannearby/i18n/locales";
 import { type ComponentType } from "react";
-import { type RouteObject } from "react-router";
+import { Navigate, type RouteObject } from "react-router";
 import { Deck } from "../public/deck";
 import { Home } from "../public/home";
 import { PublicLayout } from "../public/layout";
@@ -46,7 +46,9 @@ export const routes: RouteObject[] = [
     path: "portal",
     caseSensitive: true,
     children: [
+      { index: true, element: <Navigate replace to="/portal/now" /> },
       { path: "sign-in", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/auth")).SignIn }) },
+      { path: "register", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/auth")).Register }) },
       { path: "verify", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/auth")).Verify }) },
       { path: "setup", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/auth")).Setup }) },
       { path: "help", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/help")).Help }) },
