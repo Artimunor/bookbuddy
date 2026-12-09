@@ -21,7 +21,7 @@ function PublicLayout() {
 
   // The public page modules have not landed; the shell keeps the one working destination reachable.
   return <main id="main" className="public-page">
-    <p className="public-brand">Plan Pal</p>
+    <p className="public-brand">Plan Nearby</p>
     <ActionLink to="/portal/sign-in">{createWebTranslator(locale.tag).t("web.portal.auth.signIn")}</ActionLink>
     <Outlet context={locale} />
   </main>;

@@ -12,7 +12,7 @@ export function Help() {
   const { bootstrap, locale, reload, status } = useSession();
   const { t } = createWebTranslator(locale);
   return <main id="main" className="auth-page">
-    <div className="auth-brand">Plan Pal</div>
+    <div className="auth-brand">Plan Nearby</div>
     <div className="auth-panel">
       <h1>{t("web.portal.help.title")}</h1>
       <Card title={t("web.portal.help.account")}><p>{t("web.portal.help.accountDetail")}</p></Card>

@@ -13,9 +13,9 @@ import "./styles.css";
 const deviceId = (() => {
   const fresh = crypto.randomUUID();
   try {
-    const stored = localStorage.getItem("planpal.otp-device-id.v1");
+    const stored = localStorage.getItem("plannearby.otp-device-id.v1");
     if (stored && /^[a-z0-9-]{36}$/i.test(stored)) return stored;
-    localStorage.setItem("planpal.otp-device-id.v1", fresh);
+    localStorage.setItem("plannearby.otp-device-id.v1", fresh);
   } catch { /* Storage may be unavailable; the ID is not a credential. */ }
   return fresh;
 })();
@@ -56,7 +56,7 @@ function useOffline() {
   return offline;
 }
 function Frame({ children }: { children: ReactNode }) {
-  return <main className="auth-page"><div className="auth-brand">Plan Pal</div><div className="auth-panel">{children}</div></main>;
+  return <main className="auth-page"><div className="auth-brand">Plan Nearby</div><div className="auth-panel">{children}</div></main>;
 }
 function viewerTime(locale: string, at: number) { return formatViewerTime(at, locale); }
 function unknown(error: { code: string; delivery?: string }) {

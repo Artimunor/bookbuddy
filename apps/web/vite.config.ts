@@ -37,7 +37,7 @@ function documents(serveSource: boolean): Connect.NextHandleFunction {
 }
 
 const webDocuments: Plugin = {
-  name: "planpal-documents",
+  name: "plannearby-documents",
   configureServer(server) {
     server.middlewares.use(documents(true));
   },

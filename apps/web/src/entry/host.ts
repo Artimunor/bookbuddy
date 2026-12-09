@@ -1,7 +1,7 @@
 import { defaultLocale, enabledLocales, resolveLocale } from "@plannearby/i18n/locales";
 import { localizedPath, matchPublicEntry } from "./public-paths.ts";
 
-const localeCookie = /(?:^|;)\s*planpal_ui_locale=([^;\s]*)/;
+const localeCookie = /(?:^|;)\s*plannearby_ui_locale=([^;\s]*)/;
 const languageWeight = /^q\s*=\s*(0(?:\.\d{0,3})?|1(?:\.0{0,3})?)$/i;
 
 function weightedLanguages(header: string): string[] {
