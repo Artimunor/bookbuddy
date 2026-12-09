@@ -4,6 +4,7 @@
   "type": "module",
   "workspaces": ["apps/*", "packages/*"],
   "scripts": {
+    "check": "bun run check-layout && bun run typecheck && bun run i18n:check && bun run tokens:check && bun run icons:check && bun run check:wrangler && bun test",
     "typecheck": "bun scripts/typecheck.ts",
     "test": "bun test",
     "check-layout": "bun scripts/check-layout.ts",
