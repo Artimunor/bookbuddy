@@ -3,7 +3,7 @@
 Copy `.dev.vars.example` to `.dev.vars` in this directory. From the repository root, run:
 
 ```sh
-SEED_EMAIL_DOMAIN=planpal.test bun scripts/seed.ts --scenario construction --until quote-issued --reset
+SEED_EMAIL_DOMAIN=plannearby.test bun scripts/seed.ts --scenario construction --until quote-issued --reset
 ```
 
 The command above applies migrations and uses only local Wrangler state under `apps/api/.wrangler/state`; `--reset` deletes its D1 database files, not other local resources. Without `--reset`, seed only into a fresh database. It prints the synthetic account emails and roles. Available checkpoints are `request-sent`, `assessment-done`, `quote-issued`, `quote-approved`, `visit-booked`, `crew-confirmed`, `dropout`, `cover-offered`, `cover-accepted`, `cover-confirmed`, `on-the-way`, `checked-in`, `briefed`, `work-started`, `work-finished`, `checked-out`, `completion-submitted`, `signed-off`, `bill-issued`, and `paid-recorded`. The snapshot uses the actual November 2026 story timestamps; seeded quotes expire on 30 November 2026.
@@ -15,17 +15,17 @@ Run `bun run dev:api` from the repository root with Node.js 22.12 or later on `P
 With `.dev.vars` copied from the example, run from the repository root:
 
 ```sh
-db=apps/api/.wrangler/bun-dev/planpal.sqlite
+db=apps/api/.wrangler/bun-dev/plannearby.sqlite
 SEED_EMAIL_DOMAIN=$(awk -F= '/^# SEED_EMAIL_DOMAIN=/{print $2}' apps/api/.dev.vars.example) \
   bun scripts/seed.ts --scenario construction --until quote-issued --reset --target bun-sqlite "$db"
 bun apps/api/dev/server.ts "$db"
 ```
 
-Run `bun run dev:web` in another terminal. Open `/portal/sign-in` on the Vite origin and use the synthetic customer printed by the seed command. The example enables `OTP_MAIL_DEV`, `OTP_DEV_LOG_CODE`, and a synthetic fixture code; the API terminal logs `planpal.mail.fixture_code` for that mailbox. Keep the same `OTP_HMAC_KEY` when seeding and signing in. Do not set these fixture flags or deploy the example secrets in production. The Worker refuses mail delivery when any fixture flag is present.
+Run `bun run dev:web` in another terminal. Open `/portal/sign-in` on the Vite origin and use the synthetic customer printed by the seed command. The example enables `OTP_MAIL_DEV`, `OTP_DEV_LOG_CODE`, and a synthetic fixture code; the API terminal logs `plannearby.mail.fixture_code` for that mailbox. Keep the same `OTP_HMAC_KEY` when seeding and signing in. Do not set these fixture flags or deploy the example secrets in production. The Worker refuses mail delivery when any fixture flag is present.
 
 The API listens only on loopback and uses the real Hono routes, migrations, SQL and outbox consumer. It does not emulate Cloudflare queue delivery, live updates or evidence storage, and it does not call external mail or push providers. The SQLite file persists between runs and is separate from Wrangler's state. Stop the API before replacing that file with `--reset`.
 
-To issue a first quote through the app, seed through `assessment-done` instead. It leaves BB-1042 assigned to Mateo with a finished assessment and no quote. `EXPO_PUBLIC_PLANPAL_LOCAL_WEB=1 bun run export:preview` exports the real Expo routes rather than the screen catalog. Serve that export on a loopback origin with a same-origin `/api` proxy to the Bun API, preserving `Host` and `Origin`. This export uses the API’s HttpOnly session cookie; the native bearer flow and ordinary screen-catalog export are unchanged.
+To issue a first quote through the app, seed through `assessment-done` instead. It leaves BB-1042 assigned to Mateo with a finished assessment and no quote. `EXPO_PUBLIC_PLANNEARBY_LOCAL_WEB=1 bun run export:preview` exports the real Expo routes rather than the screen catalog. Serve that export on a loopback origin with a same-origin `/api` proxy to the Bun API, preserving `Host` and `Origin`. This export uses the API’s HttpOnly session cookie; the native bearer flow and ordinary screen-catalog export are unchanged.
 
 ## Cloudflare deployment
 

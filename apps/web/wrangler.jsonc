@@ -1,12 +1,13 @@
 {
   "$schema": "../api/node_modules/wrangler/config-schema.json",
-  "name": "planpal-web",
-  // Use the same Plan Pal Cloudflare account ID as the API Worker.
+  "name": "plannearby-web",
+  // Use the same Plan Nearby Cloudflare account ID as the API Worker.
   "account_id": "95eb2daa756131f49b8427e26a4e5462",
   "main": "worker/index.ts",
   "compatibility_date": "2026-11-24",
-  "workers_dev": true,
+  "workers_dev": false,
   "preview_urls": false,
+  "routes": [{ "pattern": "plannearby.com", "custom_domain": true }],
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
@@ -19,5 +20,5 @@
       "/portal", "/portal/*", "/l/*"
     ]
   },
-  "services": [{ "binding": "API", "service": "planpal-api" }]
+  "services": [{ "binding": "API", "service": "plannearby-api" }]
 }

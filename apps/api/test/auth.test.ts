@@ -648,7 +648,7 @@ test("Wrangler exposes mail only in the production environment", async () => {
   expect(config.send_email).toBeUndefined();
   expect(config.vars).not.toHaveProperty("MAIL_FROM");
   expect(config.vars).not.toHaveProperty("MAIL_OPERATOR_HANDOFF");
-  expect(config.env.production).toMatchObject({ name: "planpal-api", vars: { MAIL_OPERATOR_HANDOFF: "tail" } });
+  expect(config.env.production).toMatchObject({ name: "plannearby-api", vars: { MAIL_OPERATOR_HANDOFF: "tail" } });
 });
 
 test("email start and resend fail closed without the binding or sender configuration", async () => {

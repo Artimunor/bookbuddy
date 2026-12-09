@@ -2,7 +2,7 @@
 
 ## Production configuration
 
-Before the first deploy, provision D1 database `planpal-db` and queue `planpal-effects` in the Plan Pal Cloudflare account. The API deploy applies the existing D1 migrations and creates the `LiveTopic` Durable Object namespace through its Worker migration.
+Before the first deploy, provision D1 database `plannearby-db` and queue `plannearby-effects` in the Plan Nearby Cloudflare account. The API deploy applies the existing D1 migrations and creates the `LiveTopic` Durable Object namespace through its Worker migration.
 
 In `apps/api/wrangler.jsonc`, fill in the account and production D1 IDs, then set the vars under `env.production.vars`:
 
@@ -23,7 +23,7 @@ The Worker refuses OTP and email invitation commands if neither real mail nor th
 
 ## API Worker secrets
 
-Set up the [Plan Pal Wrangler profile](cloudflare-auth.md) first. From `apps/api`, run the applicable commands and enter each value at Wrangler's prompt. Do not put values in command arguments, `wrangler.jsonc`, or a tracked file. Never reuse the local fixture keys.
+Set up the [Plan Nearby Wrangler profile](cloudflare-auth.md) first. From `apps/api`, run the applicable commands and enter each value at Wrangler's prompt. Do not put values in command arguments, `wrangler.jsonc`, or a tracked file. Never reuse the local fixture keys.
 
 ```sh
 bunx --no-install wrangler secret put OTP_HMAC_KEY --env production
@@ -33,7 +33,7 @@ bunx --no-install wrangler secret put SYNC_CURSOR_HMAC_KEY --env production
 
 ## R2 evidence storage
 
-The production config has no R2 binding, so photo and voice attachments answer 503. To enable them, enable R2 on the account, create the private bucket `planpal-evidence`, add a CORS rule for the web origin and a lifecycle rule that aborts incomplete multipart uploads, and create S3 credentials. Then restore the `EVIDENCE` binding and the `R2_ACCOUNT_ID` and `R2_EVIDENCE_BUCKET` vars (the bucket name must match the binding) in `env.production`, and set the credentials:
+The production config has no R2 binding, so photo and voice attachments answer 503. To enable them, enable R2 on the account, create the private bucket `plannearby-evidence`, add a CORS rule for the web origin and a lifecycle rule that aborts incomplete multipart uploads, and create S3 credentials. Then restore the `EVIDENCE` binding and the `R2_ACCOUNT_ID` and `R2_EVIDENCE_BUCKET` vars (the bucket name must match the binding) in `env.production`, and set the credentials:
 
 ```sh
 bunx --no-install wrangler secret put R2_ACCESS_KEY_ID --env production
