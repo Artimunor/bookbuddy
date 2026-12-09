@@ -255,12 +255,28 @@
   }
 
   .pn-live-dot {
-    inline-size: 0.5rem;
-    block-size: 0.5rem;
+    inline-size: 0.525rem;
+    block-size: 0.525rem;
+    margin-inline: 0.125rem;
     border-radius: 50%;
     background: var(--beacon-color-live);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--beacon-color-live) 30%, transparent);
+    box-shadow:
+      0 0 0 2px var(--beacon-color-night),
+      0 0 0 4px rgba(15, 94, 69, 0.16);
     flex: none;
+  }
+
+  .pn-eyebrow--night .pn-live-dot,
+  .pn-panel--night .pn-live-dot,
+  .pn-slide--cover .pn-live-dot,
+  [data-theme="dark"] .pn-live-dot {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--beacon-color-live) 30%, transparent);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) .pn-live-dot {
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--beacon-color-live) 30%, transparent);
+    }
   }
 
   .pn-header-actions {
@@ -619,6 +635,7 @@
   .pn-chip--live {
     background: var(--beacon-color-live);
     color: var(--beacon-color-on-live);
+    border: 1px solid rgba(9, 24, 19, 0.24);
   }
 
   .pn-chip--neutral {
