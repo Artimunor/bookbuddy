@@ -171,7 +171,7 @@
   "mobile.auth.welcome.start": "Get started",
   "mobile.auth.welcome.supported": "Choose the language for menus and buttons.",
   "mobile.auth.welcome.title": "Repairs you can follow live.",
-  "mobile.auth.welcome.unsupported": "Your phone’s language isn’t available yet. Choose English or Português.",
+  "mobile.auth.welcome.unsupported": "Your phone’s language isn’t available yet. Choose one of the supported languages.",
   "mobile.auth.welcome.update": "Sign in to open your update",
   "mobile.auth.welcome.working": "Working",
   "mobile.briefing.ackEffect": "Records your name, this version and the time.",

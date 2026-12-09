@@ -171,7 +171,7 @@
   "mobile.auth.welcome.start": "Começar",
   "mobile.auth.welcome.supported": "Escolha o idioma dos menus e botões.",
   "mobile.auth.welcome.title": "Reparações que pode seguir em direto.",
-  "mobile.auth.welcome.unsupported": "O idioma do seu telemóvel ainda não está disponível. Escolha English ou Português.",
+  "mobile.auth.welcome.unsupported": "O idioma do telemóvel ainda não está disponível. Escolha um dos idiomas suportados.",
   "mobile.auth.welcome.update": "Inicie sessão para abrir a atualização",
   "mobile.auth.welcome.working": "Em obra",
   "mobile.briefing.ackEffect": "Regista o seu nome, esta versão e a hora.",

@@ -16,7 +16,21 @@ export interface SlideDefinition {
 
 export function buildDeckSlides(locale: LocaleTag): SlideDefinition[] {
   const { t } = createWebTranslator(locale);
-  const isPt = locale === "pt-PT";
+
+  const scorecardEvidence = {
+    1: t("web.public.deck.s6Evidence1"),
+    2: t("web.public.deck.s6Evidence2"),
+    3: t("web.public.deck.s6Evidence3"),
+    4: t("web.public.deck.s6Evidence4"),
+    5: t("web.public.deck.s6Evidence5"),
+    6: t("web.public.deck.s6Evidence6"),
+    7: t("web.public.deck.s6Evidence7"),
+    8: t("web.public.deck.s6Evidence8"),
+    9: t("web.public.deck.s6Evidence9"),
+    10: t("web.public.deck.s6Evidence10"),
+    11: t("web.public.deck.s6Evidence11"),
+    12: t("web.public.deck.s6Evidence12"),
+  };
 
   const rowTitles = {
     row1: t("web.public.deck.s7Row1"),
@@ -24,6 +38,49 @@ export function buildDeckSlides(locale: LocaleTag): SlideDefinition[] {
     row3: t("web.public.deck.s7Row3"),
     row4: t("web.public.deck.s7Row4"),
     row5: t("web.public.deck.s7Row5"),
+  };
+
+  const capNd = t("web.public.deck.s7CapNd");
+  const competitorCells = {
+    row1: {
+      booking: t("web.public.deck.s7R1Booking"),
+      foreman: capNd,
+      translation: capNd,
+      cover: capNd,
+    },
+    row2: {
+      booking: t("web.public.deck.s7R2Booking"),
+      foreman: t("web.public.deck.s7R2Foreman"),
+      translation: t("web.public.deck.s7R2Lang"),
+      cover: t("web.public.deck.s7R2Cover"),
+    },
+    row3: {
+      booking: t("web.public.deck.s7R3Booking"),
+      foreman: t("web.public.deck.s7R3Foreman"),
+      translation: t("web.public.deck.s7R3Lang"),
+      cover: t("web.public.deck.s7R3Cover"),
+    },
+    row4: {
+      booking: t("web.public.deck.s7R4Booking"),
+      foreman: t("web.public.deck.s7R4Foreman"),
+      translation: t("web.public.deck.s7R4Lang"),
+      cover: t("web.public.deck.s7R4Cover"),
+    },
+    row5: {
+      booking: t("web.public.deck.s7R5Booking"),
+      foreman: t("web.public.deck.s7R5Foreman"),
+      translation: t("web.public.deck.s7R5Lang"),
+      cover: t("web.public.deck.s7R5Cover"),
+    },
+  };
+
+  const expansionCopy = {
+    1: { market: t("web.public.deck.s10Step1Market"), gate: t("web.public.deck.s10Step1Gate") },
+    2: { market: t("web.public.deck.s10Step2Market"), gate: t("web.public.deck.s10Step2Gate") },
+    3: { market: t("web.public.deck.s10Step3Market"), gate: t("web.public.deck.s10Step3Gate") },
+    4: { market: t("web.public.deck.s10Step4Market"), gate: t("web.public.deck.s10Step4Gate") },
+    5: { market: t("web.public.deck.s10Step5Market"), gate: t("web.public.deck.s10Step5Gate") },
+    6: { market: t("web.public.deck.s10Step6Market"), gate: t("web.public.deck.s10Step6Gate") },
   };
 
   return [
@@ -249,7 +306,7 @@ export function buildDeckSlides(locale: LocaleTag): SlideDefinition[] {
                     <div className="font-bold text-sm">
                       #{row.rank} · {row.region} <span className="text-muted font-normal">({row.country})</span>
                     </div>
-                    <div className="text-caption pn-muted">{isPt ? row.evidencePt : row.evidenceEn}</div>
+                    <div className="text-caption pn-muted">{scorecardEvidence[row.id]}</div>
                   </div>
                   <div className="pn-score-track" role="img" aria-label={`${row.region}: ${row.score} / 100`}>
                     <div className="pn-score-fill" style={{ inlineSize: `${row.score}%` }} />
@@ -293,10 +350,10 @@ export function buildDeckSlides(locale: LocaleTag): SlideDefinition[] {
                   {COMPETITOR_MATRIX.map((row) => (
                     <tr key={row.key} className={row.highlight ? "is-highlight" : undefined}>
                       <td>{rowTitles[row.key]}</td>
-                      <td><span className={`pn-cap pn-cap--${row.booking.state}`}>{isPt ? row.booking.pt : row.booking.en}</span></td>
-                      <td><span className={`pn-cap pn-cap--${row.foreman.state}`}>{isPt ? row.foreman.pt : row.foreman.en}</span></td>
-                      <td><span className={`pn-cap pn-cap--${row.translation.state}`}>{isPt ? row.translation.pt : row.translation.en}</span></td>
-                      <td><span className={`pn-cap pn-cap--${row.cover.state}`}>{isPt ? row.cover.pt : row.cover.en}</span></td>
+                      <td><span className={`pn-cap pn-cap--${row.booking}`}>{competitorCells[row.key].booking}</span></td>
+                      <td><span className={`pn-cap pn-cap--${row.foreman}`}>{competitorCells[row.key].foreman}</span></td>
+                      <td><span className={`pn-cap pn-cap--${row.translation}`}>{competitorCells[row.key].translation}</span></td>
+                      <td><span className={`pn-cap pn-cap--${row.cover}`}>{competitorCells[row.key].cover}</span></td>
                     </tr>
                   ))}
                 </tbody>
@@ -401,8 +458,8 @@ export function buildDeckSlides(locale: LocaleTag): SlideDefinition[] {
                     <li key={stage.step} className="pn-geo-item">
                       <span className="pn-step-num">{stage.step}</span>
                       <div>
-                        <p className="font-bold text-sm">{isPt ? stage.marketPt : stage.marketEn}</p>
-                        <p className="text-caption pn-muted">{isPt ? stage.gatePt : stage.gateEn}</p>
+                        <p className="font-bold text-sm">{expansionCopy[stage.id].market}</p>
+                        <p className="text-caption pn-muted">{expansionCopy[stage.id].gate}</p>
                       </div>
                     </li>
                   ))}
