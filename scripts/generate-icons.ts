@@ -31,7 +31,7 @@ function loadSharp(): SharpFn {
 
 const sharp = loadSharp();
 
-// Plan Pal "Beacon P" geometry on a 1024x1024 master grid (Pine & Volt tokens).
+// Plan Nearby "Beacon P" geometry on a 1024x1024 master grid (Pine & Volt tokens).
 // C1 tangent-continuous geometric P:
 //   stem x in [286, 396] (w=110, r=55), bowl center (514, 416), outer R=214, aperture R=112,
 //   concave neck fillet r=34 from (430, 630) to (396, 664).
@@ -192,8 +192,8 @@ const webFaviconSvg = primaryIconSvg(1, true)
   .replace('width="1024" height="1024" ', "");
 
 const webManifest = `${JSON.stringify({
-  name: "Plan Pal",
-  short_name: "Plan Pal",
+  name: "Plan Nearby",
+  short_name: "Plan Nearby",
   description: "Repairs and local crew visits you can follow live.",
   start_url: "/",
   display: "standalone",

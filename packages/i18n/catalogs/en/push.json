@@ -1,6 +1,6 @@
 {
-  "push.coverOffer.body": "You have a cover offer. Open Plan Pal to review it.",
+  "push.coverOffer.body": "You have a cover offer. Open Plan Nearby to review it.",
   "push.generic.body": "You have an update.",
-  "push.generic.title": "Plan Pal",
-  "push.placeInvite.body": "You have an invitation. Open Plan Pal to review it."
+  "push.generic.title": "Plan Nearby",
+  "push.placeInvite.body": "You have an invitation. Open Plan Nearby to review it."
 }

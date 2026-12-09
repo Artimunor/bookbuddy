@@ -231,10 +231,10 @@ test("push claims once, localizes opaque-only notices and batches Expo tickets a
     expect(sendHeaders).toEqual(Array(2).fill(`Bearer ${env.EXPO_ACCESS_TOKEN}`));
     expect(new Set(sends.flat().map(({ to }) => to)).size).toBe(101);
     expect(sends.flat().find(({ to }) => to === "ExpoPushToken[i-1]")).toEqual({
-      to: "ExpoPushToken[i-1]", title: "Plan Pal", body: "Tem uma atualização.", data: { url: `${origin}/l/recipient-link` },
+      to: "ExpoPushToken[i-1]", title: "Plan Nearby", body: "Tem uma atualização.", data: { url: `${origin}/l/recipient-link` },
     });
     expect(sends.flat().find(({ to }) => to === "ExpoPushToken[i-other]")).toEqual({
-      to: "ExpoPushToken[i-other]", title: "Plan Pal", body: "You have an update.", data: { url: `${origin}/l/other-link` },
+      to: "ExpoPushToken[i-other]", title: "Plan Nearby", body: "You have an update.", data: { url: `${origin}/l/other-link` },
     });
     expect(JSON.stringify(sends)).not.toMatch(/Private Street|private-job-id|100 EUR|accept|i-10[0-2]/);
     expect(await db.prepare("SELECT state FROM push_installations WHERE id='i-0'").first("state")).toBe("disabled");

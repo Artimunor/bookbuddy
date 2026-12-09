@@ -1,6 +1,6 @@
 {
-  "name": "Plan Pal",
-  "short_name": "Plan Pal",
+  "name": "Plan Nearby",
+  "short_name": "Plan Nearby",
   "description": "Repairs and local crew visits you can follow live.",
   "start_url": "/",
   "display": "standalone",

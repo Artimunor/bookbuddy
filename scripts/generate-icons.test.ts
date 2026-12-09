@@ -98,7 +98,7 @@ test("web HTML and manifest reference valid favicon, Apple touch, and PWA icons"
     name: string;
     icons: Array<{ src: string; sizes: string; purpose?: string }>;
   };
-  expect(manifest.name).toBe("Plan Pal");
+  expect(manifest.name).toBe("Plan Nearby");
   expect(manifest.icons.length).toBeGreaterThanOrEqual(3);
 
   const webPngs: Array<{ file: string; size: number; colorType: number }> = [

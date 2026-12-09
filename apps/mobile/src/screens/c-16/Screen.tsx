@@ -135,8 +135,8 @@ export function DraftView({ draft, selectedItem, scope, existing, hasMore = fals
     <TextField label={t("mobile.case.description")} value={draft.description} maxLength={4000} multiline disabled={locked} onChangeText={description => onChange({ ...draft, description })} />
     {attachments}
     {status === "ready" && <>
-      <StatusBanner state="last-confirmed" label={provider && draft.share ? t("mobile.case.who", { provider }) : t("mobile.case.planpalOnly")} />
-      {provider && <SegmentedControl label={draft.share ? t("mobile.case.who", { provider }) : t("mobile.case.planpalOnly")} hideLabel value={draft.share ? "yes" : "no"}
+      <StatusBanner state="last-confirmed" label={provider && draft.share ? t("mobile.case.who", { provider }) : t("mobile.case.planNearbyOnly")} />
+      {provider && <SegmentedControl label={draft.share ? t("mobile.case.who", { provider }) : t("mobile.case.planNearbyOnly")} hideLabel value={draft.share ? "yes" : "no"}
         options={[{ value: "yes", label: t("mobile.case.share") }, { value: "no", label: t("mobile.case.private") }]} disabled={locked}
         onChange={value => onChange({ ...draft, share: value === "yes" })} />}
     </>}

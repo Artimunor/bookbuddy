@@ -141,7 +141,7 @@ test("text request makes an unassigned job, durable intake offer and safe replay
       sent.push(JSON.parse(request.body as string));
       return Response.json({ data: [{ status: "ok", id: "intake-delivery" }] });
     });
-    expect(sent).toEqual([[{ to: "ExpoPushToken[phone]", title: "Plan Pal", body: "You have an update.", data: { url: `${origin}/l/${link!.token}` } }]]);
+    expect(sent).toEqual([[{ to: "ExpoPushToken[phone]", title: "Plan Nearby", body: "You have an update.", data: { url: `${origin}/l/${link!.token}` } }]]);
     await f.db.prepare("UPDATE places SET revision = revision + 1 WHERE id = 'place'").run();
     expect((await f.call("/requests", "customer", body)).body).toMatchObject({ data: response.data });
     const changed = await f.call("/requests", "customer", { ...body, payload: { ...body.payload, originalText: "Changed" } });
