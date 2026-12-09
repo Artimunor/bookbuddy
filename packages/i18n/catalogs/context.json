@@ -3038,7 +3038,7 @@
   "web.public.home.showcaseStage3": "Stage 3 of visit line in hero showcase.",
   "web.public.home.showcaseStage4": "Stage 4 of visit line in hero showcase.",
   "web.public.home.showcaseStage5": "Stage 5 of visit line in hero showcase.",
-  "web.public.home.showcaseTabChat": "Hero showcase tab 2 label.",
+  "web.public.home.showcaseTabChat": "Hero showcase tab 2 label; kept concise so all 3 tabs fit cleanly on 390px mobile.",
   "web.public.home.showcaseTabLive": "Hero showcase tab 1 label.",
   "web.public.home.showcaseTabQuote": "Hero showcase tab 3 label.",
   "web.public.home.step1Body": "Workflow step 1 body.",

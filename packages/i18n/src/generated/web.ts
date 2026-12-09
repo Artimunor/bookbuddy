@@ -760,7 +760,7 @@ export default {
     "web.public.home.showcaseStage3": [{"type":0,"value":"On site"}],
     "web.public.home.showcaseStage4": [{"type":0,"value":"Working"}],
     "web.public.home.showcaseStage5": [{"type":0,"value":"Finished"}],
-    "web.public.home.showcaseTabChat": [{"type":0,"value":"Twin-language chat"}],
+    "web.public.home.showcaseTabChat": [{"type":0,"value":"Bilingual chat"}],
     "web.public.home.showcaseTabLive": [{"type":0,"value":"Live visit"}],
     "web.public.home.showcaseTabQuote": [{"type":0,"value":"Written quote"}],
     "web.public.home.step1Body": [{"type":0,"value":"Write in any language, attach up to five photos or a voice note, and pick a verified property. Gate and alarm codes are never stored."}],
