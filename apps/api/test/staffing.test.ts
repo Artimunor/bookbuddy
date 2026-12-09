@@ -9,7 +9,7 @@ import { createTestD1 } from "./d1";
 const migrations = ["0001_identity.sql", "0002_access.sql", "0003_transport.sql", "0004_jobs.sql", "0005_commercial.sql", "0006_schedule.sql", "0007_staffing.sql"];
 
 async function staffingDatabase() {
-  const dir = await mkdtemp(join(tmpdir(), "planpal-staffing-"));
+  const dir = await mkdtemp(join(tmpdir(), "plannearby-staffing-"));
   try {
     await Promise.all(migrations.map((name) => copyFile(new URL(`../migrations/${name}`, import.meta.url), join(dir, name))));
     const db = await createTestD1(pathToFileURL(`${dir}/`));
@@ -29,7 +29,7 @@ async function staffingDatabase() {
           VALUES ('place', 'owner', 'Fixture', 'Synthetic Address', 'pending_verification')`),
         db.prepare(`INSERT INTO place_people (place_id, account_id, verified_from, history_from) VALUES ('place', 'owner', 1, 1)`),
         db.prepare(`INSERT INTO jobs (id, reference, business_id, place_id, requester_id, origin, state)
-          VALUES ('job', 'BB-7', 'business', 'place', 'owner', 'planpal', 'open')`),
+          VALUES ('job', 'BB-7', 'business', 'place', 'owner', 'plannearby', 'open')`),
         db.prepare(`INSERT INTO visits (id, job_id, kind, state) VALUES ('visit', 'job', 'work', 'booked')`),
         db.prepare(`INSERT INTO shifts (id, visit_id, starts_at, ends_at, skill, briefing_language, state)
           VALUES ('shift', 'visit', 1200000, 1800000, 'door_fitting', 'es', 'planned')`),
@@ -78,7 +78,7 @@ test("staffing cannot link a foreign worker or confirm an ordinary offer for a d
       db.prepare(`INSERT INTO businesses (id, legal_name, public_name, verified_work_contact, catchment_id, state)
         VALUES ('other', 'Other', 'Other', 'other@example.test', 'area', 'approved')`),
       db.prepare("INSERT INTO memberships VALUES ('foreign-member', 'other', 'first', 'active')"),
-      db.prepare("INSERT INTO jobs (id, reference, business_id, place_id, requester_id, origin, state) VALUES ('other-job', 'BB-8', 'other', 'place', 'owner', 'planpal', 'open')"),
+      db.prepare("INSERT INTO jobs (id, reference, business_id, place_id, requester_id, origin, state) VALUES ('other-job', 'BB-8', 'other', 'place', 'owner', 'plannearby', 'open')"),
       db.prepare(confirmAssignment).bind("ordinary", "first-member", null, "ordinary", 100),
     ]);
     await expect(db.prepare(confirmAssignment).bind("foreign", "foreign-member", null, "ordinary", 100).run())

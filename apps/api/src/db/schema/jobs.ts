@@ -22,7 +22,7 @@ export const jobs = sqliteTable("jobs", {
   closedAt: integer("closed_at"),
 }, (t) => [
   check("jobs_reference", sql`${t.reference} GLOB 'BB-[A-Z0-9]*' AND substr(${t.reference}, 4) NOT GLOB '*[^A-Z0-9]*'`),
-  check("jobs_origin", sql`${t.origin} IN ('planpal', 'provider')`),
+  check("jobs_origin", sql`${t.origin} IN ('plannearby', 'provider')`),
   check("jobs_state", sql`${t.state} IN ('open', 'cancelled', 'closed')`),
   check("jobs_closed_at", sql`${t.closedAt} IS NULL OR (typeof(${t.closedAt}) = 'integer' AND ${t.state} = 'closed')`),
   check("jobs_revision", sql`typeof(${t.revision}) = 'integer' AND ${t.revision} >= 0`),

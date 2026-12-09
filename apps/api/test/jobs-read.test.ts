@@ -12,7 +12,7 @@ const now = Date.UTC(2026, 10, 24, 23, 45);
 const minute = 60_000;
 const old = now - 60 * minute;
 const expiry = now + 30 * minute;
-const base = "https://planpal.test/api/v1";
+const base = "https://plannearby.test/api/v1";
 const execution = { waitUntil() {}, passThroughOnException() {} };
 const noAccess = { ok: false, error: { code: "NOT_FOUND" } };
 const syncSecret = "test-job-sync-cursor-key-more-than-32-chars";
@@ -60,10 +60,10 @@ async function fixture() {
       db.prepare(`INSERT INTO place_grants(id,place_id,account_id,capability,issuer_id,valid_from) VALUES
         ('owner-approve','place','owner','approve','owner',1), ('viewer-view','place','viewer','view','owner',1)`),
       db.prepare(`INSERT INTO jobs(id,reference,business_id,place_id,requester_id,accountable_foreman_membership_id,origin,state) VALUES
-        ('mine','BB-1','business','place','owner','foreman-member','planpal','open'),
-        ('unassigned','BB-2','business','place','owner',NULL,'planpal','open'),
-        ('not-mine','BB-3','business','elsewhere','other','recipient-member','planpal','open'),
-        ('other-provider','BB-4','outside','elsewhere','other',NULL,'planpal','open')`),
+        ('mine','BB-1','business','place','owner','foreman-member','plannearby','open'),
+        ('unassigned','BB-2','business','place','owner',NULL,'plannearby','open'),
+        ('not-mine','BB-3','business','elsewhere','other','recipient-member','plannearby','open'),
+        ('other-provider','BB-4','outside','elsewhere','other',NULL,'plannearby','open')`),
       db.prepare(`INSERT INTO requests(job_id,original_text,original_language,arrival_arrangement,safe_note,submitted_at) VALUES
         ('mine','Door needs repair','en','requester','Private arrival note',?),
         ('unassigned','A new repair','en','to_be_arranged',NULL,?), ('not-mine','Elsewhere request','en','requester',NULL,?)`).bind(old, old + 2, old),
@@ -152,8 +152,8 @@ test("implicit customer home prioritizes only readable booked visits without cha
       f.db.prepare(`UPDATE places SET state='in_area', area_id='area', site_zone='Europe/Madrid',
         named_approver_id=owner_id, pin='{"latitude":0,"longitude":0}' WHERE id IN ('a-idle','b-history')`),
       f.db.prepare(`INSERT INTO jobs(id,reference,business_id,place_id,requester_id,origin,state) VALUES
-        ('alternate','BB-5','business','a-idle','owner','planpal','open'),
-        ('before-access','BB-6','business','b-history','other','planpal','open')`),
+        ('alternate','BB-5','business','a-idle','owner','plannearby','open'),
+        ('before-access','BB-6','business','b-history','other','plannearby','open')`),
       f.db.prepare(`INSERT INTO requests(job_id,original_text,original_language,arrival_arrangement,submitted_at) VALUES
         ('alternate','Later visit','en','requester',?), ('before-access','Earlier requester','en','requester',?)`).bind(old, old),
       f.db.prepare(`INSERT INTO visits(id,job_id,kind,state) VALUES
@@ -375,7 +375,7 @@ test("bookings cursor advances within scope without dropping the live capsule", 
   try {
     await f.db.prepare(`WITH RECURSIVE seq(n) AS (VALUES (1) UNION ALL SELECT n + 1 FROM seq WHERE n < 50)
       INSERT INTO jobs(id, reference, business_id, place_id, requester_id, origin, state)
-      SELECT 'queued-' || n, 'BB-Q' || n, 'business', 'place', 'owner', 'planpal', 'open' FROM seq`).run();
+      SELECT 'queued-' || n, 'BB-Q' || n, 'business', 'place', 'owner', 'plannearby', 'open' FROM seq`).run();
     const first = resultSchema(getJobsRoute.output).parse((await f.request("/jobs", "owner")).body);
     if (!first.ok || first.data.audience !== "customer" || !first.data.page.cursor) throw new Error("Missing first page");
     expect(first.data.activeCount).toBe(52);

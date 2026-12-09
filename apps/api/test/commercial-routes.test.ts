@@ -16,7 +16,7 @@ const start = Date.parse("2026-03-25T09:00:00.000Z");
 const expiry = Date.parse("2026-04-01T08:00:00.000Z"); // DST starts at the site in between.
 const day = 86_400_000;
 const terms = { termsHash: "exact-terms-v1" };
-const origin = "https://planpal.test";
+const origin = "https://plannearby.test";
 const secret = "A".repeat(43);
 const viewers = ["customer", "guest", "stranger", "foreman", "reviewer", "backup", "admin"] as const;
 type Viewer = (typeof viewers)[number];
@@ -67,7 +67,7 @@ async function fixture() {
     db.prepare(`INSERT INTO place_grants(id, place_id, account_id, capability, issuer_id, valid_from)
       VALUES ('approve-original', 'place', 'customer', 'approve', 'customer', 1)`),
     db.prepare(`INSERT INTO jobs(id, reference, business_id, place_id, requester_id, accountable_foreman_membership_id, trade, origin, state)
-      VALUES ('job', 'BB-123', 'business', 'place', 'customer', 'foreman-member', 'Door repair', 'planpal', 'open')`),
+      VALUES ('job', 'BB-123', 'business', 'place', 'customer', 'foreman-member', 'Door repair', 'plannearby', 'open')`),
     db.prepare(`INSERT INTO requests(job_id, original_text, original_language, arrival_arrangement, submitted_at)
       VALUES ('job', 'Door repair', 'en', 'requester', 2)`),
     db.prepare(`INSERT INTO job_grants(job_id, context_id, capability, valid_from, valid_until) VALUES

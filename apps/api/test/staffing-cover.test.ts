@@ -12,7 +12,7 @@ import { hashSessionCredential } from "../src/modules/auth/session";
 import { openGapStatements } from "../src/modules/staffing/cover";
 import { createTestD1 } from "./d1";
 
-const origin = "https://planpal.test";
+const origin = "https://plannearby.test";
 const minute = 60_000;
 const base = Date.UTC(2026, 10, 24, 8);
 const start = base + 60 * minute;

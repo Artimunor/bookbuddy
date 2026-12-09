@@ -11,9 +11,9 @@ import { loadDeliveryKey, loadOtpKey, mailboxKey, randomToken } from "../src/mod
 import { hashSessionCredential } from "../src/modules/auth/session";
 import { createTestD1 } from "./d1";
 
-const secret = "test-only-key-for-planpal-access-1234";
+const secret = "test-only-key-for-plannearby-access-1234";
 const deliverySecret = "A".repeat(43);
-const origin = "https://planpal.test";
+const origin = "https://plannearby.test";
 const start = 1_800_000_000_000;
 const missing = { code: "NOT_FOUND" };
 
@@ -331,7 +331,7 @@ test("verified foreman edits apply role and backup changes in one batch without 
     expect([await epoch("worker"), await epoch("foreman")]).toEqual([4, 2]);
     expect((await patch("backup-on", { reviewedRoleGrantIds, reviewedBackupForeman: false, backupForeman: true })).status).toBe(200);
     await f.db.prepare(`INSERT INTO jobs (id, reference, business_id, place_id, requester_id, accountable_foreman_membership_id, origin, state)
-      VALUES ('open-job', 'BB-100', 'business', 'place', 'outsider', 'crew-member', 'planpal', 'open')`).run();
+      VALUES ('open-job', 'BB-100', 'business', 'place', 'outsider', 'crew-member', 'plannearby', 'open')`).run();
     expect((await patch("job-denied", { ...reviewedWithBackup, roles: ["worker"] })).status).toBe(409);
     expect([await epoch("worker"), await epoch("foreman")]).toEqual([4, 3]);
     await f.db.prepare("UPDATE jobs SET state = 'closed' WHERE id = 'open-job'").run();
@@ -403,7 +403,7 @@ test.each(["single", "bulk"] as const)("%s foreman removal retires backup author
         VALUES ('place', 'outsider', 'Place', 'Fixture address', 'pending_verification')`),
       f.db.prepare("INSERT INTO place_people (place_id, account_id, verified_from, history_from) VALUES ('place', 'outsider', 1, 1)"),
       f.db.prepare(`INSERT INTO jobs (id, reference, business_id, place_id, requester_id, origin, state)
-        VALUES ('job', 'BB-100', 'business', 'place', 'outsider', 'planpal', 'open')`),
+        VALUES ('job', 'BB-100', 'business', 'place', 'outsider', 'plannearby', 'open')`),
       f.db.prepare(`INSERT INTO job_grants (job_id, context_id, capability, valid_from, valid_until)
         VALUES ('job', 'crew-foreman', 'backup', 1, ?)`).bind(start + 60_000),
     ]);

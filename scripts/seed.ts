@@ -51,7 +51,7 @@ if (bunSqliteTarget) {
     if (code !== 0) throw new Error(`${command.join(" ")} failed with exit code ${code}`);
   }
   await run(["bun", "run", "db:migrate:local"]);
-  const temp = await mkdtemp(join(tmpdir(), "planpal-seed-"));
+  const temp = await mkdtemp(join(tmpdir(), "plannearby-seed-"));
   try {
     const file = join(temp, "construction.sql");
     await Bun.write(file, seed);

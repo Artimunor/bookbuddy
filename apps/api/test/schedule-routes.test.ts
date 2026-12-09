@@ -9,7 +9,7 @@ import { createTestD1 } from "./d1";
 
 const at = Date.parse("2026-11-23T08:00:00Z");
 const hour = 60 * 60_000;
-const origin = "https://planpal.test";
+const origin = "https://plannearby.test";
 const placeRoles = ["customer", "delegate", "viewer", "unrelated"] as const;
 const staff = { foreman: "foreman", other: "foreman", provider: "provider_admin", crew: "worker", second: "worker" } as const;
 type Actor = typeof placeRoles[number] | keyof typeof staff;

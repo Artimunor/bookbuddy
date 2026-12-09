@@ -52,7 +52,7 @@ function normalizeBaseUrl(value: string): string {
   if (/[\s\\?#]/.test(value) || (!absolute && (!value.startsWith("/") || value.startsWith("//")))) {
     throw new TypeError("API base URL must be absolute HTTP(S) or origin-relative, without query or fragment");
   }
-  const url = new URL(value, "https://planpal.invalid");
+  const url = new URL(value, "https://plannearby.invalid");
   if (url.username || url.password) throw new TypeError("API base URL cannot contain credentials");
   return (absolute ? url.origin : "") + url.pathname.replace(/\/+$/, "");
 }

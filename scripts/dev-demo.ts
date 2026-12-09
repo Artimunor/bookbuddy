@@ -29,7 +29,7 @@ if (!existsSync(devVars)) {
 }
 
 if (reset || !existsSync(demoDb)) {
-  console.log("Seeding local Plan Pal demo database (on-the-way visit + sessions)...");
+  console.log("Seeding local Plan Nearby demo database (on-the-way visit + sessions)...");
   const seedProc = Bun.spawn(
     [
       "bun",
@@ -47,7 +47,7 @@ if (reset || !existsSync(demoDb)) {
     {
       cwd: root,
       stdio: ["inherit", "inherit", "inherit"],
-      env: { ...process.env, SEED_EMAIL_DOMAIN: "planpal.test" },
+      env: { ...process.env, SEED_EMAIL_DOMAIN: "plannearby.test" },
     },
   );
   const seedCode = await seedProc.exited;
@@ -56,18 +56,18 @@ if (reset || !existsSync(demoDb)) {
 
 const lanIp = detectLanIp();
 console.log("");
-console.log("Plan Pal Local Demo API (LAN-enabled)");
+console.log("Plan Nearby Local Demo API (LAN-enabled)");
 if (lanIp) console.log(`  Phone API URL:  http://${lanIp}:8787/api/v1`);
 console.log("  Seeded accounts (OTP code: 123456):");
-console.log("    claire@planpal.test  (Customer)");
-console.log("    mateo@planpal.test   (Foreman & Provider Admin)");
-console.log("    diego@planpal.test   (Worker)");
+console.log("    claire@plannearby.test  (Customer)");
+console.log("    mateo@plannearby.test   (Foreman & Provider Admin)");
+console.log("    diego@plannearby.test   (Worker)");
 console.log("  Or sign up with ANY email — the 6-digit OTP code prints right below.");
 console.log("");
 
 const serverProc = Bun.spawn(["bun", "apps/api/dev/server.ts", demoDb], {
   cwd: root,
   stdio: ["inherit", "inherit", "inherit"],
-  env: { ...process.env, PLANPAL_DEV_LAN: "1" },
+  env: { ...process.env, PLANNEARBY_DEV_LAN: "1" },
 });
 process.exit(await serverProc.exited);

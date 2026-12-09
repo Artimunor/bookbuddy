@@ -1,6 +1,6 @@
 import { authTokenPattern } from "@plannearby/api-contract";
 
-export const sessionCookieName = "__Host-planpal_session";
+export const sessionCookieName = "__Host-plannearby_session";
 
 export function isTrustedOrigin(request: Request): boolean {
   const { origin } = new URL(request.url);

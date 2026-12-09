@@ -88,7 +88,7 @@ async function fixture(enabled = true) {
     };
     const { batch, query } = db.calls;
     const path = route.path.replace(":id", "listing").replace(":b", options.businessId ?? "studio");
-    const response = await app.request(`https://planpal.test/api/v1${path}${search}`, {
+    const response = await app.request(`https://plannearby.test/api/v1${path}${search}`, {
       method: route.method, headers: { Authorization: `Bearer ${tokens.get(actor)}`, "Content-Type": "application/json",
         ...(command ? { [operationIdHeader]: command.operationId } : {}) }, body: command ? JSON.stringify(command) : undefined,
     }, env, execution);

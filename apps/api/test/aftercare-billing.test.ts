@@ -74,7 +74,7 @@ async function fixture() {
       ('sign-off', 'place', 'customer', 'sign_off', 'customer', 1),
       ('bill-view', 'place', 'customer', 'bill_view', 'customer', 1)`),
     db.prepare(`INSERT INTO jobs(id, reference, business_id, place_id, requester_id, accountable_foreman_membership_id, trade, origin, state)
-      VALUES ('job', 'BB-123', 'business', 'place', 'customer', 'foreman-member', 'Door repair', 'planpal', 'open')`),
+      VALUES ('job', 'BB-123', 'business', 'place', 'customer', 'foreman-member', 'Door repair', 'plannearby', 'open')`),
     db.prepare(`INSERT INTO requests(job_id, original_text, original_language, arrival_arrangement, submitted_at)
       VALUES ('job', 'Door repair', 'en', 'requester', 2)`),
     db.prepare(`INSERT INTO terms_versions VALUES ('terms', 'business', 1, 'Provider Legal', 'Terms', 'en', 'Consent', 'terms-hash')`),
@@ -109,7 +109,7 @@ async function fixture() {
     const { batch, query } = db.calls;
     const authorization = `Bearer ${identities.find(({ id }) => id === viewer)!.credential}`;
     const mediaRead = path === createMediaReadGrantsRoute.path;
-    const response = await app.request(`https://planpal.test/api/v1${path}`, {
+    const response = await app.request(`https://plannearby.test/api/v1${path}`, {
       method: operationId || mediaRead ? "POST" : "GET",
       headers: { Authorization: authorization, ...(operationId && { [operationIdHeader]: operationId }),
         ...((operationId || mediaRead) && { "Content-Type": "application/json" }) },

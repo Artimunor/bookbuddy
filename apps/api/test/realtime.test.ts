@@ -51,7 +51,7 @@ afterEach(() => {
   else Reflect.deleteProperty(globalThis, "WebSocketPair");
 });
 
-const origin = "https://planpal.test";
+const origin = "https://plannearby.test";
 const people = ["customer", "outside", "foreman", "admin", "worker", "other-worker"] as const;
 type Person = typeof people[number];
 const secret = "a private original message";
@@ -137,7 +137,7 @@ async function fixture() {
       db.prepare(`INSERT INTO place_grants (id,place_id,account_id,capability,issuer_id,valid_from)
         VALUES ('message','place','customer','message','customer',1)`),
       db.prepare(`INSERT INTO jobs (id,reference,business_id,place_id,requester_id,accountable_foreman_membership_id,trade,origin,state)
-        VALUES ('job','BB-TEST','provider','place','customer','foreman-member','carpentry','planpal','open')`),
+        VALUES ('job','BB-TEST','provider','place','customer','foreman-member','carpentry','plannearby','open')`),
       db.prepare("INSERT INTO visits (id,job_id,kind,state) VALUES ('visit','job','work','booked')"),
       db.prepare(`INSERT INTO visit_windows (id,visit_id,starts_at,ends_at,expires_at,provider_authorized,proposed_at,proposed_by,
         confirmed_at,confirmed_by,state) VALUES ('window','visit',?,?,?,1,1,'foreman',2,'customer','confirmed')`)

@@ -7,7 +7,7 @@ import { randomToken } from "../src/modules/auth/crypto";
 import { hashSessionCredential } from "../src/modules/auth/session";
 import { createTestD1 } from "./d1";
 
-const origin = "https://planpal.test";
+const origin = "https://plannearby.test";
 const friday = Date.parse("2026-10-23T15:50:00Z"); // 17:50 in Spain, before the weekend's clock change.
 const tuesday = Date.parse("2026-10-27T08:50:00Z");
 const hour = 60 * 60_000;

@@ -15,7 +15,7 @@ import { createTestD1 } from "./d1";
 
 const people = ["customer", "foreman", "worker", "admin", "viewer"] as const;
 type Person = typeof people[number];
-const base = "https://planpal.test/api/v1";
+const base = "https://plannearby.test/api/v1";
 const job = "chat-job";
 const noAccess = { ok: false, error: { code: "NOT_FOUND" } };
 
@@ -65,7 +65,7 @@ async function fixture() {
       db.prepare(`INSERT INTO place_grants (id,place_id,account_id,capability,issuer_id,valid_from) VALUES
         ('chat-message','chat-place','customer','message','customer',1),('chat-view','chat-place','viewer','view','customer',1)`),
       db.prepare(`INSERT INTO jobs (id,reference,business_id,place_id,requester_id,accountable_foreman_membership_id,trade,origin,state)
-        VALUES (?,'BB-CHAT1','chat-business','chat-place','customer','foreman-member','carpentry','planpal','open')`).bind(job),
+        VALUES (?,'BB-CHAT1','chat-business','chat-place','customer','foreman-member','carpentry','plannearby','open')`).bind(job),
       db.prepare(`INSERT INTO visits (id,job_id,kind,state) VALUES ('chat-visit',?,'work','booked')`).bind(job),
       db.prepare(`INSERT INTO shifts VALUES ('chat-shift','chat-visit',?,?,'carpentry','en','active')`).bind(now - 1000, now + 7200_000),
       db.prepare(`INSERT INTO shift_slots(id,shift_id,number,is_lead) VALUES ('chat-slot','chat-shift',1,1)`),
@@ -158,8 +158,8 @@ test("the inbox scopes tenant keys before materializing either page", async () =
         VALUES ('other-place','viewer','Other site','900 Other Road','pending_verification')`),
       f.db.prepare("INSERT INTO place_people (place_id,account_id,verified_from,history_from) VALUES ('other-place','viewer',1,1)"),
       f.db.prepare(`${ids} INSERT INTO jobs (id,reference,business_id,place_id,requester_id,origin,state)
-        SELECT printf('a-hidden-%03d', n), printf('BB-H%03d', n), 'elsewhere', 'other-place', 'viewer', 'planpal', 'open' FROM ids
-        UNION ALL SELECT printf('z-visible-%03d', n), printf('BB-V%03d', n), 'chat-business', 'chat-place', 'customer', 'planpal', 'open' FROM ids`),
+        SELECT printf('a-hidden-%03d', n), printf('BB-H%03d', n), 'elsewhere', 'other-place', 'viewer', 'plannearby', 'open' FROM ids
+        UNION ALL SELECT printf('z-visible-%03d', n), printf('BB-V%03d', n), 'chat-business', 'chat-place', 'customer', 'plannearby', 'open' FROM ids`),
       f.db.prepare(`INSERT INTO chat_threads (id, job_id, audience, write_state)
         SELECT 'thread-' || j.id, j.id, 'job', 'open' FROM jobs j WHERE j.business_id = 'elsewhere'`),
     ]);
@@ -392,7 +392,7 @@ test("chat append atomically creates recipient-scoped notices, reuses links, and
   const f = await fixture();
   try {
     const { crew } = await f.threads();
-    const origin = "https://planpal.test";
+    const origin = "https://plannearby.test";
     f.env.PUBLIC_APP_ORIGIN = origin;
     await f.db.prepare(`INSERT INTO push_installations (id, account_id, device_id, session_id, token, token_epoch, platform, state, updated_at)
       VALUES ('worker-device','worker','device','worker-session','ExpoPushToken[chat-worker]',1,'ios','active',?)`).bind(Date.now()).run();
@@ -438,7 +438,7 @@ test("one claim and one inbox read authorize each chat and handoff notice by its
   try {
     const now = Date.now();
     const { jobThread, crew } = await f.threads();
-    f.env.PUBLIC_APP_ORIGIN = "https://planpal.test";
+    f.env.PUBLIC_APP_ORIGIN = "https://plannearby.test";
     await f.grant(jobThread, "worker");
     await f.db.batch([
       f.db.prepare(`INSERT INTO membership_roles (id,membership_id,business_id,account_id,role,granted_at)

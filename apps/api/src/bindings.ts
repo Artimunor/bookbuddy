@@ -16,7 +16,7 @@ export interface Bindings extends AuthBindings, TranslationBindings {
   SYNC_CURSOR_HMAC_KEY?: string;
   PUBLIC_APP_ORIGIN?: string;
   EXPO_ACCESS_TOKEN?: string;
-  // Deploy with the independently verified local Plan Pal case steward's account ID.
+  // Deploy with the independently verified local Plan Nearby case steward's account ID.
   CASE_STEWARD_ACCOUNT_ID?: string;
 }
 

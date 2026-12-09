@@ -19,7 +19,7 @@ async function withJob(run: (db: TestD1) => Promise<void>) {
         VALUES ('place', 'owner', 'Villa', 'Address', 'pending_verification')`),
       db.prepare("INSERT INTO place_people (place_id, account_id, verified_from, history_from) VALUES ('place', 'owner', 1, 1)"),
       db.prepare(`INSERT INTO jobs (id, reference, business_id, place_id, requester_id, origin, state)
-        VALUES ('job', 'BB-123', 'business', 'place', 'owner', 'planpal', 'open')`),
+        VALUES ('job', 'BB-123', 'business', 'place', 'owner', 'plannearby', 'open')`),
     ]);
     await run(db);
   } finally {

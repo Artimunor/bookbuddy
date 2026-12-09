@@ -19,7 +19,7 @@ const cast = [
   ["nadia", "Nadia Benali", "worker", "en"], ["diego", "Diego Torres", "worker", "pt-PT"],
   ["lucia", "Lucía Ortega", "worker", "en"], ["sam", "Sam Martin", "customer, view only", "en"],
   ["ines", "Inés Vidal", "foreman, reviewer", "en"], ["pau", "Pau Soler", "worker, review pending", "en"],
-  ["steward", "Plan Pal Local Service", "Plan Pal case steward", "en"],
+  ["steward", "Plan Nearby Local Service", "Plan Nearby case steward", "en"],
 ] as const;
 
 export async function castSql(domain: string, secret: string) {
@@ -37,7 +37,7 @@ export async function castSql(domain: string, secret: string) {
   }
   const operationsIssuer = "seed-steward-grant-issuer";
   rows.push(insert("accounts", "id,email_normalized,display_name,verified_at,state",
-    [operationsIssuer, `operations-provisioner@${domain}`, "Plan Pal Operations", 1, "closed"]));
+    [operationsIssuer, `operations-provisioner@${domain}`, "Plan Nearby Operations", 1, "closed"]));
   rows.push(insert("steward_grants", "account_id,granted_by,granted_at", [ids.steward, operationsIssuer, 1]));
   rows.push(insert("operating_areas", "id,name,site_zone,polygon", [ids.area, "Demo area", "Europe/Madrid", JSON.stringify([[[-1,-1],[1,-1],[1,1],[-1,1],[-1,-1]]])]));
   for (let day = 1; day <= 5; day++) rows.push(insert("staffed_calendar", "id,area_id,weekday,opens_minute,closes_minute", [`seed-calendar-${day}`, ids.area, day, 480, 1080]));

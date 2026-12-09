@@ -34,7 +34,7 @@ export const otpEmailEffect: EffectHandler = {
     if (!isOtpMessage(value)) return null;
     return {
       to: value.email,
-      subject: value.portuguese ? "Código de acesso Plan Pal" : "Plan Pal sign-in code",
+      subject: value.portuguese ? "Código de acesso Plan Nearby" : "Plan Nearby sign-in code",
       text: value.portuguese ? `O seu código é ${value.code}. É válido durante 10 minutos após o pedido.`
         : `Your code is ${value.code}. It is valid for 10 minutes after you requested it.`,
       ...(value.synthetic && isSyntheticMailbox(value.email) ? { syntheticOtp: value.code } : {}),

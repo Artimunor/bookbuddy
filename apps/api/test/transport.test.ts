@@ -48,7 +48,7 @@ async function fixture(staff = false) {
   let apiCalls = 0;
   async function request(path: string, method: string, body?: unknown, opId?: string) {
     apiCalls++;
-    return app.request(`https://planpal.test/api/v1${path}`, {
+    return app.request(`https://plannearby.test/api/v1${path}`, {
       method, headers: { Authorization: `Bearer ${credential}`, "Content-Type": "application/json", ...(opId ? { [operationIdHeader]: opId } : {}) },
       body: body === undefined ? undefined : JSON.stringify(body),
     }, env, execution);
@@ -246,7 +246,7 @@ test("guarded effects return new work keys, never wake work again on command rep
   const f = await fixture();
   try {
     const now = Date.now();
-    const access = await resolveSession(new Request("https://planpal.test/api/v1/test", {
+    const access = await resolveSession(new Request("https://plannearby.test/api/v1/test", {
       headers: { Authorization: `Bearer ${credential}` },
     }), f.contextId, now);
     if (!access) throw new Error("Expected test session");

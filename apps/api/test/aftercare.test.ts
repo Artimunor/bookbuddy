@@ -34,7 +34,7 @@ async function withJob(run: (db: TestD1) => Promise<void>) {
         ('approve-grant', 'place', 'customer', 'approve', 'customer', 1),
         ('sign-off-grant', 'place', 'customer', 'sign_off', 'customer', 1)`),
       db.prepare(`INSERT INTO jobs (id, reference, business_id, place_id, requester_id, accountable_foreman_membership_id, origin, state)
-        VALUES ('job', 'BB-123', 'business', 'place', 'customer', 'foreman-member', 'planpal', 'open')`),
+        VALUES ('job', 'BB-123', 'business', 'place', 'customer', 'foreman-member', 'plannearby', 'open')`),
       db.prepare(`INSERT INTO terms_versions VALUES ('terms', 'business', 1, 'Provider Legal', 'Terms', 'es', 'Consent', ?)`)
         .bind(termsHash),
       db.prepare("INSERT INTO quotes VALUES ('quote', 'job')"),

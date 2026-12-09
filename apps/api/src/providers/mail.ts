@@ -40,7 +40,7 @@ export function isSyntheticMailbox(email: string): boolean {
 // check-wrangler refuses any log storage while this is on. This is the one transport that logs a message.
 function operatorHandoff(): MailDelivery {
   return { async send({ to, subject, text }) {
-    console.log(JSON.stringify({ event: "planpal.mail.operator_handoff", to, subject, text }));
+    console.log(JSON.stringify({ event: "plannearby.mail.operator_handoff", to, subject, text }));
     return { state: "delivered", providerRef: "operator-handoff" };
   } };
 }
@@ -50,7 +50,7 @@ export function createMailDelivery(env: AuthBindings): MailDelivery | null {
   if (fixture) return fixture;
   const email = configuredSender(env), binding = env.SEND_EMAIL;
   if (!email || !binding) return operatorHandoffEnabled(env) ? operatorHandoff() : null;
-  const from = { name: "Plan Pal", email };
+  const from = { name: "Plan Nearby", email };
   return { async send({ to, subject, text }) {
     try {
       const result = await binding.send({ from, to, subject, text });

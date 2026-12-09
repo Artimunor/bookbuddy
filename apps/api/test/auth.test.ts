@@ -11,7 +11,7 @@ import { hashSessionCredential, sessionCookieName } from "../src/modules/auth/se
 import { createTestD1 } from "./d1";
 import type { TestD1 } from "./d1";
 
-const origin = "https://planpal.test";
+const origin = "https://plannearby.test";
 const minute = 60_000;
 const instant = 1_800_000_000_000;
 const person = { email: "person@example.test", deviceId: "install-1", transport: "native" as const };
@@ -422,7 +422,7 @@ test("OTP mail uses one structured send per intent and records acceptance receip
   expect(db.calls.query - before.query).toBe(2); // One exact durable start per send.
   for (const [i, to] of [person.email, secondEmail].entries()) {
     expect(provider).toHaveBeenCalledWith({
-      from: { name: "Plan Pal", email: env.MAIL_FROM }, to, subject: "Plan Pal sign-in code",
+      from: { name: "Plan Nearby", email: env.MAIL_FROM }, to, subject: "Plan Nearby sign-in code",
       text: expect.stringMatching(/\b\d{6}\b/),
     });
     const id = i === 0 ? attemptId : second.attemptId;
@@ -732,7 +732,7 @@ test("operator handoff logs one line per mail and the logged code verifies", asy
   await runEffectBatch(env, wakes, now);
   expect(log).toHaveBeenCalledTimes(1);
   const line = JSON.parse(log.mock.calls[0]![0] as string) as { event: string; to: string; text: string };
-  expect(line).toMatchObject({ event: "planpal.mail.operator_handoff", to: person.email });
+  expect(line).toMatchObject({ event: "plannearby.mail.operator_handoff", to: person.email });
   const code = /\b\d{6}\b/.exec(line.text)![0];
   expect(await db.prepare("SELECT provider_ref FROM effect_claims WHERE effect_id = ?").bind(wakes[0]!).first<string>("provider_ref"))
     .toBe("operator-handoff");

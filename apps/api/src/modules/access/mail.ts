@@ -71,9 +71,9 @@ export const invitationMailEffect: EffectHandler = {
       const portuguese = /^pt(?:-|$)/i.test(locale ?? "");
       return {
         to,
-        subject: portuguese ? "Convite Plan Pal" : "Plan Pal invitation",
-        text: portuguese ? `Tem um convite no Plan Pal. Abra-o com esta conta de email: ${link}`
-          : `You have a Plan Pal invitation. Open it with this email account: ${link}`,
+        subject: portuguese ? "Convite Plan Nearby" : "Plan Nearby invitation",
+        text: portuguese ? `Tem um convite no Plan Nearby. Abra-o com esta conta de email: ${link}`
+          : `You have a Plan Nearby invitation. Open it with this email account: ${link}`,
       };
     } catch {
       return null;

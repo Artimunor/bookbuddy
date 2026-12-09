@@ -56,7 +56,7 @@ async function fieldFixture() {
       db.prepare(`UPDATE places SET state = 'in_area', site_zone = 'Europe/Madrid', area_id = 'area', named_approver_id = 'customer',
         pin = '{"latitude":0,"longitude":0}', safe_arrival_note = 'Call before going in' WHERE id = 'place'`),
       db.prepare(`INSERT INTO jobs (id, reference, business_id, place_id, requester_id, accountable_foreman_membership_id, trade, origin, state)
-        VALUES ('job', 'BB-1042', 'business', 'place', 'customer', 'foreman-member', 'joinery', 'planpal', 'open')`),
+        VALUES ('job', 'BB-1042', 'business', 'place', 'customer', 'foreman-member', 'joinery', 'plannearby', 'open')`),
       db.prepare("INSERT INTO visits (id, job_id, kind, state) VALUES ('visit', 'job', 'work', 'booked')"),
       db.prepare(`INSERT INTO visit_windows (id, visit_id, starts_at, ends_at, expires_at, provider_authorized, proposed_at, proposed_by,
         confirmed_at, confirmed_by, state) VALUES ('window', 'visit', ?, ?, ?, 1, ?, 'foreman', ?, 'customer', 'confirmed')`)
@@ -75,7 +75,7 @@ async function fieldFixture() {
   }
 
   async function request(person: Person, path: string, method: string, body?: unknown, operationId?: string) {
-    return app.request(`https://planpal.test/api/v1${path}`, {
+    return app.request(`https://plannearby.test/api/v1${path}`, {
       method, headers: { Authorization: `Bearer ${people[person].credential}`, "Content-Type": "application/json",
         ...(operationId ? { [operationIdHeader]: operationId } : {}) },
       body: body === undefined ? undefined : JSON.stringify(body),

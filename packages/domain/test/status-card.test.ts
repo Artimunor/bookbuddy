@@ -4,12 +4,12 @@ import { projectStatusCard, STATUS_CARD_MAX_AGE_MS, statusCardText, type StatusC
 const now = 1_700_000_000_000;
 const arrivalBand = { startsAt: now + 48_003, endsAt: now + 89_003, id: "PRIVATE_BAND_ID", address: "PRIVATE_ADDRESS" };
 const copy: StatusCardCopy = {
-  visitTitle: "Plan Pal visit", shiftTitle: "Plan Pal shift", appTitle: "Plan Pal", open: "Open app",
+  visitTitle: "Plan Nearby visit", shiftTitle: "Plan Nearby shift", appTitle: "Plan Nearby", open: "Open app",
   visitStage: stage => stage, arrival: (start, end) => `${start}–${end}`, sinceCheckIn: at => `Since check-in ${at}`,
   onSite: "On site", safetyHold: "Safety hold", openBeforeWorking: "Attendance only",
   coverStage: stage => stage, coverDeadline: (stage, at) => `${stage} until ${at}`,
   coverCounts: ({ offersOut, accepted, confirmed, noCover }) => `${offersOut} out / ${accepted} accepted / ${confirmed} confirmed / ${noCover} no cover`,
-  sessionTitle: "Plan Pal session",
+  sessionTitle: "Plan Nearby session",
   sessionStage: (stage, at) => `${stage} ${at}`,
   sessionDetails: (name, reference, start, end) => `${name} ${reference} ${start}–${end}`,
   sessionHostUpdate: ({ name, confirmedBy, confirmedAt }) => `${name}, confirmed by ${confirmedBy} at ${confirmedAt}`,
@@ -24,7 +24,7 @@ describe("status cards", () => {
     const facts = { ...neverVisible, kind: "customer_visit", stage: "on_the_way", arrivalBand, publishedCrewName: "Published crew" } as const;
     const hidden = projectStatusCard(facts, now)!;
     expect(hidden).toEqual({ kind: "customer_visit", preview: "generic", stage: "on_the_way" });
-    expect(statusCardText(hidden, copy)).toEqual({ title: "Plan Pal visit", summary: "on_the_way", expanded: null, accessibilityLabel: "Plan Pal visit, on_the_way" });
+    expect(statusCardText(hidden, copy)).toEqual({ title: "Plan Nearby visit", summary: "on_the_way", expanded: null, accessibilityLabel: "Plan Nearby visit, on_the_way" });
     const details = projectStatusCard(facts, now, "details")!;
     expect(details).toEqual({ kind: "customer_visit", preview: "details", stage: "on_the_way", arrivalBand: { startsAt: arrivalBand.startsAt, endsAt: arrivalBand.endsAt }, crewName: "Published crew" });
     expect(statusCardText(details, copy).accessibilityLabel).toBe(`on_the_way, ${arrivalBand.startsAt}–${arrivalBand.endsAt}, Published crew`);
@@ -38,7 +38,7 @@ describe("status cards", () => {
     const facts = { ...neverVisible, kind: "worker_shift", checkedInAt: now - 60_000, checkedOut: false, safetyHold: true, holdText: "PRIVATE_INSTRUCTION" } as const;
     const hidden = projectStatusCard(facts, now)!;
     expect(hidden).toEqual(projectStatusCard({ ...facts, checkedInAt: now - 300_000, safetyHold: false }, now));
-    expect(statusCardText(hidden, copy)).toEqual({ title: "Plan Pal shift", summary: "Open app", expanded: null, accessibilityLabel: "Plan Pal shift, Open app" });
+    expect(statusCardText(hidden, copy)).toEqual({ title: "Plan Nearby shift", summary: "Open app", expanded: null, accessibilityLabel: "Plan Nearby shift, Open app" });
     const details = projectStatusCard(facts, now, "details")!;
     expect(details).toEqual({ kind: "worker_shift", preview: "details", checkedInAt: facts.checkedInAt, safetyHold: true });
     expect(statusCardText(details, copy).accessibilityLabel).toBe(`Safety hold, Since check-in ${facts.checkedInAt}, Attendance only`);
@@ -54,7 +54,7 @@ describe("status cards", () => {
     const facts = { ...neverVisible, kind: "foreman_cover", stage: "accepted", counts, deadline: now + 15_007 } as const;
     const hidden = projectStatusCard(facts, now)!;
     expect(hidden).toEqual(projectStatusCard({ ...facts, stage: "no_cover", deadline: null }, now));
-    expect(statusCardText(hidden, copy)).toEqual({ title: "Plan Pal", summary: "Open app", expanded: null, accessibilityLabel: "Plan Pal, Open app" });
+    expect(statusCardText(hidden, copy)).toEqual({ title: "Plan Nearby", summary: "Open app", expanded: null, accessibilityLabel: "Plan Nearby, Open app" });
     const details = projectStatusCard(facts, now, "details")!;
     expect(details).toEqual({ kind: "foreman_cover", preview: "details", stage: "accepted", counts: { offersOut: 1, accepted: 1, confirmed: 0, noCover: 1 }, deadline: facts.deadline });
     expect(statusCardText(details, copy).accessibilityLabel).toBe(`accepted, accepted until ${facts.deadline}, 1 out / 1 accepted / 0 confirmed / 1 no cover`);
@@ -71,7 +71,7 @@ describe("status cards", () => {
     const generic = projectStatusCard(facts, now)!;
     expect(generic).toEqual({ kind: "session", preview: "generic" });
     expect(projectStatusCard({ ...facts, hostUpdate: null, stage: "in_session" }, now)).toEqual(generic);
-    expect(statusCardText(generic, copy)).toEqual({ title: "Plan Pal session", summary: "Open app", expanded: null, accessibilityLabel: "Plan Pal session, Open app" });
+    expect(statusCardText(generic, copy)).toEqual({ title: "Plan Nearby session", summary: "Open app", expanded: null, accessibilityLabel: "Plan Nearby session, Open app" });
     const details = projectStatusCard(facts, now, "details")!;
     expect(statusCardText(details, copy).expanded).toBe(`Lucía Vidal, confirmed by Marina Serra at ${now - 1_000}`);
     expect(JSON.stringify([details, statusCardText(details, copy)])).not.toContain("PRIVATE_");

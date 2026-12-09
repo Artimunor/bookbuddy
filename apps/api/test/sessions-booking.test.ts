@@ -13,7 +13,7 @@ import { createCursorCodec } from "../src/modules/sync/cursor";
 import { createTestD1 } from "./d1";
 import type { TestD1 } from "./d1";
 
-const origin = "https://planpal.test";
+const origin = "https://plannearby.test";
 const cursorSecret = "a-test-only-sync-cursor-key-for-sessions";
 const now = Date.parse("2026-11-23T09:41:00Z");
 const minute = 60_000;

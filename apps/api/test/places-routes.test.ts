@@ -12,7 +12,7 @@ import { loadDeliveryKey, loadOtpKey, mailboxKey, randomToken } from "../src/mod
 import { hashSessionCredential } from "../src/modules/auth/session";
 import { createTestD1 } from "./d1";
 
-const origin = "https://planpal.test", lookup = "places-test-only-mailbox-lookup-key", delivery = "A".repeat(43);
+const origin = "https://plannearby.test", lookup = "places-test-only-mailbox-lookup-key", delivery = "A".repeat(43);
 const start = 1_800_000_000_000;
 const candidate = { longitude: -8, latitude: 38 };
 const notFound = { error: { code: "NOT_FOUND" } };
@@ -303,7 +303,7 @@ test.each(["invitation", "edit"] as const)("%s restores view with a new history 
     const revoked = data(patchPlacePersonRoute.output, await edit(false, place.revision, "revoke"));
     const request = (job: string, reference: string, submittedAt: number) => f.db.batch([
       f.db.prepare(`INSERT INTO jobs (id, reference, business_id, place_id, requester_id, origin, state)
-        VALUES (?, ?, 'business', ?, 'owner', 'planpal', 'open')`).bind(job, reference, place.id),
+        VALUES (?, ?, 'business', ?, 'owner', 'plannearby', 'open')`).bind(job, reference, place.id),
       f.db.prepare(`INSERT INTO requests (job_id, original_text, arrival_arrangement, submitted_at)
         VALUES (?, 'Fixture work', 'requester', ?)`).bind(job, submittedAt),
     ]);
@@ -421,7 +421,7 @@ test("a transfer stays pending until the verified named successor accepts from t
     expect(await f.db.prepare("SELECT op FROM sync_changes WHERE partition_key = 'owner-context' ORDER BY seq DESC LIMIT 1").first("op")).toBe("remove");
     await f.db.batch([
       f.db.prepare(`INSERT INTO jobs (id, reference, business_id, place_id, requester_id, origin, state)
-        VALUES ('job', 'BB-1000', 'business', ?, 'successor', 'planpal', 'open')`).bind(active.id),
+        VALUES ('job', 'BB-1000', 'business', ?, 'successor', 'plannearby', 'open')`).bind(active.id),
       f.db.prepare("INSERT INTO visits (id, job_id, kind, state) VALUES ('visit', 'job', 'work', 'booked')"),
     ]);
     const archive = { op: "archive", revision: owned.revision };

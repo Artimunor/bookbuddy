@@ -216,7 +216,7 @@ export const jobCasesProjectionSchema = z.strictObject({
   newCaseAudience: z.strictObject({ businessId: businessIdSchema, providerName: name }).nullable(),
 });
 
-const ratingAudience = z.strictObject({ author: z.literal(true), planPalFeedbackTeam: z.literal(true), providerFeedbackLead: z.literal(true) });
+const ratingAudience = z.strictObject({ author: z.literal(true), planNearbyFeedbackTeam: z.literal(true), providerFeedbackLead: z.literal(true) });
 const ratingStars = z.int().min(1).max(5);
 export const ratingReceiptSchema = z.strictObject({
   id: ratingIdSchema, jobId: jobIdSchema, stars: ratingStars, comment: authored.nullable(), submittedAt: timestampSchema,

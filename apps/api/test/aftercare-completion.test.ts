@@ -81,7 +81,7 @@ async function fixture() {
       ('bill-view', 'place', 'customer', 'bill_view', 'customer', 1),
       ('guest-view', 'place', 'guest', 'view', 'customer', 1), ('guest-sign', 'place', 'guest', 'sign_off', 'customer', 1)`),
     db.prepare(`INSERT INTO jobs (id, reference, business_id, place_id, requester_id, accountable_foreman_membership_id, trade, origin, state)
-      VALUES ('job', 'BB-123', 'business', 'place', 'customer', 'foreman-member', 'Door repair', 'planpal', 'open')`),
+      VALUES ('job', 'BB-123', 'business', 'place', 'customer', 'foreman-member', 'Door repair', 'plannearby', 'open')`),
     db.prepare("INSERT INTO requests (job_id, original_text, original_language, arrival_arrangement, submitted_at) VALUES ('job', 'Repair door', 'en', 'requester', 2)"),
     db.prepare(`INSERT INTO terms_versions VALUES ('terms', 'business', 1, 'Provider Legal', 'Terms', 'es', 'Consent', ?)`).bind(termsHash),
     db.prepare("INSERT INTO quotes VALUES ('quote', 'job')"),
@@ -123,7 +123,7 @@ async function fixture() {
   async function request(path: string, account: Person, operationId?: string, payload: unknown = {}, expectedRevision?: number) {
     const { batch, query } = db.calls;
     const token = accounts.find((person) => person.id === account)!.token;
-    const response = await app.request(`https://planpal.test/api/v1${path}`, {
+    const response = await app.request(`https://plannearby.test/api/v1${path}`, {
       method: operationId ? "POST" : "GET",
       headers: { Authorization: `Bearer ${token}`, ...(operationId ? { [operationIdHeader]: operationId, "Content-Type": "application/json" } : {}) },
       body: operationId ? JSON.stringify({ operationId, expectedRevision, payload }) : undefined,
@@ -489,7 +489,7 @@ test("a pending bill hint stops reserving its number when its issuer loses autho
 
     await f.db.batch([
       f.db.prepare(`INSERT INTO jobs (id, reference, business_id, place_id, requester_id, origin, state)
-        VALUES ('other-job', 'BB-456', 'business', 'place', 'customer', 'planpal', 'open')`),
+        VALUES ('other-job', 'BB-456', 'business', 'place', 'customer', 'plannearby', 'open')`),
       f.db.prepare("INSERT INTO quotes VALUES ('other-quote', 'other-job')"),
       f.db.prepare(`INSERT INTO quote_versions (id, quote_id, job_id, business_id, no, author_id, terms_id, original_locale,
         scope, exclusions, net_minor, tax_minor, total_minor, currency, state)

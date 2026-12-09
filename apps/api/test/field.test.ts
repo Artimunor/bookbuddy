@@ -14,7 +14,7 @@ async function fieldDatabase() {
   const migrations = new URL("../migrations/", import.meta.url);
   const names = (await readdir(migrations)).filter((name) => /^000[1-8]_.*\.sql$/.test(name));
   expect(names).toHaveLength(8);
-  const dir = await mkdtemp(join(tmpdir(), "planpal-field-"));
+  const dir = await mkdtemp(join(tmpdir(), "plannearby-field-"));
   try {
     await Promise.all(names.map((name) => copyFile(new URL(name, migrations), join(dir, name))));
     const db = await createTestD1(pathToFileURL(`${dir}/`));
@@ -32,7 +32,7 @@ async function fieldDatabase() {
           VALUES ('place', 'foreman', 'Site', 'Test address', 'pending_verification')`),
         db.prepare("INSERT INTO place_people (place_id, account_id, verified_from, history_from) VALUES ('place', 'foreman', 1, 1)"),
         db.prepare(`INSERT INTO jobs (id, reference, business_id, place_id, requester_id, accountable_foreman_membership_id, origin, state)
-          VALUES ('job', 'BB-1', 'business', 'place', 'foreman', 'lead', 'planpal', 'open')`),
+          VALUES ('job', 'BB-1', 'business', 'place', 'foreman', 'lead', 'plannearby', 'open')`),
         db.prepare("INSERT INTO visits (id, job_id, kind, state) VALUES ('visit', 'job', 'work', 'booked'), ('other', 'job', 'work', 'booked')"),
         db.prepare(`INSERT INTO shifts (id, visit_id, starts_at, ends_at, skill, briefing_language, state)
           VALUES ('shift', 'visit', ?, ?, 'joinery', 'es', 'planned')`).bind(startsAt, endsAt),
