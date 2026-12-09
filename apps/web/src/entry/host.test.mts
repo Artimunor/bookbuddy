@@ -1,0 +1,56 @@
+import { expect, test } from "bun:test";
+import { portalDocumentPath, redirectPublicEntry } from "./host";
+import { localizedPath, matchPublicEntry, publicPaths } from "./public-paths";
+
+test("matchPublicEntry matches all public paths including /deck with or without trailing slash", () => {
+  expect(matchPublicEntry("/")).toBe("/");
+  expect(matchPublicEntry("/deck")).toBe("/deck");
+  expect(matchPublicEntry("/deck/")).toBe("/deck");
+  expect(matchPublicEntry("/services/repairs/")).toBe("/services/repairs");
+  expect(matchPublicEntry("/en/deck")).toBeUndefined();
+  expect(matchPublicEntry("/portal/sign-in")).toBeUndefined();
+});
+
+test("redirectPublicEntry negotiates locale cookie before Accept-Language and preserves query", () => {
+  const deckFromHeader = redirectPublicEntry(
+    "GET",
+    new URL("https://plannearby.com/deck?slide=6"),
+    undefined,
+    "pt-PT,pt;q=0.9,en;q=0.8",
+  );
+  expect(deckFromHeader?.status).toBe(302);
+  expect(deckFromHeader?.headers.get("Location")).toBe("/pt-PT/deck?slide=6");
+  expect(deckFromHeader?.headers.get("Cache-Control")).toBe("private, no-store");
+
+  const cookieOverridesHeader = redirectPublicEntry(
+    "GET",
+    new URL("https://plannearby.com/deck/"),
+    "plannearby_ui_locale=en",
+    "pt-PT,pt;q=0.9",
+  );
+  expect(cookieOverridesHeader?.headers.get("Location")).toBe("/en/deck");
+
+  const homeDefault = redirectPublicEntry("HEAD", new URL("https://plannearby.com/"), undefined, "de-DE");
+  expect(homeDefault?.headers.get("Location")).toBe("/en/");
+
+  const postIgnored = redirectPublicEntry("POST", new URL("https://plannearby.com/deck"), undefined, "en");
+  expect(postIgnored).toBeUndefined();
+});
+
+test("portalDocumentPath matches portal and opaque link paths without capturing public pages", () => {
+  expect(portalDocumentPath.test("/portal")).toBe(true);
+  expect(portalDocumentPath.test("/portal/")).toBe(true);
+  expect(portalDocumentPath.test("/portal/sign-in")).toBe(true);
+  expect(portalDocumentPath.test("/portal/register")).toBe(true);
+  expect(portalDocumentPath.test("/l/abc123")).toBe(true);
+  expect(portalDocumentPath.test("/deck")).toBe(false);
+  expect(portalDocumentPath.test("/en/deck")).toBe(false);
+  expect(portalDocumentPath.test("/api/v1/session")).toBe(false);
+});
+
+test("localizedPath formats canonical paths cleanly for every public path", () => {
+  for (const path of publicPaths) {
+    expect(localizedPath("en", path)).toBe(`/en${path}`);
+    expect(localizedPath("pt-PT", path)).toBe(`/pt-PT${path}`);
+  }
+});

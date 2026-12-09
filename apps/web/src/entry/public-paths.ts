@@ -1,5 +1,6 @@
 export const publicPaths = [
   "/",
+  "/deck",
   "/services",
   "/services/repairs",
   "/book",
@@ -8,7 +9,7 @@ export const publicPaths = [
   "/terms",
 ] as const;
 
-type PublicPath = (typeof publicPaths)[number];
+export type PublicPath = (typeof publicPaths)[number];
 
 export function localizedPath(locale: string, path: PublicPath): string {
   return `/${locale}${path}`;
