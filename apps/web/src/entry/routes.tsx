@@ -1,5 +1,6 @@
 import { enabledLocales, type LocaleTag } from "@plannearby/i18n/locales";
 import { type RouteObject } from "react-router";
+import { Home } from "../public/home";
 import { PublicLayout } from "../public/layout";
 import { publicPaths } from "./public-paths";
 
@@ -17,7 +18,7 @@ function publicRoutes(locale: WebLocale): RouteObject {
     loader: () => locale,
     Component: PublicLayout,
     children: publicPaths.map((path) => path === "/"
-      ? { index: true, element: null }
+      ? { index: true, Component: Home }
       : { path: path.slice(1), caseSensitive: true, element: null }),
   };
 }
