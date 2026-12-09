@@ -50,7 +50,15 @@ export function RequestPlace() {
   useEffect(()=>{ const opening = takeCheckedOpening(location.state,bootstrap?.sessionId,activeContext?.contextId ?? null); if(opening?.kind === "place") setDraft(old=>({...old,place:opening.place,note:"",...(old.place?.id !== opening.place.id ? {media:[], mediaStage:crypto.randomUUID()} : {})})); },[location.state,setDraft,bootstrap?.sessionId,activeContext?.contextId]);
   async function select(id: string) { if(!id) { setDraft(old => ({...old,place:null,media:[],mediaStage:crypto.randomUUID()})); return; } setLoading(true); const r = await api.getPlace(id); setLoading(false); if(r.ok) setDraft(old => ({...old,place:r.data,note:"",...(old.place?.id !== r.data.id ? {media:[],mediaStage:crypto.randomUUID()} : {})})); else setFailed(true); }
   async function more() { if (!list?.cursor || loadingMore) return; setLoadingMore(true); try { const r = await api.listPlaces({cursor:list.cursor}); if (r.ok) setList(previous => previous ? {...r.data,places:[...previous.places,...r.data.places]} : r.data); else setFailed(true); } finally { setLoadingMore(false); } }
-  const blocked = looksLikeAccessCode(draft.note); const ready = !!draft.text.trim() && draft.place?.state === "in_area" && !blocked && (draft.arrangement !== "nobody" || !!draft.note.trim()) && (draft.arrangement !== "someone_else" || !!draft.contact.trim());
+  const blocked = looksLikeAccessCode(draft.note);
+  const blockReason = !draft.text.trim() ? t("web.portal.ps.blockDescription")
+    : !draft.place ? t("web.portal.ps.blockNoPlace")
+    : draft.place.state !== "in_area" ? t("web.portal.ps.blockPlaceState")
+    : blocked ? t("web.portal.ps.noCodesError")
+    : draft.arrangement === "nobody" && !draft.note.trim() ? t("web.portal.ps.blockNobodyNote")
+    : draft.arrangement === "someone_else" && !draft.contact.trim() ? t("web.portal.ps.blockContact")
+    : loading || mediaBusy ? t("web.portal.ps.blockBusy")
+    : undefined;
   if (hasPending) return <Navigate replace to="/portal/new/review" />;
   return <Frame>
     <header className="space-y-1"><p className="text-supporting text-muted">{t("web.portal.ps.requestProgress", { step: 2 })}</p><h1 className="text-page-title">{t("web.portal.ps.placeAccess")}</h1></header>
@@ -70,7 +78,7 @@ export function RequestPlace() {
       {draft.arrangement === "someone_else" && <TextField label={t("web.portal.ps.contactName")} value={draft.contact} maxLength={100} onChange={e=>setDraft({...draft,contact:e.target.value})}/>}
     </div></Card>
     {draft.place?.state === "in_area" && <MediaPicker key={draft.mediaStage} caller="request" parentScopeId={draft.place.id} stageId={draft.mediaStage} value={draft.media} onChange={media=>setDraft(old=>({...old,media}))} onBusyChange={setMediaBusy}/>}
-    <Dock primary={{ label:t("web.portal.ps.review"), disabled:!ready || loading || mediaBusy, onClick:()=>navigate("/portal/new/review") }} />
+    <Dock context={blockReason} primary={{ label:t("web.portal.ps.review"), disabled:!!blockReason, onClick:()=>navigate("/portal/new/review") }} />
   </Frame>;
 }
 export function ReviewRequest() {
