@@ -1,30 +1,12 @@
 import { enabledLocales, type LocaleTag } from "@plannearby/i18n/locales";
-import { createWebTranslator } from "@plannearby/i18n/web";
-import { useEffect } from "react";
-import { Outlet, useLoaderData, type RouteObject } from "react-router";
-import { ActionLink } from "../ui/controls";
+import { type RouteObject } from "react-router";
+import { PublicLayout } from "../public/layout";
 import { publicPaths } from "./public-paths";
 
 type WebLocale = (typeof enabledLocales)[number];
 
 export function publicLocaleRouteId(tag: LocaleTag): string {
   return `public-${tag}`;
-}
-
-function PublicLayout() {
-  const locale = useLoaderData<() => WebLocale>();
-
-  useEffect(() => {
-    document.documentElement.lang = locale.tag;
-    document.documentElement.dir = locale.dir;
-  }, [locale]);
-
-  // The public page modules have not landed; the shell keeps the one working destination reachable.
-  return <main id="main" className="public-page">
-    <p className="public-brand">Plan Nearby</p>
-    <ActionLink to="/portal/sign-in">{createWebTranslator(locale.tag).t("web.portal.auth.signIn")}</ActionLink>
-    <Outlet context={locale} />
-  </main>;
 }
 
 function publicRoutes(locale: WebLocale): RouteObject {

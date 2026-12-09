@@ -1,0 +1,30 @@
+import { expect, test } from "bun:test";
+import { publicPageMeta, readLocaleCookie, stripLocalePrefix, switchLocalePath } from "./locale";
+
+test("stripLocalePrefix normalizes localized public paths", () => {
+  expect(stripLocalePrefix("/en/")).toBe("/");
+  expect(stripLocalePrefix("/en")).toBe("/");
+  expect(stripLocalePrefix("/pt-PT/deck")).toBe("/deck");
+  expect(stripLocalePrefix("/pt-PT/deck/")).toBe("/deck");
+  expect(stripLocalePrefix("/en/services/repairs")).toBe("/services/repairs");
+  expect(stripLocalePrefix("/unknown/path")).toBe("/");
+});
+
+test("switchLocalePath maps current page across locales", () => {
+  expect(switchLocalePath("/en/", "pt-PT")).toBe("/pt-PT/");
+  expect(switchLocalePath("/en/deck", "pt-PT")).toBe("/pt-PT/deck");
+  expect(switchLocalePath("/pt-PT/services/repairs", "en")).toBe("/en/services/repairs");
+});
+
+test("readLocaleCookie reads valid enabled tags and ignores unknown values", () => {
+  expect(readLocaleCookie("foo=1; plannearby_ui_locale=pt-PT; bar=2")).toBe("pt-PT");
+  expect(readLocaleCookie("plannearby_ui_locale=en")).toBe("en");
+  expect(readLocaleCookie("plannearby_ui_locale=fr")).toBeUndefined();
+  expect(readLocaleCookie(undefined)).toBeUndefined();
+});
+
+test("publicPageMeta returns localized title and description for landing and deck", () => {
+  expect(publicPageMeta("en", "/").title).toContain("Plan Nearby");
+  expect(publicPageMeta("en", "/deck").title).toContain("Commercial Deck");
+  expect(publicPageMeta("pt-PT", "/deck").title).toContain("Apresentação Comercial");
+});
