@@ -1,15 +1,28 @@
 import { enabledLocales, type LocaleTag } from "@plannearby/i18n/locales";
+import { type ComponentType } from "react";
 import { type RouteObject } from "react-router";
 import { Deck } from "../public/deck";
 import { Home } from "../public/home";
 import { PublicLayout } from "../public/layout";
-import { publicPaths } from "./public-paths";
+import { Book, Privacy, PublicHelp, Repairs, Services, Terms } from "../public/pages";
+import { publicPaths, type PublicPath } from "./public-paths";
 
 type WebLocale = (typeof enabledLocales)[number];
 
 export function publicLocaleRouteId(tag: LocaleTag): string {
   return `public-${tag}`;
 }
+
+const publicPageComponents: Record<PublicPath, ComponentType> = {
+  "/": Home,
+  "/deck": Deck,
+  "/services": Services,
+  "/services/repairs": Repairs,
+  "/book": Book,
+  "/help": PublicHelp,
+  "/privacy": Privacy,
+  "/terms": Terms,
+};
 
 function publicRoutes(locale: WebLocale): RouteObject {
   return {
@@ -19,10 +32,8 @@ function publicRoutes(locale: WebLocale): RouteObject {
     loader: () => locale,
     Component: PublicLayout,
     children: publicPaths.map((path) => path === "/"
-      ? { index: true, Component: Home }
-      : path === "/deck"
-        ? { path: "deck", caseSensitive: true, Component: Deck }
-        : { path: path.slice(1), caseSensitive: true, element: null }),
+      ? { index: true, Component: publicPageComponents[path] }
+      : { path: path.slice(1), caseSensitive: true, Component: publicPageComponents[path] }),
   };
 }
 
