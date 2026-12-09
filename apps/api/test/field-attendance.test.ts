@@ -2,9 +2,9 @@ import { expect, spyOn, test } from "bun:test";
 import {
   departAssignmentRoute, getVisitLiveRoute, getVisitLogRoute, getWorkerFieldShiftRoute, operationIdHeader, recordAssignmentProgressRoute, recordAttendanceRoute,
   requestAttendanceCorrectionRoute, resultSchema, syncLimits, syncProgressPhotoLimit, syncRoute,
-} from "@planpal/api-contract";
-import type { ResponseSchema } from "@planpal/api-contract";
-import { ATTENDANCE_REVIEW_POLICY } from "@planpal/domain";
+} from "@plannearby/api-contract";
+import type { ResponseSchema } from "@plannearby/api-contract";
+import { ATTENDANCE_REVIEW_POLICY } from "@plannearby/domain";
 import { createApp } from "../src/app";
 import type { Bindings } from "../src/bindings";
 import { hashSessionCredential } from "../src/modules/auth/session";

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
-import { operationIdHeader, parseLiveFrame } from "@planpal/api-contract";
+import { operationIdHeader, parseLiveFrame } from "@plannearby/api-contract";
 import { createApp } from "../src/app";
 import type { Bindings } from "../src/bindings";
 import { randomToken } from "../src/modules/auth/crypto";

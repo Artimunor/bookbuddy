@@ -1,5 +1,5 @@
-import { attachmentIdSchema, mediaLimits, mediaStageIdSchema, operationIdSchema } from "@planpal/api-contract";
-import type { SubmitRequest } from "@planpal/api-contract";
+import { attachmentIdSchema, mediaLimits, mediaStageIdSchema, operationIdSchema } from "@plannearby/api-contract";
+import type { SubmitRequest } from "@plannearby/api-contract";
 import { expect, test } from "bun:test";
 import type { NewMediaTransfer } from "../media/types";
 import { draftExpiresAfter } from "./cache";

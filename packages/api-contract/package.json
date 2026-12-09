@@ -1,12 +1,12 @@
 {
-  "name": "@planpal/api-contract",
+  "name": "@plannearby/api-contract",
   "private": true,
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@planpal/domain": "workspace:*",
+    "@plannearby/domain": "workspace:*",
     "zod": "4.6.7"
   }
 }

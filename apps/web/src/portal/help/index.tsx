@@ -1,6 +1,6 @@
-import { createJobsClient } from "@planpal/api-client";
-import { submitSupportRoute } from "@planpal/api-contract";
-import { createWebTranslator } from "@planpal/i18n/web";
+import { createJobsClient } from "@plannearby/api-client";
+import { submitSupportRoute } from "@plannearby/api-contract";
+import { createWebTranslator } from "@plannearby/i18n/web";
 import { useMemo, useState, type FormEvent } from "react";
 import { ActionLink, Button, Card, Dialog, TextField } from "../../ui";
 import "../auth/styles.css";

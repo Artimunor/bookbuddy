@@ -1,5 +1,5 @@
-import { createAccessClient, listNotifications, markNotificationsRead } from "@planpal/api-client";
-import type { LinkOpening, NotificationProjection } from "@planpal/api-contract";
+import { createAccessClient, listNotifications, markNotificationsRead } from "@plannearby/api-client";
+import type { LinkOpening, NotificationProjection } from "@plannearby/api-contract";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { Badge, Button, Card } from "../../ui";

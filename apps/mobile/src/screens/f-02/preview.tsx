@@ -1,4 +1,4 @@
-import { jobsPageSchema } from "@planpal/api-contract";
+import { jobsPageSchema } from "@plannearby/api-contract";
 import type { ScreenPreview } from "../../preview/screens/types";
 import { JobsView } from "./Screen";
 

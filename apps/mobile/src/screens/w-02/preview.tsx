@@ -1,4 +1,4 @@
-import { shiftAgendaSchema } from "@planpal/api-contract";
+import { shiftAgendaSchema } from "@plannearby/api-contract";
 import type { ScreenPreview } from "../../preview/screens/types";
 import { ShiftsView } from "./Screen";
 const shift = { kind: "shift", shift: { id: "shift_1", visitId: "visit_1", job: { id: "job_1", reference: "BB-1042", title: "Terrace door repair" }, startsAt: 1795507200000, endsAt: 1795510800000, siteZone: "Europe/Madrid", placeAlias: "Villa Mar", task: "Door repair", skill: "Door fitting", briefingLanguage: "es", state: "planned" }, assignment: { id: "assignment_1", source: "ordinary", state: "confirmed", confirmedAt: 1795423080000 }, nextAction: "check_briefing" };

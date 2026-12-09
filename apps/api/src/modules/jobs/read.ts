@@ -1,5 +1,5 @@
-import type { HomeProjection, JobDetail } from "@planpal/api-contract";
-import type { ChangeVersionState, QuoteVersionState } from "@planpal/domain";
+import type { HomeProjection, JobDetail } from "@plannearby/api-contract";
+import type { ChangeVersionState, QuoteVersionState } from "@plannearby/domain";
 import type { CommandStatement } from "../../db/commit";
 import { scalar } from "../../db/subquery";
 import { at, currentCheck, displayName, eligibilityStatus, liveTerm, scopedStatement } from "../access/policy";

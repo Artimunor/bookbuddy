@@ -1,4 +1,4 @@
-import { homeProjectionSchema } from "@planpal/api-contract";
+import { homeProjectionSchema } from "@plannearby/api-contract";
 import type { ScreenPreview } from "../../preview/screens/types";
 import { HomeView } from "./Screen";
 

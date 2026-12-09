@@ -1,5 +1,5 @@
-import { getJobCompletionRoute, idSchemaFor, signOffCompletionRoute, type CompletionProjection } from "@planpal/api-contract";
-import type { SiteDateTime } from "@planpal/domain";
+import { getJobCompletionRoute, idSchemaFor, signOffCompletionRoute, type CompletionProjection } from "@plannearby/api-contract";
+import type { SiteDateTime } from "@plannearby/domain";
 import { uuid } from "expo";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { View } from "react-native";

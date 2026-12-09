@@ -1,7 +1,7 @@
 import {
   ARRIVAL_ARRANGEMENTS, HANDOFF_POLICIES, HANDOFF_STATES, JOB_GRANT_CAPABILITIES, JOB_ORIGINS,
   JOB_STATES, SUPPORT_CASE_KINDS, SUPPORT_CASE_STATES,
-} from "@planpal/domain";
+} from "@plannearby/domain";
 import { sql } from "drizzle-orm";
 import { check, foreignKey, index, integer, primaryKey, sqliteTable, text, unique, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { accountContexts, businesses, memberships, placePeople, places } from "./access";

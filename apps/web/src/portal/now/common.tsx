@@ -1,9 +1,9 @@
-import { createCommercialClient, createJobsClient } from "@planpal/api-client";
-import type { HomeProjection, JobsPage } from "@planpal/api-contract";
-import { VISIT_STEPS, formatMoney, tradeLabelKey } from "@planpal/domain";
-import type { Translator } from "@planpal/i18n";
-import { createWebTranslator } from "@planpal/i18n/web";
-import { sharedEnumLabel } from "@planpal/i18n/shared";
+import { createCommercialClient, createJobsClient } from "@plannearby/api-client";
+import type { HomeProjection, JobsPage } from "@plannearby/api-contract";
+import { VISIT_STEPS, formatMoney, tradeLabelKey } from "@plannearby/domain";
+import type { Translator } from "@plannearby/i18n";
+import { createWebTranslator } from "@plannearby/i18n/web";
+import { sharedEnumLabel } from "@plannearby/i18n/shared";
 import { useMemo, type ReactNode } from "react";
 import { BookingCard, Button, PortalShell, TwoClock, type JobLineProps } from "../../ui";
 import { useSession } from "../session";

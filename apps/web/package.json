@@ -1,5 +1,5 @@
 {
-  "name": "@planpal/web",
+  "name": "@plannearby/web",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,11 +8,11 @@
     "deploy": "bun run --cwd ../.. check:wrangler --deploy && bun run build && bun scripts/headers.ts && cd ../api && bunx --no-install wrangler deploy --config ../web/wrangler.jsonc"
   },
   "dependencies": {
-    "@planpal/api-client": "workspace:*",
-    "@planpal/api-contract": "workspace:*",
-    "@planpal/design-tokens": "workspace:*",
-    "@planpal/domain": "workspace:*",
-    "@planpal/i18n": "workspace:*",
+    "@plannearby/api-client": "workspace:*",
+    "@plannearby/api-contract": "workspace:*",
+    "@plannearby/design-tokens": "workspace:*",
+    "@plannearby/domain": "workspace:*",
+    "@plannearby/i18n": "workspace:*",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-router": "8.5.2"

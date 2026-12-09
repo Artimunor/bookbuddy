@@ -1,8 +1,8 @@
 import {
   getJobCompletionRoute, getJobRatingEligibilityRoute, operationIdHeader, returnCompletionRoute, signOffCompletionRoute,
   submitCompletionRoute, submitRatingRoute,
-} from "@planpal/api-contract";
-import type { ResponseSchema } from "@planpal/api-contract";
+} from "@plannearby/api-contract";
+import type { ResponseSchema } from "@plannearby/api-contract";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import type { ApiEnv } from "../../bindings";

@@ -1,4 +1,4 @@
-import { mediaScopeSchema } from "@planpal/api-contract";
+import { mediaScopeSchema } from "@plannearby/api-contract";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import type { Href } from "expo-router";
 import type { ComponentRef, ReactNode } from "react";

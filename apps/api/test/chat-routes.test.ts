@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import {
   appendThreadEntriesRoute, getSessionBookingRoute, getThreadEntriesRoute, getThreadRoute, listThreadsRoute, markThreadReadRoute,
   notificationsRoute, openLinkRoute, operationIdHeader, reportTranslationRoute, requestTranslationRoute, syncRoute,
-} from "@planpal/api-contract";
+} from "@plannearby/api-contract";
 import { createApp } from "../src/app";
 import type { Bindings } from "../src/bindings";
 import { runEffectBatch } from "../src/effects";

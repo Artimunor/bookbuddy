@@ -3,8 +3,8 @@ import {
   bookSessionHoldRoute, cancelSessionBookingRoute, createSessionHoldRoute, getSessionBookingFeedbackRoute, getSessionBookingRoute,
   getSessionRoute, listSessionsRoute, moveSessionBookingRoute, openLinkRoute, operationIdHeader, recordSessionAttendanceRoute,
   releaseSessionHoldRoute, respondToSessionChangeRoute, resultSchema, submitSessionBookingFeedbackRoute, syncRoute,
-} from "@planpal/api-contract";
-import type { ResponseSchema } from "@planpal/api-contract";
+} from "@plannearby/api-contract";
+import type { ResponseSchema } from "@plannearby/api-contract";
 import { createApp } from "../src/app";
 import type { Bindings } from "../src/bindings";
 import { randomToken } from "../src/modules/auth/crypto";

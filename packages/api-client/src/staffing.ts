@@ -2,8 +2,8 @@ import {
   acceptCoverRoute, acceptOfferRoute, closeCoverRoute, confirmCoverRoute, declineCoverRoute, declineOfferRoute, dropoutAssignmentRoute,
   getCoverRoute, getCrewMemberRoute, getOfferRoute, getShiftCandidatesRoute, issueAssignmentOfferRoute, issueCoverRoute,
   listCrewRoute, releaseCoverRoute, withdrawCoverRoute, withdrawOfferRoute,
-} from "@planpal/api-contract";
-import type { RouteRequest } from "@planpal/api-contract";
+} from "@plannearby/api-contract";
+import type { RouteRequest } from "@plannearby/api-contract";
 import type { ApiClient, RequestOptions } from "./client";
 
 export function createStaffingClient(api: ApiClient) {

@@ -1,6 +1,6 @@
 import type {
   acceptOfferRoute, declineOfferRoute, dropoutAssignmentRoute, ErrorBody, issueAssignmentOfferRoute, RouteResponse, withdrawOfferRoute,
-} from "@planpal/api-contract";
+} from "@plannearby/api-contract";
 import type { CommandInput, CommandStatement } from "../../db/commit";
 import { planOperation } from "../../db/operations";
 import type { OperationResult, OperationSpec, OperationWrites } from "../../db/operations";

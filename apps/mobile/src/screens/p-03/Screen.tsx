@@ -1,4 +1,4 @@
-import { getBusinessPeopleRoute, type BusinessPeople } from "@planpal/api-contract";
+import { getBusinessPeopleRoute, type BusinessPeople } from "@plannearby/api-contract";
 import { useRouter, type Href } from "expo-router";
 import { useState } from "react";
 import { I18nManager, View } from "react-native";

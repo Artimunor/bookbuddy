@@ -1,5 +1,5 @@
-import type { MediaCaller, MediaFile, MediaSettlement, OperationId } from "@planpal/api-contract";
-import type { OpaqueId } from "@planpal/domain";
+import type { MediaCaller, MediaFile, MediaSettlement, OperationId } from "@plannearby/api-contract";
+import type { OpaqueId } from "@plannearby/domain";
 
 export type AttachmentId = OpaqueId<"attachment">;
 export type MediaStageId = OpaqueId<"media_stage">;

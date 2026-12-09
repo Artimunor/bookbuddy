@@ -3,8 +3,8 @@ import { copyFile, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { customerLiveVisitSchema, customerUpdateSchema, recordAttendanceRoute } from "@planpal/api-contract";
-import { ATTENDANCE_REVIEW_POLICY } from "@planpal/domain";
+import { customerLiveVisitSchema, customerUpdateSchema, recordAttendanceRoute } from "@plannearby/api-contract";
+import { ATTENDANCE_REVIEW_POLICY } from "@plannearby/domain";
 import { createTestD1 } from "./d1";
 
 const startsAt = 9 * 3_600_000;

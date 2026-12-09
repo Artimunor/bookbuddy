@@ -1,6 +1,6 @@
-import { createMediaClient } from "@planpal/api-client";
-import { attachmentIdSchema, mediaScopeSchema } from "@planpal/api-contract";
-import type { MediaFile, MediaReadGrant } from "@planpal/api-contract";
+import { createMediaClient } from "@plannearby/api-client";
+import { attachmentIdSchema, mediaScopeSchema } from "@plannearby/api-contract";
+import type { MediaFile, MediaReadGrant } from "@plannearby/api-contract";
 import { useIsFocused, useRouter } from "expo-router";
 import type { Href } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";

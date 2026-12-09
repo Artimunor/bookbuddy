@@ -1,4 +1,4 @@
-import { problemCaseProjectionSchema } from "@planpal/api-contract";
+import { problemCaseProjectionSchema } from "@plannearby/api-contract";
 import type { ScreenPreview } from "../../preview/screens/types";
 import { fixturePhoto } from "../c-02/attachment-fixtures";
 import { CaseAttachments, CaseView, DraftView } from "./Screen";

@@ -1,6 +1,6 @@
-import { createAuthClient } from "@planpal/api-client";
-import { emailStartRoute, type EmailAttempt, type RouteRequest, type SessionBootstrap } from "@planpal/api-contract";
-import { formatSiteDateTime } from "@planpal/domain";
+import { createAuthClient } from "@plannearby/api-client";
+import { emailStartRoute, type EmailAttempt, type RouteRequest, type SessionBootstrap } from "@plannearby/api-contract";
+import { formatSiteDateTime } from "@plannearby/domain";
 import { uuid } from "expo";
 import { useNetworkState } from "expo-network";
 import { type Href } from "expo-router";

@@ -1,4 +1,4 @@
-import { getJobCompletionRoute, signOffCompletionRoute, type CompletionProjection, type LinkOpening } from "@planpal/api-contract";
+import { getJobCompletionRoute, signOffCompletionRoute, type CompletionProjection, type LinkOpening } from "@plannearby/api-contract";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router";
 import { ActionLink, Badge, Button, Card, Dialog, Dock } from "../../ui";

@@ -1,7 +1,7 @@
-import { createAuthClient } from "@planpal/api-client";
-import { formatMoney, formatSiteDateTime, formatSyncAge, formatTwoClock } from "@planpal/domain";
-import { defaultLocale, directionOf, enabledLocales, resolveLocale, type LocaleTag } from "@planpal/i18n/locales";
-import { createMobileTranslator } from "@planpal/i18n/mobile";
+import { createAuthClient } from "@plannearby/api-client";
+import { formatMoney, formatSiteDateTime, formatSyncAge, formatTwoClock } from "@plannearby/domain";
+import { defaultLocale, directionOf, enabledLocales, resolveLocale, type LocaleTag } from "@plannearby/i18n/locales";
+import { createMobileTranslator } from "@plannearby/i18n/mobile";
 import { uuid } from "expo";
 import { useLocales } from "expo-localization";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";

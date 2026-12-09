@@ -1,4 +1,4 @@
-import { native } from "@planpal/design-tokens";
+import { native } from "@plannearby/design-tokens";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useBeaconTheme } from "../theme";

@@ -1,4 +1,4 @@
-import { cancelVisitRoute, getJobWindowsRoute, idSchemaFor, requestVisitRescheduleRoute, type JobWindows } from "@planpal/api-contract";
+import { cancelVisitRoute, getJobWindowsRoute, idSchemaFor, requestVisitRescheduleRoute, type JobWindows } from "@plannearby/api-contract";
 import { uuid } from "expo";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useState } from "react";

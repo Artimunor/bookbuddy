@@ -1,6 +1,6 @@
-import { getHomeRoute, type HomeProjection } from "@planpal/api-contract";
-import type { SiteDateTime } from "@planpal/domain";
-import type { Translator } from "@planpal/i18n";
+import { getHomeRoute, type HomeProjection } from "@plannearby/api-contract";
+import type { SiteDateTime } from "@plannearby/domain";
+import type { Translator } from "@plannearby/i18n";
 import { useRouter, type Href } from "expo-router";
 import { useRemote, type CachedRead } from "../../api";
 import { useFormat, useT } from "../../i18n";

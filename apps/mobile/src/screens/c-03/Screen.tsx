@@ -1,5 +1,5 @@
-import { getPlaceRoute, listPlacesRoute, type PlaceDetails, type PlaceSummary } from "@planpal/api-contract";
-import { looksLikeAccessCode } from "@planpal/domain";
+import { getPlaceRoute, listPlacesRoute, type PlaceDetails, type PlaceSummary } from "@plannearby/api-contract";
+import { looksLikeAccessCode } from "@plannearby/domain";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { useRemote } from "../../api";

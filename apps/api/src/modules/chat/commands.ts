@@ -1,6 +1,6 @@
-import { mediaFileSchema, mediaLimits } from "@planpal/api-contract";
-import type { ChatAppendOperation, ErrorBody, OperationId } from "@planpal/api-contract";
-import { looksLikeAccessCode } from "@planpal/domain";
+import { mediaFileSchema, mediaLimits } from "@plannearby/api-contract";
+import type { ChatAppendOperation, ErrorBody, OperationId } from "@plannearby/api-contract";
+import { looksLikeAccessCode } from "@plannearby/domain";
 import type { CommandInput, CommandStatement } from "../../db/commit";
 import { planOperation } from "../../db/operations";
 import type { OperationResult } from "../../db/operations";

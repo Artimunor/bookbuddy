@@ -1,4 +1,4 @@
-import { listShiftsRoute, type ShiftAgenda } from "@planpal/api-contract";
+import { listShiftsRoute, type ShiftAgenda } from "@plannearby/api-contract";
 import { useRouter, type Href } from "expo-router";
 import { useState } from "react";
 import { useRemote, type CachedRead } from "../../api";

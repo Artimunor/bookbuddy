@@ -1,4 +1,4 @@
-import { businessPeopleSchema, providerSessionDetailSchema } from "@planpal/api-contract";
+import { businessPeopleSchema, providerSessionDetailSchema } from "@plannearby/api-contract";
 import type { ScreenPreview } from "../../preview/screens/types";
 import { RosterView } from "./RosterView";
 import { SlotEditor } from "./SlotEditor";

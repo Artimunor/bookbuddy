@@ -5,7 +5,7 @@ import {
   evidenceReferenceSchema,
   operationIdHeader,
   paginationInputSchema,
-} from "@planpal/api-contract";
+} from "@plannearby/api-contract";
 import { createApiClient } from "../src";
 
 const read = defineRoute({

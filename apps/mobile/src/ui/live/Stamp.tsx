@@ -1,4 +1,4 @@
-import { native } from "@planpal/design-tokens";
+import { native } from "@plannearby/design-tokens";
 import { memo, type ReactNode } from "react";
 import { Image, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
 import { useBeaconTheme } from "../theme";

@@ -1,4 +1,4 @@
-import { listPlacesRoute, localeTagSchema } from "@planpal/api-contract";
+import { listPlacesRoute, localeTagSchema } from "@plannearby/api-contract";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";

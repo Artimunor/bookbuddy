@@ -1,8 +1,8 @@
 import { expect, spyOn, test } from "bun:test";
 import {
   getJobBillRoute, getJobCompletionRoute, getJobRatingEligibilityRoute, getJobsRoute, openLinkRoute, operationIdHeader, resultSchema,
-} from "@planpal/api-contract";
-import type { CompletionSubmissionInput } from "@planpal/api-contract";
+} from "@plannearby/api-contract";
+import type { CompletionSubmissionInput } from "@plannearby/api-contract";
 import { createApp } from "../src/app";
 import type { Bindings } from "../src/bindings";
 import { runEffectBatch } from "../src/effects";

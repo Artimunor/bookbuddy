@@ -1,5 +1,5 @@
-import { getJobsRoute, type JobsPage } from "@planpal/api-contract";
-import { JOURNEY_STEPS } from "@planpal/domain";
+import { getJobsRoute, type JobsPage } from "@plannearby/api-contract";
+import { JOURNEY_STEPS } from "@plannearby/domain";
 import { useRouter, type Href } from "expo-router";
 import { useRef, useState, type ComponentRef } from "react";
 import { ScrollView, View } from "react-native";

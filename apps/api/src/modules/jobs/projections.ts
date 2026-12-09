@@ -1,6 +1,6 @@
-import { syncProjectionSchema } from "@planpal/api-contract";
-import { projectJourney } from "@planpal/domain";
-import type { JobState } from "@planpal/domain";
+import { syncProjectionSchema } from "@plannearby/api-contract";
+import { projectJourney } from "@plannearby/domain";
+import type { JobState } from "@plannearby/domain";
 import { displayName } from "../access/policy";
 import { placeReadable } from "../places/policy";
 import type { SyncProjectionReader } from "../sync/registry";

@@ -1,5 +1,5 @@
-import { idSchema, notificationSchema, timestampSchema } from "@planpal/api-contract";
-import type { NotificationProjection } from "@planpal/api-contract";
+import { idSchema, notificationSchema, timestampSchema } from "@plannearby/api-contract";
+import type { NotificationProjection } from "@plannearby/api-contract";
 import type { CommandStatement } from "../../db/commit";
 import { exists } from "../../db/subquery";
 import { accessClock } from "../access/policy";

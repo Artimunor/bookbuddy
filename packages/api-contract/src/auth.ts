@@ -1,4 +1,4 @@
-import { THEMES } from "@planpal/domain";
+import { THEMES } from "@plannearby/domain";
 import { z } from "zod";
 import {
   accountIdSchema, activeContextSchema, businessIdSchema, commandInputSchema, contextIdSchema, idSchema,

@@ -1,5 +1,5 @@
 {
-  "name": "@planpal/mobile",
+  "name": "@plannearby/mobile",
   "private": true,
   "type": "module",
   "main": "index.ts",
@@ -10,11 +10,11 @@
     "export:preview": "bunx --bun --no-install expo export --platform web --output-dir web-build"
   },
   "dependencies": {
-    "@planpal/api-client": "workspace:*",
-    "@planpal/api-contract": "workspace:*",
-    "@planpal/design-tokens": "workspace:*",
-    "@planpal/domain": "workspace:*",
-    "@planpal/i18n": "workspace:*",
+    "@plannearby/api-client": "workspace:*",
+    "@plannearby/api-contract": "workspace:*",
+    "@plannearby/design-tokens": "workspace:*",
+    "@plannearby/domain": "workspace:*",
+    "@plannearby/i18n": "workspace:*",
     "@expo/log-box": "58.0.15",
     "@expo/metro-runtime": "58.0.17",
     "@expo/ui": "58.0.29",

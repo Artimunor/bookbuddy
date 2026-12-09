@@ -4,8 +4,8 @@ import {
   listMySessionHostOffersRoute,
   moveSessionBookingRoute, publishSessionRoute, recordSessionAttendanceRoute, releaseSessionHoldRoute, replyToSessionHostOfferRoute,
   respondToSessionChangeRoute, submitSessionBookingFeedbackRoute, updateSessionRosterRoute,
-} from "@planpal/api-contract";
-import type { RouteRequest } from "@planpal/api-contract";
+} from "@plannearby/api-contract";
+import type { RouteRequest } from "@plannearby/api-contract";
 import type { ApiClient, RequestOptions } from "./client";
 
 export function createSessionsClient(api: ApiClient) {

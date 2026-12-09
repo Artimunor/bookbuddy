@@ -2,9 +2,9 @@ import { expect, spyOn, test } from "bun:test";
 import {
   acceptInvitationRoute, archivePlaceRoute, getPlaceRoute, invitePlacePersonRoute, listPlacesRoute, openLinkRoute,
   operationIdHeader, patchPlacePersonRoute, reissueInvitationRoute, resultSchema, transferPlaceRoute,
-} from "@planpal/api-contract";
-import type { ResponseSchema } from "@planpal/api-contract";
-import { INVITATION_POLICY } from "@planpal/domain";
+} from "@plannearby/api-contract";
+import type { ResponseSchema } from "@plannearby/api-contract";
+import { INVITATION_POLICY } from "@plannearby/domain";
 import { createApp } from "../src/app";
 import type { Bindings } from "../src/bindings";
 import { invitationMailEffect } from "../src/modules/access/mail";

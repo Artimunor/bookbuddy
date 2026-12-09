@@ -1,7 +1,7 @@
 import type {
   RouteResponse, cancelVisitRoute, confirmVisitWindowRoute, proposeVisitWindowsRoute, requestVisitRescheduleRoute, withdrawVisitWindowRoute,
-} from "@planpal/api-contract";
-import { DIRECT_RESCHEDULE_NOTICE_MS } from "@planpal/domain";
+} from "@plannearby/api-contract";
+import { DIRECT_RESCHEDULE_NOTICE_MS } from "@plannearby/domain";
 import type { CommandStatement } from "../../db/commit";
 import { recordSyncChanges } from "../../db/operations";
 import type { RequestScope } from "../../db/scope";

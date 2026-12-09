@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
-import { createJobsClient } from "@planpal/api-client";
-import { operationIdHeader, submitRequestRoute, submitSupportRoute, type SubmitRequest } from "@planpal/api-contract";
-import { createWebTranslator } from "@planpal/i18n/web";
+import { createJobsClient } from "@plannearby/api-client";
+import { operationIdHeader, submitRequestRoute, submitSupportRoute, type SubmitRequest } from "@plannearby/api-contract";
+import { createWebTranslator } from "@plannearby/i18n/web";
 import { createPortalApi } from "./api";
 import { attemptPendingOperation } from "./pending-attempt";
 import {

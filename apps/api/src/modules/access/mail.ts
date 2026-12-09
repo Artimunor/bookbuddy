@@ -1,4 +1,4 @@
-import { createOpaqueLink } from "@planpal/api-contract";
+import { createOpaqueLink } from "@plannearby/api-contract";
 import type { CommandStatement } from "../../db/commit";
 import type { Bindings } from "../../bindings";
 import type { EffectHandler } from "../../effects/index";

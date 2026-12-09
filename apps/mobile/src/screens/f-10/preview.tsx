@@ -1,4 +1,4 @@
-import { foremanCoverSchema } from "@planpal/api-contract";
+import { foremanCoverSchema } from "@plannearby/api-contract";
 import type { ScreenPreview } from "../../preview/screens/types";
 import { CoverView } from "./Screen";
 const minute = 60000; const start = Date.UTC(2026, 10, 24, 8); const sent = start - 27 * minute; const acceptedAt = start - 22 * minute;

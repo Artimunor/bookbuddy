@@ -1,4 +1,4 @@
-import { workerFieldShiftSchema } from "@planpal/api-contract";
+import { workerFieldShiftSchema } from "@plannearby/api-contract";
 import { PreviewLocaleProvider } from "../../i18n";
 import type { AttendanceStatus } from "../../repository/attendance";
 import type { ScreenPreview } from "../../preview/screens/types";

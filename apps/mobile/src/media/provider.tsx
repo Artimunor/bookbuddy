@@ -1,4 +1,4 @@
-import { createMediaClient } from "@planpal/api-client";
+import { createMediaClient } from "@plannearby/api-client";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { AppState, View } from "react-native";

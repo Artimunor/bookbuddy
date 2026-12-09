@@ -2,8 +2,8 @@ import { expect, spyOn, test } from "bun:test";
 import {
   acceptInvitationRoute, getBusinessEligibilityRoute, getBusinessPeopleRoute, getInvitationRoute, inviteBusinessMemberRoute,
   openLinkRoute, operationIdHeader, patchBusinessMemberRolesRoute, reissueInvitationRoute, resultSchema, revokeBusinessMemberRoute,
-} from "@planpal/api-contract";
-import { INVITATION_POLICY } from "@planpal/domain";
+} from "@plannearby/api-contract";
+import { INVITATION_POLICY } from "@plannearby/domain";
 import { createApp } from "../src/app";
 import type { Bindings } from "../src/bindings";
 import { invitationMailEffect, sealInviteEmail } from "../src/modules/access/mail";

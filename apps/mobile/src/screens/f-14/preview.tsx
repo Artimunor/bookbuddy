@@ -1,4 +1,4 @@
-import { foremanCompletionSchema } from "@planpal/api-contract";
+import { foremanCompletionSchema } from "@plannearby/api-contract";
 import type { ScreenPreview } from "../../preview/screens/types";
 import { fixturePhoto } from "../c-02/attachment-fixtures";
 import { WrapUpView } from "./Screen";

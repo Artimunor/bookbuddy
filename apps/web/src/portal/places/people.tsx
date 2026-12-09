@@ -1,4 +1,4 @@
-import type { PlaceDetails, PlacePersonPatch } from "@planpal/api-contract";
+import type { PlaceDetails, PlacePersonPatch } from "@plannearby/api-contract";
 import { useState } from "react";
 import { Button, Dialog, Select, SwitchRow } from "../../ui";
 import { usePortal } from "../now/common";

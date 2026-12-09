@@ -1,4 +1,4 @@
-import { livePath, parseLiveTopic } from "@planpal/api-contract";
+import { livePath, parseLiveTopic } from "@plannearby/api-contract";
 import { Hono } from "hono";
 import type { ApiEnv } from "../../bindings";
 import { getLiveTopic } from "../../realtime/topics";

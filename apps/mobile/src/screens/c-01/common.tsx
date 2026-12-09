@@ -1,6 +1,6 @@
-import type { HomeProjection, JobsPage } from "@planpal/api-contract";
-import { JOURNEY_STEPS } from "@planpal/domain";
-import type { Translator } from "@planpal/i18n";
+import type { HomeProjection, JobsPage } from "@plannearby/api-contract";
+import { JOURNEY_STEPS } from "@plannearby/domain";
+import type { Translator } from "@plannearby/i18n";
 import type { CachedRead } from "../../repository/remote-cache";
 import { useFormat, useT } from "../../i18n";
 import { Badge, BookingCard, Button, Card, IdentityChip, StatusBanner } from "../../ui/controls";

@@ -1,7 +1,7 @@
 import {
   BILL_DEFERRAL_DISPOSITIONS, BILL_PAYMENT_STATUSES, BILL_STATES, CASE_EVENT_KINDS, CASE_PROVIDER_AUDIENCES,
   COMPLETION_STATES, PAID_RECORD_KINDS, PROBLEM_CASE_CATEGORIES, PROBLEM_CASE_STATES, RATING_STATES,
-} from "@planpal/domain";
+} from "@plannearby/domain";
 import { z } from "zod";
 import { changeVersionIdSchema, quoteVersionIdSchema } from "./commercial";
 import {

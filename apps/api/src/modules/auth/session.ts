@@ -1,5 +1,5 @@
-import { expectedContextHeader, expectedSessionHeader, idSchema, noExpectedContext, sessionBootstrapSchema } from "@planpal/api-contract";
-import type { SessionBootstrap } from "@planpal/api-contract";
+import { expectedContextHeader, expectedSessionHeader, idSchema, noExpectedContext, sessionBootstrapSchema } from "@plannearby/api-contract";
+import type { SessionBootstrap } from "@plannearby/api-contract";
 import type { CommandStatement } from "../../db/commit";
 import { at } from "../access/policy";
 import { sessionsBusinessEnabled, sessionsCustomerPlace, sessionsMarketEnabled } from "../sessions/policy";

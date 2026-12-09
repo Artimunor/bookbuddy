@@ -1,4 +1,4 @@
-import type { Translator } from "@planpal/i18n";
+import type { Translator } from "@plannearby/i18n";
 import { useApiAccess } from "../../api/provider";
 import { useSession } from "../../session";
 import type { SessionContextSummary } from "../../session/offline-bootstrap";

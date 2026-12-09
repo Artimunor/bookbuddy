@@ -1,4 +1,4 @@
-import { type EmailAttempt, type SessionBootstrap } from "@planpal/api-contract";
+import { type EmailAttempt, type SessionBootstrap } from "@plannearby/api-contract";
 import { uuid } from "expo";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState, type ComponentRef } from "react";

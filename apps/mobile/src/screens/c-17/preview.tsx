@@ -1,4 +1,4 @@
-import { jobWindowsSchema } from "@planpal/api-contract";
+import { jobWindowsSchema } from "@plannearby/api-contract";
 import type { ScreenPreview } from "../../preview/screens/types";
 import { confirmed, revised } from "../c-08/preview";
 import { CancelView } from "./Screen";

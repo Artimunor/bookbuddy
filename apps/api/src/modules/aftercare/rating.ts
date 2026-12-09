@@ -1,5 +1,5 @@
-import type { RouteResponse, submitRatingRoute } from "@planpal/api-contract";
-import { AFTERCARE_TARGETS } from "@planpal/domain";
+import type { RouteResponse, submitRatingRoute } from "@plannearby/api-contract";
+import { AFTERCARE_TARGETS } from "@plannearby/domain";
 import type { RequestScope } from "../../db/scope";
 import { at, scopedStatement } from "../access/policy";
 import type { SessionAccess } from "../auth/session";

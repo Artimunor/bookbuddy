@@ -1,7 +1,7 @@
 import {
   BILL_DEFERRAL_DISPOSITIONS, BILL_STATES, CASE_EVENT_AUDIENCES, CASE_EVENT_KINDS, CASE_PROVIDER_AUDIENCES,
   COMPLETION_ITEM_OUTCOMES, COMPLETION_STATES, PAID_RECORD_KINDS, PROBLEM_CASE_CATEGORIES, PROBLEM_CASE_STATES, RATING_STATES,
-} from "@planpal/domain";
+} from "@plannearby/domain";
 import { sql } from "drizzle-orm";
 import { check, foreignKey, index, integer, primaryKey, sqliteTable, sqliteView, text, unique, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { accountContexts, businessGrants, placeGrants } from "./access";

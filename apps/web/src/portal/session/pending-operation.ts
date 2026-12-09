@@ -1,4 +1,4 @@
-import { getOperationRoute, type OperationStatus } from "@planpal/api-contract";
+import { getOperationRoute, type OperationStatus } from "@plannearby/api-contract";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSession } from "./index";
 import { attemptPendingOperation, type CommandResult, type PendingInput } from "./pending-attempt";

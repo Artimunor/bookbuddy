@@ -1,4 +1,4 @@
-import type { HomeProjection } from "@planpal/api-contract";
+import type { HomeProjection } from "@plannearby/api-contract";
 import { useEffect, useState } from "react";
 import { ActionLink, Button, Card, Glyph, NeedsYouCard, Stamp, StatusBanner } from "../../ui";
 import { liveVisitPath, splitUpcomingVisits } from "../live/navigation";

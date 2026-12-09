@@ -1,5 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
-import { expectedContextHeader, expectedSessionHeader, getJobRoute, offerJobHandoffRoute, openLinkRoute, operationIdHeader, resultSchema, submitRequestRoute, submitSupportRoute } from "@planpal/api-contract";
+import { expectedContextHeader, expectedSessionHeader, getJobRoute, offerJobHandoffRoute, openLinkRoute, operationIdHeader, resultSchema, submitRequestRoute, submitSupportRoute } from "@plannearby/api-contract";
 import { createApp } from "../src/app";
 import type { Bindings } from "../src/bindings";
 import { runEffectBatch } from "../src/effects";

@@ -1,4 +1,4 @@
-import { listThreadsRoute, type ThreadSummary } from "@planpal/api-contract";
+import { listThreadsRoute, type ThreadSummary } from "@plannearby/api-contract";
 import { useRouter, type Href } from "expo-router";
 import { useRef, useState } from "react";
 import { View } from "react-native";

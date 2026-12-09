@@ -1,4 +1,4 @@
-import { defaultLocale, enabledLocales, resolveLocale } from "@planpal/i18n/locales";
+import { defaultLocale, enabledLocales, resolveLocale } from "@plannearby/i18n/locales";
 import { localizedPath, matchPublicEntry } from "./public-paths.ts";
 
 const localeCookie = /(?:^|;)\s*planpal_ui_locale=([^;\s]*)/;

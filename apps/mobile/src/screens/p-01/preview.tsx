@@ -1,4 +1,4 @@
-import { businessOverviewSchema } from "@planpal/api-contract";
+import { businessOverviewSchema } from "@plannearby/api-contract";
 import type { ScreenPreview } from "../../preview/screens/types";
 import { BusinessNowView } from "./Screen";
 

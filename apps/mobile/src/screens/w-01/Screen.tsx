@@ -1,4 +1,4 @@
-import { getHomeRoute, listShiftsRoute, type HomeProjection, type ShiftAgenda, type WorkerSessionHostOffer } from "@planpal/api-contract";
+import { getHomeRoute, listShiftsRoute, type HomeProjection, type ShiftAgenda, type WorkerSessionHostOffer } from "@plannearby/api-contract";
 import { useRouter, type Href } from "expo-router";
 import { Pressable, View } from "react-native";
 import { useRemote, type CachedRead } from "../../api";

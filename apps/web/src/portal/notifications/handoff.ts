@@ -1,4 +1,4 @@
-import type { LinkOpening } from "@planpal/api-contract";
+import type { LinkOpening } from "@plannearby/api-contract";
 
 const handoffs = new Map<string, { opening: LinkOpening; sessionId: string; contextId: string | null }>();
 

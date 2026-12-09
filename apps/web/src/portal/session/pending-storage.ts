@@ -1,4 +1,4 @@
-import { idSchema, operationIdSchema } from "@planpal/api-contract";
+import { idSchema, operationIdSchema } from "@plannearby/api-contract";
 
 const prefixes = ["planpal.pending-operation.v3:", "planpal.pending-operation.v2:", "planpal.pending-operation.v1:"] as const;
 const [prefix] = prefixes;

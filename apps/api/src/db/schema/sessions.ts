@@ -2,7 +2,7 @@ import {
   CURRENCIES, SESSIONS_FEATURE_FLAG, SESSION_ATTENDANCE_RESULTS, SESSION_BOOKING_STATES, SESSION_CHANGE_STATES,
   SESSION_DAY_STAGES, SESSION_FORMATS, SESSION_HOLD_STATES, SESSION_HOST_ASSIGNMENT_STATES, SESSION_PRICE_BASES,
   SESSION_SLOT_STATES, SESSION_VENUE_STATES,
-} from "@planpal/domain";
+} from "@plannearby/domain";
 import { sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 import { check, foreignKey, index, integer, sqliteTable, text, unique, uniqueIndex } from "drizzle-orm/sqlite-core";

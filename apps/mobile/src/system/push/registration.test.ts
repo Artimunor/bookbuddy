@@ -1,4 +1,4 @@
-import { createApiClient } from "@planpal/api-client";
+import { createApiClient } from "@plannearby/api-client";
 import { expect, mock, test } from "bun:test";
 
 const token = "ExpoPushToken[same-device]";

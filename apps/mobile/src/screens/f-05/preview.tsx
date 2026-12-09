@@ -1,4 +1,4 @@
-import { foremanVisitControlSchema, jobDetailSchema } from "@planpal/api-contract";
+import { foremanVisitControlSchema, jobDetailSchema } from "@plannearby/api-contract";
 import type { ScreenPreview } from "../../preview/screens/types";
 import { JobControlView } from "./Screen";
 const start = Date.parse("2026-11-24T08:00:00Z");

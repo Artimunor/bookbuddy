@@ -4,8 +4,8 @@ import {
   issueChangeVersionRoute, issueQuoteVersionRoute, listChangeVersionsRoute, listContractNoticesRoute, listQuoteVersionsRoute,
   requestEarlyStartRoute, returnChangeVersionRoute, returnQuoteVersionRoute, submitChangeReviewRoute,
   submitQuoteReviewRoute, withdrawContractRoute,
-} from "@planpal/api-contract";
-import type { RouteRequest } from "@planpal/api-contract";
+} from "@plannearby/api-contract";
+import type { RouteRequest } from "@plannearby/api-contract";
 import type { ApiClient, RequestOptions } from "./client";
 
 export function createCommercialClient(api: ApiClient) {

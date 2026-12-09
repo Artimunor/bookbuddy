@@ -1,4 +1,4 @@
-import { cancelSessionBookingRoute, getSessionBookingRoute, respondToSessionChangeRoute, sessionBookingIdSchema, submitSessionBookingFeedbackRoute, type CustomerSessionBooking } from "@planpal/api-contract";
+import { cancelSessionBookingRoute, getSessionBookingRoute, respondToSessionChangeRoute, sessionBookingIdSchema, submitSessionBookingFeedbackRoute, type CustomerSessionBooking } from "@plannearby/api-contract";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useRef, useState } from "react";
 import { AppState, Linking, View } from "react-native";

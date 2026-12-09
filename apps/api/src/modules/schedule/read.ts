@@ -1,4 +1,4 @@
-import type { BusinessSchedule, CrewAvailability } from "@planpal/api-contract";
+import type { BusinessSchedule, CrewAvailability } from "@plannearby/api-contract";
 import type { CommandStatement } from "../../db/commit";
 import { exists } from "../../db/subquery";
 import { at, displayName, scopedStatement } from "../access/policy";

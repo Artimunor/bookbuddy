@@ -1,4 +1,4 @@
-import { jobWindowsSchema } from "@planpal/api-contract";
+import { jobWindowsSchema } from "@plannearby/api-contract";
 import type { ScreenPreview } from "../../preview/screens/types";
 import { WindowView } from "./Screen";
 const tue = Date.UTC(2026, 10, 24, 8); const wed = Date.UTC(2026, 10, 25, 8); const hour = 3600000;

@@ -1,5 +1,5 @@
-import type { Translator } from "@planpal/i18n";
-import type { LocaleTag } from "@planpal/i18n/locales";
+import type { Translator } from "@plannearby/i18n";
+import type { LocaleTag } from "@plannearby/i18n/locales";
 
 export const readingLanguages = [null, "en", "es", "de", "ro", "ar", "pt-PT"] as const;
 

@@ -1,5 +1,5 @@
-import { createOpaqueLink } from "@planpal/api-contract";
-import { createPushTranslator } from "@planpal/i18n/push";
+import { createOpaqueLink } from "@plannearby/api-contract";
+import { createPushTranslator } from "@plannearby/i18n/push";
 import type { Bindings } from "../bindings";
 import { exists } from "../db/subquery";
 import { at } from "../modules/access/policy";

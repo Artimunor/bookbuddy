@@ -1,4 +1,4 @@
-import { ratingEligibilitySchema } from "@planpal/api-contract";
+import { ratingEligibilitySchema } from "@plannearby/api-contract";
 import type { ScreenPreview } from "../../preview/screens/types";
 import { job } from "../c-10/preview";
 import { RatingView } from "./Screen";

@@ -1,4 +1,4 @@
-import { INVITATION_POLICY, INVITATION_STATES, JOB_STATES, JOURNEY_STEPS, PLACE_CAPABILITIES, PLACE_STATES } from "@planpal/domain";
+import { INVITATION_POLICY, INVITATION_STATES, JOB_STATES, JOURNEY_STEPS, PLACE_CAPABILITIES, PLACE_STATES } from "@plannearby/domain";
 import { z } from "zod";
 import {
   accountIdSchema, commandInputSchema, cursorSchema, idSchemaFor, paginationSchema, revisionSchema, timestampSchema,

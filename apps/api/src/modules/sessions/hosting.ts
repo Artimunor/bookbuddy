@@ -1,10 +1,10 @@
-import { idSchema, sessionCategorySchema, timestampSchema } from "@planpal/api-contract";
+import { idSchema, sessionCategorySchema, timestampSchema } from "@plannearby/api-contract";
 import type {
   RouteResponse, changeSessionHostRoute, getSessionBookingFeedbackRoute, getSessionHostOffersRoute, getSessionRosterRoute,
   getSessionRoute, listBusinessSessionsRoute, publishSessionRoute, replyToSessionHostOfferRoute, updateSessionRosterRoute,
-} from "@planpal/api-contract";
-import { SESSION_PAYMENT_METHOD } from "@planpal/domain";
-import type { SessionCommitment } from "@planpal/domain";
+} from "@plannearby/api-contract";
+import { SESSION_PAYMENT_METHOD } from "@plannearby/domain";
+import type { SessionCommitment } from "@plannearby/domain";
 import type { CommandInput, CommandStatement } from "../../db/commit";
 import { planOperation } from "../../db/operations";
 import type { OperationResult, OperationSpec } from "../../db/operations";

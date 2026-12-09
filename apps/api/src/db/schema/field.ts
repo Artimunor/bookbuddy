@@ -2,8 +2,8 @@ import {
   ATTENDANCE_CORRECTION_REASONS, ATTENDANCE_CORRECTION_STATES, ATTENDANCE_KINDS, ATTENDANCE_REASON_CODES,
   ATTENDANCE_REVIEW_STATES, ATTENDANCE_SOURCES, CUSTOMER_UPDATE_KINDS, SAFETY_HOLD_KINDS, SAFETY_HOLD_STATES,
   TEACH_BACK_OUTCOMES, VISIT_ACTIVITY_KINDS,
-} from "@planpal/domain";
-import type { TeachBackChecklist } from "@planpal/domain";
+} from "@plannearby/domain";
+import type { TeachBackChecklist } from "@plannearby/domain";
 import { sql } from "drizzle-orm";
 import { check, foreignKey, index, integer, primaryKey, sqliteTable, text, unique, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { accounts } from "./identity";

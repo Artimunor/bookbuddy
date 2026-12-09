@@ -1,4 +1,4 @@
-import { formatMoney } from "@planpal/domain";
+import { formatMoney } from "@plannearby/domain";
 import type { EffectHandler } from "../../effects/index";
 import { commercialMailKind } from "./signals";
 

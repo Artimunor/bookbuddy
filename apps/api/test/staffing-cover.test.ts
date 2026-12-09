@@ -3,8 +3,8 @@ import {
   acceptCoverRoute, closeCoverRoute, confirmCoverRoute, declineCoverRoute, getBusinessScheduleRoute, getCoverRoute, getHomeRoute,
   getJobWindowsRoute, getVisitLiveRoute, issueCoverRoute, listShiftsRoute, operationIdHeader, publishVisitUpdateRoute,
   openLinkRoute, releaseCoverRoute, resultSchema, withdrawCoverRoute,
-} from "@planpal/api-contract";
-import type { ResponseSchema } from "@planpal/api-contract";
+} from "@plannearby/api-contract";
+import type { ResponseSchema } from "@plannearby/api-contract";
 import { createApp } from "../src/app";
 import type { Bindings } from "../src/bindings";
 import { randomToken } from "../src/modules/auth/crypto";

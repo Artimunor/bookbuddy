@@ -1,5 +1,5 @@
-import { accountSettingsRoute, listPlacesRoute } from "@planpal/api-contract";
-import type { Translator } from "@planpal/i18n";
+import { accountSettingsRoute, listPlacesRoute } from "@plannearby/api-contract";
+import type { Translator } from "@plannearby/i18n";
 import { useFocusEffect, useRouter, type Href } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type RefObject } from "react";
 import { AccessibilityInfo, Platform, View } from "react-native";

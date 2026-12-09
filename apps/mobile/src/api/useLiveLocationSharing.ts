@@ -1,5 +1,5 @@
-import { shareVisitLocationRoute, stopVisitLocationRoute } from "@planpal/api-contract";
-import { haversineMeters, type GeoCoords } from "@planpal/domain";
+import { shareVisitLocationRoute, stopVisitLocationRoute } from "@plannearby/api-contract";
+import { haversineMeters, type GeoCoords } from "@plannearby/domain";
 import * as Location from "expo-location";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";

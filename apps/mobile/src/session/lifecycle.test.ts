@@ -1,5 +1,5 @@
-import { createApiClient } from "@planpal/api-client";
-import { accountIdSchema, sessionBootstrapSchema } from "@planpal/api-contract";
+import { createApiClient } from "@plannearby/api-client";
+import { accountIdSchema, sessionBootstrapSchema } from "@plannearby/api-contract";
 import { expect, test } from "bun:test";
 import { createRepositoryAccess } from "../repository/open-policy";
 import { expireOfflineView, readUnlockedSession, sessionView, watchBackgroundLock } from "./lifecycle";

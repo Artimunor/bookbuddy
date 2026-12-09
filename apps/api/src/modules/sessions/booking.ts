@@ -1,9 +1,9 @@
-import { sessionBookingSyncSummarySchema, timestampSchema } from "@planpal/api-contract";
+import { sessionBookingSyncSummarySchema, timestampSchema } from "@plannearby/api-contract";
 import type {
   bookSessionHoldRoute, cancelSessionBookingRoute, createSessionHoldRoute, listSessionsRoute, moveSessionBookingRoute,
   releaseSessionHoldRoute, respondToSessionChangeRoute, submitSessionBookingFeedbackRoute, ErrorBody, OperationId, RouteRequest,
-} from "@planpal/api-contract";
-import { SESSION_PAYMENT_METHOD } from "@planpal/domain";
+} from "@plannearby/api-contract";
+import { SESSION_PAYMENT_METHOD } from "@plannearby/domain";
 import type { CommandInput, CommandStatement } from "../../db/commit";
 import { planOperation } from "../../db/operations";
 import type { OperationResult, OperationSpec } from "../../db/operations";

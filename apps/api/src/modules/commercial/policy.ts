@@ -1,4 +1,4 @@
-import { CUSTOMER_CHANGE_VERSION_STATES, CUSTOMER_QUOTE_VERSION_STATES } from "@planpal/domain";
+import { CUSTOMER_CHANGE_VERSION_STATES, CUSTOMER_QUOTE_VERSION_STATES } from "@plannearby/domain";
 import { exists, scalar } from "../../db/subquery";
 import { accessClock, at, liveTerm } from "../access/policy";
 import type { SessionAccess } from "../auth/session";

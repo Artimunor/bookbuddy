@@ -1,5 +1,5 @@
-import { accountSettingsRoute, type AccountSettingsPatch, type SessionBootstrap } from "@planpal/api-contract";
-import type { LocaleTag } from "@planpal/i18n/locales";
+import { accountSettingsRoute, type AccountSettingsPatch, type SessionBootstrap } from "@plannearby/api-contract";
+import type { LocaleTag } from "@plannearby/i18n/locales";
 import { uuid } from "expo";
 import { createContext, useContext, useRef, useState, type ReactNode } from "react";
 import { useCommand } from "../../api";

@@ -1,6 +1,6 @@
 @import "tailwindcss";
 @source "..";
-@import "@planpal/design-tokens/css";
+@import "@plannearby/design-tokens/css";
 @import "../ui/beacon.css";
 
 @layer components {

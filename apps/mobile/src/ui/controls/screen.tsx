@@ -1,4 +1,4 @@
-import { native } from "@planpal/design-tokens";
+import { native } from "@plannearby/design-tokens";
 import type { ReactNode } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";

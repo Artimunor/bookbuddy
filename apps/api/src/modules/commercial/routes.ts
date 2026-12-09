@@ -4,8 +4,8 @@ import {
   issueChangeVersionRoute, issueQuoteVersionRoute, listChangeVersionsRoute, listContractNoticesRoute, listQuoteVersionsRoute,
   operationIdHeader, requestEarlyStartRoute, returnChangeVersionRoute, returnQuoteVersionRoute,
   submitChangeReviewRoute, submitQuoteReviewRoute, withdrawContractRoute,
-} from "@planpal/api-contract";
-import type { ResponseSchema } from "@planpal/api-contract";
+} from "@plannearby/api-contract";
+import type { ResponseSchema } from "@plannearby/api-contract";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import type { ApiEnv } from "../../bindings";

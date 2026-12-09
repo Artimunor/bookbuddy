@@ -1,8 +1,8 @@
 import {
   appendThreadEntriesRoute, getThreadEntriesRoute, getThreadRoute, listThreadsRoute, markThreadReadRoute,
   reportTranslationRoute, requestTranslationRoute,
-} from "@planpal/api-contract";
-import type { RouteRequest } from "@planpal/api-contract";
+} from "@plannearby/api-contract";
+import type { RouteRequest } from "@plannearby/api-contract";
 import type { ApiClient, RequestOptions } from "./client";
 
 export function createChatClient(api: ApiClient) {

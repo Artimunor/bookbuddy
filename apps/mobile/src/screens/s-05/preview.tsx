@@ -1,4 +1,4 @@
-import { invitationOpeningSchema, type InvitationOpening } from "@planpal/api-contract";
+import { invitationOpeningSchema, type InvitationOpening } from "@plannearby/api-contract";
 import type { ScreenPreview } from "../../preview/screens/types";
 import { InvitationView } from "./Screen";
 

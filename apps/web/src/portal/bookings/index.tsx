@@ -1,4 +1,4 @@
-import type { JobsPage } from "@planpal/api-contract";
+import type { JobsPage } from "@plannearby/api-contract";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Button, Card, SegmentedControl, StatusBanner } from "../../ui";

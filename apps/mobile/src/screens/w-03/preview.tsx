@@ -1,4 +1,4 @@
-import { workerCoverOfferSchema } from "@planpal/api-contract";
+import { workerCoverOfferSchema } from "@plannearby/api-contract";
 import type { ScreenPreview } from "../../preview/screens/types";
 import { OfferView } from "./Screen";
 const sentAt = Date.parse("2026-11-24T07:33:00Z"), replyBy = Date.parse("2026-11-24T07:42:00Z");

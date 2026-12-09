@@ -1,5 +1,5 @@
-import { syncLimits } from "@planpal/api-contract";
-import type { ErrorBody, ErrorCode, ErrorEnvelope, SuccessEnvelope } from "@planpal/api-contract";
+import { syncLimits } from "@plannearby/api-contract";
+import type { ErrorBody, ErrorCode, ErrorEnvelope, SuccessEnvelope } from "@plannearby/api-contract";
 import type { Context } from "hono";
 import type { ApiEnv } from "../../bindings";
 import type { OperationResult } from "../../db/operations";

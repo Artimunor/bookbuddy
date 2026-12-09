@@ -1,4 +1,4 @@
-import { appendChatPayloadSchema } from "@planpal/api-contract";
+import { appendChatPayloadSchema } from "@plannearby/api-contract";
 import { syncOperation } from "../sync/registry";
 import { invalidSyncAppend, planChatAppend, planChatReadMark } from "./commands";
 

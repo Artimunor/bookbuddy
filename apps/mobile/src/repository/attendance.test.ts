@@ -1,5 +1,5 @@
-import { operationIdSchema, scopeHeaderSchema } from "@planpal/api-contract";
-import type { SyncProjection, SyncRequest } from "@planpal/api-contract";
+import { operationIdSchema, scopeHeaderSchema } from "@plannearby/api-contract";
+import type { SyncProjection, SyncRequest } from "@plannearby/api-contract";
 import { expect, test } from "bun:test";
 import { SyncRunner } from "../sync/runner";
 import type { AttendanceCapture } from "./attendance";

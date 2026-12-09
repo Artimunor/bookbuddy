@@ -1,4 +1,4 @@
-import { idSchemaFor } from "@planpal/api-contract";
+import { idSchemaFor } from "@plannearby/api-contract";
 import type { ScreenPreview } from "../../preview/screens/types";
 import { trackPhoto } from "../c-02/attachment-fixtures";
 import { visit } from "../f-05/preview";

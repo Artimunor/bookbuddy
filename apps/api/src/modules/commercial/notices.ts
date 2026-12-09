@@ -1,4 +1,4 @@
-import type { RouteResponse, requestEarlyStartRoute, withdrawContractRoute } from "@planpal/api-contract";
+import type { RouteResponse, requestEarlyStartRoute, withdrawContractRoute } from "@plannearby/api-contract";
 import type { CommandStatement } from "../../db/commit";
 import type { RequestScope } from "../../db/scope";
 import { at, displayName, scopedStatement } from "../access/policy";

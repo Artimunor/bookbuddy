@@ -1,4 +1,4 @@
-import { idSchema } from "@planpal/api-contract";
+import { idSchema } from "@plannearby/api-contract";
 import type { PortalIdentity } from "./api";
 
 const topic = "planpal.portal-session.v1";

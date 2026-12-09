@@ -1,5 +1,5 @@
-import { cachedAssignmentBriefingSchema, cachedWorkerFieldShiftSchema, notificationSchema, sessionBookingSyncSummarySchema } from "@planpal/api-contract";
-import type { CachedAssignmentBriefing, NotificationProjection, SyncProjection, WorkerFieldShift } from "@planpal/api-contract";
+import { cachedAssignmentBriefingSchema, cachedWorkerFieldShiftSchema, notificationSchema, sessionBookingSyncSummarySchema } from "@plannearby/api-contract";
+import type { CachedAssignmentBriefing, NotificationProjection, SyncProjection, WorkerFieldShift } from "@plannearby/api-contract";
 
 export const day = 24 * 60 * 60 * 1000;
 export const snapshotWindow = 3 * day;

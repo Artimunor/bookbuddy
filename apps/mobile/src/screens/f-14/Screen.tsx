@@ -1,4 +1,4 @@
-import { completionIdSchema, completionItemIdSchema, getJobCompletionRoute, submitCompletionRoute, type CompletionProjection, type CompletionSubmissionInput } from "@planpal/api-contract";
+import { completionIdSchema, completionItemIdSchema, getJobCompletionRoute, submitCompletionRoute, type CompletionProjection, type CompletionSubmissionInput } from "@plannearby/api-contract";
 import { uuid } from "expo";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useState } from "react";

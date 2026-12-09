@@ -1,4 +1,4 @@
-import { getOperationRoute, getPlaceRoute, operationIdSchema, submitRequestPayloadSchema, submitRequestRoute, type PlaceDetails, type RequestReceipt } from "@planpal/api-contract";
+import { getOperationRoute, getPlaceRoute, operationIdSchema, submitRequestPayloadSchema, submitRequestRoute, type PlaceDetails, type RequestReceipt } from "@plannearby/api-contract";
 import { uuid } from "expo";
 import * as Haptics from "expo-haptics";
 import { useRouter, type Href } from "expo-router";

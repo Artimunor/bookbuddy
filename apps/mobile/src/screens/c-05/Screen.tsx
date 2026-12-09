@@ -1,6 +1,6 @@
-import { getJobRoute, listContractNoticesRoute, type ContractNotice, type JobDetail } from "@planpal/api-contract";
-import { JOURNEY_STEPS } from "@planpal/domain";
-import type { Translator } from "@planpal/i18n";
+import { getJobRoute, listContractNoticesRoute, type ContractNotice, type JobDetail } from "@plannearby/api-contract";
+import { JOURNEY_STEPS } from "@plannearby/domain";
+import type { Translator } from "@plannearby/i18n";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { View } from "react-native";

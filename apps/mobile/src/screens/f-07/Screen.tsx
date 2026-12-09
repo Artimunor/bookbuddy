@@ -1,4 +1,4 @@
-import { getShiftCandidatesRoute, issueAssignmentOfferRoute, withdrawOfferRoute, type ShiftCandidates } from "@planpal/api-contract";
+import { getShiftCandidatesRoute, issueAssignmentOfferRoute, withdrawOfferRoute, type ShiftCandidates } from "@plannearby/api-contract";
 import { uuid } from "expo";
 import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useCallback, useEffect, useState } from "react";

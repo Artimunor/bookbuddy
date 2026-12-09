@@ -1,4 +1,4 @@
-import { safetyInstructionSchema } from "@planpal/api-contract";
+import { safetyInstructionSchema } from "@plannearby/api-contract";
 import type { ScreenPreview } from "../../preview/screens/types";
 import { briefing } from "../w-09/preview";
 import { SafetyView } from "./Screen";

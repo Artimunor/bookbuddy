@@ -1,4 +1,4 @@
-import { type AccountSettingsPatch, type SessionBootstrap } from "@planpal/api-contract";
+import { type AccountSettingsPatch, type SessionBootstrap } from "@plannearby/api-contract";
 import { uuid } from "expo";
 import { useRouter } from "expo-router";
 import { useRef, useState, type ComponentRef } from "react";

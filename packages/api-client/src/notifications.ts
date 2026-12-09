@@ -1,5 +1,5 @@
-import { deletePushInstallationRoute, notificationReadRoute, notificationsRoute, putPushInstallationRoute } from "@planpal/api-contract";
-import type { RouteRequest } from "@planpal/api-contract";
+import { deletePushInstallationRoute, notificationReadRoute, notificationsRoute, putPushInstallationRoute } from "@plannearby/api-contract";
+import type { RouteRequest } from "@plannearby/api-contract";
 import type { ApiClient, RequestOptions } from "./client";
 
 export function listNotifications(client: ApiClient, query: RouteRequest<typeof notificationsRoute.input>["query"], options?: RequestOptions) {

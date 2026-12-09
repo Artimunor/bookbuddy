@@ -1,4 +1,4 @@
-import type { NotificationReadPayload, OperationId, RegisterPushInstallation, RevokePushInstallation } from "@planpal/api-contract";
+import type { NotificationReadPayload, OperationId, RegisterPushInstallation, RevokePushInstallation } from "@plannearby/api-contract";
 import type { CommandStatement } from "../../db/commit";
 import { planOperation, recordSyncChanges } from "../../db/operations";
 import type { SessionAccess } from "../auth/session";

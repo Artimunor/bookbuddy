@@ -1,8 +1,8 @@
 import {
   acceptJobHandoffRoute, declineJobHandoffRoute, expectedContextHeader, expectedSessionHeader, getOperationRoute,
   offerJobHandoffRoute, operationIdHeader, submitRequestRoute, submitSupportRoute, withdrawJobHandoffRoute,
-} from "@planpal/api-contract";
-import type { ErrorBody, ResponseSchema } from "@planpal/api-contract";
+} from "@plannearby/api-contract";
+import type { ErrorBody, ResponseSchema } from "@plannearby/api-contract";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import type { ApiEnv } from "../../bindings";

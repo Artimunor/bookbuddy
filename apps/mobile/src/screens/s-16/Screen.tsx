@@ -1,4 +1,4 @@
-import { idSchema, submitSupportRoute } from "@planpal/api-contract";
+import { idSchema, submitSupportRoute } from "@plannearby/api-contract";
 import { uuid } from "expo";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useRef, useState } from "react";

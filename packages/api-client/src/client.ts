@@ -1,4 +1,4 @@
-import { expectedContextHeader, expectedSessionHeader, idSchema, livePath, liveTopicName, localeTagSchema, noExpectedContext, operationIdHeader, operationIdSchema, parseResult } from "@planpal/api-contract";
+import { expectedContextHeader, expectedSessionHeader, idSchema, livePath, liveTopicName, localeTagSchema, noExpectedContext, operationIdHeader, operationIdSchema, parseResult } from "@plannearby/api-contract";
 import type {
   LiveTopicKey,
   RequestParts,
@@ -8,7 +8,7 @@ import type {
   RouteDefinition,
   RouteRequest,
   RouteResponse,
-} from "@planpal/api-contract";
+} from "@plannearby/api-contract";
 
 type TransportRequest = RequestInit & { redirect?: "error" | "follow" | "manual" };
 export type ApiFetch = (url: string, init: TransportRequest) => Promise<Response>;

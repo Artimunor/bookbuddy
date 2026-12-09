@@ -1,5 +1,5 @@
-import { CONTEXT_ROLES } from "@planpal/domain";
-import type { OpaqueId } from "@planpal/domain";
+import { CONTEXT_ROLES } from "@plannearby/domain";
+import type { OpaqueId } from "@plannearby/domain";
 import { z } from "zod";
 
 // Resource IDs are opaque to the wire. UUIDs and base64url IDs both fit one segment.

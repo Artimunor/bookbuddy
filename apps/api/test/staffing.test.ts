@@ -3,7 +3,7 @@ import { copyFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { acceptCoverRoute, getCoverRoute, issueCoverRoute, safeConflictSchema } from "@planpal/api-contract";
+import { acceptCoverRoute, getCoverRoute, issueCoverRoute, safeConflictSchema } from "@plannearby/api-contract";
 import { createTestD1 } from "./d1";
 
 const migrations = ["0001_identity.sql", "0002_access.sql", "0003_transport.sql", "0004_jobs.sql", "0005_commercial.sql", "0006_schedule.sql", "0007_staffing.sql"];

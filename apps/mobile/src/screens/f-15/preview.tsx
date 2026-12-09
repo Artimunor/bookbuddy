@@ -1,4 +1,4 @@
-import { staffChangeVersionSchema, staffQuoteVersionSchema } from "@planpal/api-contract";
+import { staffChangeVersionSchema, staffQuoteVersionSchema } from "@plannearby/api-contract";
 import type { ScreenPreview } from "../../preview/screens/types";
 import { quote } from "../f-04/preview";
 import { ChangeView } from "./Screen";

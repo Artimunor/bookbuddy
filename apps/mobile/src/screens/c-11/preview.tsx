@@ -1,4 +1,4 @@
-import { customerBillProjectionSchema } from "@planpal/api-contract";
+import { customerBillProjectionSchema } from "@plannearby/api-contract";
 import type { ScreenPreview } from "../../preview/screens/types";
 import { job, receipt } from "../c-10/preview";
 import { BillView } from "./Screen";

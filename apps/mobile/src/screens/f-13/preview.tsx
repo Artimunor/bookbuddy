@@ -1,4 +1,4 @@
-import { visitLogSchema } from "@planpal/api-contract";
+import { visitLogSchema } from "@plannearby/api-contract";
 import type { ScreenPreview } from "../../preview/screens/types";
 import { SiteLogView } from "./Screen";
 const at = 1795511640000;

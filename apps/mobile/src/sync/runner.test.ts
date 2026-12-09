@@ -1,7 +1,7 @@
 /// <reference lib="es2024.promise" />
-import type { ApiResult } from "@planpal/api-client";
-import { operationIdSchema } from "@planpal/api-contract";
-import type { SyncPage, SyncRequest } from "@planpal/api-contract";
+import type { ApiResult } from "@plannearby/api-client";
+import { operationIdSchema } from "@plannearby/api-contract";
+import type { SyncPage, SyncRequest } from "@plannearby/api-contract";
 import { expect, test } from "bun:test";
 import { notification, page, testRepository } from "../repository/sqlite.test-kit";
 import { retryOutboxOperation, SyncRunner } from "./runner";

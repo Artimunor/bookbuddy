@@ -1,4 +1,4 @@
-import { DIRECT_RESCHEDULE_NOTICE_MS } from "@planpal/domain";
+import { DIRECT_RESCHEDULE_NOTICE_MS } from "@plannearby/domain";
 import { exists, scalar } from "../../db/subquery";
 import { accessClock, at, currentCheck, eligibilityCutoff, liveTerm } from "../access/policy";
 import type { SessionAccess } from "../auth/session";

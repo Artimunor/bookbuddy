@@ -1,4 +1,4 @@
-import { businessScheduleSchema } from "@planpal/api-contract";
+import { businessScheduleSchema } from "@plannearby/api-contract";
 import { useState } from "react";
 import type { ScreenPreview } from "../../preview/screens/types";
 import { ScheduleView, type Window } from "./View";

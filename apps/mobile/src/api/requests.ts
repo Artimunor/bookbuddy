@@ -1,6 +1,6 @@
-import type { ApiResult, RequestOptions } from "@planpal/api-client";
-import { idSchema } from "@planpal/api-contract";
-import type { AuthScope, RequestParts, RequestSchema, ResponseSchema, RouteDefinition, RouteResponse } from "@planpal/api-contract";
+import type { ApiResult, RequestOptions } from "@plannearby/api-client";
+import { idSchema } from "@plannearby/api-contract";
+import type { AuthScope, RequestParts, RequestSchema, ResponseSchema, RouteDefinition, RouteResponse } from "@plannearby/api-contract";
 import type { OnlineReceipt, ScopedRepository } from "../repository/repository";
 
 export type ApiError = Extract<ApiResult<never>, { ok: false }>["error"];

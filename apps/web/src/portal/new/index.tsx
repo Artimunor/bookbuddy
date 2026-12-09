@@ -1,6 +1,6 @@
-import { createPlacesClient } from "@planpal/api-client";
-import { attachmentIdSchema, operationIdSchema, type PlaceDetails, type PlaceList, type RequestReceipt, type SubmitRequest } from "@planpal/api-contract";
-import { looksLikeAccessCode } from "@planpal/domain";
+import { createPlacesClient } from "@plannearby/api-client";
+import { attachmentIdSchema, operationIdSchema, type PlaceDetails, type PlaceList, type RequestReceipt, type SubmitRequest } from "@plannearby/api-contract";
+import { looksLikeAccessCode } from "@plannearby/domain";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, Outlet, useLocation, useNavigate, useOutletContext } from "react-router";
 import { ActionLink, Button, Card, Dialog, Dock, SegmentedControl, Select, TextField } from "../../ui";

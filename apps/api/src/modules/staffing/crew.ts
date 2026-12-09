@@ -1,4 +1,4 @@
-import type { CrewMember, CrewRoster } from "@planpal/api-contract";
+import type { CrewMember, CrewRoster } from "@plannearby/api-contract";
 import type { CommandStatement } from "../../db/commit";
 import { exists } from "../../db/subquery";
 import { accessClock, at, checkPriority, displayName, eligibilityCutoff, eligibilityStatus, scopedStatement } from "../access/policy";

@@ -1,5 +1,5 @@
-import type { ApiClient } from "@planpal/api-client";
-import { getVisitLiveRoute, type CustomerLiveVisit } from "@planpal/api-contract";
+import type { ApiClient } from "@plannearby/api-client";
+import { getVisitLiveRoute, type CustomerLiveVisit } from "@plannearby/api-contract";
 import { useLayoutEffect, useMemo, useSyncExternalStore } from "react";
 
 export async function readCustomerLiveVisit(api: ApiClient, jobId: string, visitId: string, signal: AbortSignal, cursor?: string) {

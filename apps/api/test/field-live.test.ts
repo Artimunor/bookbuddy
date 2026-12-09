@@ -1,8 +1,8 @@
 import { expect, spyOn, test } from "bun:test";
 import {
   cachedAssignmentBriefingSchema, customerLiveVisitSchema, foremanVisitControlSchema, operationIdHeader, resultSchema, syncRoute,
-} from "@planpal/api-contract";
-import type { SyncPage, SyncRequest } from "@planpal/api-contract";
+} from "@plannearby/api-contract";
+import type { SyncPage, SyncRequest } from "@plannearby/api-contract";
 import { createApp } from "../src/app";
 import type { Bindings } from "../src/bindings";
 import { randomToken } from "../src/modules/auth/crypto";

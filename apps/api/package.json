@@ -1,5 +1,5 @@
 {
-  "name": "@planpal/api",
+  "name": "@plannearby/api",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,9 +10,9 @@
     "db:migrate:remote": "bun run --cwd ../.. check:wrangler --deploy && sh ../../scripts/wrangler-auth-warmup.sh && bunx --no-install wrangler d1 migrations apply DB --remote --env production"
   },
   "dependencies": {
-    "@planpal/api-contract": "workspace:*",
-    "@planpal/domain": "workspace:*",
-    "@planpal/i18n": "workspace:*",
+    "@plannearby/api-contract": "workspace:*",
+    "@plannearby/domain": "workspace:*",
+    "@plannearby/i18n": "workspace:*",
     "drizzle-orm": "0.45.4",
     "hono": "4.13.21"
   },

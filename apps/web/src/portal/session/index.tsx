@@ -1,6 +1,6 @@
-import { createAuthClient, type ApiClient } from "@planpal/api-client";
-import type { SessionBootstrap } from "@planpal/api-contract";
-import { createWebTranslator } from "@planpal/i18n/web";
+import { createAuthClient, type ApiClient } from "@plannearby/api-client";
+import type { SessionBootstrap } from "@plannearby/api-contract";
+import { createWebTranslator } from "@plannearby/i18n/web";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Navigate, Outlet, useLocation } from "react-router";
 import { authDraft } from "../auth/flow";

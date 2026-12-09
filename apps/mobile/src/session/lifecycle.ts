@@ -1,4 +1,4 @@
-import type { SessionBootstrap } from "@planpal/api-contract";
+import type { SessionBootstrap } from "@plannearby/api-contract";
 import type { RepositoryOpening } from "../repository/open-policy";
 import type { DevicePreferences, MobileRepository } from "../repository/repository";
 import type { OfflineBootstrap } from "./offline-bootstrap";

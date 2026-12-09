@@ -1,5 +1,5 @@
-import { createPlaceRoute, getPlaceRoute, invitePlacePersonRoute, patchPlacePersonRoute, patchPlaceRoute, reissueInvitationRoute, withdrawInvitationRoute, type PlaceDetails, type PlacePersonPatch } from "@planpal/api-contract";
-import { looksLikeAccessCode } from "@planpal/domain";
+import { createPlaceRoute, getPlaceRoute, invitePlacePersonRoute, patchPlacePersonRoute, patchPlaceRoute, reissueInvitationRoute, withdrawInvitationRoute, type PlaceDetails, type PlacePersonPatch } from "@plannearby/api-contract";
+import { looksLikeAccessCode } from "@plannearby/domain";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";

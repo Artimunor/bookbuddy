@@ -1,7 +1,7 @@
 import {
   APPROVAL_DECISIONS, CHANGE_VALIDITY_MS, CHANGE_VERSION_STATES, COMMERCIAL_REVIEW_STATES, CONTRACT_NOTICE_KINDS,
   QUOTE_VERSION_STATES,
-} from "@planpal/domain";
+} from "@plannearby/domain";
 import { sql } from "drizzle-orm";
 import { check, foreignKey, index, integer, primaryKey, sqliteTable, text, unique, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { businesses, placeGrants } from "./access";

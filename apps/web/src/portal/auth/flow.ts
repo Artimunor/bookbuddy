@@ -1,4 +1,4 @@
-import type { EmailAttempt, RouteRequest, emailStartRoute } from "@planpal/api-contract";
+import type { EmailAttempt, RouteRequest, emailStartRoute } from "@plannearby/api-contract";
 
 export type Device = Omit<RouteRequest<typeof emailStartRoute.input>["body"], "attemptId">;
 type Challenge = { device: Device; attempt: EmailAttempt; offset: number };

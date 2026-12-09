@@ -1,8 +1,8 @@
 import {
   acceptInvitationRoute, declineInvitationRoute, getBusinessEligibilityRoute, getBusinessPeopleRoute, getInvitationRoute,
   inviteBusinessMemberRoute, openLinkRoute, patchBusinessMemberRolesRoute, reissueInvitationRoute, revokeBusinessMemberRoute, withdrawInvitationRoute,
-} from "@planpal/api-contract";
-import type { RouteRequest } from "@planpal/api-contract";
+} from "@plannearby/api-contract";
+import type { RouteRequest } from "@plannearby/api-contract";
 import type { ApiClient, RequestOptions } from "./client";
 
 export function createAccessClient(api: ApiClient) {

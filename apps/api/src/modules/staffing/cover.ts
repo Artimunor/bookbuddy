@@ -1,9 +1,9 @@
-import { coverViewSchema } from "@planpal/api-contract";
+import { coverViewSchema } from "@plannearby/api-contract";
 import type {
   acceptCoverRoute, closeCoverRoute, confirmCoverRoute, declineCoverRoute, ErrorBody, issueCoverRoute,
   releaseCoverRoute, RouteResponse, withdrawCoverRoute,
-} from "@planpal/api-contract";
-import { COVER_POLICY } from "@planpal/domain";
+} from "@plannearby/api-contract";
+import { COVER_POLICY } from "@plannearby/domain";
 import type { CommandInput, CommandStatement } from "../../db/commit";
 import { planOperation, recordSyncChanges } from "../../db/operations";
 import type { OperationResult, OperationSpec } from "../../db/operations";

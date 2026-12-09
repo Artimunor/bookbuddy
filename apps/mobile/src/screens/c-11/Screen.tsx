@@ -1,4 +1,4 @@
-import { getJobBillRoute, type BillProjection } from "@planpal/api-contract";
+import { getJobBillRoute, type BillProjection } from "@plannearby/api-contract";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { Linking, Share, View } from "react-native";
 import { useRemote } from "../../api";

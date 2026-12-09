@@ -1,4 +1,4 @@
-import { PUSH_INSTALLATION_STATES, PUSH_PLATFORMS } from "@planpal/domain";
+import { PUSH_INSTALLATION_STATES, PUSH_PLATFORMS } from "@plannearby/domain";
 import { z } from "zod";
 import { commandInputSchema, contextIdSchema, idSchema, paginationInputSchema, paginationSchema, revisionSchema, timestampSchema } from "./common";
 import { linkTokenSchema } from "./links";

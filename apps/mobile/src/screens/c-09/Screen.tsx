@@ -1,4 +1,4 @@
-import { getVisitLiveRoute, type CustomerLiveVisit, type CustomerUpdate } from "@planpal/api-contract";
+import { getVisitLiveRoute, type CustomerLiveVisit, type CustomerUpdate } from "@plannearby/api-contract";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { RefreshControl, ScrollView, View } from "react-native";
 import { useRemote } from "../../api";

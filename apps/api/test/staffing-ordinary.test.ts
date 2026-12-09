@@ -1,5 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
-import { operationIdHeader } from "@planpal/api-contract";
+import { operationIdHeader } from "@plannearby/api-contract";
 import { createApp } from "../src/app";
 import type { Bindings } from "../src/bindings";
 import { randomToken } from "../src/modules/auth/crypto";

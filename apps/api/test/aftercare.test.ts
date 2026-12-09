@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { customerBillProjectionSchema, recordPaidRoute, submitCompletionPayloadSchema } from "@planpal/api-contract";
-import { projectBillPaymentStatus } from "@planpal/domain";
-import type { PaidRecordKind } from "@planpal/domain";
+import { customerBillProjectionSchema, recordPaidRoute, submitCompletionPayloadSchema } from "@plannearby/api-contract";
+import { projectBillPaymentStatus } from "@plannearby/domain";
+import type { PaidRecordKind } from "@plannearby/domain";
 import { createTestD1 } from "./d1";
 import type { TestD1 } from "./d1";
 

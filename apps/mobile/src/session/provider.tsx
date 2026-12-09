@@ -1,7 +1,7 @@
-import { createAuthClient, sync } from "@planpal/api-client";
-import { authTokenPattern, sessionRevocationProofSchema } from "@planpal/api-contract";
-import type { SessionBootstrap } from "@planpal/api-contract";
-import { createMobileTranslator } from "@planpal/i18n/mobile";
+import { createAuthClient, sync } from "@plannearby/api-client";
+import { authTokenPattern, sessionRevocationProofSchema } from "@plannearby/api-contract";
+import type { SessionBootstrap } from "@plannearby/api-contract";
+import { createMobileTranslator } from "@plannearby/i18n/mobile";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { AppState } from "react-native";

@@ -1,7 +1,7 @@
 import {
   ASSIGNMENT_OFFER_STATES, ASSIGNMENT_SOURCES, ASSIGNMENT_STATES, COVER_DISPATCH_STATES, COVER_GAP_STATES,
   COVER_OFFER_STATES, COVER_ROUND_STATES, DROPOUT_REASONS, DROPOUT_SOURCES, OFFER_DECLINE_REASONS,
-} from "@planpal/domain";
+} from "@plannearby/domain";
 import { sql } from "drizzle-orm";
 import { check, foreignKey, index, integer, primaryKey, sqliteTable, text, unique, uniqueIndex } from "drizzle-orm/sqlite-core";
 import type { SQLiteTableExtraConfigValue } from "drizzle-orm/sqlite-core";

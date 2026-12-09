@@ -1,4 +1,4 @@
-import type { OpaqueLinkUrl } from "@planpal/api-contract";
+import type { OpaqueLinkUrl } from "@plannearby/api-contract";
 
 export interface ExpoMessage {
   to: string;

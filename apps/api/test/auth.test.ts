@@ -1,6 +1,6 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
-import { expectedContextHeader, expectedSessionHeader, noExpectedContext } from "@planpal/api-contract";
-import type { EmailAttempt, OperationStatus, PlaceDetails, Result, SessionBootstrap } from "@planpal/api-contract";
+import { expectedContextHeader, expectedSessionHeader, noExpectedContext } from "@plannearby/api-contract";
+import type { EmailAttempt, OperationStatus, PlaceDetails, Result, SessionBootstrap } from "@plannearby/api-contract";
 import { createApp } from "../src/app";
 import type { Bindings } from "../src/bindings";
 import { localMailDelivery } from "../src/config";

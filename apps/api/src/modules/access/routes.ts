@@ -2,8 +2,8 @@ import {
   acceptInvitationRoute, declineInvitationRoute, getBusinessEligibilityRoute, getBusinessOverviewRoute, getBusinessPeopleRoute, getInvitationRoute,
   inviteBusinessMemberRoute, openLinkRoute, operationIdHeader, patchBusinessMemberRolesRoute, reissueInvitationRoute,
   revokeBusinessMemberRoute, withdrawInvitationRoute,
-} from "@planpal/api-contract";
-import type { ResponseSchema } from "@planpal/api-contract";
+} from "@plannearby/api-contract";
+import type { ResponseSchema } from "@plannearby/api-contract";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import type { ApiEnv } from "../../bindings";

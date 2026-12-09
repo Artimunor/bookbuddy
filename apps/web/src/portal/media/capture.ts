@@ -1,4 +1,4 @@
-import { mediaLimits } from "@planpal/api-contract";
+import { mediaLimits } from "@plannearby/api-contract";
 
 const voiceTypes = ["audio/webm", "audio/mp4", "audio/ogg"];
 const recordingType = () => voiceTypes.find(type => MediaRecorder.isTypeSupported(type));

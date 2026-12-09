@@ -1,5 +1,5 @@
-import type { ErrorBody, HandoffReceipt, OperationId, OperationStatus, RouteResponse, SubmitRequest, offerJobHandoffRoute, declineJobHandoffRoute, submitSupportRoute } from "@planpal/api-contract";
-import { projectJourney } from "@planpal/domain";
+import type { ErrorBody, HandoffReceipt, OperationId, OperationStatus, RouteResponse, SubmitRequest, offerJobHandoffRoute, declineJobHandoffRoute, submitSupportRoute } from "@plannearby/api-contract";
+import { projectJourney } from "@plannearby/domain";
 import type { CommandInput, CommandStatement } from "../../db/commit";
 import { bumpVisibilityEpoch, planOperation, recordEffectIntents } from "../../db/operations";
 import type { OperationResult, OperationSpec } from "../../db/operations";

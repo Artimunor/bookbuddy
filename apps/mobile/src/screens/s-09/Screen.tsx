@@ -1,4 +1,4 @@
-import { notificationReadRoute, notificationsRoute, type NotificationProjection } from "@planpal/api-contract";
+import { notificationReadRoute, notificationsRoute, type NotificationProjection } from "@plannearby/api-contract";
 import { useRouter, type Href } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";

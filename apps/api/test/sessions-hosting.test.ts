@@ -3,8 +3,8 @@ import {
   changeSessionHostRoute, getSessionBookingFeedbackRoute, getSessionHostOffersRoute, getSessionRosterRoute, operationIdHeader,
   listBusinessSessionsRoute, listMySessionHostOffersRoute, publishSessionRoute, recordSessionAttendanceRoute, replyToSessionHostOfferRoute,
   resultSchema, updateSessionRosterRoute,
-} from "@planpal/api-contract";
-import type { ResponseSchema } from "@planpal/api-contract";
+} from "@plannearby/api-contract";
+import type { ResponseSchema } from "@plannearby/api-contract";
 import { createApp } from "../src/app";
 import type { Bindings } from "../src/bindings";
 import { randomToken } from "../src/modules/auth/crypto";

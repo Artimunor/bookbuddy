@@ -1,4 +1,4 @@
-import { getJobRoute, getJobsRoute, idSchema, issueBillRoute, offerJobHandoffRoute, recordPaidRoute, withdrawJobHandoffRoute, type RouteResponse } from "@planpal/api-contract";
+import { getJobRoute, getJobsRoute, idSchema, issueBillRoute, offerJobHandoffRoute, recordPaidRoute, withdrawJobHandoffRoute, type RouteResponse } from "@plannearby/api-contract";
 import { uuid } from "expo";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";

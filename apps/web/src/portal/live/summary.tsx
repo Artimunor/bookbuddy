@@ -1,4 +1,4 @@
-import type { HomeProjection, JobDetail } from "@planpal/api-contract";
+import type { HomeProjection, JobDetail } from "@plannearby/api-contract";
 import { LiveCapsule } from "../../ui";
 import { dayLine, jobTitle, line, type T, visitLabels } from "../now/common";
 import { formatPortalClock } from "../time";

@@ -1,4 +1,4 @@
-import type { BusinessPeople, ProviderSessionDetail, ProviderSessionRoster } from "@planpal/api-contract";
+import type { BusinessPeople, ProviderSessionDetail, ProviderSessionRoster } from "@plannearby/api-contract";
 import { useState } from "react";
 import type { RemoteStatus } from "../../api";
 import { useFormat, useT } from "../../i18n";

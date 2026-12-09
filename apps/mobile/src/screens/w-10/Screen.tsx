@@ -1,4 +1,4 @@
-import { departAssignmentRoute } from "@planpal/api-contract";
+import { departAssignmentRoute } from "@plannearby/api-contract";
 import { uuid } from "expo";
 import { useRouter, type Href } from "expo-router";
 import { useEffect, useState } from "react";

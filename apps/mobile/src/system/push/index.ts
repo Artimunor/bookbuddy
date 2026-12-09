@@ -1,5 +1,5 @@
-import type { ApiClient } from "@planpal/api-client";
-import { deletePushInstallationRoute, opaqueLinkUrlSchema, putPushInstallationRoute } from "@planpal/api-contract";
+import type { ApiClient } from "@plannearby/api-client";
+import { deletePushInstallationRoute, opaqueLinkUrlSchema, putPushInstallationRoute } from "@plannearby/api-contract";
 import { uuid } from "expo";
 import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";

@@ -1,4 +1,4 @@
-import { acceptCoverRoute, acceptOfferRoute, declineCoverRoute, declineOfferRoute, getCoverRoute, getHomeRoute, getOfferRoute, withdrawCoverRoute, type WorkerAssignmentOffer, type WorkerCoverOffer } from "@planpal/api-contract";
+import { acceptCoverRoute, acceptOfferRoute, declineCoverRoute, declineOfferRoute, getCoverRoute, getHomeRoute, getOfferRoute, withdrawCoverRoute, type WorkerAssignmentOffer, type WorkerCoverOffer } from "@plannearby/api-contract";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useEffect, useState } from "react";
 import { View } from "react-native";

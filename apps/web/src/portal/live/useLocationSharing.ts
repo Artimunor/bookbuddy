@@ -1,6 +1,6 @@
-import type { ApiClient } from "@planpal/api-client";
-import { shareVisitLocationRoute, stopVisitLocationRoute } from "@planpal/api-contract";
-import { haversineMeters, type GeoCoords } from "@planpal/domain";
+import type { ApiClient } from "@plannearby/api-client";
+import { shareVisitLocationRoute, stopVisitLocationRoute } from "@plannearby/api-contract";
+import { haversineMeters, type GeoCoords } from "@plannearby/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const PING_INTERVAL_MS = 12_000;

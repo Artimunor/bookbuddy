@@ -1,5 +1,5 @@
-import { idSchema } from "@planpal/api-contract";
-import type { ScopeHeader, SyncOp, SyncOpKind, SyncProjection } from "@planpal/api-contract";
+import { idSchema } from "@plannearby/api-contract";
+import type { ScopeHeader, SyncOp, SyncOpKind, SyncProjection } from "@plannearby/api-contract";
 import type { CommandInput, CommandStatement } from "../../db/commit";
 import type { OperationResult } from "../../db/operations";
 import type { RequestScope } from "../../db/scope";

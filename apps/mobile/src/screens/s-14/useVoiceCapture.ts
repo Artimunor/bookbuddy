@@ -1,4 +1,4 @@
-import { mediaLimits } from "@planpal/api-contract";
+import { mediaLimits } from "@plannearby/api-contract";
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from "expo-audio";
 import type { RecordingOptions, RecordingStatus } from "expo-audio";
 import { useEffect, useRef, useState } from "react";

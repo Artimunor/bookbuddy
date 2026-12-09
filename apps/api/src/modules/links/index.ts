@@ -1,5 +1,5 @@
-import { linkOpeningSchema } from "@planpal/api-contract";
-import type { LinkOpening } from "@planpal/api-contract";
+import { linkOpeningSchema } from "@plannearby/api-contract";
+import type { LinkOpening } from "@plannearby/api-contract";
 import type { CommandStatement } from "../../db/commit";
 import { scalar } from "../../db/subquery";
 import { at, scopedStatement } from "../access/policy";

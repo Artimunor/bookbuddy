@@ -1,5 +1,5 @@
-import type { EmailAttempt, RouteRequest, SessionBootstrap } from "@planpal/api-contract";
-import type { emailResendRoute, emailStartRoute, emailVerifyRoute } from "@planpal/api-contract";
+import type { EmailAttempt, RouteRequest, SessionBootstrap } from "@plannearby/api-contract";
+import type { emailResendRoute, emailStartRoute, emailVerifyRoute } from "@plannearby/api-contract";
 import { commitCommand, prepareCommand } from "../../db/commit";
 import type { CommandStatement } from "../../db/commit";
 import type { RequestScope } from "../../db/scope";

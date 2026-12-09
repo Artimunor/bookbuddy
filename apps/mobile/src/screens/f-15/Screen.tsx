@@ -1,4 +1,4 @@
-import { createChangeVersionRoute, getChangeVersionRoute, getQuoteVersionRoute, listChangeVersionsRoute, listQuoteVersionsRoute, submitChangeReviewRoute, type ChangeVersion, type QuoteVersion } from "@planpal/api-contract";
+import { createChangeVersionRoute, getChangeVersionRoute, getQuoteVersionRoute, listChangeVersionsRoute, listQuoteVersionsRoute, submitChangeReviewRoute, type ChangeVersion, type QuoteVersion } from "@plannearby/api-contract";
 import { uuid } from "expo";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useState } from "react";

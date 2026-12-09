@@ -1,4 +1,4 @@
-import { native } from "@planpal/design-tokens";
+import { native } from "@plannearby/design-tokens";
 import { SymbolView } from "expo-symbols";
 import type { ComponentProps, ComponentRef, ReactNode } from "react";
 import { useEffect, useRef } from "react";

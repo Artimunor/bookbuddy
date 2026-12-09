@@ -1,5 +1,5 @@
-import { syncRoute } from "@planpal/api-contract";
-import type { OpOutcome, SyncPage } from "@planpal/api-contract";
+import { syncRoute } from "@plannearby/api-contract";
+import type { OpOutcome, SyncPage } from "@plannearby/api-contract";
 import { Hono } from "hono";
 import type { ApiEnv } from "../../bindings";
 import { prepareCommand } from "../../db/commit";

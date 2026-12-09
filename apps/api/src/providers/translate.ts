@@ -1,4 +1,4 @@
-import { looksLikeAccessCode } from "@planpal/domain";
+import { looksLikeAccessCode } from "@plannearby/domain";
 
 export interface TranslationBindings {
   /** JSON array of [source locale, target locale]; absent means originals only. */

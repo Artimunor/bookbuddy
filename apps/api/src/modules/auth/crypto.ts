@@ -1,4 +1,4 @@
-import { authTokenPattern } from "@planpal/api-contract";
+import { authTokenPattern } from "@plannearby/api-contract";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();

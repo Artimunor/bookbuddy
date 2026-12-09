@@ -1,4 +1,4 @@
-import type { BusinessSchedule } from "@planpal/api-contract";
+import type { BusinessSchedule } from "@plannearby/api-contract";
 import { uuid } from "expo";
 import { useState } from "react";
 import { View, useWindowDimensions, type DimensionValue } from "react-native";

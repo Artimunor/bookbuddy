@@ -1,4 +1,4 @@
-import { INVITATION_POLICY } from "@planpal/domain";
+import { INVITATION_POLICY } from "@plannearby/domain";
 import type { CommandStatement } from "../../db/commit";
 import { exists } from "../../db/subquery";
 import type { SessionAccess } from "../auth/session";

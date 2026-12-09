@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { accountIdSchema, contextIdSchema, operationIdHeader, operationIdSchema, resultSchema, syncRoute } from "@planpal/api-contract";
-import type { SyncOp } from "@planpal/api-contract";
+import { accountIdSchema, contextIdSchema, operationIdHeader, operationIdSchema, resultSchema, syncRoute } from "@plannearby/api-contract";
+import type { SyncOp } from "@plannearby/api-contract";
 import { createApp } from "../src/app";
 import type { Bindings } from "../src/bindings";
 import { commitCommand, prepareCommand } from "../src/db/commit";

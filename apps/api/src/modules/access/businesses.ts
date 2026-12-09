@@ -1,5 +1,5 @@
-import { businessEligibilitySchema, businessPeopleSchema } from "@planpal/api-contract";
-import type { BusinessEligibility, BusinessPeople } from "@planpal/api-contract";
+import { businessEligibilitySchema, businessPeopleSchema } from "@plannearby/api-contract";
+import type { BusinessEligibility, BusinessPeople } from "@plannearby/api-contract";
 import type { SessionAccess } from "../auth/session";
 import { decodeManagedInvitations, managedInvitationProjection } from "./invitations";
 import { accountableForeman, at, checkPriority, currentCheck, displayName, eligibilityCutoff, eligibilityStatus, hasBackupForeman,

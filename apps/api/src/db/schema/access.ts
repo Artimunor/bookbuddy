@@ -1,7 +1,7 @@
 import {
   BUSINESS_CAPABILITIES, BUSINESS_STATES, CONTEXT_ROLES, ELIGIBILITY_STATES, INVITATION_STATES,
   MEMBERSHIP_ROLES, MEMBERSHIP_STATES, PLACE_CAPABILITIES, PLACE_STATES,
-} from "@planpal/domain";
+} from "@plannearby/domain";
 import { sql } from "drizzle-orm";
 import {
   check, foreignKey, index, integer, primaryKey, sqliteTable, text, unique, uniqueIndex,

@@ -1,4 +1,4 @@
-import type { ChatEntryProjection } from "@planpal/api-contract";
+import type { ChatEntryProjection } from "@plannearby/api-contract";
 
 export function chatEntryMedia(entry: Pick<ChatEntryProjection, "id" | "attachments">) {
   const photoIds: string[] = [];

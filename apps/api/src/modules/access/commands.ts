@@ -1,5 +1,5 @@
-import type { BusinessMemberRolesPatch, CommandInput as WireCommand, ErrorBody } from "@planpal/api-contract";
-import { invitationExpiresAt } from "@planpal/domain";
+import type { BusinessMemberRolesPatch, CommandInput as WireCommand, ErrorBody } from "@plannearby/api-contract";
+import { invitationExpiresAt } from "@plannearby/domain";
 import type { CommandInput, CommandStatement } from "../../db/commit";
 import { bumpVisibilityEpoch, planOperation } from "../../db/operations";
 import type { OperationResult, OperationSpec } from "../../db/operations";

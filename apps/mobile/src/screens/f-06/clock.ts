@@ -1,4 +1,4 @@
-import type { ClockParts, TwoClockDateTime } from "@planpal/domain";
+import type { ClockParts, TwoClockDateTime } from "@plannearby/domain";
 
 type Format = {
   twoClock: (instant: number, siteZone: string, customerZone: string | null | undefined) => TwoClockDateTime;

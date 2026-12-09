@@ -1,6 +1,6 @@
-import { idSchema } from "@planpal/api-contract";
-import type { ErrorBody, OperationId } from "@planpal/api-contract";
-import type { OpOutcome } from "@planpal/api-contract";
+import { idSchema } from "@plannearby/api-contract";
+import type { ErrorBody, OperationId } from "@plannearby/api-contract";
+import type { OpOutcome } from "@plannearby/api-contract";
 import type { CommandInput, CommandStatement } from "./commit";
 import type { RequestScope } from "./scope";
 import type { LiveTopicSignal } from "../realtime/topics";

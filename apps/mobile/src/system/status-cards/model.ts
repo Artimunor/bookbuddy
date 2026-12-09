@@ -1,6 +1,6 @@
-import type { CustomerLiveVisit, CustomerSessionBooking, ForemanCover } from "@planpal/api-contract";
-import { projectStatusCard, STATUS_CARD_MAX_AGE_MS, statusCardText, type StatusCardCopy, type StatusCardFacts, type StatusCardModel, type StatusCardText } from "@planpal/domain";
-import type { Translator } from "@planpal/i18n";
+import type { CustomerLiveVisit, CustomerSessionBooking, ForemanCover } from "@plannearby/api-contract";
+import { projectStatusCard, STATUS_CARD_MAX_AGE_MS, statusCardText, type StatusCardCopy, type StatusCardFacts, type StatusCardModel, type StatusCardText } from "@plannearby/domain";
+import type { Translator } from "@plannearby/i18n";
 import type { AttendanceStatus } from "../../repository/attendance";
 
 export type StatusCardTarget = {

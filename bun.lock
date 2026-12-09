@@ -3,18 +3,18 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "planpal",
+      "name": "plannearby",
       "devDependencies": {
         "@types/bun": "1.4.4",
         "typescript": "6.0.3",
       },
     },
     "apps/api": {
-      "name": "@planpal/api",
+      "name": "@plannearby/api",
       "dependencies": {
-        "@planpal/api-contract": "workspace:*",
-        "@planpal/domain": "workspace:*",
-        "@planpal/i18n": "workspace:*",
+        "@plannearby/api-contract": "workspace:*",
+        "@plannearby/domain": "workspace:*",
+        "@plannearby/i18n": "workspace:*",
         "drizzle-orm": "0.45.4",
         "hono": "4.13.21",
       },
@@ -24,13 +24,8 @@
       },
     },
     "apps/mobile": {
-      "name": "@planpal/mobile",
+      "name": "@plannearby/mobile",
       "dependencies": {
-        "@planpal/api-client": "workspace:*",
-        "@planpal/api-contract": "workspace:*",
-        "@planpal/design-tokens": "workspace:*",
-        "@planpal/domain": "workspace:*",
-        "@planpal/i18n": "workspace:*",
         "@expo/log-box": "58.0.15",
         "@expo/metro-runtime": "58.0.17",
         "@expo/ui": "58.0.29",
@@ -38,6 +33,11 @@
         "@formatjs/intl-locale": "5.5.1",
         "@formatjs/intl-pluralrules": "7.1.1",
         "@formatjs/intl-relativetimeformat": "13.0.4",
+        "@plannearby/api-client": "workspace:*",
+        "@plannearby/api-contract": "workspace:*",
+        "@plannearby/design-tokens": "workspace:*",
+        "@plannearby/domain": "workspace:*",
+        "@plannearby/i18n": "workspace:*",
         "expo": "58.0.26",
         "expo-audio": "58.0.12",
         "expo-constants": "58.0.16",
@@ -72,13 +72,13 @@
       },
     },
     "apps/web": {
-      "name": "@planpal/web",
+      "name": "@plannearby/web",
       "dependencies": {
-        "@planpal/api-client": "workspace:*",
-        "@planpal/api-contract": "workspace:*",
-        "@planpal/design-tokens": "workspace:*",
-        "@planpal/domain": "workspace:*",
-        "@planpal/i18n": "workspace:*",
+        "@plannearby/api-client": "workspace:*",
+        "@plannearby/api-contract": "workspace:*",
+        "@plannearby/design-tokens": "workspace:*",
+        "@plannearby/domain": "workspace:*",
+        "@plannearby/i18n": "workspace:*",
         "react": "19.3.0",
         "react-dom": "19.3.0",
         "react-router": "8.5.2",
@@ -94,26 +94,26 @@
       },
     },
     "packages/api-client": {
-      "name": "@planpal/api-client",
+      "name": "@plannearby/api-client",
       "dependencies": {
-        "@planpal/api-contract": "workspace:*",
+        "@plannearby/api-contract": "workspace:*",
       },
     },
     "packages/api-contract": {
-      "name": "@planpal/api-contract",
+      "name": "@plannearby/api-contract",
       "dependencies": {
-        "@planpal/domain": "workspace:*",
+        "@plannearby/domain": "workspace:*",
         "zod": "4.6.7",
       },
     },
     "packages/design-tokens": {
-      "name": "@planpal/design-tokens",
+      "name": "@plannearby/design-tokens",
     },
     "packages/domain": {
-      "name": "@planpal/domain",
+      "name": "@plannearby/domain",
     },
     "packages/i18n": {
-      "name": "@planpal/i18n",
+      "name": "@plannearby/i18n",
       "dependencies": {
         "@formatjs/intl": "6.2.1",
       },
@@ -268,22 +268,6 @@
     "@babel/traverse": ["@babel/traverse@7.29.15", "", { "dependencies": { "@babel/code-frame": "^7.29.7", "@babel/generator": "^7.29.15", "@babel/helper-globals": "^7.29.7", "@babel/parser": "^7.29.15", "@babel/template": "^7.29.7", "@babel/types": "^7.29.15", "debug": "^4.3.1" } }, "sha512-ZfawBo2i8vvt+BTt37dWDKBPjUfm/H+bw+ltwsCRhW7gPtyNVwUXuNo54eO2Xo+P4VXpalPFfFISbBTRKC8SOQ=="],
 
     "@babel/types": ["@babel/types@7.29.15", "", { "dependencies": { "@babel/helper-string-parser": "^7.29.15", "@babel/helper-validator-identifier": "^7.29.7" } }, "sha512-/XKpKDakL//LZ66bq1XsZOswuqeI5MZqPLDu18o3XdkU1fNJ7bdPtzgnc4ZNS+bBGHV0FJG8jjb8SwcC3nNVQQ=="],
-
-    "@planpal/api": ["@planpal/api@workspace:apps/api"],
-
-    "@planpal/api-client": ["@planpal/api-client@workspace:packages/api-client"],
-
-    "@planpal/api-contract": ["@planpal/api-contract@workspace:packages/api-contract"],
-
-    "@planpal/design-tokens": ["@planpal/design-tokens@workspace:packages/design-tokens"],
-
-    "@planpal/domain": ["@planpal/domain@workspace:packages/domain"],
-
-    "@planpal/i18n": ["@planpal/i18n@workspace:packages/i18n"],
-
-    "@planpal/mobile": ["@planpal/mobile@workspace:apps/mobile"],
-
-    "@planpal/web": ["@planpal/web@workspace:apps/web"],
 
     "@cloudflare/kv-asset-handler": ["@cloudflare/kv-asset-handler@0.5.1", "", {}, "sha512-48OysfSW3MkQY1XjkhkpPkgrEkOvgfoyHzA2eyX5wpzFpijC02uWigv3hkNdJdT3C7ybW/U17yYHXeR68pLeww=="],
 
@@ -554,6 +538,22 @@
     "@noxcturnal/noxcturnal-win32-x64-msvc": ["@noxcturnal/noxcturnal-win32-x64-msvc@0.1.14", "", { "os": "win32", "cpu": "x64" }, "sha512-qiiOLLQUYnLZai3traWx90yzMLGZlkvwGNYMFkGw5MwnMifVgfl3Z3ooFiSYaVKjkTYqxBF9rOCvhFL6yXaoxA=="],
 
     "@oxc-project/types": ["@oxc-project/types@0.156.0", "", {}, "sha512-1Duyg48TdJNdyhEB8Xn1L36bT9Pv6GUtlKjHxOys8xkaF/rQq3XJE+bAurSK/AgIz5mGFsb77cn9Pb20+WCScw=="],
+
+    "@plannearby/api": ["@plannearby/api@workspace:apps/api"],
+
+    "@plannearby/api-client": ["@plannearby/api-client@workspace:packages/api-client"],
+
+    "@plannearby/api-contract": ["@plannearby/api-contract@workspace:packages/api-contract"],
+
+    "@plannearby/design-tokens": ["@plannearby/design-tokens@workspace:packages/design-tokens"],
+
+    "@plannearby/domain": ["@plannearby/domain@workspace:packages/domain"],
+
+    "@plannearby/i18n": ["@plannearby/i18n@workspace:packages/i18n"],
+
+    "@plannearby/mobile": ["@plannearby/mobile@workspace:apps/mobile"],
+
+    "@plannearby/web": ["@plannearby/web@workspace:apps/web"],
 
     "@poppinss/colors": ["@poppinss/colors@4.1.6", "", { "dependencies": { "kleur": "^4.1.5" } }, "sha512-H9xkIdFswbS8n1d6vmRd8+c10t2Qe+rZITbbDHHkQixH5+2x1FDGmi/0K+WgWiqQFKPSlIYB7jlH6Kpfn6Fleg=="],
 

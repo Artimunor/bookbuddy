@@ -1,5 +1,5 @@
-import { emailStartRoute, opaqueLinkPathSchema, type AccountSettingsPatch, type EmailAttempt, type SessionBootstrap } from "@planpal/api-contract";
-import { createWebTranslator } from "@planpal/i18n/web";
+import { emailStartRoute, opaqueLinkPathSchema, type AccountSettingsPatch, type EmailAttempt, type SessionBootstrap } from "@plannearby/api-contract";
+import { createWebTranslator } from "@plannearby/i18n/web";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { Button, Card, CodeField, Dock, Select, SwitchRow, TextField, TwoClock } from "../../ui";

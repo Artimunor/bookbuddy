@@ -1,9 +1,9 @@
-import { cachedWorkerFieldShiftSchema, mediaFileSchema, mediaLimits } from "@planpal/api-contract";
+import { cachedWorkerFieldShiftSchema, mediaFileSchema, mediaLimits } from "@plannearby/api-contract";
 import type {
   departAssignmentRoute, ErrorBody, OperationId, ProgressPhotoOutcome, recordAssignmentProgressRoute, recordAttendanceRoute,
   requestAttendanceCorrectionRoute, RouteResponse, SyncProgressPhoto,
-} from "@planpal/api-contract";
-import { ATTENDANCE_REVIEW_POLICY } from "@planpal/domain";
+} from "@plannearby/api-contract";
+import { ATTENDANCE_REVIEW_POLICY } from "@plannearby/domain";
 import type { CommandInput, CommandStatement } from "../../db/commit";
 import { planOperation } from "../../db/operations";
 import type { OperationResult, OperationSpec } from "../../db/operations";

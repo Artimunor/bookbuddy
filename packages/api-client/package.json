@@ -1,11 +1,11 @@
 {
-  "name": "@planpal/api-client",
+  "name": "@plannearby/api-client",
   "private": true,
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@planpal/api-contract": "workspace:*"
+    "@plannearby/api-contract": "workspace:*"
   }
 }

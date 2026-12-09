@@ -1,7 +1,7 @@
-import { createApiClient } from "@planpal/api-client";
-import type { ApiClient, ApiFetch } from "@planpal/api-client";
-import { resolveLocale } from "@planpal/i18n/locales";
-import type { LocaleTag } from "@planpal/i18n/locales";
+import { createApiClient } from "@plannearby/api-client";
+import type { ApiClient, ApiFetch } from "@plannearby/api-client";
+import { resolveLocale } from "@plannearby/i18n/locales";
+import type { LocaleTag } from "@plannearby/i18n/locales";
 import Constants from "expo-constants";
 import { useLocales } from "expo-localization";
 import { addNetworkStateListener, getNetworkStateAsync } from "expo-network";

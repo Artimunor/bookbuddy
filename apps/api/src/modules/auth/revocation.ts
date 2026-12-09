@@ -1,4 +1,4 @@
-import type { RouteRequest, sessionRevokeRoute } from "@planpal/api-contract";
+import type { RouteRequest, sessionRevokeRoute } from "@plannearby/api-contract";
 import { commitCommand, prepareCommand } from "../../db/commit";
 import type { RequestScope } from "../../db/scope";
 import { hashSessionCredential } from "./session";

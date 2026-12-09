@@ -1,4 +1,4 @@
-import { getAssignmentBriefingRoute, getShiftRoute, type AssignmentBriefing } from "@planpal/api-contract";
+import { getAssignmentBriefingRoute, getShiftRoute, type AssignmentBriefing } from "@plannearby/api-contract";
 import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useCallback, useRef } from "react";
 import { View } from "react-native";

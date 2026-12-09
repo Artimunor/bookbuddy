@@ -1,4 +1,4 @@
-import { homeProjectionSchema, listMySessionHostOffersRoute } from "@planpal/api-contract";
+import { homeProjectionSchema, listMySessionHostOffersRoute } from "@plannearby/api-contract";
 import { View } from "react-native";
 import { PreviewLocaleProvider } from "../../i18n";
 import { BeaconThemeProvider } from "../../ui/theme";

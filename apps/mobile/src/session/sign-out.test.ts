@@ -1,4 +1,4 @@
-import { accountIdSchema } from "@planpal/api-contract";
+import { accountIdSchema } from "@plannearby/api-contract";
 import { expect, test } from "bun:test";
 import { beginSignOut, parseStoredSession, settleSignOut } from "./sign-out";
 import type { ActiveSession, EndingSession } from "./sign-out";

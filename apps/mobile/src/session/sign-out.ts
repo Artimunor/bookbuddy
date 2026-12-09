@@ -1,7 +1,7 @@
-import { createAuthClient } from "@planpal/api-client";
-import type { ApiClient } from "@planpal/api-client";
-import { accountIdSchema, authTokenPattern, contextIdSchema, idSchema, sessionBootstrapSchema, sessionRevokeRoute, sessionRevocationProofSchema } from "@planpal/api-contract";
-import type { SessionBootstrap } from "@planpal/api-contract";
+import { createAuthClient } from "@plannearby/api-client";
+import type { ApiClient } from "@plannearby/api-client";
+import { accountIdSchema, authTokenPattern, contextIdSchema, idSchema, sessionBootstrapSchema, sessionRevokeRoute, sessionRevocationProofSchema } from "@plannearby/api-contract";
+import type { SessionBootstrap } from "@plannearby/api-contract";
 import { contextSummarySchema } from "./offline-bootstrap";
 import type { SessionContextSummary } from "./offline-bootstrap";
 

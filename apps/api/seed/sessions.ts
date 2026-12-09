@@ -1,4 +1,4 @@
-import { SESSIONS_FEATURE_FLAG, sessionFeatureScopeKey } from "@planpal/domain";
+import { SESSIONS_FEATURE_FLAG, sessionFeatureScopeKey } from "@plannearby/domain";
 import { loadOtpKey, mailboxKey } from "../src/modules/auth/crypto";
 import { ids, sql } from "./cast";
 

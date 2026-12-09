@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import {
   appendThreadEntriesRoute, chatEntryProjectionSchema, createMediaGrantsRoute, mediaUploadGrantSchema, settleMediaRoute,
-} from "@planpal/api-contract";
+} from "@plannearby/api-contract";
 import { createTestD1 } from "./d1";
 import type { TestD1 } from "./d1";
 

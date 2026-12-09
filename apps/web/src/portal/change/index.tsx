@@ -1,4 +1,4 @@
-import type { ChangeVersion } from "@planpal/api-contract";
+import type { ChangeVersion } from "@plannearby/api-contract";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { Button, Card, Dialog, Dock, StatusBanner, TwinCard } from "../../ui";

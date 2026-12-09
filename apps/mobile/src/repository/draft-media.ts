@@ -1,5 +1,5 @@
-import { operationIdSchema, revisionSchema } from "@planpal/api-contract";
-import type { MediaCaller } from "@planpal/api-contract";
+import { operationIdSchema, revisionSchema } from "@plannearby/api-contract";
+import type { MediaCaller } from "@plannearby/api-contract";
 import type { DraftValue } from "./repository";
 
 function record(value: DraftValue | undefined) {

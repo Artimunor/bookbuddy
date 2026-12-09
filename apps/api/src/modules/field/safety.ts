@@ -1,8 +1,8 @@
-import { cachedAssignmentBriefingSchema } from "@planpal/api-contract";
+import { cachedAssignmentBriefingSchema } from "@plannearby/api-contract";
 import type {
   ErrorBody, RouteResponse, acknowledgeSafetyInstructionRoute, askSafetyQuestionRoute, issueSafetyInstructionRoute,
   recordSafetyTeachBackRoute,
-} from "@planpal/api-contract";
+} from "@plannearby/api-contract";
 import type { CommandInput, CommandStatement } from "../../db/commit";
 import { planOperation } from "../../db/operations";
 import type { OperationResult, OperationSpec } from "../../db/operations";

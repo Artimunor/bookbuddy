@@ -3,7 +3,7 @@ import {
   approveChangeVersionRoute, approveQuoteVersionRoute, createQuoteVersionRoute, getQuoteVersionRoute,
   listChangeVersionsRoute, listContractNoticesRoute, listQuoteVersionsRoute, openLinkRoute, operationIdHeader, requestEarlyStartRoute, resultSchema,
   submitQuoteReviewRoute, withdrawContractRoute,
-} from "@planpal/api-contract";
+} from "@plannearby/api-contract";
 import { createApp } from "../src/app";
 import type { Bindings } from "../src/bindings";
 import { randomToken } from "../src/modules/auth/crypto";

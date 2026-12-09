@@ -1,4 +1,4 @@
-import { getCrewMemberRoute, type CrewMember } from "@planpal/api-contract";
+import { getCrewMemberRoute, type CrewMember } from "@plannearby/api-contract";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useRemote } from "../../api";
 import type { RemoteStatus } from "../../api/requests";

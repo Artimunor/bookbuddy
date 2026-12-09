@@ -1,4 +1,4 @@
-import { homeProjectionSchema, jobsPageSchema } from "@planpal/api-contract";
+import { homeProjectionSchema, jobsPageSchema } from "@plannearby/api-contract";
 import type { ScreenPreview } from "../../preview/screens/types";
 import { CachedNowView, NowView } from "./Screen";
 

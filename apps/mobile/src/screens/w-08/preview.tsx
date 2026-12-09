@@ -1,4 +1,4 @@
-import { crewAvailabilitySchema } from "@planpal/api-contract";
+import { crewAvailabilitySchema } from "@plannearby/api-contract";
 import type { ScreenPreview } from "../../preview/screens/types";
 import { AvailabilityView } from "./Screen";
 const start = Date.parse("2026-11-24T09:30:00Z"), end = Date.parse("2026-11-24T11:30:00Z");

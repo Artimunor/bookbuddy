@@ -1,4 +1,4 @@
-import { idSchema } from "@planpal/api-contract";
+import { idSchema } from "@plannearby/api-contract";
 import { Redirect, useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";

@@ -1,4 +1,4 @@
-import { customerSessionBookingSchema, customerSessionCardSchema, customerSessionDetailSchema, sessionHoldProjectionSchema } from "@planpal/api-contract";
+import { customerSessionBookingSchema, customerSessionCardSchema, customerSessionDetailSchema, sessionHoldProjectionSchema } from "@plannearby/api-contract";
 
 export const viewerZone = "Europe/London";
 export const siteZone = "Europe/Madrid";

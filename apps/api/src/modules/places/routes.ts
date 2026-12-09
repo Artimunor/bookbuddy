@@ -1,9 +1,9 @@
 import {
   archivePlaceRoute, changePlaceApproverRoute, createPlaceRoute, getPlaceRoute, invitePlacePersonRoute,
   listPlacesRoute, operationIdHeader, patchPlacePersonRoute, patchPlaceRoute, transferPlaceRoute, verifyPlacePinRoute,
-} from "@planpal/api-contract";
-import type { ResponseSchema } from "@planpal/api-contract";
-import { looksLikeAccessCode } from "@planpal/domain";
+} from "@plannearby/api-contract";
+import type { ResponseSchema } from "@plannearby/api-contract";
+import { looksLikeAccessCode } from "@plannearby/domain";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import type { ApiEnv } from "../../bindings";

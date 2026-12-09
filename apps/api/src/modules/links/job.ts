@@ -1,4 +1,4 @@
-import { linkOpeningSchema } from "@planpal/api-contract";
+import { linkOpeningSchema } from "@plannearby/api-contract";
 import { at } from "../access/policy";
 import { projectIntake, projectIntakeLinkSql, projectJob, projectJobLinkSql } from "../jobs/read";
 import type { ReadRows } from "../jobs/read";

@@ -1,4 +1,4 @@
-import type { ContractNotice, ContractNoticeReceipt, QuoteVersion } from "@planpal/api-contract";
+import type { ContractNotice, ContractNoticeReceipt, QuoteVersion } from "@plannearby/api-contract";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { Button, Card, Dialog, StatusBanner } from "../../ui";

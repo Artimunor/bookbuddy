@@ -1,5 +1,5 @@
-import { enabledLocales, type LocaleTag } from "@planpal/i18n/locales";
-import { createWebTranslator } from "@planpal/i18n/web";
+import { enabledLocales, type LocaleTag } from "@plannearby/i18n/locales";
+import { createWebTranslator } from "@plannearby/i18n/web";
 import { useEffect } from "react";
 import { Outlet, useLoaderData, type RouteObject } from "react-router";
 import { ActionLink } from "../ui/controls";

@@ -1,4 +1,4 @@
-import { getThreadRoute, type ThreadDetails } from "@planpal/api-contract";
+import { getThreadRoute, type ThreadDetails } from "@plannearby/api-contract";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useEffect } from "react";
 import { useRemote } from "../../api";

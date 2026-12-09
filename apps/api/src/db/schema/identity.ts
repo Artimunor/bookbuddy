@@ -1,4 +1,4 @@
-import { ACCOUNT_STATES, OTP_ATTEMPT_STATES, THEMES } from "@planpal/domain";
+import { ACCOUNT_STATES, OTP_ATTEMPT_STATES, THEMES } from "@plannearby/domain";
 import { sql } from "drizzle-orm";
 import { check, foreignKey, index, integer, primaryKey, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
 import { accountContexts } from "./access";

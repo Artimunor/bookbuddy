@@ -3,8 +3,8 @@ import {
   getCrewAvailabilityRoute, getHandoffRoute, getJobBillRoute, getJobCompletionRoute, getJobRoute, getOfferRoute,
   getPlaceRoute, getProblemCaseRoute, idSchema, linkTokenSchema, notificationReadRoute, openLinkRoute, sessionContextRoute,
   type InvitationOpening, type LinkOpening,
-} from "@planpal/api-contract";
-import { getSessionBookingRoute, getShiftRoute } from "@planpal/api-contract";
+} from "@plannearby/api-contract";
+import { getSessionBookingRoute, getShiftRoute } from "@plannearby/api-contract";
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { View } from "react-native";

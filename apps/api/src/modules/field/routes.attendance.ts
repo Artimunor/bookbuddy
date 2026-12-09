@@ -1,8 +1,8 @@
 import {
   departAssignmentRoute, getVisitLogRoute, getWorkerFieldShiftRoute, idSchema, operationIdHeader, recordAssignmentProgressRoute,
   recordAttendanceRoute, requestAttendanceCorrectionRoute,
-} from "@planpal/api-contract";
-import type { OpOutcome, ResponseSchema, RouteResponse } from "@planpal/api-contract";
+} from "@plannearby/api-contract";
+import type { OpOutcome, ResponseSchema, RouteResponse } from "@plannearby/api-contract";
 import { Hono } from "hono";
 import type { ApiEnv } from "../../bindings";
 import { commitCommand, prepareCommand } from "../../db/commit";

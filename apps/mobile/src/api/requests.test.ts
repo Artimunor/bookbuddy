@@ -1,5 +1,5 @@
-import type { ApiResult } from "@planpal/api-client";
-import { approveQuoteVersionRoute, declineQuoteVersionRoute, notificationsRoute } from "@planpal/api-contract";
+import type { ApiResult } from "@plannearby/api-client";
+import { approveQuoteVersionRoute, declineQuoteVersionRoute, notificationsRoute } from "@plannearby/api-contract";
 import { expect, test } from "bun:test";
 import { accountId, context, testRepository } from "../repository/sqlite.test-kit";
 import { RemoteRead, RequestBook, commandIntentForRequest, commandIntentKey, commandSnapshot, initialReadConnection, observeReadConnection, remoteRequestKey, requestKey, requestNotSent } from "./requests";

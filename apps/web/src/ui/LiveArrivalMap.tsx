@@ -1,4 +1,4 @@
-import type { ArrivalMap, LiveTravelerMarker } from "@planpal/api-contract";
+import type { ArrivalMap, LiveTravelerMarker } from "@plannearby/api-contract";
 import {
   DEFAULT_MAP_TILE_URLS,
   buildSlippyTileGrid,
@@ -7,7 +7,7 @@ import {
   formatDistance,
   haversineMeters,
   projectToViewport,
-} from "@planpal/domain";
+} from "@plannearby/domain";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Glyph } from "./glyph";
 

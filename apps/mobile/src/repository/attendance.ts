@@ -1,4 +1,4 @@
-import type { ErrorBody, SyncOp } from "@planpal/api-contract";
+import type { ErrorBody, SyncOp } from "@plannearby/api-contract";
 import type { CachedWorkerFieldShift } from "./cache";
 import type { OutboxStatus } from "./schema";
 

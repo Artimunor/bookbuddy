@@ -1,4 +1,4 @@
-import { enabledLocales } from "@planpal/i18n/locales";
+import { enabledLocales } from "@plannearby/i18n/locales";
 import { createRoot, hydrateRoot } from "react-dom/client";
 import { createBrowserRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";

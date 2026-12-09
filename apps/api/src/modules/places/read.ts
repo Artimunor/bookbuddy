@@ -1,4 +1,4 @@
-import { idSchema, placeDetailsSchema, placeListSchema, placeSummarySchema } from "@planpal/api-contract";
+import { idSchema, placeDetailsSchema, placeListSchema, placeSummarySchema } from "@plannearby/api-contract";
 import { decodeManagedInvitations, managedInvitationJoins, managedInvitationProjection } from "../access/invitations";
 import type { SealedInvitation } from "../access/invitations";
 import { at, displayName, inviteKind, liveTerm, scopedStatement } from "../access/policy";

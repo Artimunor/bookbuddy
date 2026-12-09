@@ -1,5 +1,5 @@
-import { syncCursorClaimsSchema } from "@planpal/api-contract";
-import type { SyncCursor } from "@planpal/api-contract";
+import { syncCursorClaimsSchema } from "@plannearby/api-contract";
+import type { SyncCursor } from "@plannearby/api-contract";
 
 export type CursorPosition =
   | { phase: "delta"; seq: number; through?: number }

@@ -1,5 +1,5 @@
-import { createLiveSubscription } from "@planpal/api-client";
-import type { LiveThreadCatchUp, LiveTopicKey } from "@planpal/api-contract";
+import { createLiveSubscription } from "@plannearby/api-client";
+import type { LiveThreadCatchUp, LiveTopicKey } from "@plannearby/api-contract";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import { AppState, Platform } from "react-native";

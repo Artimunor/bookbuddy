@@ -1,6 +1,6 @@
 import { expect, spyOn, test } from "bun:test";
-import { createMediaGrantsRoute, createMediaReadGrantsRoute, mediaLimits, recoverMediaRoute, resultSchema, settleMediaRoute } from "@planpal/api-contract";
-import type { MediaUploadGrant } from "@planpal/api-contract";
+import { createMediaGrantsRoute, createMediaReadGrantsRoute, mediaLimits, recoverMediaRoute, resultSchema, settleMediaRoute } from "@plannearby/api-contract";
+import type { MediaUploadGrant } from "@plannearby/api-contract";
 import { createApp } from "../src/app";
 import type { Bindings } from "../src/bindings";
 import { hashSessionCredential } from "../src/modules/auth/session";

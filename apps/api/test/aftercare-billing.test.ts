@@ -2,7 +2,7 @@ import { expect, spyOn, test } from "bun:test";
 import {
   businessOverviewSchema, createMediaReadGrantsRoute, getJobBillRoute, getJobCompletionRoute, getProblemCaseRoute, listJobCasesRoute,
   openLinkRoute, operationIdHeader,
-} from "@planpal/api-contract";
+} from "@plannearby/api-contract";
 import { createApp } from "../src/app";
 import type { Bindings } from "../src/bindings";
 import { runEffectBatch } from "../src/effects";

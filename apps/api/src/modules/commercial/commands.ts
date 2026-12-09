@@ -1,7 +1,7 @@
 import type {
   CommandInput as WireCommand, RouteResponse, createChangeVersionRoute, createQuoteVersionRoute,
-} from "@planpal/api-contract";
-import { changeExpiresAt } from "@planpal/domain";
+} from "@plannearby/api-contract";
+import { changeExpiresAt } from "@plannearby/domain";
 import type { CommandStatement } from "../../db/commit";
 import type { RequestScope } from "../../db/scope";
 import { at, scopedStatement } from "../access/policy";
