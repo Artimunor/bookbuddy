@@ -1,6 +1,5 @@
 import type { ArrivalMap, LiveTravelerMarker } from "@plannearby/api-contract";
 import {
-  DEFAULT_MAP_TILE_URLS,
   buildSlippyTileGrid,
   estimateEtaMinutes,
   fitMapViewport,
@@ -10,6 +9,7 @@ import {
 } from "@plannearby/domain";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Glyph } from "./glyph";
+import { MAP_TILE_URLS, useMapScheme } from "./map-tiles";
 
 export interface WebLiveArrivalMapCopy {
   title?: string;
@@ -89,8 +89,9 @@ export function LiveArrivalMap({
     return () => obs.disconnect();
   }, []);
 
-  const isDark = typeof document !== "undefined" && document.documentElement.dataset.theme === "dark";
-  const tileTemplate = tileUrlTemplate ?? (isDark ? DEFAULT_MAP_TILE_URLS.dark : DEFAULT_MAP_TILE_URLS.light);
+  const scheme = useMapScheme();
+  const isDark = scheme === "dark";
+  const tileTemplate = tileUrlTemplate ?? MAP_TILE_URLS[scheme];
 
   const points = useMemo(() => {
     if (!map) return [];
@@ -155,7 +156,7 @@ export function LiveArrivalMap({
     zoomInLabel: copy?.zoomInLabel ?? "Zoom in",
     zoomOutLabel: copy?.zoomOutLabel ?? "Zoom out",
     recenterLabel: copy?.recenterLabel ?? "Recenter map",
-    mapAttribution: copy?.mapAttribution ?? "© OpenStreetMap · CARTO",
+    mapAttribution: copy?.mapAttribution ?? "© OpenStreetMap contributors · © CARTO",
     vectorAttribution: copy?.vectorAttribution ?? "Beacon live map",
     etaApprox: copy?.etaApprox ?? ((m: number) => `~${m} min`),
   };
@@ -214,6 +215,8 @@ export function LiveArrivalMap({
               alt=""
               loading="lazy"
               decoding="async"
+              // Override document Referrer-Policy: same-origin so CARTO host-restricted keys receive the origin without path leakage.
+              referrerPolicy="strict-origin"
               onLoad={() => setLoadedTiles((prev) => (prev[tile.key] ? prev : { ...prev, [tile.key]: true }))}
               onError={() => setLoadedTiles((prev) => (prev[tile.key] === false ? prev : { ...prev, [tile.key]: false }))}
               className="bb-map-tile"

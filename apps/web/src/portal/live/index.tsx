@@ -60,6 +60,7 @@ function LiveVisit({ id, visitId }: { id: string; visitId: string | null }) {
             sharingLabel: t("web.portal.map.sharingLabel"),
             stopAction: t("web.portal.map.stopAction"),
             privacyNote: t("web.portal.map.privacyNote"),
+            mapAttribution: t("web.portal.map.attribution"),
           }}
         />
       )}

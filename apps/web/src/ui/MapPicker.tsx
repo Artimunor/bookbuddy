@@ -1,5 +1,4 @@
 import {
-  DEFAULT_MAP_TILE_URLS,
   MAP_PICKER_WORLD_VIEW,
   MAP_PICKER_ZOOM_RANGE,
   buildSlippyTileGrid,
@@ -15,6 +14,7 @@ import {
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { Button } from "./controls";
 import { Glyph } from "./glyph";
+import { MAP_TILE_URLS, useMapScheme } from "./map-tiles";
 
 const PIN_ZOOM = 17;
 const HEIGHT = 320;
@@ -43,8 +43,8 @@ export function MapPicker({ value, initialCenter, onChange, disabled = false, la
   widthRef.current = width;
 
   const viewport = useMemo(() => mapViewportAt(view.center, view.zoom, width, HEIGHT), [view, width]);
-  const isDark = typeof document !== "undefined" && document.documentElement.dataset.theme === "dark";
-  const tiles = useMemo(() => buildSlippyTileGrid(viewport, isDark ? DEFAULT_MAP_TILE_URLS.dark : DEFAULT_MAP_TILE_URLS.light), [viewport, isDark]);
+  const tileUrl = MAP_TILE_URLS[useMapScheme()];
+  const tiles = useMemo(() => buildSlippyTileGrid(viewport, tileUrl), [viewport, tileUrl]);
   const pin = value ? projectToViewport(value, viewport) : null;
 
   function update(change: (viewport: MapViewport) => MapViewport) {
@@ -175,13 +175,15 @@ export function MapPicker({ value, initialCenter, onChange, disabled = false, la
         onKeyDown={key}
         onDoubleClick={zoomInAt}
       >
-        <div className="bb-map-tiles" aria-hidden="true">
+        <div key={tileUrl} className="bb-map-tiles" aria-hidden="true">
           {tiles.map(tile => (
             <img
               key={tile.key}
               src={tile.url}
               alt=""
               decoding="async"
+              // Override document Referrer-Policy: same-origin so CARTO host-restricted keys receive the origin without path leakage.
+              referrerPolicy="strict-origin"
               draggable={false}
               className="bb-map-tile"
               onError={event => { event.currentTarget.style.visibility = "hidden"; }}
