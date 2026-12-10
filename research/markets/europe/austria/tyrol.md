@@ -11,17 +11,17 @@ seasonality: "winter-summer-dual"
 primary_model_fit: "owner-managed-niche"
 scores:
   F_property_demand: 3
-  L_language_mismatch: 3
+  L_language_mismatch: 4
   R_renovation_base: 4
   C_crew_coordination: 4
   X_adjacent_demand: 5
   E_delivery_practicality: 2
   S_scale_ceiling: 3
   P_beachhead_compactness: 2
-  owner_score_100: 67
-  beachhead_score_100: 61
-  scale_score_100: 71
-  foreman_saas_100: 70
+  owner_score_100: 71
+  beachhead_score_100: 65
+  scale_score_100: 73
+  foreman_saas_100: 72
 ---
 
 [← Austria Index](index.md) · [← Europe Index](../index.md) · [← Markets Index](../../index.md)
@@ -30,7 +30,7 @@ scores:
 
 ## 1. Executive Summary & Micro-Clusters
 
-**Verdict: Austria's premier alpine second-home and tourism-adjacent market (`Owner 67/100`, `Beachhead 61/100`, `Scale 71/100`, `Foreman SaaS 70/100`) — the largest overnight-stay volume of any state (~49 million) and Austria's most expensive luxury pocket (Kitzbühel), but with one of Europe's strictest leisure-residence regimes (Freizeitwohnsitz ban in most municipalities), mountain-valley dispersion (`P=2`) and Gewerbeordnung craft licensing (`E=2`).**
+**Verdict: Austria's premier alpine second-home and tourism-adjacent market (`Owner 71/100`, `Beachhead 65/100`, `Scale 73/100`, `Foreman SaaS 72/100`) — the largest overnight-stay volume of any state (~49 million) and Austria's most expensive luxury pocket (Kitzbühel), but with one of Europe's strictest leisure-residence regimes (Freizeitwohnsitz ban in most municipalities), mountain-valley dispersion (`P=2`) and Gewerbeordnung craft licensing (`E=2`).**
 
 Tyrol (`AT33`) has about **777,000 residents** (1 Jan 2025) and the highest tourism intensity in Austria: **~49.2 million overnight stays in calendar 2024**, roughly 63,000 nights per 1,000 residents, with Germans making up about **54%** and the Dutch about **11%** of nights. The market is bi-modal: Innsbruck (a university/administrative city) and the valley towns carry year-round local demand, while the Kitzbühel district, Seefeld, Zillertal, the Arlberg side (St. Anton) and Ischgl carry high-ticket seasonal assets.
 
@@ -58,7 +58,7 @@ The key structural point for an owner-facing product is **legal, not commercial*
 
 ### Language reality
 - **National English baseline:** 38% (Eurobarometer 540, 2023); tourism-sector staff in Tyrol speak far better English than the national average, but trade crews and municipal offices operate in German (with Tyrolean dialect).
-- **`L=3` rationale:** the largest foreign owner group is German-speaking (Germans, Swiss, Austrians from Vienna), plus Dutch/Belgian buyers who have high English. The friction is therefore moderate — it bites for English-only buyers from the UK/US/Scandinavia/Gulf who run into dialect-heavy trades, Tyrolean notarial/land-registry paperwork and the Grundverkehr declaration process.
+- **`L=4` rationale (Austria's 38% English baseline maps to rubric 4; no Spanish/Portuguese-style language cohort applies to soften it):** the largest foreign owner group is German-speaking (Germans, Swiss, Austrians from Vienna), plus Dutch/Belgian buyers who have high English. The friction is therefore moderate — it bites for English-only buyers from the UK/US/Scandinavia/Gulf who run into dialect-heavy trades, Tyrolean notarial/land-registry paperwork and the Grundverkehr declaration process.
 - **Foreman ↔ crew:** hotel-sector and construction crews include Hungarians, Slovaks, Romanians, Balkans and Turks; German is the working language.
 
 ---
@@ -114,7 +114,7 @@ Tyrol is a set of narrow valleys: Innsbruck–Kufstein (Inntal, ~90 km), the Kit
 | Criterion | Score (1–5) | Evidence-Led Rationale |
 |---|---:|---|
 | **F — International property demand** | 3 | Spec places Tyrol/Salzburg/Vorarlberg at 3; Kitzbühel is a strong pocket but foreign-buyer share is `[unverified]` and the Freizeitwohnsitz ban, TGVG §12 approval and declarations restrict inflows. |
-| **L — Language mismatch** | 3 | Austria 38% English; German-speaking and Dutch owner cohorts soften friction; English-only owners face dialect and paperwork barriers. |
+| **L — Language mismatch** | 4 | Austria 38% English (rubric band 4); German-speaking and Dutch owners can partly self-serve, but trades, notaries and Grundverkehr paperwork run in German/dialect, so friction stays real for all non-German-speaking owners. |
 | **R — Renovation / repair base** | 4 | Rubric anchor for Tyrol; EUR 4,727/m² median, EUR 2.2M average Kitzbühel house (broker), ageing tourism-accommodation stock. |
 | **C — Crew coordination need** | 4 | National ~33% foreign construction workforce, seasonal staff, multinational crews; Tyrol-specific share `[unverified]` so held at 4. |
 | **X — Adjacent demand** | 5 | ~49.2M nights (>25M band), ~63,000 nights per 1,000 residents, dual-season. |
@@ -123,10 +123,10 @@ Tyrol is a set of narrow valleys: Innsbruck–Kufstein (Inntal, ~90 km), the Kit
 | **P — First-cluster compactness** | 2 | Dispersed valleys, mountain passes, winter closures; Inntal–Kitzbühel pair is serviceable but not compact. |
 
 **Composite Scores (out of 100):**
-- **Owner-Managed Baseline:** `67 / 100`
-- **First-Cluster Beachhead Fit:** `61 / 100`
-- **Multi-Year Scale Ceiling:** `71 / 100`
-- **Foreman / Crew SaaS Fit:** `70 / 100`
+- **Owner-Managed Baseline:** `71 / 100`
+- **First-Cluster Beachhead Fit:** `65 / 100`
+- **Multi-Year Scale Ceiling:** `73 / 100`
+- **Foreman / Crew SaaS Fit:** `72 / 100`
 
 ---
 
