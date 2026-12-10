@@ -5,6 +5,7 @@ test("buildDeployPlan runs local checks before remote D1 migration, API Worker, 
   const steps = buildDeployPlan({ skipTests: false });
   expect(steps.map((step) => step.id)).toEqual([
     "check-wrangler",
+    "check-web-env",
     "api-test",
     "auth-warmup",
     "d1-migrate",
@@ -14,10 +15,12 @@ test("buildDeployPlan runs local checks before remote D1 migration, API Worker, 
     "deploy-web",
   ]);
   const testIndex = steps.findIndex((step) => step.id === "api-test");
+  const webEnvIndex = steps.findIndex((step) => step.id === "check-web-env");
   const migrateIndex = steps.findIndex((step) => step.id === "d1-migrate");
   const apiIndex = steps.findIndex((step) => step.id === "deploy-api");
   const webIndex = steps.findIndex((step) => step.id === "deploy-web");
   expect(testIndex).toBeLessThan(migrateIndex);
+  expect(webEnvIndex).toBeLessThan(migrateIndex);
   expect(migrateIndex).toBeLessThan(apiIndex);
   expect(apiIndex).toBeLessThan(webIndex);
   expect(steps[migrateIndex]?.cmd).toContain("--remote");
@@ -28,6 +31,7 @@ test("buildDeployPlan with skipTests omits only api-test while keeping migration
   const steps = buildDeployPlan({ skipTests: true });
   expect(steps.map((step) => step.id)).toEqual([
     "check-wrangler",
+    "check-web-env",
     "auth-warmup",
     "d1-migrate",
     "deploy-api",

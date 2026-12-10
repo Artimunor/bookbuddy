@@ -50,6 +50,12 @@ export function buildDeployPlan(options: Pick<DeployOptions, "skipTests">): Depl
       cwd: root,
       cmd: ["bun", "run", "check:wrangler", "--deploy"],
     },
+    {
+      id: "check-web-env",
+      label: "Verify web production environment",
+      cwd: webDir,
+      cmd: ["bun", "scripts/headers.ts", "--check-env"],
+    },
   ];
 
   if (!options.skipTests) {
