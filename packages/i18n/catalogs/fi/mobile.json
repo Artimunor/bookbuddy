@@ -72,7 +72,7 @@
   "mobile.auth.common.help": "Ohjeita kirjautumiseen",
   "mobile.auth.common.offline": "Ei verkkoyhteyttä. Jatka muodostamalla yhteys uudelleen.",
   "mobile.auth.common.unavailable": "Yhteyttä Plan Nearby -palveluun ei saatu. Yritä uudelleen.",
-  "mobile.auth.email.helper": "Uusi tai palaava käyttäjä – vaiheet ovat samat.",
+  "mobile.auth.email.helper": "Uusi tai palaava käyttäjä: vaiheet ovat samat.",
   "mobile.auth.email.intro": "Lähetämme sähköpostiisi 6-numeroisen koodin. Salasanaa ei tarvita.",
   "mobile.auth.email.invalid": "Syötä koko sähköpostiosoite",
   "mobile.auth.email.label": "Sähköpostiosoite",

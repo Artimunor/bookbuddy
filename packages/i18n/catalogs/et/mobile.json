@@ -72,7 +72,7 @@
   "mobile.auth.common.help": "Abi sisselogimisel",
   "mobile.auth.common.offline": "Sul puudub võrguühendus. Jätkamiseks loo ühendus.",
   "mobile.auth.common.unavailable": "Ühendus rakendusega Plan Nearby ebaõnnestus. Palun proovi uuesti.",
-  "mobile.auth.email.helper": "Pole vahet, kas oled uus või naasev kasutaja – sammud on samad.",
+  "mobile.auth.email.helper": "Pole vahet, kas oled uus või naasev kasutaja: sammud on samad.",
   "mobile.auth.email.intro": "Saadame sulle e-postiga 6-kohalise koodi. Parooli pole vaja meeles pidada.",
   "mobile.auth.email.invalid": "Sisesta täielik e-posti aadress",
   "mobile.auth.email.label": "E-posti aadress",

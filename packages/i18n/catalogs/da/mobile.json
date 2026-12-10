@@ -72,7 +72,7 @@
   "mobile.auth.common.help": "Få hjælp til at logge ind",
   "mobile.auth.common.offline": "Du er offline. Opret forbindelse igen for at fortsætte.",
   "mobile.auth.common.unavailable": "Vi kunne ikke oprette forbindelse til Plan Nearby. Prøv igen.",
-  "mobile.auth.email.helper": "Ny eller tilbagevendende bruger – trinene er de samme.",
+  "mobile.auth.email.helper": "Ny eller tilbagevendende bruger: trinene er de samme.",
   "mobile.auth.email.intro": "Vi sender en 6-cifret kode til din e-mail. Ingen adgangskode at huske.",
   "mobile.auth.email.invalid": "Indtast en fuldstændig e-mailadresse",
   "mobile.auth.email.label": "E-mailadresse",
