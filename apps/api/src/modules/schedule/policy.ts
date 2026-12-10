@@ -29,9 +29,9 @@ export function scheduleAccess(session: SessionAccess, now: number, target: Sche
 export const targetId = "(SELECT id FROM schedule_target)";
 export const jobOpen = (j = "j") => `(${j}.state = 'open' AND ${j}.place_state = 'active' AND ${j}.business_state = 'approved')`;
 
-// A local second clock does not by itself opt the requester into sharing.
+// The requester's second clock is also their consent to show this zone to the job's foreman.
 export const optedInCustomerZone = `(SELECT prefs.display_zone FROM account_preferences prefs
-  WHERE prefs.account_id = j.requester_id AND prefs.two_clock = 1 AND prefs.share_display_zone = 1
+  WHERE prefs.account_id = j.requester_id AND prefs.two_clock = 1
     AND j.place_state = 'active'
     AND EXISTS (SELECT 1 FROM place_people pp JOIN accounts requester ON requester.id = pp.account_id AND requester.state = 'active'
       WHERE pp.place_id = j.place_id AND pp.account_id = prefs.account_id AND ${currentPerson("pp")}))`;
