@@ -11,17 +11,17 @@ seasonality: "winter-summer-dual"
 primary_model_fit: "owner-managed-niche"
 scores:
   F_property_demand: 3
-  L_language_mismatch: 3
+  L_language_mismatch: 4
   R_renovation_base: 3
   C_crew_coordination: 4
   X_adjacent_demand: 4
   E_delivery_practicality: 2
   S_scale_ceiling: 2
   P_beachhead_compactness: 4
-  owner_score_100: 62
-  beachhead_score_100: 62
-  scale_score_100: 60
-  foreman_saas_100: 61
+  owner_score_100: 66
+  beachhead_score_100: 66
+  scale_score_100: 62
+  foreman_saas_100: 63
 ---
 
 [← Austria Index](index.md) · [← Europe Index](../index.md) · [← Markets Index](../../index.md)
@@ -30,7 +30,7 @@ scores:
 
 ## 1. Executive Summary & Micro-Clusters
 
-**Verdict: Austria's most expensive and most cross-border state, with a compact Rhine-valley beachhead (`Owner 62/100`, `Beachhead 62/100`, `Scale 60/100`, `Foreman SaaS 61/100`) — EUR 4,962/m² condo medians (highest nationally), a labour market pulled by Swiss/Liechtenstein wages, and a tight land-transfer and second-home regime; limited by small scale (`S=2`) and Gewerbeordnung licensing (`E=2`).**
+**Verdict: Austria's most expensive and most cross-border state, with a compact Rhine-valley beachhead (`Owner 66/100`, `Beachhead 66/100`, `Scale 62/100`, `Foreman SaaS 63/100`) — EUR 4,962/m² condo medians (highest nationally), a labour market pulled by Swiss/Liechtenstein wages, and a tight land-transfer and second-home regime; limited by small scale (`S=2`) and Gewerbeordnung licensing (`E=2`).**
 
 Vorarlberg (`AT34`) has roughly **410,000–412,650 residents** (1 Jan 2025 ≈ 410k; ~412,650 reported for end-2025) and about **21% foreign citizens (~86,500)**, with Germans the largest group (>20,000) followed by Turkish nationals. The settlement pattern is a dense Rhine-valley urban chain (Bregenz–Dornbirn–Feldkirch–Hohenems, roughly 35 km) beside Lake Constance, backed by the Arlberg/Montafon/Bregenzerwald resort valleys.
 
@@ -54,7 +54,7 @@ The state is the **price leader** in Austria for flats (EUR 4,962/m², Statistik
 - **Population:** about 410,000 (1 Jan 2025); ~412,650 at end-2025 per regional reporting (positive migration, flattening growth).
 - **Foreign citizens:** about **21% (~86,500)**; Germany >20,000, then Türkiye and various European/crisis-region cohorts. This is a citizenship-based resident metric, **not** a buyer statistic.
 - **Cross-border commuters:** large flows to Switzerland and Liechtenstein (Bodensee statistical office documents Grenzgänger patterns); exact 2024 figure `[unverified]` here.
-- **Language:** Austria 38% English (Eurobarometer 540). Alemannic dialect is strong, which adds friction for non-German speakers even when High German is understood. `L=3` because the largest outside-owner cohorts are German-speaking (Germany, Switzerland, Liechtenstein), softening the wedge.
+- **Language:** Austria 38% English (Eurobarometer 540). Alemannic dialect is strong, which adds friction for non-German speakers even when High German is understood. `L=4` (Austria's 38% English baseline maps to rubric band 4; no Spanish/Portuguese-style cohort softens it) because the largest outside-owner cohorts are German-speaking (Germany, Switzerland, Liechtenstein), softening the wedge.
 
 ---
 
@@ -101,7 +101,7 @@ The state is the **price leader** in Austria for flats (EUR 4,962/m², Statistik
 | Criterion | Score (1–5) | Evidence-Led Rationale |
 |---|---:|---|
 | **F — International property demand** | 3 | Rubric lists Vorarlberg at 3; Swiss/German Bodensee and Arlberg demand, highest condo median (EUR 4,962/m²) but buyer share `[unverified]` and GVG approval for third-country buyers. |
-| **L — Language mismatch** | 3 | Austria 38% English; German/Swiss/Liechtenstein owner cohort shares German; Alemannic dialect adds some friction. |
+| **L — Language mismatch** | 4 | Austria 38% English (rubric band 4); German/Swiss/Liechtenstein owners share German, but Alemannic dialect, trade paperwork and Grundverkehr declarations still create friction for English-only owners. |
 | **R — Renovation / repair base** | 3 | High values and strong timber craft base, but small stock and a cooling housebuilding market. |
 | **C — Crew coordination need** | 4 | National ~33% foreign construction workforce plus cross-border wage competition; state-specific share `[unverified]`. |
 | **X — Adjacent demand** | 4 | >9.5M nights (8–25M band), ~23,000 nights per 1,000 residents, dual season. |
@@ -110,10 +110,10 @@ The state is the **price leader** in Austria for flats (EUR 4,962/m², Statistik
 | **P — First-cluster compactness** | 4 | ~35 km Rhine-valley chain with ~75% of residents and year-round demand. |
 
 **Composite Scores (out of 100):**
-- **Owner-Managed Baseline:** `62 / 100`
-- **First-Cluster Beachhead Fit:** `62 / 100`
-- **Multi-Year Scale Ceiling:** `60 / 100`
-- **Foreman / Crew SaaS Fit:** `61 / 100`
+- **Owner-Managed Baseline:** `66 / 100`
+- **First-Cluster Beachhead Fit:** `66 / 100`
+- **Multi-Year Scale Ceiling:** `62 / 100`
+- **Foreman / Crew SaaS Fit:** `63 / 100`
 
 ---
 
