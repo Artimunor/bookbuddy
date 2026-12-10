@@ -226,20 +226,21 @@
   .pn-nav {
     display: flex;
     align-items: center;
-    gap: 0.25rem;
+    gap: 0.125rem;
   }
 
   .pn-nav-link {
     display: inline-flex;
     align-items: center;
-    gap: 0.45rem;
+    gap: 0.4rem;
     min-block-size: 2.5rem;
-    padding: 0.4rem 0.85rem;
+    padding: 0.4rem 0.65rem;
     border-radius: var(--radius-pill);
     font-size: 0.9375rem;
     font-weight: 600;
     color: var(--beacon-color-muted);
     text-decoration: none;
+    white-space: nowrap;
     transition: color 140ms ease, background-color 140ms ease;
   }
 
@@ -347,7 +348,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.2rem;
     inline-size: min(23.5rem, calc(100vw - 1.5rem));
-    max-block-size: min(27rem, calc(100dvh - 6rem));
+    max-block-size: min(34rem, calc(100dvh - 5.5rem));
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: 0.45rem;
