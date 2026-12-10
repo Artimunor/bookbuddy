@@ -1,9 +1,9 @@
-import { type LocaleTag } from "@plannearby/i18n/locales";
+import { enabledLocales } from "@plannearby/i18n/locales";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { useLocale, useT } from "../../i18n";
-import { BeaconIcon, Card, Dock, Screen, SegmentedControl, StatusBanner } from "../../ui/controls";
+import { BeaconIcon, Card, Dock, ListRow, Screen, Sheet, StatusBanner } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
 import { LiveCapsule } from "../../ui/live/LiveCapsule";
 import { useBeaconTheme } from "../../ui/theme";
@@ -21,14 +21,13 @@ export function WelcomeView({ link, onStart }: { link?: "invite" | "update"; onS
   const { locale, deviceLanguageSupported, explicitChoice, chooseLocale, ready } = useLocale();
   const t = useT();
   const { color, scheme, space, radius, shadow, lighting } = useBeaconTheme();
+  const [showLanguages, setShowLanguages] = useState(false);
   const arrival = "09:10–09:20";
   const provenance = t("mobile.auth.welcome.sharedBy", { name: "Mateo", time: "08:52" });
   const stage = t("mobile.auth.welcome.onWay");
   const label = t("mobile.auth.welcome.capsule", { source: provenance, time: arrival });
-  const options = [
-    { value: "en", label: t("mobile.auth.welcome.english") },
-    { value: "pt-PT", label: t("mobile.auth.welcome.portuguese") },
-  ] satisfies { value: LocaleTag; label: string }[];
+  const currentLocale = enabledLocales.find((entry) => entry.tag === locale) ?? enabledLocales[0]!;
+  const currentLabel = `${currentLocale.flagEmoji} ${currentLocale.autonym}`;
 
   return (
     <Screen title={t("shared.app.name")} trailing={
@@ -60,12 +59,32 @@ export function WelcomeView({ link, onStart }: { link?: "invite" | "update"; onS
         </View>
       </View>
       <Card dense>
-        <SegmentedControl label={t("mobile.auth.welcome.appLanguage")} options={options} value={locale}
-          onChange={(next) => { void chooseLocale(next); }} />
-        <Copy variant="supporting" style={{ color: color.muted }}>
-          {deviceLanguageSupported || explicitChoice !== null ? t("mobile.auth.welcome.supported") : t("mobile.auth.welcome.unsupported")}
-        </Copy>
+        <ListRow
+          label={t("mobile.auth.welcome.appLanguage")}
+          description={deviceLanguageSupported || explicitChoice !== null ? t("mobile.auth.welcome.supported") : t("mobile.auth.welcome.unsupported")}
+          accessibilityLabel={`${t("mobile.auth.welcome.appLanguage")}, ${currentLocale.autonym}`}
+          onPress={() => setShowLanguages(true)}
+          trailing={<Copy variant="supporting" style={{ color: color.brandInk, fontWeight: "700" }}>{currentLabel}</Copy>}
+        />
       </Card>
+      <Sheet
+        visible={showLanguages}
+        title={t("mobile.auth.welcome.appLanguage")}
+        closeLabel={t("shared.action.close")}
+        onClose={() => setShowLanguages(false)}
+      >
+        {enabledLocales.map((entry) => (
+          <ListRow
+            key={entry.tag}
+            label={`${entry.flagEmoji} ${entry.autonym}`}
+            selected={entry.tag === locale}
+            onPress={() => {
+              setShowLanguages(false);
+              void chooseLocale(entry.tag);
+            }}
+          />
+        ))}
+      </Sheet>
       {link && <View style={{ borderRadius: radius.input }}>
         <StatusBanner state="last-confirmed" label={link === "invite" ? t("mobile.auth.welcome.invite") : t("mobile.auth.welcome.update")} />
       </View>}

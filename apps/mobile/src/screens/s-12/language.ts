@@ -1,12 +1,13 @@
 import type { Translator } from "@plannearby/i18n";
-import type { LocaleTag } from "@plannearby/i18n/locales";
+import { enabledLocales, type LocaleTag } from "@plannearby/i18n/locales";
 
 export const readingLanguages = [null, "en", "es", "de", "ro", "ar", "pt-PT"] as const;
 
 type Translate = Translator<"mobile">["t"];
 
-export function appLanguageLabel(t: Translate, locale: LocaleTag) {
-  return locale === "pt-PT" ? t("mobile.auth.welcome.portuguese") : t("mobile.auth.welcome.english");
+export function appLanguageLabel(_t: Translate, locale: LocaleTag) {
+  const entry = enabledLocales.find((item) => item.tag === locale);
+  return entry ? `${entry.flagEmoji} ${entry.autonym}` : locale;
 }
 
 export function readingLanguageLabel(t: Translate, tag: string | null) {

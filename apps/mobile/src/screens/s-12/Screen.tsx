@@ -1,4 +1,4 @@
-import type { LocaleTag } from "@plannearby/i18n/locales";
+import { enabledLocales, type LocaleTag } from "@plannearby/i18n/locales";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
@@ -13,7 +13,6 @@ import { ChoiceRadio } from "./ChoiceRadio";
 import { appLanguageLabel, readingLanguageLabel, readingLanguages } from "./language";
 import { useDisplaySettings, type DisplaySettings } from "./preferences";
 
-const appLocales = ["en", "pt-PT"] as const;
 const themes = ["system", "light", "dark"] as const;
 const exampleTime = Date.UTC(2026, 10, 24, 8);
 const siteZone = "Europe/Madrid";
@@ -59,7 +58,7 @@ export function DisplayView({ signedIn, name, settings, viewerZone, status, sett
   const t = useT();
   const { locale } = useLocale();
   const { color, space } = useBeaconTheme();
-  const [open, setOpen] = useState<"reading" | "appearance">();
+  const [open, setOpen] = useState<"app" | "reading" | "appearance">();
   const appTitle = t("mobile.auth.welcome.appLanguage");
   const readingTitle = t("mobile.auth.setup.reading");
   const appearanceTitle = t("mobile.display.appearance");
@@ -74,12 +73,12 @@ export function DisplayView({ signedIn, name, settings, viewerZone, status, sett
     {!signedIn && <Copy variant="supporting" style={{ color: color.muted }}>{t("mobile.display.local")}</Copy>}
     {signedIn && name && !status && <Copy variant="supporting" style={{ color: color.muted }}>{t("mobile.display.account", { name: isolated(name) })}</Copy>}
     <Card>
-      <Copy variant="sectionTitle" accessibilityRole="header">{appTitle}</Copy>
-      <Copy variant="supporting" style={{ color: color.muted }}>{t("mobile.display.appHint")}</Copy>
-      <View accessibilityRole="radiogroup" accessibilityLabel={appTitle} style={{ flexDirection: "row", flexWrap: "wrap", gap: space.grid[2] }}>
-        {appLocales.map((tag) => <ChoiceRadio key={tag} label={appLanguageLabel(t, tag)} selected={locale === tag}
-          disabled={appLanguageDisabled} pill onPress={() => onLanguage(tag)} />)}
-      </View>
+      <ListRow label={appTitle} description={t("mobile.display.appHint")}
+        accessibilityLabel={`${appTitle}, ${appLanguageLabel(t, locale)}`}
+        disabled={appLanguageDisabled} onPress={() => setOpen("app")}
+        trailing={<Copy variant="supporting" style={{ color: color.brandInk, fontWeight: "700", maxWidth: "46%" }}>
+          {isolated(appLanguageLabel(t, locale))}
+        </Copy>} />
       {!signedIn && <Copy variant="supporting" style={{ color: color.muted }}>
         {t("mobile.auth.welcome.example")}: {t("shared.action.back")} · {t("shared.action.continue")}
       </Copy>}
@@ -114,16 +113,18 @@ export function DisplayView({ signedIn, name, settings, viewerZone, status, sett
           trailing={<Copy variant="supporting" style={{ color: color.muted, maxWidth: "38%" }}>{themeLabel(settings.theme)}</Copy>} />
       </Card>
       <Copy variant="supporting" style={{ color: color.muted }}>{t("mobile.display.unchanged")}</Copy>
-      <Sheet visible={open !== undefined} title={open === "appearance" ? appearanceTitle : readingTitle}
-        closeLabel={t("shared.action.close")} onClose={() => setOpen(undefined)}>
-        <View accessibilityRole="radiogroup" accessibilityLabel={open === "appearance" ? appearanceTitle : readingTitle} style={{ gap: space.grid[2] }}>
-          {open === "appearance" ? themes.map((theme) => <ChoiceRadio key={theme} label={themeLabel(theme)} selected={settings.theme === theme}
+    </>}
+    <Sheet visible={open !== undefined} title={open === "app" ? appTitle : open === "appearance" ? appearanceTitle : readingTitle}
+      closeLabel={t("shared.action.close")} onClose={() => setOpen(undefined)}>
+      <View accessibilityRole="radiogroup" accessibilityLabel={open === "app" ? appTitle : open === "appearance" ? appearanceTitle : readingTitle} style={{ gap: space.grid[2] }}>
+        {open === "app" ? enabledLocales.map((entry) => <ChoiceRadio key={entry.tag} label={`${entry.flagEmoji} ${entry.autonym}`} selected={locale === entry.tag}
+          disabled={appLanguageDisabled} onPress={() => { setOpen(undefined); onLanguage(entry.tag); }} />)
+          : open === "appearance" ? themes.map((theme) => <ChoiceRadio key={theme} label={themeLabel(theme)} selected={settings.theme === theme}
             disabled={settingsDisabled} onPress={() => { setOpen(undefined); onSetting({ theme }); }} />)
             : readingLanguages.map((tag) => <ChoiceRadio key={tag ?? "original"} label={readingLanguageLabel(t, tag)} selected={settings.readingLocale === tag}
               disabled={settingsDisabled} onPress={() => { setOpen(undefined); onSetting({ readingLocale: tag }); }} />)}
-        </View>
-      </Sheet>
-    </>}
+      </View>
+    </Sheet>
   </Screen>;
 }
 

@@ -1,3 +1,4 @@
+import { resolveLocale } from "@plannearby/i18n/locales";
 import type { ReactNode } from "react";
 import { ScrollView, View, useWindowDimensions } from "react-native";
 import type { ScreenPreview } from "./types";
@@ -31,7 +32,7 @@ export default function ScreenPreviewCatalog() {
   return (
     <SafeAreaProvider>
       <BeaconThemeProvider scheme={scheme} field={field}>
-        <PreviewLocaleProvider initialLocale={params.get("locale") === "pt-PT" ? "pt-PT" : "en"}>
+        <PreviewLocaleProvider initialLocale={params.get("locale") ? resolveLocale([params.get("locale")!]) : "en"}>
           <PreviewFrame><Render /></PreviewFrame>
         </PreviewLocaleProvider>
       </BeaconThemeProvider>
