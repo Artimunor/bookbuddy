@@ -1,10 +1,11 @@
 import {
-  DEFAULT_MAP_TILE_URLS, MAP_PICKER_WORLD_VIEW, MAP_PICKER_ZOOM_RANGE, buildSlippyTileGrid, mapViewportAt, panMapViewport,
+  MAP_PICKER_WORLD_VIEW, MAP_PICKER_ZOOM_RANGE, buildSlippyTileGrid, mapViewportAt, panMapViewport,
   projectToViewport, unprojectFromViewport, zoomMapViewportAround, type MapPickerProps, type MapViewport,
 } from "@plannearby/domain";
 import { useMemo, useRef, useState } from "react";
 import { Image, PanResponder, StyleSheet, View } from "react-native";
 import { useBeaconTheme } from "../theme";
+import { MAP_TILE_URLS } from "../map-tiles";
 import { Button } from "./actions";
 import { Copy } from "./shared";
 
@@ -90,7 +91,7 @@ export function MapPicker({ value, initialCenter, onChange, disabled = false, la
     },
     onPanResponderTerminate: () => { gesture.current = null; },
   }), []);
-  const tiles = useMemo(() => viewport ? buildSlippyTileGrid(viewport, DEFAULT_MAP_TILE_URLS[scheme]) : [], [viewport, scheme]);
+  const tiles = useMemo(() => viewport ? buildSlippyTileGrid(viewport, MAP_TILE_URLS[scheme]) : [], [viewport, scheme]);
   const pin = viewport && value ? projectToViewport(value, viewport) : null;
   const zoom = (delta: number) => {
     if (!viewport) return;

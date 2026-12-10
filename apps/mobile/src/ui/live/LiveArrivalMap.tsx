@@ -1,7 +1,6 @@
 import type { ArrivalMap, LiveTravelerMarker } from "@plannearby/api-contract";
 import { native } from "@plannearby/design-tokens";
 import {
-  DEFAULT_MAP_TILE_URLS,
   buildSlippyTileGrid,
   estimateEtaMinutes,
   fitMapViewport,
@@ -13,6 +12,7 @@ import {
 import { memo, useMemo, useState } from "react";
 import { Image, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useBeaconTheme } from "../theme";
+import { MAP_TILE_URLS } from "../map-tiles";
 import { decorative, Glyph } from "./parts";
 
 export interface LiveArrivalMapCopy {
@@ -312,7 +312,7 @@ export const LiveArrivalMap = memo(function LiveArrivalMap({
   const canvasHeight = compact ? 186 : 236;
 
   const isSharing = sharing ?? map?.viewerSharing ?? false;
-  const activeTileTemplate = tileUrlTemplate ?? DEFAULT_MAP_TILE_URLS[scheme];
+  const activeTileTemplate = tileUrlTemplate ?? MAP_TILE_URLS[scheme];
 
   const allPoints = useMemo(() => {
     if (!map) return [];
@@ -414,7 +414,7 @@ export const LiveArrivalMap = memo(function LiveArrivalMap({
     zoomInLabel: copy?.zoomInLabel ?? "Zoom in",
     zoomOutLabel: copy?.zoomOutLabel ?? "Zoom out",
     recenterLabel: copy?.recenterLabel ?? "Recenter map",
-    mapAttribution: copy?.mapAttribution ?? "© OpenStreetMap · CARTO",
+    mapAttribution: copy?.mapAttribution ?? "© OpenStreetMap contributors · © CARTO",
     vectorAttribution: copy?.vectorAttribution ?? "Beacon live map",
     etaApprox: copy?.etaApprox ?? ((m: number) => `~${m} min`),
   };

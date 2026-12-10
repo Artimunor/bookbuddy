@@ -1,5 +1,5 @@
 import { claimRequestRoute, getJobsRoute, getOpenRequestRoute, type RouteResponse } from "@plannearby/api-contract";
-import { DEFAULT_MAP_TILE_URLS, buildSlippyTileGrid, mapViewportAt, type GeoCoords } from "@plannearby/domain";
+import { buildSlippyTileGrid, mapViewportAt, type GeoCoords } from "@plannearby/domain";
 import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { Image, View } from "react-native";
@@ -9,6 +9,7 @@ import { useSession } from "../../session";
 import { Button, Card, Dock, ListRow, Screen, StatusBanner, TwinCard } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
 import { useBeaconTheme } from "../../ui/theme";
+import { MAP_TILE_URLS } from "../../ui/map-tiles";
 import { useOffline } from "../s-02/flow";
 import { confirmAction } from "../s-17/confirmAction";
 import { siteTime } from "../f-01/Screen";
@@ -55,14 +56,14 @@ const MAP_ZOOM = 13;
 function AreaMap({ center, label }: { center: GeoCoords; label: string }) {
   const { color, radius, scheme } = useBeaconTheme();
   const [width, setWidth] = useState(0);
-  const tiles = useMemo(() => width ? buildSlippyTileGrid(mapViewportAt(center, MAP_ZOOM, width, MAP_HEIGHT), DEFAULT_MAP_TILE_URLS[scheme === "dark" ? "dark" : "light"]) : [],
+  const tiles = useMemo(() => width ? buildSlippyTileGrid(mapViewportAt(center, MAP_ZOOM, width, MAP_HEIGHT), MAP_TILE_URLS[scheme]) : [],
     [center, width, scheme]);
   return <View accessible accessibilityLabel={label} onLayout={event => setWidth(Math.round(event.nativeEvent.layout.width))}
     style={{ height: MAP_HEIGHT, borderRadius: radius.input, overflow: "hidden", backgroundColor: color.subtle }}>
     {tiles.map(tile => <Image key={tile.key} source={{ uri: tile.url }} style={{ position: "absolute", left: tile.left, top: tile.top, width: tile.size + 1, height: tile.size + 1 }} />)}
     <View pointerEvents="none" style={{ position: "absolute", left: width / 2 - 40, top: MAP_HEIGHT / 2 - 40, width: 80, height: 80, borderRadius: 40,
       borderWidth: 2, borderColor: color.brandInk, opacity: 0.6 }} />
-    <Copy variant="supporting" style={{ position: "absolute", right: 6, bottom: 4, color: color.muted }}>© OpenStreetMap · CARTO</Copy>
+    <Copy variant="supporting" style={{ position: "absolute", right: 6, bottom: 4, color: color.muted }}>© OpenStreetMap contributors · © CARTO</Copy>
   </View>;
 }
 
