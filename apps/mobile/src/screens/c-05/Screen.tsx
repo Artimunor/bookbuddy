@@ -1,10 +1,10 @@
-import { getJobRoute, listContractNoticesRoute, type ContractNotice, type JobDetail } from "@plannearby/api-contract";
+import { getJobRoute, listContractNoticesRoute, withdrawRequestRoute, type ContractNotice, type JobDetail } from "@plannearby/api-contract";
 import { JOURNEY_STEPS } from "@plannearby/domain";
 import type { Translator } from "@plannearby/i18n";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { View } from "react-native";
-import { useRemote } from "../../api";
+import { useCommand, useRemote } from "../../api";
 import { useLiveHints } from "../../api/live";
 import type { RemoteStatus } from "../../api/requests";
 import { useFormat, useT } from "../../i18n";
@@ -17,6 +17,7 @@ import { siteWindow } from "../c-01/clock";
 import { useBeaconTheme } from "../../ui/theme";
 import { LiveVisitScreen } from "../c-09/Screen";
 import { readingLanguageLabel } from "../s-12/language";
+import { confirmAction } from "../s-17/confirmAction";
 
 type Job = Extract<Extract<JobDetail, { audience: "customer" }>["job"], { view: "whole" }>;
 type Moment = Job["history"]["items"][number];
@@ -53,7 +54,7 @@ function momentPath(jobId: string, item: Moment): string | null {
 export default function JobHomeScreen() {
   const { jobId, view: requestedView, fromSwitch } = useLocalSearchParams<{ jobId: string; view?: string; fromSwitch?: string }>();
   const router = useRouter();
-  const { preferences } = useSession();
+  const { bootstrap, preferences } = useSession();
   const [view, setView] = useState<"today" | "whole">(requestedView === "whole" ? "whole" : "today");
   useEffect(() => { setView(requestedView === "whole" ? "whole" : "today"); }, [requestedView]);
   const remote = useRemote(getJobRoute, { params: { j: jobId ?? "" }, query: { view: "whole" } }, { enabled: !!jobId });
@@ -67,9 +68,27 @@ export default function JobHomeScreen() {
   const liveVisitId = job?.hasTodayView ? job.nextVisit?.visitId : remote.status === "offline" && lastVisit.current?.jobId === jobId ? lastVisit.current.visitId : undefined;
   const subscribedVisit = liveVisitId ?? (remote.status === "loading" && lastVisit.current?.jobId === jobId ? lastVisit.current?.visitId : undefined);
   const retryLive = useLiveHints(view === "whole" && subscribedVisit ? { kind: "customer-visit", opaqueId: subscribedVisit } : null, remote.refresh);
+  const withdraw = useCommand(withdrawRequestRoute, { resourceId: jobId });
+  const t = useT();
+  // The confirmation sheet pops itself on success, so leaving the withdrawn request waits until it has.
+  const [withdrawn, setWithdrawn] = useState(false);
+  useEffect(() => { if (withdrawn) router.dismissTo("/c/(tabs)/bookings" as Href); }, [withdrawn, router]);
+  const withdrawRequest = job?.nextStep?.kind === "wait_for_provider" ? () => {
+    const label = t("mobile.jobHome.withdrawRequest");
+    confirmAction(router, {
+      title: label, actionLabel: label, actionLabelKey: "mobile.jobHome.withdrawRequest", item: [job.title, job.reference].filter(Boolean).join(" · "),
+      actor: bootstrap?.account.displayName ?? "", role: t("mobile.jobHome.requester"), effects: [t("mobile.jobHome.withdrawEffect")], destructive: true,
+      onReview: () => { void remote.refresh(); },
+      onConfirm: async () => {
+        const result = await withdraw.run({ params: { r: job.jobId }, body: { payload: {} } });
+        if (result.ok) { setWithdrawn(true); return "confirmed"; }
+        return ("delivery" in result.error && result.error.delivery === "unknown") || result.error.code === "INTERNAL_ERROR" ? "uncertain" : "invalidated";
+      },
+    });
+  } : undefined;
   const switcher = <JobViewSwitcher value={view} onChange={next => { setView(next); router.setParams({ view: next }); }} />;
   if (view === "today" && liveVisitId) return <LiveVisitScreen visitId={liveVisitId} twoClock={preferences?.twoClock ?? false} viewSwitcher={switcher} onBack={() => router.back()} onNavigate={path => router.push(path as Href)} />;
-  return <JobHomeView job={job} status={jobId ? remote.status : "error"} twoClock={preferences?.twoClock ?? false} onBack={() => router.back()} onRetry={() => { retryLive(); void remote.refresh(); }} onNavigate={(path) => router.push(path as Href)} viewSwitcher={switcher}
+  return <JobHomeView job={job} status={jobId ? remote.status : "error"} twoClock={preferences?.twoClock ?? false} onBack={() => router.back()} onRetry={() => { retryLive(); void remote.refresh(); }} onNavigate={(path) => router.push(path as Href)} onWithdraw={withdrawRequest} viewSwitcher={switcher}
     history={job && <JobHistory key={`${job.jobId}:${job.history.page.cursor ?? ""}`} job={job} onNavigate={path => router.push(path as Href)} />}
     receipts={job?.quote && <WithdrawalReceipts key={job.jobId} job={job} />} />;
 }
@@ -80,25 +99,28 @@ function JobViewSwitcher({ value, onChange }: { value: "today" | "whole"; onChan
 }
 
 /** C-09 can supply an in-place Today/Whole job switch without adding a route. */
-export function JobHomeView({ job, status, twoClock = false, onBack, onRetry, onNavigate, viewSwitcher, history, receipts }: {
+export function JobHomeView({ job, status, twoClock = false, onBack, onRetry, onNavigate, onWithdraw, viewSwitcher, history, receipts }: {
   job: Job | null; status: RemoteStatus; twoClock?: boolean; onBack: () => void; onRetry: () => void;
-  onNavigate: (path: string) => void; viewSwitcher?: ReactNode;
+  onNavigate: (path: string) => void; onWithdraw?: () => void; viewSwitcher?: ReactNode;
   history?: ReactNode; receipts?: ReactNode;
 }) {
   const t = useT(); const format = useFormat(); const { color, space } = useBeaconTheme(); const [more, setMore] = useState(false);
   const current = job ? JOURNEY_STEPS.indexOf(job.journey.step) as 0 | 1 | 2 | 3 | 4 | 5 : 0;
   const labels = journeyLabels(t);
   const readable = status === "ready" ? job : null;
+  // Until a business accepts there is no site zone; the only times then are the customer's own.
+  const zone = readable?.siteZone ?? viewerZone();
+  const waiting = readable?.nextStep?.kind === "wait_for_provider";
   const root = readable ? `/c/jobs/${readable.jobId}` : "";
   const next = readable?.nextStep;
   const quote = readable?.quote;
   const crew = readable?.crew;
   const cancellation = readable?.cancellation;
   const lead = crew?.leadName;
-  const stage = !readable ? "" : readable.journey.cancelled ? t("mobile.customerHome.cancelled") : readable.state === "closed" ? t("mobile.jobHome.closed") : next?.kind === "review_completion" || next?.kind === "sign_off" ? t("mobile.jobHome.finished") : quote?.state === "approved" && readable.journey.step === "quoted" ? t("mobile.jobHome.quoteApproved") : quote?.state === "issued" && readable.journey.step === "quoted" ? t("mobile.jobHome.quoteReady") : labels[current];
+  const stage = !readable ? "" : readable.journey.cancelled ? t("mobile.customerHome.cancelled") : readable.state === "closed" ? t("mobile.jobHome.closed") : waiting ? t("mobile.customerHome.waitingProvider") : next?.kind === "review_completion" || next?.kind === "sign_off" ? t("mobile.jobHome.finished") : quote?.state === "approved" && readable.journey.step === "quoted" ? t("mobile.jobHome.quoteApproved") : quote?.state === "issued" && readable.journey.step === "quoted" ? t("mobile.jobHome.quoteReady") : labels[current];
   const message = readable?.foremanName ? t("mobile.liveVisit.message", { name: readable.foremanName }) : t("mobile.jobHome.message");
   const band = readable?.nextVisit?.window;
-  const clock = band ? siteWindow(format, band.startsAt, band.endsAt, readable?.siteZone, twoClock ? Intl.DateTimeFormat().resolvedOptions().timeZone : undefined) : null;
+  const clock = band ? siteWindow(format, band.startsAt, band.endsAt, zone, twoClock ? Intl.DateTimeFormat().resolvedOptions().timeZone : undefined) : null;
   const visitTime = clock ? [clock.date, `${clock.time} ${clock.zone}`].filter(Boolean).join(" · ") : null;
   const chat = readable?.chatThreadId ? () => onNavigate(`/threads/${readable.chatThreadId}`) : undefined;
   let primary: { label: string; onPress: () => void } | undefined;
@@ -112,31 +134,33 @@ export function JobHomeView({ job, status, twoClock = false, onBack, onRetry, on
       case "open_case": if (readable.openCase) primary = { label: t("mobile.jobHome.openCase"), onPress: () => onNavigate(`${root}/case/${readable.openCase!.caseId}`) }; break;
       case "rate_job": primary = { label: t("mobile.jobHome.rate"), onPress: () => onNavigate(`${root}/rating`) }; break;
       case "wait_for_windows": case "visit": if (chat) primary = { label: message, onPress: chat }; break;
+      case "wait_for_provider": if (onWithdraw) primary = { label: t("mobile.jobHome.withdrawRequest"), onPress: onWithdraw }; break;
     }
     if (readable.openCase) primary = { label: t("mobile.jobHome.openCase"), onPress: () => onNavigate(`${root}/case/${readable.openCase!.caseId}`) };
   }
   const dock = primary ? <Dock primary={{ ...primary, glyph: primary.onPress === chat ? "✉" : undefined }} secondary={chat && primary.onPress !== chat ? { label: message, onPress: chat } : undefined} /> : undefined;
   return <Screen title={readable?.title || t("mobile.customerHome.untitled")} subtitle={readable ? `${readable.reference} · ${readable.place.alias}` : undefined}
     navigation={{ kind: "back", label: t("mobile.jobHome.back"), onPress: onBack }} dock={dock}
-    trailing={readable ? <Button variant="navigation" iconOnly glyph="⋯" label={t("mobile.jobHome.more")} onPress={() => setMore(!more)} /> : undefined}>
+    trailing={readable && !waiting ? <Button variant="navigation" iconOnly glyph="⋯" label={t("mobile.jobHome.more")} onPress={() => setMore(!more)} /> : undefined}>
     {(status === "loading" || status === "idle") && <Copy>{t("mobile.jobHome.loading")}</Copy>}
     {status === "offline" && <StatusBanner state="offline" label={t("mobile.jobHome.offline")} />}
     {(status === "error" || (status === "ready" && !readable)) && <><Copy>{t("mobile.jobHome.unavailable")}</Copy><Button label={t("mobile.jobHome.retry")} onPress={onRetry} /></>}
     {readable && <>
-      {more && <Card><ListRow label={t("mobile.jobHome.cancel")} onPress={() => onNavigate(`${root}/cancel`)} /><ListRow label={t("mobile.jobHome.report")} onPress={() => onNavigate(`${root}/case/${readable.openCase?.caseId ?? "new"}`)} /><ListRow label={t("mobile.jobHome.place")} onPress={() => onNavigate(`/c/places/${readable.place.placeId}`)} /></Card>}
+      {more && !waiting && <Card><ListRow label={t("mobile.jobHome.cancel")} onPress={() => onNavigate(`${root}/cancel`)} /><ListRow label={t("mobile.jobHome.report")} onPress={() => onNavigate(`${root}/case/${readable.openCase?.caseId ?? "new"}`)} /><ListRow label={t("mobile.jobHome.place")} onPress={() => onNavigate(`/c/places/${readable.place.placeId}`)} /></Card>}
       {readable.hasTodayView && viewSwitcher}
       <Card>
         <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", columnGap: space.grid[3] }}>
-          <Copy variant="caption" style={{ color: color.muted }}>{readable.providerName}</Copy>
+          <Copy variant="caption" style={{ color: color.muted }}>{readable.providerName ?? t("mobile.customerHome.waitingProvider")}</Copy>
           <Copy variant="caption" style={{ color: color.muted }}>{t("mobile.jobHome.journeyStep", { step: current + 1 })}</Copy>
         </View>
         <Copy variant="pageTitle" accessibilityLiveRegion="polite">{stage}</Copy>
         {cancellation && <Copy variant="supporting">{cancellation.by
-          ? t("mobile.jobHome.cancelledBy", { name: cancellation.by, time: format.lines(cancellation.at, readable.siteZone)?.site ?? readable.siteZone })
-          : t("mobile.jobHome.cancelledAt", { time: format.lines(cancellation.at, readable.siteZone)?.site ?? readable.siteZone })}</Copy>}
+          ? t("mobile.jobHome.cancelledBy", { name: cancellation.by, time: format.lines(cancellation.at, zone)?.site ?? zone })
+          : t("mobile.jobHome.cancelledAt", { time: format.lines(cancellation.at, zone)?.site ?? zone })}</Copy>}
         {quote?.state === "issued" && <Copy variant="sectionTitle">{t("mobile.jobHome.wholeTotal", { amount: format.money(quote.total.minor, quote.total.currency) })}</Copy>}
         {next?.kind === "review_quote" && <Copy variant="supporting">{t("mobile.jobHome.approver", { place: readable.place.alias })}</Copy>}
         {next?.kind === "wait_for_approver" && next.waitingOn && <Copy variant="supporting">{t("mobile.jobHome.waitingApprover", { name: next.waitingOn })}</Copy>}
+        {waiting && <Copy variant="supporting">{t("mobile.jobHome.waitingProviderDetail")}</Copy>}
         {next?.kind === "wait_for_quote" && <Copy variant="supporting">{t("mobile.jobHome.requestedDetail")}</Copy>}
         {next?.kind === "wait_for_windows" && <Copy variant="supporting">{t("mobile.jobHome.waitingWindows")}</Copy>}
         {readable.journey.step === "booked" && clock && <><Copy variant="label">{t("mobile.jobHome.nextVisit", { time: clock.date ?? clock.time })}</Copy><Copy variant="supporting" style={{ color: color.muted }}>{t("mobile.jobHome.nothingNeeded")}</Copy></>}
@@ -146,8 +170,8 @@ export function JobHomeView({ job, status, twoClock = false, onBack, onRetry, on
       {readable.openCase && <Card onPress={() => onNavigate(`${root}/case/${readable.openCase!.caseId}`)} accessibilityLabel={t("mobile.jobHome.openCase")}><Badge tone="critical" label={t("mobile.jobHome.problemOpen")} />{readable.openCase.state === "awaiting_plan" && <Copy>{t("mobile.jobHome.awaitingPlan")}</Copy>}</Card>}
       <Card>
         <ListRow glyph="≋" label={quote ? t("mobile.jobHome.quote", { version: quote.version, amount: format.money(quote.total.minor, quote.total.currency) }) : t("mobile.jobHome.noQuote")} description={quote?.approved
-          ? `${quote.approved.by ? t("mobile.jobHome.approvedBy", { name: quote.approved.by }) : t("mobile.jobHome.eventApproved")} · ${format.lines(quote.approved.at, readable.siteZone)?.site ?? readable.siteZone}`
-          : quote?.sent ? `${quote.sent.by ? t("mobile.jobHome.sentBy", { name: quote.sent.by }) : t("mobile.jobHome.eventQuote")} · ${format.lines(quote.sent.at, readable.siteZone)?.site ?? readable.siteZone}` : undefined}
+          ? `${quote.approved.by ? t("mobile.jobHome.approvedBy", { name: quote.approved.by }) : t("mobile.jobHome.eventApproved")} · ${format.lines(quote.approved.at, zone)?.site ?? zone}`
+          : quote?.sent ? `${quote.sent.by ? t("mobile.jobHome.sentBy", { name: quote.sent.by }) : t("mobile.jobHome.eventQuote")} · ${format.lines(quote.sent.at, zone)?.site ?? zone}` : undefined}
           onPress={quote ? () => onNavigate(`${root}/quote/${quote.versionId}`) : undefined} />
         <ListRow glyph="▦" label={t("mobile.jobHome.visit")} description={visitTime ? [visitTime, clock?.viewer].filter(Boolean).join("\n") : quote?.state === "issued" ? t("mobile.jobHome.afterApproval") : t("mobile.jobHome.noWindows")} onPress={() => onNavigate(`${root}/windows`)} />
         {crew ? <>
@@ -190,7 +214,7 @@ function HistoryStamps({ job, pages, onNavigate }: { job: Job; pages: readonly J
     {pages.map(({ items }, page) => items.map((item, index) => {
       const title = momentTitle(t, item.kind);
       const path = momentPath(job.jobId, item);
-      const time = format.lines(item.at, job.siteZone)?.site ?? job.siteZone;
+      const time = format.lines(item.at, job.siteZone ?? viewerZone())?.site ?? "";
       const stamp = <Stamp kind="system" title={title} time={time} attribution={item.by ?? undefined} />;
       const key = `${page}-${index}-${item.recordId}`;
       return path ? <Target key={key} accessibilityRole="button" accessibilityLabel={[title, item.by, time].filter(Boolean).join(", ")} onPress={() => onNavigate(path)}>{stamp}</Target>
@@ -206,7 +230,7 @@ function WithdrawalReceipts({ job }: { job: Job }) {
   return <Card>
     <Copy variant="sectionTitle" accessibilityRole="header">{t("mobile.jobHome.withdrawals")}</Copy>
     <Button variant="quiet" label={open ? t("mobile.jobHome.hideWithdrawals") : t("mobile.jobHome.showWithdrawals")} onPress={() => setOpen(!open)} />
-    {open && (remote.status === "ready" ? <WithdrawalReceiptList notices={remote.data.notices} siteZone={job.siteZone} /> :
+    {open && (remote.status === "ready" ? <WithdrawalReceiptList notices={remote.data.notices} siteZone={job.siteZone ?? viewerZone()} /> :
       remote.status === "error" ? <><Copy>{t("mobile.jobHome.withdrawalsUnavailable")}</Copy>
         {remote.error?.code !== "NOT_FOUND" && remote.error?.code !== "UNAUTHENTICATED" && <Button variant="quiet" label={t("shared.action.retry")} onPress={() => { void remote.refresh(); }} />}</> :
       <Copy>{remote.status === "offline" ? t("mobile.jobHome.offline") : t("mobile.jobHome.withdrawalsLoading")}</Copy>)}
@@ -236,3 +260,5 @@ export function WithdrawalReceiptList({ notices, siteZone }: { notices: readonly
     <Copy variant="supporting">{deliveryLabel(t, notice.deliveryState)}</Copy>
   </View>);
 }
+
+function viewerZone() { return Intl.DateTimeFormat().resolvedOptions().timeZone; }

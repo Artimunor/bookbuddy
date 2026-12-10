@@ -36,7 +36,7 @@ export function managesPlace(account: string, place: string, ownerOnly: string):
   return exists(`SELECT 1 FROM places p
     JOIN place_people pp ON pp.place_id = p.id AND pp.account_id = ${account} AND pp.ends_at IS NULL AND pp.verified_from <= ${at}
     JOIN accounts a ON a.id = pp.account_id AND a.state = 'active'
-    WHERE p.id = ${place} AND p.state IN ('in_area', 'out_of_area') AND (p.owner_id = pp.account_id OR
+    WHERE p.id = ${place} AND p.state = 'active' AND (p.owner_id = pp.account_id OR
       (NOT (${ownerOnly}) AND ${delegatesPlaceView("p.id", "pp.account_id")}))`);
 }
 

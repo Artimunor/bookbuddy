@@ -16,7 +16,7 @@ const visitAccess = `EXISTS (SELECT 1 FROM visits v JOIN schedule_job j ON j.id 
 const providerJobAccess = `EXISTS (SELECT 1 FROM jobs j WHERE j.id = ? AND (${foreman("s")} OR ${provider("s")}))`;
 const providerCrewAccess = `s.business_id = ? AND ${currentMembership("s", at)} IS NOT NULL AND
   (s.role = 'provider_admin' OR (s.role = 'foreman' AND EXISTS (
-    SELECT 1 FROM jobs j JOIN places p ON p.id = j.place_id AND p.state = 'in_area'
+    SELECT 1 FROM jobs j JOIN places p ON p.id = j.place_id AND p.state = 'active'
     WHERE j.business_id = s.business_id AND j.state = 'open' AND ${foreman("s", "j")} AND ${approvedJob("j")})))`;
 const readScope = (access: SessionAccess, predicate: string, ...params: string[]) => scopedStatement(access, `
   SELECT a.session_id, s.context_id AS scope_id, a.expires_at, a.account_id, s.business_id, NULL AS value

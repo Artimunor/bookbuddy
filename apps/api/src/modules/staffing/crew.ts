@@ -25,9 +25,9 @@ export function shiftTarget(where: string) {
   return `SELECT sh.id AS shift_id, sh.starts_at, sh.ends_at, sh.skill, sh.briefing_language, sh.state AS shift_state,
     v.id AS visit_id, v.state AS visit_state, v.cancelled_at, j.id, j.business_id, j.reference, j.state,
     j.accountable_foreman_membership_id, b.public_name AS business_name, b.state AS business_state, p.state AS place_state,
-    coalesce(nullif(j.trade, ''), sh.skill) AS task, coalesce(p.site_zone, area.site_zone) AS site_zone, area.name AS town
+    coalesce(nullif(j.trade, ''), sh.skill) AS task, area.site_zone, area.name AS town
     FROM shifts sh JOIN visits v ON v.id = sh.visit_id JOIN jobs j ON j.id = v.job_id JOIN businesses b ON b.id = j.business_id
-    JOIN places p ON p.id = j.place_id JOIN operating_areas area ON area.id = coalesce(p.area_id, b.catchment_id)
+    JOIN places p ON p.id = j.place_id JOIN operating_areas area ON area.id = b.catchment_id
     WHERE ${where}`;
 }
 
@@ -157,7 +157,7 @@ function crewScope() {
   return `crew_scope AS MATERIALIZED (SELECT s.*, b.public_name, area.site_zone FROM live_scope s
     JOIN businesses b ON b.id = s.business_id AND b.state = 'approved' JOIN operating_areas area ON area.id = b.catchment_id
     WHERE ${currentMembership("s", at)} IS NOT NULL AND (s.role = 'provider_admin' OR (s.role = 'foreman' AND EXISTS (
-      SELECT 1 FROM jobs j JOIN places p ON p.id = j.place_id AND p.state = 'in_area'
+      SELECT 1 FROM jobs j JOIN places p ON p.id = j.place_id AND p.state = 'active'
       WHERE j.business_id = s.business_id AND j.state = 'open' AND ${foreman("s", "j")} AND ${approvedJob("j")}))))`;
 }
 

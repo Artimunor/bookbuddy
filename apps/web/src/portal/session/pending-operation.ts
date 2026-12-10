@@ -1,7 +1,7 @@
 import { getOperationRoute, type OperationStatus } from "@plannearby/api-contract";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSession } from "./index";
-import { attemptPendingOperation, type CommandResult, type PendingInput } from "./pending-attempt";
+import { attemptPendingOperation, type CommandResult, type PendingInput, type RejectedError } from "./pending-attempt";
 import {
   anonymousSupportScope, clearPendingOperation, pendingOperationKey, pendingOperationScopeIsCurrent,
   preparePendingRetry, readPendingOperation, savePendingOperation, settleMissingPendingOperation, type StorageKey, type StoredOperation,
@@ -28,7 +28,7 @@ export function usePendingOperation<P extends PendingInput, R>(
   intentKey: string,
   send: (input: P) => Promise<CommandResult<R>>,
   onSuccess: ((value: R, input: P) => void) | undefined,
-  onFailure: ((code: string) => void) | undefined,
+  onFailure: ((code: string, error: RejectedError) => void) | undefined,
   recovery: {
     onCommitted?: (receipt: OperationStatus) => void;
     allowAnonymous?: true;
@@ -118,7 +118,7 @@ export function usePendingOperation<P extends PendingInput, R>(
     } else {
       if (!previous) clearPendingOperation(storage, operationId);
       setDisplay({ storage, state: "failed" });
-      onFailure?.(result.code);
+      onFailure?.(result.code, result.error);
     }
   }
 

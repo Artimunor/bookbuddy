@@ -1,6 +1,6 @@
 import {
-  acceptJobHandoffRoute, declineJobHandoffRoute, expectedContextHeader, expectedSessionHeader, getOperationRoute,
-  offerJobHandoffRoute, operationIdHeader, submitRequestRoute, submitSupportRoute, withdrawJobHandoffRoute,
+  acceptJobHandoffRoute, claimRequestRoute, declineJobHandoffRoute, expectedContextHeader, expectedSessionHeader, getOperationRoute,
+  offerJobHandoffRoute, operationIdHeader, submitRequestRoute, submitSupportRoute, withdrawJobHandoffRoute, withdrawRequestRoute,
 } from "@plannearby/api-contract";
 import type { ErrorBody, ResponseSchema } from "@plannearby/api-contract";
 import { Hono } from "hono";
@@ -15,7 +15,7 @@ import { loadOtpKey } from "../auth/crypto";
 import { isTrustedOrigin, resolveSession, sessionCookieName } from "../auth/session";
 import type { SessionAccess } from "../auth/session";
 import { boundedBody, scheduleOperationSignals, transportFailure, transportSuccess } from "../sync/http";
-import { planHandoffDecision, planHandoffOffer, planRequest, planSupport, readOperation } from "./commands";
+import { planClaim, planHandoffDecision, planHandoffOffer, planRequest, planSupport, planWithdrawRequest, readOperation } from "./commands";
 import type { JobCommandResult } from "./commands";
 
 export const jobsCommandRoutes = new Hono<ApiEnv>();
@@ -51,6 +51,8 @@ function post<Input extends { body: { operationId: string } }>(route: CommandRou
 }
 
 post(submitRequestRoute, (ctx, access, { body }) => planRequest(ctx, access, body));
+post(claimRequestRoute, (ctx, access, { params, body }) => planClaim(ctx, access, params.r, body));
+post(withdrawRequestRoute, (ctx, access, { params, body }) => planWithdrawRequest(ctx, access, params.r, body));
 post(offerJobHandoffRoute, (ctx, access, { params, body }) => planHandoffOffer(ctx, access, params.j, body));
 post(acceptJobHandoffRoute, (ctx, access, { params, body }) => planHandoffDecision(ctx, access, params.j, params.h, body, "accepted"));
 post(declineJobHandoffRoute, (ctx, access, { params, body }) => planHandoffDecision(ctx, access, params.j, params.h, body, "declined"));

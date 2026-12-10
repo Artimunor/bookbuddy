@@ -40,6 +40,7 @@ export function HomeView({ data, cached, lastConfirmedAt, status, name, sessions
   const actionPath = (item: Home["needsYou"][number]) => {
     const id = item.action.recordId;
     if (item.action.kind === "accept_job" && id) return `/f/intake/${id}`;
+    if (item.action.kind === "claim_job") return `/f/requests/${id ?? item.jobId}`;
     if (item.action.kind === "find_cover" && id) return `/f/cover/${id}`;
     if (item.action.kind === "confirm_cover" && id) return `/f/cover/${id}/confirm`;
     if (item.action.kind === "review_briefing" && id) return `/w/shifts/${id}/briefing`;
@@ -99,6 +100,7 @@ export function HomeView({ data, cached, lastConfirmedAt, status, name, sessions
         <Card>{data.needsYou.map((item, i) => {
           const label = item.action.kind === "review_briefing" ? t("mobile.liveShift.briefing")
             : item.action.kind === "accept_job" ? t("mobile.foremanHome.newJob")
+            : item.action.kind === "claim_job" ? t("mobile.foremanHome.openRequest")
             : item.action.kind === "write_quote" ? t("mobile.foremanQuote.title")
             : item.action.kind === "assign_crew" ? t("mobile.jobControl.assign")
             : item.action.kind === "find_cover" ? t("mobile.foremanHome.cover")

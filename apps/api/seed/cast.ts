@@ -5,7 +5,7 @@ export const ids = {
   claire: "seed-claire", mateo: "seed-mateo", nadia: "seed-nadia", diego: "seed-diego",
   lucia: "seed-lucia", sam: "seed-sam", ines: "seed-ines", pau: "seed-pau",
   steward: "seed-case-steward",
-  job: "seed-bb-1042", otherJob: "seed-bb-1031", terms: "seed-terms-v1",
+  job: "seed-bb-1042", openRequest: "seed-bb-1031", terms: "seed-terms-v1",
   quote: "seed-quote-1042", version: "seed-quote-1042-v1", visit: "seed-visit-1042",
   window: "seed-window-1042", shift: "seed-shift-1042", slot: "seed-slot-1042",
 } as const;
@@ -67,9 +67,9 @@ export async function castSql(domain: string, secret: string) {
   for (const capability of ["review_commercial", "publish_commercial", "backup_foreman"]) rows.push(insert("business_grants", "id,business_id,membership_id,capability,issuer_id,valid_from", [`seed-ines-${capability}`, ids.business, `${ids.ines}-member`, capability, ids.mateo, 1]));
   for (const name of ["claire", "sam", "steward"] as const) rows.push(insert("account_contexts", "id,account_id,role", [`${ids[name]}-customer-context`, ids[name], "customer"]));
   for (const [place, alias] of [[ids.villa, "Villa Mar"], [ids.casa, "Casa Llum"]] as const) {
-    rows.push(insert("places", "id,owner_id,alias,normalized_address,state", [place, ids.claire, alias, `Fictional ${alias}`, "pending_verification"]));
+    rows.push(insert("places", "id,owner_id,alias,normalized_address,state", [place, ids.claire, alias, `Fictional ${alias}`, "pending_location"]));
     rows.push(insert("place_people", "place_id,account_id,verified_from,history_from", [place, ids.claire, 1, 1]));
-    rows.push(`UPDATE places SET named_approver_id=${sql(ids.claire)}, pin='{"latitude":0,"longitude":0}', site_zone='Europe/Madrid', area_id=${sql(ids.area)}, state='in_area' WHERE id=${sql(place)};`);
+    rows.push(`UPDATE places SET named_approver_id=${sql(ids.claire)}, pin='{"latitude":0,"longitude":0}', state='active' WHERE id=${sql(place)};`);
     for (const capability of ["view", "message", "request", "book", "approve", "sign_off", "bill_view", "delegate"]) rows.push(insert("place_grants", "id,place_id,account_id,capability,issuer_id,valid_from", [`${place}-${capability}`, place, ids.claire, capability, ids.claire, 1]));
   }
   rows.push(insert("place_people", "place_id,account_id,verified_from,history_from", [ids.villa, ids.sam, 1, 1]));

@@ -80,7 +80,7 @@ export function BookingsView({ page, status, confirmed, name, twoClock = false, 
     dock={live ? <View style={{ paddingHorizontal: space.contentInset, paddingVertical: space.grid[2] }}>
       <Live item={live} quiet={offline} twoClock={twoClock} pill onPress={() => onJob(live.jobId, true)} />
     </View> : undefined}>
-    {offline && <OfflineNotice confirmed={confirmed} zone={currentPage?.siteZone ?? null} />}
+    {offline && <OfflineNotice confirmed={confirmed} />}
     <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.grid[field ? 4 : 3] }}>
       <View style={{ flexGrow: 1 }}>
         <SegmentedControl hideLabel label={t("mobile.customerHome.segment")} options={[{ value: "active", label: t("mobile.customerHome.active") }, { value: "past", label: t("mobile.customerHome.past") }]} value={segment} onChange={onSegment} />
@@ -118,7 +118,8 @@ function BookingListCard({ item, quiet, onPress }: { item: CustomerPage["items"]
   const next = cancelled ? t("mobile.customerHome.noCancellationFee")
     : paid && final?.kind === "available" && final.site.date ? t("mobile.customerHome.paymentRecorded", { date: final.site.date })
       : item.nextStep?.waitingOn ? t("mobile.customerHome.waiting", { name: item.nextStep.waitingOn })
-        : !quiet && item.journey.step === "requested" ? t("mobile.request.notYetBooking") : when?.site;
+        : item.nextStep?.kind === "wait_for_provider" ? t("mobile.customerHome.waitingProvider")
+          : !quiet && item.journey.step === "requested" ? t("mobile.request.notYetBooking") : when?.site;
   const status = cancelled ? t("mobile.customerHome.cancelled") : stage;
   const stageTone = cancelled ? "critical" : (item.journey.step === "signed_off" || item.journey.step === "paid" || lit) ? "success" : item.journey.step === "requested" ? "attention" : "info";
   return <Card dense onPress={onPress} accessibilityLabel={[title, item.reference, item.place.alias, item.providerName,
@@ -129,7 +130,7 @@ function BookingListCard({ item, quiet, onPress }: { item: CustomerPage["items"]
         <Copy variant="caption" style={{ color: color.brandInk, fontWeight: "700" }}>{item.reference}</Copy>
       </View>
     </View>
-    <Copy variant="supporting" style={{ color: color.muted }}>{item.place.alias} · {item.providerName}</Copy>
+    <Copy variant="supporting" style={{ color: color.muted }}>{[item.place.alias, item.providerName].filter(Boolean).join(" · ")}</Copy>
     <Journey journey={item.journey} quiet={!lit && !paid} />
     <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: space.grid[2] }}>
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.grid[2], flexShrink: 1 }}>
@@ -151,7 +152,7 @@ export function CachedBookingsView({ page, confirmed, name, segment, draftList, 
 }) {
   const t = useT();
   return <Screen title={t("mobile.customerHome.bookings")} identity={<HeaderIdentity name={name} place={t("mobile.customerHome.allPlaces")} onPress={onIdentity} />} bell={<Bell count={page?.unreadCount ?? 0} onPress={onBell} />}>
-    <OfflineNotice confirmed={confirmed} zone={page?.siteZone ?? null} />
+    <OfflineNotice confirmed={confirmed} />
     <SegmentedControl label={t("mobile.customerHome.segment")} options={[{ value: "active", label: t("mobile.customerHome.active") }, { value: "past", label: t("mobile.customerHome.past") }]} value={segment} onChange={onSegment} />
     {page?.items.map((item) => <CachedBooking key={item.jobId} item={item} />)}
     {draftList}

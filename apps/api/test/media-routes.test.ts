@@ -86,9 +86,9 @@ async function seed(db: TestD1, credentials: Record<"owner" | "visitor", string>
     db.prepare("INSERT INTO operating_areas VALUES ('area', 'Fixture', 'Europe/Lisbon', '[0]')"),
     db.prepare(`INSERT INTO businesses (id, legal_name, public_name, verified_work_contact, catchment_id, state)
       VALUES ('provider', 'Provider LLC', 'Provider', 'work@example.test', 'area', 'approved')`),
-    db.prepare(`INSERT INTO places (id, owner_id, alias, normalized_address, state) VALUES ('place', 'owner', 'Home', 'Address', 'pending_verification')`),
+    db.prepare(`INSERT INTO places (id, owner_id, alias, normalized_address, state) VALUES ('place', 'owner', 'Home', 'Address', 'pending_location')`),
     db.prepare("INSERT INTO place_people (place_id, account_id, verified_from, history_from) VALUES ('place', 'owner', 1, 1)"),
-    db.prepare(`UPDATE places SET state = 'in_area', named_approver_id = 'owner', area_id = 'area', site_zone = 'Europe/Lisbon',
+    db.prepare(`UPDATE places SET state = 'active', named_approver_id = 'owner',
       pin = '{"latitude":0,"longitude":0}' WHERE id = 'place'`),
     db.prepare(`INSERT INTO place_grants (id, place_id, account_id, capability, issuer_id, valid_from)
       VALUES ('request-grant', 'place', 'owner', 'request', 'owner', 1)`),

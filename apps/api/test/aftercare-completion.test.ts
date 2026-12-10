@@ -72,10 +72,10 @@ async function fixture() {
       VALUES ('pay', 'business', 'admin-member', 'record_paid', 'admin', 1),
         ('issue', 'business', 'admin-member', 'issue_bill', 'admin', 1)`),
     db.prepare(`INSERT INTO places (id, owner_id, alias, normalized_address, state)
-      VALUES ('place', 'customer', 'Villa', 'Address', 'pending_verification')`),
+      VALUES ('place', 'customer', 'Villa', 'Address', 'pending_location')`),
     db.prepare("INSERT INTO place_people (place_id, account_id, verified_from, history_from) VALUES ('place', 'customer', 1, 1), ('place', 'guest', 1, 1)"),
-    db.prepare(`UPDATE places SET named_approver_id = 'customer', pin = '{"latitude":1,"longitude":1}', site_zone = 'Europe/Madrid',
-      area_id = 'area', state = 'in_area' WHERE id = 'place'`),
+    db.prepare(`UPDATE places SET named_approver_id = 'customer', pin = '{"latitude":1,"longitude":1}',
+      state = 'active' WHERE id = 'place'`),
     db.prepare(`INSERT INTO place_grants (id, place_id, account_id, capability, issuer_id, valid_from) VALUES
       ('approve', 'place', 'customer', 'approve', 'customer', 1), ('sign', 'place', 'customer', 'sign_off', 'customer', 1),
       ('bill-view', 'place', 'customer', 'bill_view', 'customer', 1),

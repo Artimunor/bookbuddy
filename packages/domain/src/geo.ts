@@ -102,8 +102,7 @@ export function fitMapViewport(
   const zoomDelta = options?.zoomDelta ?? 0;
 
   if (points.length === 0) {
-    const center = { latitude: 38.7895, longitude: 0.1661 };
-    const zoom = Math.max(minZoom, Math.min(maxZoom, 14 + zoomDelta));
+    const { center, zoom } = MAP_PICKER_WORLD_VIEW;
     const world = latLngToWorldPixel(center, zoom);
     return { center, zoom, width: safeW, height: safeH, centerWorldX: world.x, centerWorldY: world.y };
   }
@@ -156,6 +155,50 @@ export function projectToViewport(coords: GeoCoords, viewport: MapViewport): { x
     x: viewport.width / 2 + (world.x - viewport.centerWorldX),
     y: viewport.height / 2 + (world.y - viewport.centerWorldY),
   };
+}
+
+/** Viewport of the given size centred on a coordinate. */
+export function mapViewportAt(center: GeoCoords, zoom: number, width: number, height: number): MapViewport {
+  const world = latLngToWorldPixel(center, zoom);
+  return { center, zoom, width, height, centerWorldX: world.x, centerWorldY: world.y };
+}
+
+/** Inverse of `projectToViewport`. */
+export function unprojectFromViewport(point: { x: number; y: number }, viewport: MapViewport): GeoCoords {
+  const scale = TILE_SIZE * 2 ** viewport.zoom;
+  const worldX = viewport.centerWorldX + point.x - viewport.width / 2;
+  const worldY = viewport.centerWorldY + point.y - viewport.height / 2;
+  const longitude = (((worldX / scale) * 360 - 180 + 540) % 360) - 180;
+  const latitude = clampLat(toDeg(Math.atan(Math.sinh(Math.PI * (1 - (2 * worldY) / scale)))));
+  return { latitude, longitude };
+}
+
+/** Moves the map content by (dx, dy) pixels, as a drag gesture does. */
+export function panMapViewport(viewport: MapViewport, dx: number, dy: number): MapViewport {
+  const center = unprojectFromViewport({ x: viewport.width / 2 - dx, y: viewport.height / 2 - dy }, viewport);
+  return mapViewportAt(center, viewport.zoom, viewport.width, viewport.height);
+}
+
+/** Zooms while keeping the map point under `point` at the same screen position, as wheel, pinch and double-tap do. */
+export function zoomMapViewportAround(viewport: MapViewport, zoom: number, point: { x: number; y: number }): MapViewport {
+  const anchor = unprojectFromViewport(point, viewport);
+  return panMapViewport(mapViewportAt(anchor, zoom, viewport.width, viewport.height), point.x - viewport.width / 2, point.y - viewport.height / 2);
+}
+
+/** Zoom range every pin picker allows: from the whole world down to a single building. */
+export const MAP_PICKER_ZOOM_RANGE = { min: 2, max: 19 } as const;
+/** Where a pin picker opens when the place has no pin: the whole world, no country or region favoured. */
+export const MAP_PICKER_WORLD_VIEW = { center: { latitude: 20, longitude: 0 }, zoom: MAP_PICKER_ZOOM_RANGE.min } as const;
+
+export interface MapPickerProps {
+  /** The dropped pin; null until the first drop. */
+  value: GeoCoords | null;
+  /** The place's existing pin; null opens a fixed default view. */
+  initialCenter: GeoCoords | null;
+  /** Fires only on a drop gesture; the host owns the value. */
+  onChange(pin: GeoCoords): void;
+  disabled?: boolean;
+  labels: { title: string; hint: string; zoomIn: string; zoomOut: string; dropHere: string; attribution: string };
 }
 
 /** Build the minimal set of Web Mercator raster street tiles covering the viewport. */

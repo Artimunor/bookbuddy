@@ -32,7 +32,7 @@ const offer = { offerId: true, kind: true, gapId: true, town: true, skill: true,
   replyBy: true, awaitingConfirmationUntil: true } as const;
 const policies = {
   home: {
-    audience: true, unreadCount: true, place: { placeId: true, siteZone: true }, businessName: true, siteZone: true,
+    audience: true, unreadCount: true, place: { placeId: true }, businessName: true, siteZone: true,
     liveVisits: liveJob, upcoming: job, laterVisits: job, assignment: job, offers: offer, openToCoverUntil: true,
     decisions: { ...heading, journey, kind: true, sent: { at: true }, dueAt: true },
     recent: { jobId: true, kind: true, at: true },
@@ -48,7 +48,7 @@ const policies = {
   jobs_list: {
     audience: true, segment: true, siteZone: true, businessName: true, unreadCount: true, activeCount: true, pastCount: true,
     incomingCount: true, needsYouCount: true, page: { cursor: true, hasMore: true }, items: job, live: liveJob,
-    list: { segment: true, items: { ...job, town: true } },
+    list: { segment: true, items: { ...job, source: true, town: true, submittedAt: true } },
   },
   shift_agenda: {
     segment: true, cursor: true, hasMore: true, total: true,

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { ActionLink, Button, Card, Glyph, NeedsYouCard, Stamp, StatusBanner } from "../../ui";
 import { liveVisitPath, splitUpcomingVisits } from "../live/navigation";
 import { VisitSummaryCard } from "../live/summary";
-import { Booking, Frame, jobTitle, momentLabel, money, PortalClock, usePortal, usePortalViewerZone } from "./common";
+import { Booking, claimed, Frame, jobTitle, momentLabel, money, PortalClock, usePortal, usePortalViewerZone } from "./common";
 
 type Home = Extract<HomeProjection, { audience: "customer" }>;
 export function Now() {
@@ -22,9 +22,9 @@ export function Now() {
     return () => controller.abort();
   }, [jobs, generation, bootstrap?.sessionId, activeContext?.contextId]);
   const zones = new Map<string, string>();
-  if (data?.recent.length && !data.place?.siteZone) {
+  if (data?.recent.length) {
     for (const group of [data.liveVisits, data.decisions, data.upcoming]) {
-      for (const item of group) zones.set(item.jobId, item.siteZone);
+      for (const item of group) if (item.siteZone) zones.set(item.jobId, item.siteZone);
     }
   }
   const visits = data ? splitUpcomingVisits(data, Date.now()) : null;
@@ -57,14 +57,13 @@ export function Now() {
       })}</section>}
       {visits && visits.today.length > 0 && <section className="space-y-3">
         <h2 className="text-section-title">{t("web.portal.work.todayVisits")}</h2>
-        {visits.today.map((item) => <VisitSummaryCard key={item.nextVisit.visitId} item={item} to={liveVisitPath(item.jobId, item.nextVisit.visitId)}
+        {visits.today.filter(claimed).map((item) => <VisitSummaryCard key={item.nextVisit.visitId} item={item} to={liveVisitPath(item.jobId, item.nextVisit.visitId)}
           t={t} locale={locale} viewerZone={viewerZone} bookedWindow={item.nextVisit.window} />)}
       </section>}
       {visits && visits.later.length > 0 && <section className="space-y-3"><h2 className="text-section-title">{t("web.portal.work.upcoming")}</h2>{visits.later.map((item) => <Booking key={item.jobId} item={item} viewerZone={viewerZone} />)}</section>}
-      {data.recent.length > 0 && <Card title={t("web.portal.work.latest")}><div className="bb-moments text-ink [&_.bb-stamp]:animate-none">{data.recent.map((moment) => {
-        const zone = data.place?.siteZone ?? zones.get(moment.jobId);
-        return <Stamp key={`${moment.recordId}-${moment.at}`} kind="system" title={momentLabel(t, moment.kind)} time={zone ? <PortalClock at={moment.at} zone={zone} locale={locale} viewerZone={viewerZone} /> : t("web.portal.auth.yourTime", { time: new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", hourCycle: "h23", timeZone: viewerZone }).format(moment.at) })} actor={moment.by ? { name: moment.by, role: "" } : undefined} />;
-      })}</div></Card>}
+      {data.recent.length > 0 && <Card title={t("web.portal.work.latest")}><div className="bb-moments text-ink [&_.bb-stamp]:animate-none">{data.recent.map((moment) =>
+        <Stamp key={`${moment.recordId}-${moment.at}`} kind="system" title={momentLabel(t, moment.kind)} time={<PortalClock at={moment.at} zone={zones.get(moment.jobId) ?? null} locale={locale} viewerZone={viewerZone} />} actor={moment.by ? { name: moment.by, role: "" } : undefined} />,
+      )}</div></Card>}
       {!data.liveVisits.length && !data.decisions.length && !data.upcoming.length && !data.recent.length && <Card>{t("web.portal.work.noActiveBookings")}</Card>}
     </>}
   </Frame>;

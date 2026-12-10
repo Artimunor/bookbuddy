@@ -47,9 +47,9 @@ async function fixture() {
         ];
       }),
       db.prepare(`INSERT INTO places (id, owner_id, alias, normalized_address, state)
-        VALUES ('place', 'customer', 'Private alias', 'Private address', 'pending_verification')`),
+        VALUES ('place', 'customer', 'Private alias', 'Private address', 'pending_location')`),
       db.prepare("INSERT INTO place_people (place_id, account_id, verified_from, history_from) VALUES ('place', 'customer', 1, 1)"),
-      db.prepare(`UPDATE places SET state = 'in_area', named_approver_id = 'customer', area_id = 'area', site_zone = 'Europe/Madrid',
+      db.prepare(`UPDATE places SET state = 'active', named_approver_id = 'customer',
         pin = '{"latitude":0,"longitude":0}' WHERE id = 'place'`),
       db.prepare(`INSERT INTO place_grants (id, place_id, account_id, capability, issuer_id, valid_from)
         VALUES ('approve', 'place', 'customer', 'approve', 'customer', 1)`),

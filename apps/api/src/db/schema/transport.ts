@@ -17,6 +17,7 @@ export const operationReceipts = sqliteTable("operation_receipts", {
   foreignKey({ columns: [t.contextId, t.accountId], foreignColumns: [accountContexts.id, accountContexts.accountId] }),
   index("operation_receipts_context").on(t.contextId),
   index("operation_receipts_committed").on(t.committedAt),
+  index("operation_receipts_account_command").on(t.accountId, t.command, t.committedAt),
   uniqueIndex("operation_receipts_pending").on(t.resultRef).where(sql`${t.resultRef} GLOB 'pending:*'`),
 ]);
 

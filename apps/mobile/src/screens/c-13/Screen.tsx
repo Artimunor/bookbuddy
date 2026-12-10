@@ -8,7 +8,7 @@ import { Badge, Button, Card, Dock, Screen, TextField } from "../../ui/controls"
 import { Copy } from "../../ui/controls/shared";
 import { useBeaconTheme } from "../../ui/theme";
 import { useOffline } from "../s-02/flow";
-import { usePlaceLocationLabel } from "./location";
+import { placeLocationLabel } from "./location";
 
 export default function PlacesScreen() {
   const router = useRouter();
@@ -43,15 +43,13 @@ export function PlacesView({ query, onQuery, places, total, status, onRetry, onB
   const t = useT();
   const { locale } = useLocale();
   const { color } = useBeaconTheme();
-  const locationLabel = usePlaceLocationLabel();
-  const now = Date.now();
   const ordered = [...places].sort((a, b) => Number(b.liveBookingCount > 0 || b.openBookingCount > 0) - Number(a.liveBookingCount > 0 || a.openBookingCount > 0) || a.alias.localeCompare(b.alias, locale));
   return <Screen title={t("mobile.places.title")} subtitle={status === "ready" ? t("mobile.places.count", { count: total }) : undefined}
     navigation={{ kind: "back", label: t("mobile.places.back"), onPress: onBack }}
     dock={status !== "offline" ? <Dock primary={{ glyph: "+", label: t("mobile.places.add"), onPress: onAdd }} /> : undefined}>
     {status === "ready" && <>
       <TextField label={t("mobile.places.search")} value={query} onChangeText={onQuery} maxLength={160} returnKeyType="search" />
-      {ordered.map((place) => <PlaceCard key={place.id} place={place} location={locationLabel(place.areaName, place.siteZone, now)} onOpen={() => onOpen(place.id)} />)}
+      {ordered.map((place) => <PlaceCard key={place.id} place={place} location={placeLocationLabel(t, place.state)} onOpen={() => onOpen(place.id)} />)}
       {!ordered.length && <><Copy variant="sectionTitle">{query ? t("mobile.places.noMatch") : t("mobile.places.empty")}</Copy>
         {!!query && <Button variant="quiet" label={t("mobile.places.clear")} onPress={() => onQuery("")} />}</>}
       <Copy variant="supporting" style={{ color: color.muted, textAlign: "center" }}>{t("mobile.places.separate")}</Copy></>}

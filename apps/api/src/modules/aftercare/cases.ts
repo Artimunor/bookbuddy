@@ -137,8 +137,8 @@ function withBusinessTargets(access: SessionAccess, now: number): SessionAccess 
   return { ...clock, sql: `${clock.sql}, day_numbers(day) AS (
     VALUES (1) UNION ALL SELECT day + 1 FROM day_numbers WHERE day < 28
   ), business_dates AS MATERIALIZED (
-    SELECT d.day, ${at} + current.offset_ms + d.day * ${dayMs} AS wall_due, coalesce(p.area_id, b.catchment_id) AS area_id
-    FROM aftercare_job j JOIN places p ON p.id = j.place_id JOIN businesses b ON b.id = j.business_id
+    SELECT d.day, ${at} + current.offset_ms + d.day * ${dayMs} AS wall_due, b.catchment_id AS area_id
+    FROM aftercare_job j JOIN businesses b ON b.id = j.business_id
     JOIN site_clock current ON ${at} >= current.starts AND ${at} < current.ends CROSS JOIN day_numbers d
   ), staffed_dates AS (
     SELECT wall_due, row_number() OVER (ORDER BY day) AS no FROM business_dates d

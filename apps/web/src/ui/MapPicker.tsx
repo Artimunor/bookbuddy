@@ -1,0 +1,209 @@
+import {
+  DEFAULT_MAP_TILE_URLS,
+  MAP_PICKER_WORLD_VIEW,
+  MAP_PICKER_ZOOM_RANGE,
+  buildSlippyTileGrid,
+  mapViewportAt,
+  panMapViewport,
+  projectToViewport,
+  unprojectFromViewport,
+  zoomMapViewportAround as zoomAround,
+  type GeoCoords,
+  type MapPickerProps,
+  type MapViewport,
+} from "@plannearby/domain";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
+import { Button } from "./controls";
+import { Glyph } from "./glyph";
+
+const PIN_ZOOM = 17;
+const HEIGHT = 320;
+// A press that travels less than this is a tap that drops the pin, not a drag.
+const TAP_SLOP = 6;
+const KEY_PAN = 80;
+
+type View = { center: GeoCoords; zoom: number };
+type Point = { x: number; y: number };
+type Gesture = { start: Point; moved: boolean; multi: boolean; pinch: { distance: number; mid: Point } | null };
+
+const clampZoom = (zoom: number) => Math.min(MAP_PICKER_ZOOM_RANGE.max, Math.max(MAP_PICKER_ZOOM_RANGE.min, zoom));
+
+export function MapPicker({ value, initialCenter, onChange, disabled = false, labels }: MapPickerProps) {
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const hintId = useId();
+  const [width, setWidth] = useState(520);
+  const [view, setView] = useState<View>(() => {
+    const center = value ?? initialCenter;
+    return center ? { center, zoom: PIN_ZOOM } : MAP_PICKER_WORLD_VIEW;
+  });
+  const [dragging, setDragging] = useState(false);
+  const pointers = useRef(new Map<number, Point>());
+  const gesture = useRef<Gesture | null>(null);
+  const widthRef = useRef(width);
+  widthRef.current = width;
+
+  const viewport = useMemo(() => mapViewportAt(view.center, view.zoom, width, HEIGHT), [view, width]);
+  const isDark = typeof document !== "undefined" && document.documentElement.dataset.theme === "dark";
+  const tiles = useMemo(() => buildSlippyTileGrid(viewport, isDark ? DEFAULT_MAP_TILE_URLS.dark : DEFAULT_MAP_TILE_URLS.light), [viewport, isDark]);
+  const pin = value ? projectToViewport(value, viewport) : null;
+
+  function update(change: (viewport: MapViewport) => MapViewport) {
+    setView(current => {
+      const next = change(mapViewportAt(current.center, current.zoom, widthRef.current, HEIGHT));
+      return { center: next.center, zoom: next.zoom };
+    });
+  }
+
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(entries => {
+      const next = Math.round(entries[0]?.contentRect.width ?? 0);
+      if (next > 120) setWidth(previous => Math.abs(previous - next) > 2 ? next : previous);
+    });
+    observer?.observe(el);
+    // React registers wheel listeners as passive, and the page must not scroll while the map zooms.
+    function wheel(event: WheelEvent) {
+      event.preventDefault();
+      const rect = el!.getBoundingClientRect();
+      const point = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+      const step = event.deltaMode === 1 ? 0.05 : event.ctrlKey ? 0.01 : 0.002;
+      update(viewport => zoomAround(viewport, clampZoom(viewport.zoom - event.deltaY * step), point));
+    }
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => { observer?.disconnect(); el.removeEventListener("wheel", wheel); };
+  }, []);
+
+  function local(event: MouseEvent<HTMLDivElement>): Point {
+    const rect = event.currentTarget.getBoundingClientRect();
+    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  }
+  function pinchOf(): { distance: number; mid: Point } | null {
+    const [a, b] = [...pointers.current.values()];
+    if (!a || !b) return null;
+    return { distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
+  }
+  function down(event: PointerEvent<HTMLDivElement>) {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    const point = local(event);
+    event.currentTarget.setPointerCapture(event.pointerId);
+    pointers.current.set(event.pointerId, point);
+    if (pointers.current.size === 1) gesture.current = { start: point, moved: false, multi: false, pinch: null };
+    else if (gesture.current) { gesture.current.multi = true; gesture.current.pinch = pinchOf(); }
+  }
+  function move(event: PointerEvent<HTMLDivElement>) {
+    const last = pointers.current.get(event.pointerId);
+    const current = gesture.current;
+    if (!last || !current) return;
+    const point = local(event);
+    pointers.current.set(event.pointerId, point);
+    if (current.multi) {
+      const next = pinchOf();
+      const previous = current.pinch;
+      current.pinch = next;
+      if (!next || !previous) return;
+      update(viewport => {
+        const zoomed = zoomAround(viewport, clampZoom(viewport.zoom + Math.log2(next.distance / previous.distance)), previous.mid);
+        return panMapViewport(zoomed, next.mid.x - previous.mid.x, next.mid.y - previous.mid.y);
+      });
+      return;
+    }
+    if (!current.moved && Math.hypot(point.x - current.start.x, point.y - current.start.y) < TAP_SLOP) return;
+    if (!current.moved) { current.moved = true; setDragging(true); }
+    update(viewport => panMapViewport(viewport, point.x - last.x, point.y - last.y));
+  }
+  function up(event: PointerEvent<HTMLDivElement>) {
+    if (!pointers.current.delete(event.pointerId)) return;
+    const current = gesture.current;
+    if (pointers.current.size > 0) {
+      if (current) current.pinch = pinchOf();
+      return;
+    }
+    gesture.current = null;
+    setDragging(false);
+    if (event.type === "pointerup" && current && !current.moved && !current.multi && !disabled) onChange(unprojectFromViewport(local(event), viewport));
+  }
+  function dropAtCentre() {
+    if (!disabled) onChange(unprojectFromViewport({ x: viewport.width / 2, y: viewport.height / 2 }, viewport));
+  }
+  function key(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.target !== event.currentTarget) return;
+    const step = event.shiftKey ? KEY_PAN * 3 : KEY_PAN;
+    switch (event.key) {
+      case "ArrowLeft": update(viewport => panMapViewport(viewport, step, 0)); break;
+      case "ArrowRight": update(viewport => panMapViewport(viewport, -step, 0)); break;
+      case "ArrowUp": update(viewport => panMapViewport(viewport, 0, step)); break;
+      case "ArrowDown": update(viewport => panMapViewport(viewport, 0, -step)); break;
+      case "+": case "=": zoomBy(1); break;
+      case "-": case "_": zoomBy(-1); break;
+      case "Enter": case " ": dropAtCentre(); break;
+      default: return;
+    }
+    event.preventDefault();
+  }
+  function zoomBy(delta: number) {
+    setView(current => ({ center: current.center, zoom: clampZoom(Math.round(current.zoom) + delta) }));
+  }
+  // The first click of a double-click has already dropped the pin on the same spot, so zooming in keeps it in view.
+  function zoomInAt(event: MouseEvent<HTMLDivElement>) {
+    const point = local(event);
+    update(viewport => zoomAround(viewport, clampZoom(Math.round(viewport.zoom) + 1), point));
+  }
+
+  return (
+    <section className="bb-card bb-arrival-map bb-map-picker">
+      <div className="bb-map-header">
+        <span className="bb-map-beacon" aria-hidden="true"><Glyph name="pin" /></span>
+        <div className="bb-map-heading">
+          <h3 className="text-label text-ink">{labels.title}</h3>
+          <p id={hintId} className="text-supporting text-muted">{labels.hint}</p>
+        </div>
+      </div>
+      <div
+        ref={stageRef}
+        className="bb-map-stage"
+        style={{ height: `${HEIGHT}px` }}
+        role="application"
+        aria-label={labels.title}
+        aria-describedby={hintId}
+        tabIndex={0}
+        data-dragging={dragging || undefined}
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={up}
+        onPointerCancel={up}
+        onKeyDown={key}
+        onDoubleClick={zoomInAt}
+      >
+        <div className="bb-map-tiles" aria-hidden="true">
+          {tiles.map(tile => (
+            <img
+              key={tile.key}
+              src={tile.url}
+              alt=""
+              decoding="async"
+              draggable={false}
+              className="bb-map-tile"
+              onError={event => { event.currentTarget.style.visibility = "hidden"; }}
+              style={{ left: `${tile.left}px`, top: `${tile.top}px`, width: `${tile.size + 1}px`, height: `${tile.size + 1}px` }}
+            />
+          ))}
+        </div>
+        <span className="bb-map-crosshair" aria-hidden="true" />
+        {pin && (
+          <div className="bb-map-dest-pin" style={{ left: `${pin.x}px`, top: `${pin.y}px` }}>
+            <span className="bb-map-dest-dot" aria-hidden="true"><Glyph name="pin" /></span>
+          </div>
+        )}
+        <div className="bb-map-controls" onPointerDown={event => event.stopPropagation()} onDoubleClick={event => event.stopPropagation()}>
+          <button type="button" className="bb-map-ctrl" aria-label={labels.zoomIn} disabled={view.zoom >= MAP_PICKER_ZOOM_RANGE.max} onClick={() => zoomBy(1)}>+</button>
+          <button type="button" className="bb-map-ctrl" aria-label={labels.zoomOut} disabled={view.zoom <= MAP_PICKER_ZOOM_RANGE.min} onClick={() => zoomBy(-1)}>−</button>
+        </div>
+        <span className="bb-map-attribution">{labels.attribution}</span>
+      </div>
+      <Button variant="secondary" disabled={disabled} onClick={dropAtCentre}>
+        {labels.dropHere}
+      </Button>
+    </section>
+  );
+}

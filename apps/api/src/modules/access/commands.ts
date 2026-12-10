@@ -6,6 +6,7 @@ import type { OperationResult, OperationSpec } from "../../db/operations";
 import type { RequestScope } from "../../db/scope";
 import type { SessionAccess } from "../auth/session";
 import { mac, mailboxKey } from "../auth/crypto";
+import { withdrawRequesterOpenRequests } from "../jobs/open-requests";
 import { currentTransferMailbox, placeInvitationChanges, placeInvitationVisibility, transferKind, transferNotice } from "../places/invitation";
 import { businessMemberProjection } from "./businesses";
 import { invitationOpeningSql, managedInvitationAt } from "./invitations";
@@ -170,12 +171,13 @@ function acceptBusiness(access: SessionAccess, guard: CommandStatement, id: stri
   ];
 }
 
-function acceptPlace(access: SessionAccess, guard: CommandStatement, id: string): CommandStatement[] {
+function acceptPlace(access: SessionAccess, guard: CommandStatement, id: string, now: number): CommandStatement[] {
   const transfer = transferKind("i");
   const match = `i.id = ? AND i.place_id IS NOT NULL AND ${guard.sql}`;
   const args = [id, ...guard.params ?? []];
   const predecessor = `SELECT i.place_id, i.inviter_id FROM invitations i WHERE ${match} AND ${transfer}`;
   return [
+    ...withdrawRequesterOpenRequests({ sql: predecessor, params: args }, guard, now),
     scopedStatement(access, `INSERT INTO place_people (place_id, account_id, verified_from, history_from)
       SELECT i.place_id, i.recipient_id, ${at}, ${at} FROM invitations i WHERE ${match}
       ON CONFLICT (place_id, account_id) DO UPDATE SET
@@ -225,7 +227,7 @@ export function decideInvitation(ctx: RequestScope, access: SessionAccess, id: s
     writes: (guard) => ({ statements: [
       scopedStatement(access, `UPDATE invitations SET state = ?, ended_at = ${at}, recipient_id = (SELECT account_id FROM live_scope)
         WHERE id = ? AND ${guard.sql}`, decision, id, ...guard.params ?? []),
-      ...(isAcceptance ? [...acceptBusiness(access, guard, id), ...acceptPlace(access, guard, id)] : []),
+      ...(isAcceptance ? [...acceptBusiness(access, guard, id), ...acceptPlace(access, guard, id, ctx.now)] : []),
       auditInvite(access, guard, id, `invitation_${decision}`),
     ], changes: isAcceptance ? placeInvitationChanges(id, ctx.now) : undefined }),
   }, isAcceptance ? `${invitationOpeningSql("scope.account_id")} AND ${inviteViaReceipt}`

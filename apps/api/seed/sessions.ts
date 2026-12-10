@@ -49,10 +49,10 @@ export async function sessionsSql(domain: string, secret: string) {
   insert("feature_flags", "key, scope_key, enabled, config_version", SESSIONS_FEATURE_FLAG, sessionFeatureScopeKey(area, category), 1, 1);
   insert("feature_flags", "key, scope_key, enabled, config_version", SESSIONS_FEATURE_FLAG, business, 1, 1);
   insert("places", "id, owner_id, alias, normalized_address, state",
-    customerPlace, ids.claire, "Xàbia demo stay", "Fictional Xàbia stay", "pending_verification");
+    customerPlace, ids.claire, "Xàbia demo stay", "Fictional Xàbia stay", "pending_location");
   insert("place_people", "place_id, account_id, verified_from, history_from", customerPlace, ids.claire, 1, 1);
   rows.push(`UPDATE places SET named_approver_id = ${sql(ids.claire)}, pin = '{"latitude":38.79,"longitude":0.20}',
-    site_zone = ${sql(siteZone)}, area_id = ${sql(area)}, state = 'in_area' WHERE id = ${sql(customerPlace)};`);
+    state = 'active' WHERE id = ${sql(customerPlace)};`);
   insert("place_grants", "id, place_id, account_id, capability, issuer_id, valid_from",
     `${customerPlace}-view`, customerPlace, ids.claire, "view", ids.claire, 1);
   for (const account of accounts) {

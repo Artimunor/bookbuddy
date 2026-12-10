@@ -1,16 +1,16 @@
-import { createPlaceRoute, getPlaceRoute, invitePlacePersonRoute, patchPlacePersonRoute, patchPlaceRoute, reissueInvitationRoute, withdrawInvitationRoute, type PlaceDetails, type PlacePersonPatch } from "@plannearby/api-contract";
-import { looksLikeAccessCode } from "@plannearby/domain";
+import { createPlaceRoute, getPlaceRoute, invitePlacePersonRoute, patchPlacePersonRoute, patchPlaceRoute, reissueInvitationRoute, setPlacePinRoute, withdrawInvitationRoute, type PlaceDetails, type PlacePersonPatch } from "@plannearby/api-contract";
+import { looksLikeAccessCode, type GeoCoords } from "@plannearby/domain";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { useCommand, useRemote } from "../../api";
 import { useFormat, useT } from "../../i18n";
 import { useSession } from "../../session";
-import { Badge, BookingCard, Button, Card, Dock, ListRow, Screen, SwitchRow, TextField } from "../../ui/controls";
+import { Badge, BookingCard, Button, Card, Dock, ListRow, MapPicker, Screen, SwitchRow, TextField } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
 import { JobLine } from "../../ui/live/JobLine";
 import { useBeaconTheme } from "../../ui/theme";
-import { usePlaceLocationLabel } from "../c-13/location";
+import { placeLocationLabel } from "../c-13/location";
 import { confirmAction, type ConfirmResult } from "../s-17/confirmAction";
 import { useOffline } from "../s-02/flow";
 
@@ -33,7 +33,7 @@ function grantPatch(person: Person, next: PersonGrant): PlacePersonPatch {
 }
 
 function canEditPeople(place: PlaceDetails) {
-  return place.relationship === "owner" && (place.state === "in_area" || place.state === "out_of_area");
+  return place.relationship === "owner" && place.state === "active";
 }
 
 export default function PlaceScreen() {
@@ -43,6 +43,7 @@ export default function PlaceScreen() {
   const remote = useRemote(getPlaceRoute, { params: { p: placeId ?? "" } }, { enabled: !!placeId && !isNew });
   const create = useCommand(createPlaceRoute);
   const patch = useCommand(patchPlaceRoute);
+  const setPin = useCommand(setPlacePinRoute);
   const invite = useCommand(invitePlacePersonRoute);
   const [personDraft, setPersonDraft] = useState<{ source: PlaceDetails; person: Person; value: PersonGrant } | null>(null);
   const patchPerson = useCommand(patchPlacePersonRoute, { resourceId: placeId && personDraft ? [placeId, personDraft.person.accountId] : undefined });
@@ -58,6 +59,10 @@ export default function PlaceScreen() {
   const [inviteSource, setInviteSource] = useState<PlaceDetails | null>(null);
   const [email, setEmail] = useState("");
   const [selectedInvite, setSelectedInvite] = useState<string | null>(null);
+  const [pin, setPinDraft] = useState<{ source: PlaceDetails; value: GeoCoords | null } | null>(null);
+  const [refusal, setRefusal] = useState<{ kind: "address" } | { kind: "invites"; retryAt: number } | null>(null);
+  const format = useFormat();
+  const requestHref = returnTo === "request" && typeof draftId === "string" ? (id: string) => `/c/request/place?draftId=${encodeURIComponent(draftId)}&placeId=${id}` : null;
   const wasOffline = useRef(false);
   useEffect(() => {
     if (offline) { wasOffline.current = true; return; }
@@ -79,6 +84,7 @@ export default function PlaceScreen() {
       setEmail("");
       setSelectedInvite(null);
       setPersonDraft(null);
+      setPinDraft(null);
     }
   }, [placeId, read, isNew]);
   const place = read ? (updated?.source === read ? updated.value : read) : null;
@@ -86,7 +92,10 @@ export default function PlaceScreen() {
   livePlace.current = place;
   const editor = personDraft && personDraft.source === place && canEditPeople(place) ? personDraft : null;
   const visibleMode = !isNew && ((mode === "edit" && (!read || draftSource !== read)) || (mode === "invite" && (!read || inviteSource !== read))) ? "view" : mode;
-  const states = [create.state, patch.state, invite.state, patchPerson.state, reissue.state, withdraw.state];
+  // A place without a confirmed pin cannot take requests, so its picker is open until the owner drops one.
+  const picking = !!place && place.actions.setPin && (place.state === "pending_location" || pin?.source === place);
+  const pinValue = pin?.source === place ? pin.value : null;
+  const states = [create.state, patch.state, setPin.state, invite.state, patchPerson.state, reissue.state, withdraw.state];
   const checking = states.includes("checking");
   const busy = checking || states.includes("sending");
   const failed = states.includes("failed") || states.includes("conflict");
@@ -97,17 +106,29 @@ export default function PlaceScreen() {
     if (!payload.alias || !payload.address || codeWarning || busy) return;
     if (isNew) {
       const result = await create.run({ body: { payload } });
-      if (result.ok) router.replace((returnTo === "request" && typeof draftId === "string" ? `/c/request/place?draftId=${encodeURIComponent(draftId)}&placeId=${result.data.id}` : `/c/places/${result.data.id}`) as Href);
+      if (result.ok) router.replace((result.data.state === "active" && requestHref ? requestHref(result.data.id) : `/c/places/${result.data.id}${requestHref ? `?returnTo=request&draftId=${encodeURIComponent(draftId!)}` : ""}`) as Href);
     } else if (place && read && draftSource === read) {
       const source = read;
+      setRefusal(null);
       const result = await patch.run({ params: { p: place.id }, body: { expectedRevision: place.revision, payload } });
       if (result.ok && liveRead.current === source) { setUpdated({ source, value: result.data }); setMode("view"); }
+      else if (!result.ok && "current" in result.error && result.error.current?.kind === "place_in_use") setRefusal({ kind: "address" });
     }
+  }
+  async function confirmPin() {
+    if (!place || !pinValue || busy) return;
+    const source = place;
+    const result = await setPin.run({ params: { p: place.id }, body: { expectedRevision: place.revision, payload: { pin: pinValue } } });
+    if (!result.ok) return;
+    if (requestHref) { router.replace(requestHref(result.data.id) as Href); return; }
+    if (livePlace.current === source) { remote.seed(result.data, result.meta.serverTime); setPinDraft(null); }
   }
   async function sendInvite() {
     if (!place || !email.trim() || busy) return;
+    setRefusal(null);
     const result = await invite.run({ params: { p: place.id }, body: { expectedRevision: place.revision, payload: { email: email.trim() } } });
     if (result.ok) { setMode("view"); setEmail(""); await remote.refresh(); }
+    else if (result.error.code === "RATE_LIMITED" && "retryAt" in result.error && result.error.retryAt !== undefined) setRefusal({ kind: "invites", retryAt: result.error.retryAt });
   }
   async function invitationAction(id: string, action: "reissue" | "withdraw") {
     if (busy) return;
@@ -155,13 +176,20 @@ export default function PlaceScreen() {
   const status = offline ? "offline" : isNew ? "ready" : remote.status;
   return <PlaceView place={place} isNew={isNew} status={status} mode={visibleMode} draft={draft} setDraft={setDraft} email={email} setEmail={setEmail}
     busy={busy} checking={checking} failed={failed} codeWarning={codeWarning} selectedInvite={selectedInvite} setSelectedInvite={setSelectedInvite}
+    refusal={refusal?.kind === "address" && (patch.state === "conflict" || patch.state === "failed") ? t("mobile.places.addressInUse")
+      : refusal?.kind === "invites" && invite.state === "failed"
+        ? t("mobile.places.inviteDailyLimit", { time: format.lines(refusal.retryAt, Intl.DateTimeFormat().resolvedOptions().timeZone)?.site ?? "" })
+        : undefined}
     onBack={() => router.back()} onRetry={() => { void remote.refresh(); }} onEdit={edit}
     onCancel={() => isNew ? router.back() : setMode("view")} onSave={() => { void save(); }} onInvite={() => { if (read) { setInviteSource(read); setMode("invite"); } }}
     onSend={() => { void sendInvite(); }} onEditPerson={editPerson} onInvitation={(id, action) => { void invitationAction(id, action); }}
     personEditor={editor ? { person: editor.person, value: editor.value, onChange: value => setPersonDraft({ ...editor, value }), onSave: savePerson, onCancel: () => setPersonDraft(null) } : undefined}
-    onBooking={(id) => router.push(`/c/jobs/${id}` as Href)} />;
+    onBooking={(id) => router.push(`/c/jobs/${id}` as Href)}
+    pin={picking && place ? { value: pinValue, initialCenter: place.pin, onChange: value => setPinDraft({ source: place, value }), onConfirm: () => { void confirmPin(); }, onCancel: place.state === "active" ? () => setPinDraft(null) : undefined } : undefined}
+    onMovePin={place?.actions.setPin && place.state === "active" && !picking ? () => setPinDraft({ source: place, value: null }) : undefined} />;
 }
 
+type PinStep = { value: GeoCoords | null; initialCenter: GeoCoords | null; onChange: (value: GeoCoords) => void; onConfirm: () => void; onCancel?: () => void };
 type PersonEditor = { person: Person; value: PersonGrant; onChange: (value: PersonGrant) => void; onSave: () => void; onCancel: () => void };
 
 function PersonGrantFields({ editor, place, busy }: { editor: PersonEditor; place: PlaceDetails; busy: boolean }) {
@@ -188,40 +216,50 @@ function PersonGrantFields({ editor, place, busy }: { editor: PersonEditor; plac
   </Card>;
 }
 
-export function PlaceView({ place, isNew, status, mode, draft, setDraft, email, setEmail, busy, checking, failed, codeWarning, selectedInvite, setSelectedInvite, onBack, onRetry, onEdit, onCancel, onSave, onInvite, onSend, onEditPerson, personEditor, onInvitation, onBooking }: {
+export function PlaceView({ place, isNew, status, mode, draft, setDraft, email, setEmail, busy, checking, failed, refusal, codeWarning, selectedInvite, setSelectedInvite, onBack, onRetry, onEdit, onCancel, onSave, onInvite, onSend, onEditPerson, personEditor, onInvitation, onBooking, pin, onMovePin }: {
   place: PlaceDetails | null; isNew: boolean; status: "idle" | "loading" | "ready" | "error" | "offline"; mode: Mode; draft: Draft; setDraft: (value: Draft) => void;
-  email: string; setEmail: (value: string) => void; busy: boolean; checking: boolean; failed: boolean; codeWarning: boolean;
+  email: string; setEmail: (value: string) => void; busy: boolean; checking: boolean; failed: boolean; refusal?: string; codeWarning: boolean;
   selectedInvite: string | null; setSelectedInvite: (id: string | null) => void;
   onBack: () => void; onRetry: () => void; onEdit: () => void; onCancel: () => void; onSave: () => void; onInvite: () => void; onSend: () => void;
   personEditor?: PersonEditor; onEditPerson: (person: Person) => void; onInvitation: (id: string, action: "reissue" | "withdraw") => void; onBooking: (id: string) => void;
+  pin?: PinStep; onMovePin?: () => void;
 }) {
   const format = useFormat();
   const t = useT();
   const { color, space } = useBeaconTheme();
-  const locationLabel = usePlaceLocationLabel();
   const capabilities = { view: t("mobile.places.view"), message: t("mobile.places.message"), request: t("mobile.places.request"), book: t("mobile.places.book"), approve: t("mobile.places.approve"), sign_off: t("mobile.places.signOff"), bill_view: t("mobile.places.billView"), delegate: t("mobile.places.delegate") };
   const stages = [t("mobile.places.requested"), t("mobile.places.quoted"), t("mobile.places.booked"), t("mobile.places.visit"), t("mobile.places.signedOff"), t("mobile.places.paid")] as const;
   const stepNames = ["requested", "quoted", "booked", "visit", "signed_off", "paid"];
   const dock = status !== "ready" ? undefined : mode === "edit" ? <Dock primary={{ label: t("mobile.places.save"), onPress: onSave, disabled: busy || codeWarning || !draft.alias.trim() || !draft.address.trim() }} secondary={{ label: t("mobile.places.cancel"), onPress: onCancel, disabled: busy }} /> : mode === "invite" ? <Dock primary={{ label: t("mobile.places.sendInvite"), onPress: onSend, disabled: busy || !email.trim() }} secondary={{ label: t("mobile.places.cancel"), onPress: onCancel, disabled: busy }} /> : place?.actions.invite ? <Dock primary={{ glyph: "+", label: t("mobile.places.invite"), onPress: onInvite, disabled: busy }} /> : undefined;
   const showingDetails = status === "ready" && mode === "view" && place;
   return <Screen title={place?.alias ?? (isNew ? t("mobile.places.add") : t("mobile.places.title"))}
-    subtitle={showingDetails ? locationLabel(showingDetails.areaName, showingDetails.siteZone, Date.now()) || undefined : undefined}
+    subtitle={showingDetails ? placeLocationLabel(t, showingDetails.state) || undefined : undefined}
     navigation={{ kind: "back", label: t("mobile.places.back"), onPress: onBack }} dock={dock}
     trailing={showingDetails && showingDetails.actions.edit ? <Button variant="quiet" label={t("mobile.places.edit")} onPress={onEdit} disabled={busy} /> : undefined}>
     {status === "offline" && <Copy>{t("mobile.places.offline")}</Copy>}
     {(status === "idle" || status === "loading") && <Copy>{t("mobile.places.loading")}</Copy>}
     {status === "error" && <><Copy>{t("mobile.places.unavailable")}</Copy><Button label={t("mobile.places.retry")} onPress={onRetry} /></>}
     {status === "ready" && <>
-      {checking && <Copy>{t("mobile.places.checking")}</Copy>}{!checking && failed && <Copy>{t("mobile.places.failed")}</Copy>}
+      {checking && <Copy>{t("mobile.places.checking")}</Copy>}{!checking && failed && <Copy>{refusal ?? t("mobile.places.failed")}</Copy>}
       {mode === "edit" && <><TextField label={t("mobile.places.name")} value={draft.alias} onChangeText={(alias) => setDraft({ ...draft, alias })} maxLength={100} disabled={busy} />
         <TextField label={t("mobile.places.address")} value={draft.address} onChangeText={(address) => setDraft({ ...draft, address })} autoComplete="street-address" maxLength={500} disabled={busy} />
         <TextField label={t("mobile.places.note")} value={draft.note} onChangeText={(note) => setDraft({ ...draft, note })} multiline maxLength={500} helper={t("mobile.places.noCodes")} error={codeWarning ? t("mobile.places.codeWarning") : undefined} disabled={busy} /></>}
       {mode === "invite" && <><Copy>{t("mobile.places.inviteInfo")}</Copy><TextField label={t("mobile.places.email")} value={email} onChangeText={setEmail} autoComplete="email" autoCapitalize="none" inputMode="email" disabled={busy} /></>}
       {mode === "view" && place && <>
         {place.relationship !== "owner" && place.ownerDisplayName && <Badge tone="info" label={t("mobile.places.managed", { name: place.ownerDisplayName })} />}
+        {pin && <Card>
+          <MapPicker value={pin.value} initialCenter={pin.initialCenter} onChange={pin.onChange} disabled={busy} labels={{
+            title: t("mobile.places.pinTitle"), hint: t("mobile.places.pinHint"), zoomIn: t("mobile.media.zoomIn"), zoomOut: t("mobile.media.zoomOut"),
+            dropHere: t("mobile.places.pinDropHere"), attribution: t("mobile.places.mapAttribution"),
+          }} />
+          {place.state === "pending_location" && <Copy variant="supporting">{t("mobile.places.pinNeeded")}</Copy>}
+          <Button label={t("mobile.places.confirmPin")} onPress={pin.onConfirm} disabled={busy || !pin.value} busy={busy} />
+          {pin.onCancel && <Button variant="quiet" label={t("mobile.places.cancel")} onPress={pin.onCancel} disabled={busy} />}
+        </Card>}
         <Card dense>
           <Copy variant="caption" style={{ color: color.muted }}>{t("mobile.places.address")}</Copy>
           <Copy>{place.address}</Copy>
+          {onMovePin && <Button variant="quiet" label={t("mobile.places.movePin")} onPress={onMovePin} disabled={busy} />}
           <View style={{ paddingTop: space.grid[2], borderTopWidth: 1, borderTopColor: color.separator, gap: space.grid[1] }}>
             <Copy variant="caption" style={{ color: color.muted }}>{t("mobile.places.note")}</Copy>
             <Copy>{place.safeArrivalNote}</Copy>

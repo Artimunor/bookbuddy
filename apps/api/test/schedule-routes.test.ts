@@ -66,10 +66,10 @@ async function fixture() {
     const place = `${id}-place`;
     await db.batch([
       db.prepare(`INSERT INTO places (id, owner_id, alias, normalized_address, state)
-        VALUES (?, 'customer', 'Private alias', 'Private address', 'pending_verification')`).bind(place),
+        VALUES (?, 'customer', 'Private alias', 'Private address', 'pending_location')`).bind(place),
       ...["customer", "delegate", "viewer"].map((actor) => db.prepare(`INSERT INTO place_people (place_id, account_id, verified_from, history_from)
         VALUES (?, ?, 1, 1)`).bind(place, actor)),
-      db.prepare(`UPDATE places SET state = 'in_area', named_approver_id = 'customer', area_id = 'area', site_zone = 'Europe/Madrid',
+      db.prepare(`UPDATE places SET state = 'active', named_approver_id = 'customer',
         pin = '{"latitude":0,"longitude":0}' WHERE id = ?`).bind(place),
       ...([["approve", "customer"], ["book", "delegate"], ["view", "viewer"]] as const).map(([grant, actor]) => db.prepare(`INSERT INTO place_grants
         (id, place_id, account_id, capability, issuer_id, valid_from) VALUES (?, ?, ?, ?, 'customer', 1)`)

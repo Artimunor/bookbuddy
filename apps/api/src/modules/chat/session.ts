@@ -26,7 +26,7 @@ export function sessionChatTargets(bookings = "session_bookings"): string {
 export function sessionChatGrants(targets: string, contextFilter: string, staff: string): string {
   return `SELECT t.*, c.id, c.account_id, c.role, t.booked_at
     FROM ${targets} t JOIN account_contexts c ON c.account_id = t.requester_id AND c.role = 'customer'
-    WHERE t.audience = 'session' AND (${contextFilter}) AND ${sessionsCustomerMarket("c.account_id", "t.session_area_id")}
+    WHERE t.audience = 'session' AND (${contextFilter}) AND ${sessionsCustomerMarket("c.account_id")}
     UNION ALL
     SELECT t.*, c.id, c.account_id, c.role, max(t.booked_at, role.granted_at, coalesce(host.confirmed_at, 0))
     FROM ${targets} t JOIN account_contexts c ON c.business_id = t.business_id ${staff}

@@ -93,9 +93,18 @@ export function dayLine(labels: Record<(typeof VISIT_STEPS)[number], string>, st
 export function date(locale: string, at: number, zone: string) {
   return formatPortalTime(at, zone, locale)?.site ?? "";
 }
+// Before a business claims a request there is no site zone, so its times read in the viewer's own zone.
+export function viewerTime(t: T, locale: string, at: number, viewerZone?: string) {
+  return t("web.portal.auth.yourTime", { time: new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", hourCycle: "h23", timeZone: viewerZone }).format(at) });
+}
 export function PortalClock({ at, end, zone, locale, viewerZone }: { at: number; end?: number; zone: string | null; locale: string; viewerZone?: string }) {
+  if (!zone) return <time dateTime={new Date(at).toISOString()}>{viewerTime(createWebTranslator(locale).t, locale, at, viewerZone)}</time>;
   const clock = formatPortalClock(at, zone, locale, viewerZone, end);
   return clock ? <TwoClock {...clock} /> : null;
+}
+// A job has a provider and a site zone once a business claims it; every visit belongs to a claimed job.
+export function claimed<J extends { providerName: string | null; siteZone: string | null }>(job: J): job is J & { providerName: string; siteZone: string } {
+  return job.providerName !== null && job.siteZone !== null;
 }
 export function usePortalViewerZone() {
   const { preferences } = useSession();
@@ -131,5 +140,5 @@ type CustomerCard = Extract<JobsPage, { audience: "customer" }>["items"][number]
 export function Booking({ item, viewerZone }: { item: CustomerCard; viewerZone?: string }) {
   const { t, locale } = usePortal();
   const label = item.journey.cancelled ? t("web.portal.work.cancelled") : stageLabel(t, item.journey.step);
-  return <BookingCard to={`/portal/jobs/${encodeURIComponent(item.jobId)}`} title={jobTitle(t,item.title,item.reference)} reference={item.reference} place={[item.place.alias, item.providerName].filter(Boolean).join(" · ")} stage={{ label }} stageLine={line(t, item.journey)} next={item.nextVisit && <PortalClock at={item.nextVisit.window.startsAt} end={item.nextVisit.window.endsAt} zone={item.siteZone} locale={locale} viewerZone={viewerZone} />} />;
+  return <BookingCard to={`/portal/jobs/${encodeURIComponent(item.jobId)}`} title={jobTitle(t,item.title,item.reference)} reference={item.reference} place={[item.place.alias, item.providerName ?? t("web.portal.work.waitingForProvider")].join(" · ")} stage={{ label }} stageLine={line(t, item.journey)} next={item.nextVisit && <PortalClock at={item.nextVisit.window.startsAt} end={item.nextVisit.window.endsAt} zone={item.siteZone} locale={locale} viewerZone={viewerZone} />} />;
 }

@@ -1,6 +1,6 @@
 import {
   archivePlaceRoute, changePlaceApproverRoute, createPlaceRoute, getPlaceRoute, invitePlacePersonRoute,
-  listPlacesRoute, operationIdHeader, patchPlacePersonRoute, patchPlaceRoute, transferPlaceRoute, verifyPlacePinRoute,
+  listPlacesRoute, operationIdHeader, patchPlacePersonRoute, patchPlaceRoute, setPlacePinRoute, transferPlaceRoute,
 } from "@plannearby/api-contract";
 import type { ResponseSchema } from "@plannearby/api-contract";
 import { looksLikeAccessCode } from "@plannearby/domain";
@@ -17,7 +17,7 @@ import { accessClock } from "../access/policy";
 import { resolveSession } from "../auth/session";
 import type { SessionAccess } from "../auth/session";
 import { boundedBody, scheduleOperationSignals, transportFailure, transportSuccess } from "../sync/http";
-import { archivePlace, changePlaceApprover, createPlace, issuePlaceInvitation, patchPlace, patchPlacePerson, verifyPlacePin } from "./commands";
+import { archivePlace, changePlaceApprover, createPlace, issuePlaceInvitation, patchPlace, patchPlacePerson, setPlacePin } from "./commands";
 import type { PlaceCommandResult } from "./commands";
 import { decodePlace, decodePlaceCursor, decodePlaces, readPlace, readPlaces } from "./read";
 
@@ -103,7 +103,7 @@ function command<Input extends { body: { operationId: string } }>(route: Command
 command(createPlaceRoute, (ctx, access, { body }) => createPlace(ctx, access, body), "place", ({ body }) => body.payload);
 command(patchPlaceRoute, (ctx, access, { params, body }) => patchPlace(ctx, access, params.p, body), "place", ({ body }) => body.payload);
 command(patchPlacePersonRoute, (ctx, access, { params, body }) => patchPlacePerson(ctx, access, params.p, params.person, body));
-command(verifyPlacePinRoute, (ctx, access, { params, body }) => verifyPlacePin(ctx, access, params.p, body));
+command(setPlacePinRoute, (ctx, access, { params, body }) => setPlacePin(ctx, access, params.p, body));
 command(changePlaceApproverRoute, (ctx, access, { params, body }) => changePlaceApprover(ctx, access, params.p, body));
 command(archivePlaceRoute, (ctx, access, { params, body }) => archivePlace(ctx, access, params.p, body), "json");
 command(invitePlacePersonRoute, async (ctx, access, { params, body }, c) => {

@@ -2,7 +2,7 @@ import type { CommandStatement } from "../../db/commit";
 import { exists } from "../../db/subquery";
 import { at, delegatesPlaceView, liveTerm } from "../access/policy";
 
-export const activePlace = (p: string) => `${p}.state IN ('in_area', 'out_of_area')`;
+export const activePlace = (p: string) => `${p}.state = 'active'`;
 export const placeOwner = (p: string, actor: string) => `${p}.owner_id = ${actor}`;
 export const currentPerson = (person: string, clock = at) => `${person}.ends_at IS NULL AND ${person}.verified_from <= ${clock}`;
 
@@ -14,14 +14,12 @@ export const placeViewer = (p: string, account: string, clock = at) =>
   `(${placeOwner(p, account)} OR ${placeCapability(`${p}.id`, account, "view", clock)})`;
 
 export const placeReadable = (p: string, person: string, scope: string, clock = at) => `${scope}.role = 'customer'
-  AND ${p}.state <> 'restricted' AND (${p}.state <> 'pending_verification' OR ${placeOwner(p, `${scope}.account_id`)})
+  AND ${p}.state <> 'restricted' AND (${p}.state <> 'pending_location' OR ${placeOwner(p, `${scope}.account_id`)})
   AND ${currentPerson(person, clock)} AND ${placeViewer(p, `${scope}.account_id`, clock)}`;
 
 export const placeManager = (p: string, actor: string) =>
   `(${placeOwner(p, actor)} OR ${delegatesPlaceView(`${p}.id`, actor)})`;
 
-// Address changes pause authority for the old address until operations verifies
-// the new one. The customer route cannot produce an independent record.
 export const ownerVerification = (p: string, person: string) => `SELECT v.id FROM authority_verifications v
   WHERE v.place_id = ${p}.id AND v.subject_account_id = ${p}.owner_id AND v.verified_at <= ${at}
     AND v.address_revision = ${p}.address_revision AND (

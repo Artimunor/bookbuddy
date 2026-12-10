@@ -33,7 +33,7 @@ export function chatTargets(filter: string): string {
 export function chatParticipants(contextFilter = "1", targets = "chat_targets"): string {
   return `WITH job_grants AS (
     SELECT t.*, c.id AS context_id, c.account_id, c.role, pp.history_from AS visible_since
-    FROM ${targets} t JOIN places p ON p.id = t.place_id AND p.state IN ('in_area', 'out_of_area')
+    FROM ${targets} t JOIN places p ON p.id = t.place_id AND p.state = 'active'
     JOIN place_people pp ON pp.place_id = p.id AND ${currentPerson("pp")}
     JOIN account_contexts c ON c.account_id = pp.account_id AND c.role = 'customer'
     JOIN place_grants g ON g.place_id = p.id AND g.account_id = c.account_id AND g.capability = 'message' AND ${liveTerm("g")}
@@ -100,7 +100,7 @@ function inboxPageScope(access: SessionAccess, now: number, after: readonly [str
     job_inbox_keys(job_id, audience) AS (
       SELECT j.id, 'job' FROM inbox_reader s
       CROSS JOIN place_people pp ON pp.account_id = s.account_id AND ${currentPerson("pp")}
-      JOIN places p ON p.id = pp.place_id AND p.state IN ('in_area', 'out_of_area')
+      JOIN places p ON p.id = pp.place_id AND p.state = 'active'
       JOIN place_grants g ON g.place_id = p.id AND g.account_id = s.account_id AND g.capability = 'message' AND ${liveTerm("g")}
       CROSS JOIN jobs j INDEXED BY jobs_place_state ON j.place_id = p.id
       WHERE s.role = 'customer' AND j.id >= (SELECT parent_id FROM inbox_after) AND ${customerHistory("j.id", "j.requester_id", "s.account_id")}

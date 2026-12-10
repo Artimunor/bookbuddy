@@ -32,7 +32,7 @@ export const invitationOpeningSql = (viewer: string) => `SELECT CASE
     THEN json_object('kind', 'business_role', 'businessName', b.public_name, 'role', ${inviteRole("i")})
     ELSE ${placeInvitationGrantSql} END),
     'inviterDisplayName', ${displayName("inviter")}, 'issuedAt', i.issued_at, 'expiresAt', i.expires_at,
-    'siteZone', coalesce(area.site_zone, p.site_zone), 'setupRequired', json(CASE WHEN recipient.setup_at IS NULL THEN 'true' ELSE 'false' END))
+    'siteZone', area.site_zone, 'setupRequired', json(CASE WHEN recipient.setup_at IS NULL THEN 'true' ELSE 'false' END))
   END AS value
   FROM invitations i JOIN accounts inviter ON inviter.id = i.inviter_id JOIN accounts recipient ON recipient.id = ${viewer}
   LEFT JOIN businesses b ON b.id = i.business_id LEFT JOIN operating_areas area ON area.id = b.catchment_id
@@ -56,7 +56,7 @@ export const managedInvitationProjection = (invite = "i", authority = "1") => `j
   'recipientId', ${invite}.recipient_id,
   'state', CASE WHEN ${invite}.state = 'pending' AND ${invite}.expires_at <= ${at} THEN 'expired' ELSE ${invite}.state END,
   'issuedAt', ${invite}.issued_at, 'expiresAt', ${invite}.expires_at, 'endedAt', ${invite}.ended_at,
-  'siteZone', coalesce(area.site_zone, p.site_zone),
+  'siteZone', area.site_zone,
   'canWithdraw', json(CASE WHEN (${authority}) AND ${invite}.state = 'pending' AND ${invite}.expires_at > ${at} THEN 'true' ELSE 'false' END),
   'reissue', json(CASE WHEN NOT (${authority}) OR NOT (${canReplaceInvite(invite)}) OR ${invite}.recipient_email_ciphertext IS NULL
     THEN json_object('status', 'unavailable') WHEN ${reissueAt(invite)} > ${at} THEN json_object('status', 'wait', 'retryAt', ${reissueAt(invite)})

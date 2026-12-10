@@ -84,10 +84,10 @@ async function fixture(): Promise<Fixture> {
     db.prepare(`INSERT INTO venues (id, business_id, area_id, site_zone, name, locality, address, access_note, arrival_note, state, approved_at)
       VALUES ('venue', 'provider', 'area', 'Europe/Madrid', 'Demo Studio', 'Xàbia', 'Demo address', 'Step-free', 'Reception', 'approved', 1)`),
     db.prepare(`INSERT INTO places (id, owner_id, alias, normalized_address, state)
-      VALUES ('booker-place', 'booker', 'Home', 'Home address', 'pending_verification')`),
+      VALUES ('booker-place', 'booker', 'Home', 'Home address', 'pending_location')`),
     db.prepare(`INSERT INTO place_people (place_id, account_id, verified_from, history_from)
       VALUES ('booker-place', 'booker', 1, 1), ('booker-place', 'other', 1, 1)`),
-    db.prepare(`UPDATE places SET state = 'in_area', named_approver_id = 'booker', area_id = 'area', site_zone = 'Europe/Madrid',
+    db.prepare(`UPDATE places SET state = 'active', named_approver_id = 'booker',
       pin = '{"latitude":0,"longitude":0}' WHERE id = 'booker-place'`),
     db.prepare(`INSERT INTO place_grants (id, place_id, account_id, capability, issuer_id, valid_from)
       VALUES ('other-view', 'booker-place', 'other', 'view', 'booker', 1)`),
@@ -393,7 +393,7 @@ test("disabled or missing flags hide every route, including stored holds and boo
   }
 }));
 
-test("Later browse and booking require both the target provider flag and a current place in the target market", () => withSessions(async (f) => {
+test("Later browse and booking require both the target provider flag and a current active place, which opens every enabled market", () => withSessions(async (f) => {
   const existing = await bookMorning(f);
   await f.db.batch([
     f.db.prepare("UPDATE feature_flags SET enabled = 1 WHERE scope_key = 'off-area:pilates'"),
@@ -404,11 +404,10 @@ test("Later browse and booking require both the target provider flag and a curre
     slot(f.db, "off-market-slot", afternoon + duration, "v3", 1),
     f.db.prepare("UPDATE place_grants SET revoked_at = ? WHERE id = 'other-view'").bind(now),
   ]);
-  status(await f.call("booker", "/sessions?areaId=off-area&category=pilates"), 404, "NOT_FOUND");
+  expect(data(listSessionsRoute, await f.call("booker", "/sessions?areaId=off-area&category=pilates")).categories).toContain("pilates");
   const listing = data(getSessionRoute, await f.call("booker", "/sessions/listing"));
   if (listing.audience !== "customer") throw new Error("Wrong audience");
-  expect(listing.slots.map(({ id }) => id)).not.toContain("off-market-slot");
-  status(await f.call("booker", "/sessions/listing/holds", hold("cross-market", "off-market-slot")), 404, "NOT_FOUND");
+  expect(listing.slots.map(({ id }) => id)).toContain("off-market-slot");
   status(await f.call("other", "/sessions?areaId=area&category=pilates"), 404, "NOT_FOUND");
   status(await f.call("other", "/sessions/listing"), 404, "NOT_FOUND");
   status(await f.call("other", "/sessions/listing/holds", hold("no-grant", "afternoon")), 404, "NOT_FOUND");

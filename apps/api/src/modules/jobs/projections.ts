@@ -9,7 +9,7 @@ export const jobKind = "job";
 export const jobHandoffKind = "job_handoff";
 
 export function customerPlaces(scope: string, now: string): string {
-  return `SELECT p.id, p.alias, p.site_zone, p.owner_id = s.account_id AS owned, pp.history_from
+  return `SELECT p.id, p.alias, p.owner_id = s.account_id AS owned, pp.history_from
     FROM ${scope} s JOIN place_people pp ON pp.account_id = s.account_id
     JOIN places p ON p.id = pp.place_id WHERE ${placeReadable("p", "pp", "s", now)}`;
 }
@@ -64,7 +64,8 @@ export function scopedIntakeIds(scope: string, now: string, filter: string): str
 export const headingSql = (job: string, zone: string) => `
   'jobId', ${job}.id, 'reference', ${job}.reference, 'title', nullif(${job}.trade, ''), 'siteZone', ${zone}`;
 
-export const placeZone = "coalesce(p.site_zone, area.site_zone)";
+// A job runs on its business's clock; an unclaimed request has none.
+export const placeZone = "area.site_zone";
 
 export function journeySql(job: string, now: string): string {
   return `'state', ${job}.state,

@@ -1,6 +1,6 @@
 import {
   acceptInvitationRoute, declineInvitationRoute, getBusinessEligibilityRoute, getBusinessOverviewRoute, getCoverRoute,
-  getCrewAvailabilityRoute, getHandoffRoute, getJobBillRoute, getJobCompletionRoute, getJobRoute, getOfferRoute,
+  getCrewAvailabilityRoute, getHandoffRoute, getJobBillRoute, getJobCompletionRoute, getJobRoute, getOfferRoute, getOpenRequestRoute,
   getPlaceRoute, getProblemCaseRoute, idSchema, linkTokenSchema, notificationReadRoute, openLinkRoute, sessionContextRoute,
   type InvitationOpening, type LinkOpening,
 } from "@plannearby/api-contract";
@@ -52,6 +52,10 @@ function destination(link: Destination, role: string | undefined, seed: ReturnTy
         const handoffId = record.job.handoff.handoffId;
         seed(getHandoffRoute, { params: { h: handoffId } }, { audience: record.audience, job: record.job }, at);
         return { pathname: "/f/intake/[handoffId]", params: { handoffId } } as Href;
+      }
+      if (record.audience === "foreman" && record.job.view === "open") {
+        seed(getOpenRequestRoute, { params: { r: jobId } }, { audience: record.audience, job: record.job }, at);
+        return { pathname: "/f/requests/[requestId]", params: { requestId: jobId } } as Href;
       }
       // Today and worker field screens request different projections. Do not seed
       // a linked visit or a worker job summary under those broader read keys.

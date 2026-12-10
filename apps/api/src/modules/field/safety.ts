@@ -15,7 +15,7 @@ import type { SyncProjectionReader } from "../sync/registry";
 import { assignmentBriefingKind, workerFieldChangeRows, workerFieldShiftValue } from "./attendance";
 
 export const fieldJobs = `SELECT j.*, p.owner_id, p.named_approver_id, p.state AS place_state, p.alias, p.normalized_address, p.pin AS place_pin,
-  coalesce(p.site_zone, area.site_zone) AS site_zone, b.public_name AS provider_name, b.state AS business_state,
+  area.site_zone, b.public_name AS provider_name, b.state AS business_state,
   r.submitted_at, nullif(trim(lead.display_name), '') AS foreman_name, ${displayName("requester")} AS customer_name
   FROM jobs j JOIN places p ON p.id = j.place_id JOIN businesses b ON b.id = j.business_id
   JOIN operating_areas area ON area.id = b.catchment_id JOIN accounts requester ON requester.id = j.requester_id

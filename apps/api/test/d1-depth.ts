@@ -31,6 +31,7 @@ async function sqlite3(sqlite: string, db: string, file: string, script: string)
   return { exitCode: result.exitCode, stderr: result.stderr.toString() };
 }
 
+// Planning every statement the whole run prepared takes longer than the default hook timeout.
 afterAll(async () => {
   // The root test run loads this preload for every workspace; only API tests open a TestD1.
   if (preparedStatements.size === 0) return;
@@ -106,4 +107,4 @@ afterAll(async () => {
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
-});
+}, { timeout: 10_000 });

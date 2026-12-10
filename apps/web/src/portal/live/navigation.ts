@@ -20,8 +20,9 @@ export function jobHomeVisitLinks({ jobId, journey, visit, todayVisitId, nextSte
 
 const dayFormatters = new Map<string, Intl.DateTimeFormat | null>();
 
-export function visitOnSiteDay({ startsAt, endsAt }: Window, siteZone: string, now: number): boolean {
+export function visitOnSiteDay({ startsAt, endsAt }: Window, siteZone: string | null, now: number): boolean {
   if (startsAt <= now && now < endsAt) return true;
+  if (!siteZone) return false;
   let formatter = dayFormatters.get(siteZone);
   if (formatter === undefined) {
     try {

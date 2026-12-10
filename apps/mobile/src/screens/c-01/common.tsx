@@ -24,9 +24,10 @@ export function Bell({ count, onPress }: { count: number; onPress: () => void })
   const t = useT();
   return <Button iconOnly glyph="bell" badgeCount={count} label={t("mobile.customerHome.notifications", { count })} variant="neutral" onPress={onPress} />;
 }
-export function OfflineNotice({ confirmed, zone }: { confirmed: number | null; zone: string | null }) {
+// The confirmation time is the device's own; with no job zone at hand it reads in the viewer's zone.
+export function OfflineNotice({ confirmed, zone = null }: { confirmed: number | null; zone?: string | null }) {
   const t = useT(); const format = useFormat();
-  const date = confirmed === null ? null : format.siteTime(confirmed, zone);
+  const date = confirmed === null ? null : format.siteTime(confirmed, zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone);
   return <StatusBanner state="offline" label={date?.kind === "available" ? t("mobile.customerHome.lastConfirmed", { time: date.siteTime }) : t("mobile.customerHome.offline")} />;
 }
 export function journeyLabels(t: Translator<"mobile">["t"]): [string, string, string, string, string, string] {
@@ -43,9 +44,9 @@ export function Booking({ item, onPress, quiet = false }: { item: CustomerCard; 
   const title = item.title || t("mobile.customerHome.untitled");
   const stage = item.journey.cancelled ? t("mobile.customerHome.cancelled") : journeyLabels(t)[JOURNEY_STEPS.indexOf(item.journey.step) as 0 | 1 | 2 | 3 | 4 | 5];
   const date = item.nextVisit ? format.siteTime(item.nextVisit.window.startsAt, item.siteZone) : item.finalAt ? format.siteTime(item.finalAt, item.siteZone) : null;
-  const next = item.nextStep?.waitingOn ? t("mobile.customerHome.waiting", { name: item.nextStep.waitingOn }) : date?.kind === "available" ? date.siteTime : undefined;
+  const next = item.nextStep?.kind === "wait_for_provider" ? t("mobile.customerHome.waitingProvider") : item.nextStep?.waitingOn ? t("mobile.customerHome.waiting", { name: item.nextStep.waitingOn }) : date?.kind === "available" ? date.siteTime : undefined;
   const label = [title, item.reference, item.place.alias, item.providerName, stage, item.live && !quiet ? t("mobile.customerHome.live") : null, next].filter(Boolean).join(", ");
-  return <BookingCard title={`${title} · ${item.reference}`} place={`${item.place.alias} · ${item.providerName}`} stage={item.live && !quiet ? t("mobile.customerHome.live") : stage} next={next} progress={<Journey journey={item.journey} quiet={quiet || !item.live} />} onPress={onPress} accessibilityLabel={label} />;
+  return <BookingCard title={`${title} · ${item.reference}`} place={[item.place.alias, item.providerName].filter(Boolean).join(" · ")} stage={item.live && !quiet ? t("mobile.customerHome.live") : stage} next={next} progress={<Journey journey={item.journey} quiet={quiet || !item.live} />} onPress={onPress} accessibilityLabel={label} />;
 }
 export function DecisionLabel({ decision }: { decision: Decision }) {
   const t = useT(); const format = useFormat();
@@ -93,7 +94,7 @@ type CachedJobs = Extract<CachedRead<"jobs_list">, { audience: "customer" }>;
 export function CachedBooking({ item }: { item: CachedJobs["items"][number] }) {
   const t = useT(); const format = useFormat();
   const date = item.nextVisit ? format.siteTime(item.nextVisit.window.startsAt, item.siteZone) : item.finalAt ? format.siteTime(item.finalAt, item.siteZone) : null;
-  return <Card><Copy variant="sectionTitle">{item.title || t("mobile.customerHome.untitled")} · {item.reference}</Copy><Copy variant="supporting">{item.providerName}</Copy><Journey journey={item.journey} quiet />{date?.kind === "available" && <Copy>{date.siteTime}</Copy>}</Card>;
+  return <Card><Copy variant="sectionTitle">{item.title || t("mobile.customerHome.untitled")} · {item.reference}</Copy><Copy variant="supporting">{item.providerName ?? t("mobile.customerHome.waitingProvider")}</Copy><Journey journey={item.journey} quiet />{date?.kind === "available" && <Copy>{date.siteTime}</Copy>}</Card>;
 }
 export function CachedVisit({ item }: { item: CachedHome["liveVisits"][number] }) {
   const t = useT(); const format = useFormat();

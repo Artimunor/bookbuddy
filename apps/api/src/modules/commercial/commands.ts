@@ -69,7 +69,7 @@ export function createVersion(ctx: RequestScope, session: SessionAccess, job: st
   )`;
   const access = commercialAccess(session, ctx.now, job);
   const preconditions = `SELECT 1 FROM commercial_job j WHERE ${jobOpen} AND ${revisionGuard}
-    AND j.site_zone IS NOT NULL AND j.named_approver_id IS NOT NULL
+    AND j.named_approver_id IS NOT NULL
     AND EXISTS (SELECT 1 FROM terms_versions t WHERE t.id = ? AND t.business_id = j.business_id)
     AND NOT EXISTS (SELECT 1 FROM ${models[kind].versions} WHERE id = ?)${mediaEligible}`;
   const guards = [expectedRevision ?? null, expectedRevision ?? null, termsVersionId, id,

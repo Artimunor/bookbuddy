@@ -796,6 +796,18 @@
   .bb-map-share-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.625rem; }
   .bb-map-share-btn { display: inline-flex; align-items: center; gap: 0.45rem; min-block-size: 2.35rem; padding-inline: 1rem; border-radius: var(--radius-pill); }
   .bb-map-share-btn .bb-glyph { inline-size: 0.95rem; block-size: 0.95rem; }
+
+  .bb-map-picker .bb-map-stage { touch-action: none; user-select: none; cursor: grab; }
+  .bb-map-picker .bb-map-stage[data-dragging] { cursor: grabbing; }
+  .bb-map-picker .bb-map-stage:focus-visible { outline: 2px solid var(--beacon-color-brand); outline-offset: 2px; }
+  .bb-map-picker .bb-map-ctrl:disabled { opacity: 0.45; cursor: default; }
+  /* Map pixels are physical, so the crosshair sits at the physical centre in either direction. */
+  .bb-map-crosshair {
+    position: absolute; left: 50%; top: 50%; inline-size: 1.75rem; block-size: 1.75rem;
+    transform: translate(-50%, -50%); border: 2px solid var(--beacon-color-brand); border-radius: 50%;
+    pointer-events: none; opacity: 0;
+  }
+  .bb-map-stage:focus-visible .bb-map-crosshair { opacity: 1; }
 }
 
 @layer utilities {

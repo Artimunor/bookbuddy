@@ -9,13 +9,13 @@ import { foreman, jobOpen, publishedCustomerUpdate } from "./policy";
 const pageSize = 50;
 const array = (select: string) => `(SELECT json_group_array(json(value)) FROM (${select}))`;
 const title = "coalesce(nullif(j.trade, ''), j.reference)";
-const liveShift = "sh.state IN ('planned', 'active') AND v.state = 'booked' AND j.state = 'open' AND p.state = 'in_area'";
+const liveShift = "sh.state IN ('planned', 'active') AND v.state = 'booked' AND j.state = 'open' AND p.state = 'active'";
 const activeWork = (clock: string) => `(${liveShift} AND sh.ends_at > ${clock} AND a.state = 'confirmed')`;
 const taskJoin = `JOIN shifts sh ON sh.id = slot.shift_id JOIN visits v ON v.id = sh.visit_id
   JOIN jobs j ON j.id = v.job_id JOIN places p ON p.id = j.place_id JOIN businesses b ON b.id = j.business_id
   JOIN operating_areas area ON area.id = b.catchment_id`;
 const assignmentJoins = `JOIN shift_slots slot ON slot.id = a.slot_id ${taskJoin}`;
-const zone = "coalesce(p.site_zone, area.site_zone)";
+const zone = "area.site_zone";
 
 const upcoming = shiftAgendaSchema.options[0];
 const upcomingRow = upcoming.shape.rows.element;
@@ -89,7 +89,7 @@ function shiftDetailSql(resource: string, scope: string, membership: string, ros
     'assignment', ${assignmentJson("a")}, 'holds', json(${holdsJson("h.assignment_id = a.id")}), 'crewThreadId', NULL)
     FROM assignments a JOIN shift_slots slot ON slot.id = a.slot_id AND slot.shift_id = sh.id
     WHERE a.worker_membership_id = ${membership} AND a.state = 'confirmed' AND a.confirmed_at <= ${at}
-      AND sh.state <> 'cancelled' AND v.state IN ('booked', 'finished') AND j.state <> 'cancelled' AND j.place_state = 'in_area'
+      AND sh.state <> 'cancelled' AND v.state IN ('booked', 'finished') AND j.state <> 'cancelled' AND j.place_state = 'active'
     ORDER BY a.confirmed_at DESC, a.id LIMIT 1`;
   return `(SELECT CASE WHEN ${rosterAccess} THEN json_object('view', ${scope}.role,
     'shift', ${shiftJson("j.site_zone", "j.alias")}, 'slots', json(${slots}), 'holds', json(${rosterHolds}),
@@ -104,7 +104,7 @@ function shiftDetailSql(resource: string, scope: string, membership: string, ros
     FROM shifts sh JOIN visits v ON v.id = sh.visit_id
     JOIN (
       SELECT job.id, job.reference, job.trade, job.state, job.business_id, job.accountable_foreman_membership_id,
-        p.state AS place_state, p.alias, coalesce(p.site_zone, area.site_zone) AS site_zone, b.state AS business_state
+        p.state AS place_state, p.alias, area.site_zone, b.state AS business_state
       FROM jobs job JOIN places p ON p.id = job.place_id JOIN businesses b ON b.id = job.business_id
       JOIN operating_areas area ON area.id = b.catchment_id
     ) j ON j.id = v.job_id WHERE sh.id = ${resource})`;

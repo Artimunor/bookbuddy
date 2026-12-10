@@ -19,7 +19,7 @@ export default function DescribeScreen() {
   const router = useRouter(); const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
   const local = useRequestDraft(); const offline = useOffline(); const t = useT();
   const places = useRemote(listPlacesRoute, { query: {} }, { enabled: local.loaded && !local.value.placeId && !local.value.pendingOperation });
-  const defaultPlace = places.data?.places.find(place => place.state === "in_area")?.id;
+  const defaultPlace = places.data?.places.find(place => place.state === "active")?.id;
   const media = useRequestMedia(local, defaultPlace);
   const [mediaFailed, setMediaFailed] = useState(false);
   const action = (task: Promise<unknown>) => { setMediaFailed(false); void task.catch(() => setMediaFailed(true)); };

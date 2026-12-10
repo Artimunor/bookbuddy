@@ -117,37 +117,42 @@ export function JobsView({ data, items = data?.list.items ?? [], cached, lastCon
         <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{line(job.journey, current, stage)}</View>
         {"nextVisit" in job && job.nextVisit && <Copy>{siteTime(format, job.nextVisit.window.startsAt, job.siteZone)}</Copy>}
         {"handoff" in job && job.handoff && <Copy>{t("mobile.foremanHome.replyBy", { time: siteTime(format, job.handoff.expiresAt, job.siteZone) })}</Copy>}
+        {"submittedAt" in job && job.submittedAt != null && <Copy>{t("mobile.foremanHome.waitingSince", { time: siteTime(format, job.submittedAt, job.siteZone) })}</Copy>}
       </Card>;
     })}
     {data && status === "ready" && data.list.segment === segment && <>
       {!items.length && <Copy>{segment === "incoming" ? t("mobile.foremanHome.emptyIncoming") : segment === "active" ? t("mobile.foremanHome.emptyActive") : t("mobile.foremanHome.emptyPast")}</Copy>}
       {items.map(job => {
         const title = job.title ?? t("mobile.foremanHome.untitled");
-        const incoming = "handoff" in job;
+        const incoming = "source" in job;
+        const handoff = "handoff" in job ? job.handoff : null;
+        const submittedAt = "submittedAt" in job ? job.submittedAt : null;
+        const customerName = "customerName" in job ? job.customerName : null;
         const isLive = !incoming && segment === "active" && job.live;
         const liveStatus = isLive && live?.jobId === job.jobId ? visitLabel(t, live.visit.status) : null;
         const stage = [stageLabel(t, job.journey.step, job.journey.cancelled), liveStatus].filter(Boolean).join(" · ");
         const current = JOURNEY_STEPS.indexOf(job.journey.step) as 0 | 1 | 2 | 3 | 4 | 5;
         const step = job.journey.cancelled ? stage : t("mobile.customerHome.step", { step: current + 1, stage });
-        const next = incoming ? t("mobile.foremanHome.replyBy", { time: siteTime(format, job.handoff.expiresAt, job.siteZone) })
+        const next = incoming ? handoff ? t("mobile.foremanHome.replyBy", { time: siteTime(format, handoff.expiresAt, job.siteZone) })
+            : submittedAt == null ? undefined : t("mobile.foremanHome.waitingSince", { time: siteTime(format, submittedAt, job.siteZone) })
           : segment === "past" ? (job.finalAt == null ? undefined : siteTime(format, job.finalAt, job.siteZone))
           : liveStatus && liveTime ? liveTime
           : job.nextStep?.kind === "assign_crew" ? t("mobile.jobControl.assign")
           : job.nextStep?.kind === "write_quote" ? t("mobile.foremanJobs.writeQuote")
           : job.nextVisit ? t("mobile.jobHome.nextVisit", { time: siteTime(format, job.nextVisit.window.startsAt, job.siteZone) }) : undefined;
-        const place = incoming ? job.town : job.place.alias;
+        const place = "town" in job ? job.town : incoming ? t("mobile.foremanHome.openRequest") : job.place.alias;
         const jobFlags = incoming || segment !== "active" ? [] : job.flags;
         const stageTone = job.journey.cancelled ? "critical"
           : (isLive || job.journey.step === "signed_off" || job.journey.step === "paid") ? "success"
           : (incoming || job.journey.step === "requested") ? "attention" : "info";
-        return <BookingCard key={incoming ? job.handoff.handoffId : job.jobId} title={title}
-          place={`${job.reference} · ${place} · ${job.customerName}`} stage={stage} next={next} tone={stageTone}
+        return <BookingCard key={handoff ? handoff.handoffId : job.jobId} title={title}
+          place={[job.reference, place, customerName].filter(Boolean).join(" · ")} stage={stage} next={next} tone={stageTone}
           progress={<>{line(job.journey, current, step, isLive)}
             {!!jobFlags.length && <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4 }}>
               {jobFlags.map(flag => <Badge key={flag} {...flags[flag]} />)}
             </View>}</>}
-          accessibilityLabel={[title, place, job.customerName, step, next, ...jobFlags.map(flag => flags[flag].label)].filter(Boolean).join(", ")}
-          onPress={() => onNavigate(incoming ? `/f/intake/${job.handoff.handoffId}` : `/f/jobs/${job.jobId}`)} />;
+          accessibilityLabel={[title, place, customerName, step, next, ...jobFlags.map(flag => flags[flag].label)].filter(Boolean).join(", ")}
+          onPress={() => onNavigate(handoff ? `/f/intake/${handoff.handoffId}` : incoming ? `/f/requests/${job.jobId}` : `/f/jobs/${job.jobId}`)} />;
       })}
       {pageStatus === "loading" && <Copy>{t("mobile.foremanHome.loading")}</Copy>}
       {pageStatus === "error" && <><Copy>{t("mobile.foremanHome.unavailable")}</Copy>{onRetryMore && <Button label={t("mobile.foremanHome.retry")} onPress={onRetryMore} />}</>}

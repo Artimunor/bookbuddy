@@ -51,9 +51,9 @@ async function fieldFixture() {
           VALUES (?, ?, ?, ?, 'device', 1, ?)`).bind(`${id}-session`, id, hash, `${id}-context`, endsAt),
       ]),
       db.prepare(`INSERT INTO places (id, owner_id, alias, normalized_address, state)
-        VALUES ('place', 'customer', 'Villa Mar', 'Test address', 'pending_verification')`),
+        VALUES ('place', 'customer', 'Villa Mar', 'Test address', 'pending_location')`),
       db.prepare("INSERT INTO place_people (place_id, account_id, verified_from, history_from) VALUES ('place', 'customer', 1, 1)"),
-      db.prepare(`UPDATE places SET state = 'in_area', site_zone = 'Europe/Madrid', area_id = 'area', named_approver_id = 'customer',
+      db.prepare(`UPDATE places SET state = 'active', named_approver_id = 'customer',
         pin = '{"latitude":0,"longitude":0}', safe_arrival_note = 'Call before going in' WHERE id = 'place'`),
       db.prepare(`INSERT INTO jobs (id, reference, business_id, place_id, requester_id, accountable_foreman_membership_id, trade, origin, state)
         VALUES ('job', 'BB-1042', 'business', 'place', 'customer', 'foreman-member', 'joinery', 'plannearby', 'open')`),

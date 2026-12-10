@@ -5,6 +5,7 @@ import { casePacketExists, caseProviderGrant, caseSteward } from "../aftercare/c
 import type { SessionAccess } from "../auth/session";
 import { chatScope, entryVisible } from "../chat/policy";
 import { customer, foreman as commercialForeman, models, versionVisible } from "../commercial/policy";
+import { openRequestIds } from "../jobs/open-requests";
 import { currentMembership, scopedIntakeIds } from "../jobs/projections";
 import { currentPerson, placeCapability } from "../places/policy";
 import { confirmedWindow, foreman, jobOpen, provider } from "../schedule/policy";
@@ -35,16 +36,22 @@ export const linkTables = {
   quote: "quote_attachments", change: "change_attachments", completion: "completion_attachments", case: "case_attachments",
 } as const satisfies Record<MediaCaller, string>;
 
-export function attachmentHasLink(id: string) {
+// `releasedRequests` selects open requests whose own links are being removed in the same batch.
+export function attachmentHasLink(id: string, releasedRequests?: string) {
   // Keep each indexed junction probe independent of D1's compound SELECT limit.
   return `(${Object.values(linkTables).map((table) =>
-    `EXISTS (SELECT 1 FROM ${table} link WHERE link.attachment_id = ${id})`).join(" OR ")})`;
+    `EXISTS (SELECT 1 FROM ${table} link WHERE link.attachment_id = ${id})`).join(" OR ")}
+    OR EXISTS (SELECT 1 FROM open_request_attachments link WHERE link.attachment_id = ${id}${releasedRequests
+      ? ` AND link.request_id NOT IN (${releasedRequests})` : ""}))`;
 }
 
 const job = `(SELECT base.*, p.state AS place_state, p.owner_id, p.named_approver_id,
     b.state AS business_state, r.submitted_at
   FROM jobs base JOIN places p ON p.id = base.place_id JOIN businesses b ON b.id = base.business_id
   LEFT JOIN requests r ON r.job_id = base.id)`;
+// An unclaimed request shaped for the customer rule; a claim seat reads it through openRequestIds.
+const openRequest = `(SELECT o.id, o.place_id, o.requester_id, o.submitted_at, p.owner_id, p.state AS place_state
+  FROM open_requests o JOIN places p ON p.id = o.place_id)`;
 const ownAssignment = `scope.role = 'worker' AND scope.business_id = j.business_id AND scope.membership_id = a.worker_membership_id
   AND a.state IN ('confirmed', 'completed') AND a.confirmed_at <= ${at}`;
 const liveVisit = `v.state IN ('booked', 'finished') AND booked.id IS NOT NULL AND j.place_state <> 'restricted' AND j.state <> 'cancelled'`;
@@ -59,7 +66,7 @@ const mayReport = `(${customer("scope")} AND (scope.account_id IN (j.owner_id, j
 const writePolicy = {
   request: (id: string) => `EXISTS (SELECT 1 FROM places p JOIN place_people person ON person.place_id = p.id
     AND person.account_id = scope.account_id AND ${currentPerson("person")}
-    WHERE p.id = ${id} AND scope.role = 'customer' AND p.state = 'in_area'
+    WHERE p.id = ${id} AND scope.role = 'customer' AND p.state = 'active'
       AND ${placeCapability("p.id", "scope.account_id", "request")})`,
   chat: (id: string) => `EXISTS (SELECT 1 FROM chat_scope t WHERE t.id = ${id} AND t.context_id = scope.context_id AND t.can_send)`,
   progress: (id: string) => `EXISTS (SELECT 1 FROM assignments a JOIN shift_slots slot ON slot.id = a.slot_id
@@ -68,7 +75,7 @@ const writePolicy = {
   update: (id: string) => `EXISTS (SELECT 1 FROM visits v JOIN ${job} j ON j.id = v.job_id ${confirmedWindow("v")}
     WHERE v.id = ${id} AND ${liveVisit} AND v.state = 'booked' AND ${jobOpen()} AND ${foreman("scope")})`,
   completion: (id: string) => `EXISTS (SELECT 1 FROM ${job} j WHERE j.id = ${id} AND j.state = 'open'
-    AND j.place_state IN ('in_area', 'out_of_area') AND ${commercialForeman("scope")}
+    AND j.place_state = 'active' AND ${commercialForeman("scope")}
     AND EXISTS (SELECT 1 FROM visits v JOIN visit_activity_events e ON e.visit_id = v.id AND e.kind = 'work_finished' AND e.at <= ${at}
       WHERE v.job_id = j.id AND v.kind = 'work' AND v.state = 'finished')
     AND NOT EXISTS (SELECT 1 FROM completions c WHERE c.job_id = j.id AND c.state IN ('submitted', 'signed_off')))`,
@@ -118,7 +125,7 @@ const chatRead = `CASE WHEN scope.role <> 'customer' THEN ${noMediaDeadline}
   ELSE (SELECT max(CASE WHEN p.owner_id = scope.account_id THEN ${noMediaDeadline}
     ELSE ${placeDeadline("p.id", "scope.account_id", "view")} END)
     FROM place_people pp JOIN places p ON p.id = pp.place_id
-    WHERE p.area_id = t.session_area_id AND ${sessionsCustomerPlace("p", "pp", "scope.account_id")}) END`;
+    WHERE ${sessionsCustomerPlace("p", "pp", "scope.account_id")}) END`;
 
 const linkRow = (authorization: string, jobId?: string, purpose: "progress" | "ordinary" = "ordinary") =>
   `SELECT l.attachment_id, ${jobId ? `min((${authorization}), ${mediaLinkDeadline(jobId, "l.attachment_id", purpose)})` : authorization}
@@ -127,7 +134,10 @@ const linkRow = (authorization: string, jobId?: string, purpose: "progress" | "o
 const readers = {
   request: (id: string) => `${linkRow(later(customerRead, foremanRead,
     `CASE WHEN ${provider("scope")} THEN ${noMediaDeadline} END`, intakeRead), "j.id")}
-    request_attachments l JOIN ${job} j ON j.id = l.job_id WHERE l.job_id = ${id}`,
+    request_attachments l JOIN ${job} j ON j.id = l.job_id WHERE l.job_id = ${id}
+    UNION ALL
+    ${linkRow(later(customerRead, `CASE WHEN EXISTS (${openRequestIds("media_actor", "o.id = l.request_id")}) THEN ${noMediaDeadline} END`))}
+    open_request_attachments l JOIN ${openRequest} j ON j.id = l.request_id WHERE l.request_id = ${id}`,
   chat: (id: string) => `${linkRow(chatRead, "t.job_id")}
     entry_attachments l JOIN chat_entries e ON e.id = l.entry_id
     JOIN chat_scope t ON t.context_id = scope.context_id AND ${entryVisible("t", "e")} WHERE l.entry_id = ${id}`,
@@ -137,7 +147,7 @@ const readers = {
     JOIN visits v ON v.id = sh.visit_id JOIN ${job} j ON j.id = v.job_id WHERE l.shift_id = ${id}
       AND j.place_state <> 'restricted' AND j.state <> 'cancelled' AND v.state IN ('booked', 'finished') AND sh.state <> 'cancelled'
       AND e.at <= ${at}`,
-  update: (id: string) => `${linkRow(later(foremanRead, `CASE WHEN j.place_state IN ('in_area', 'out_of_area') THEN ${customerRead} END`), "j.id")}
+  update: (id: string) => `${linkRow(later(foremanRead, `CASE WHEN j.place_state = 'active' THEN ${customerRead} END`), "j.id")}
     update_attachments l JOIN customer_updates u ON u.id = l.update_id
     JOIN visits v ON v.id = u.visit_id JOIN ${job} j ON j.id = v.job_id ${confirmedWindow("v")}
     WHERE l.update_id = ${id} AND u.kind = 'photo' AND u.recorded_at <= ${at} AND ${liveVisit}`,

@@ -51,7 +51,7 @@ function assignmentAccess(session: SessionAccess, now: number, id: string, actor
     JOIN memberships owner ON owner.id = a.worker_membership_id AND owner.business_id = j.business_id
     CROSS JOIN live_scope scope WHERE a.id = ? AND a.confirmed_at <= ${at}
       AND a.state IN ('confirmed', 'completed') AND sh.state <> 'cancelled' AND v.state IN ('booked', 'finished')
-      AND j.state <> 'cancelled' AND p.state = 'in_area' AND (${authority})
+      AND j.state <> 'cancelled' AND p.state = 'active' AND (${authority})
   )`, params: [...clock.params, id] };
 }
 
@@ -347,7 +347,7 @@ export const progressAttachmentSyncOperation = syncOperation("attachment_link", 
 });
 
 const canViewShift = (scope: string) => `${namedWorker(scope)} AND a.state = 'confirmed' AND a.confirmed_at <= ${at}
-  AND sh.state <> 'cancelled' AND v.state IN ('booked', 'finished') AND j.state <> 'cancelled' AND p.state = 'in_area'`;
+  AND sh.state <> 'cancelled' AND v.state IN ('booked', 'finished') AND j.state <> 'cancelled' AND p.state = 'active'`;
 const bookedWindow = `JOIN visit_windows booked ON booked.visit_id = v.id AND booked.state = 'confirmed'
   AND booked.confirmed_at <= ${at} AND booked.starts_at <= a.starts_at AND booked.ends_at >= a.ends_at`;
 const pendingReview = `SELECT e.id FROM attendance_events e WHERE e.assignment_id = a.id AND e.review_state = 'needs_review'

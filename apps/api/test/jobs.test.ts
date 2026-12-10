@@ -92,7 +92,7 @@ test("request input bounds attachment IDs and a sent receipt is not a booking", 
   const ids = Array.from({ length: 11 }, (_, i) => `photo-${i}`);
   expect(submitRequestPayloadSchema.safeParse({ ...request, attachmentIds: ids.slice(0, 10) }).success).toBe(true);
   expect(submitRequestPayloadSchema.safeParse({ ...request, attachmentIds: ids }).success).toBe(false);
-  const receipt = { jobId: "job", reference: "BB-1", siteZone: "Etc/UTC", submittedAt: 50 };
+  const receipt = { jobId: "job", reference: "BB-1", submittedAt: 50 };
   expect(requestReceiptSchema.safeParse({ ...receipt, journey: { step: "requested", cancelled: false, complete: false } }).success).toBe(true);
   expect(requestReceiptSchema.safeParse({ ...receipt, journey: { step: "booked", cancelled: false, complete: false } }).success).toBe(false);
 });

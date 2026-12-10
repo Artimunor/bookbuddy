@@ -101,6 +101,8 @@ export const safeConflictSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("operation_id_reused") }),
   z.strictObject({ kind: z.literal("session_changed") }),
   z.strictObject({ kind: z.literal("window_unavailable") }),
+  z.strictObject({ kind: z.literal("request_taken") }),
+  z.strictObject({ kind: z.literal("place_in_use") }),
   z.strictObject({
     kind: z.literal("cover"),
     status: z.enum(["accepted_pending_confirmation", "filled", "closed", "withdrawn", "expired"]),

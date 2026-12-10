@@ -1,7 +1,10 @@
-import type { ErrorBody, HandoffReceipt, OperationId, OperationStatus, RouteResponse, SubmitRequest, offerJobHandoffRoute, declineJobHandoffRoute, submitSupportRoute } from "@plannearby/api-contract";
-import { projectJourney } from "@plannearby/domain";
+import type {
+  ErrorBody, HandoffReceipt, OperationId, OperationStatus, RouteResponse, SubmitRequest, claimRequestRoute, declineJobHandoffRoute,
+  offerJobHandoffRoute, submitSupportRoute,
+} from "@plannearby/api-contract";
+import { MAX_REQUESTS_PER_REQUESTER_PER_DAY, MAX_UNCLAIMED_REQUESTS_PER_REQUESTER, projectJourney } from "@plannearby/domain";
 import type { CommandInput, CommandStatement } from "../../db/commit";
-import { bumpVisibilityEpoch, planOperation, recordEffectIntents } from "../../db/operations";
+import { bumpVisibilityEpoch, planOperation, receiptQuota, recordEffectIntents } from "../../db/operations";
 import type { OperationResult, OperationSpec } from "../../db/operations";
 import type { RequestScope } from "../../db/scope";
 import { accessClock, at, liveTerm, scopedStatement } from "../access/policy";
@@ -15,6 +18,7 @@ import {
   foremanScope, handoffDeadlineSql, handoffRecipientAllowed, initialHandoffAllowed, latestHandoff,
   liveProviderHandoff, reofferAllowed, staffedOffsets,
 } from "./handoff-policy";
+import { claimSeat, claimedNotice, offeredNotice, withdrawOpenRequest } from "./open-requests";
 
 export interface JobCommandResult {
   operation: OperationResult;
@@ -22,28 +26,28 @@ export interface JobCommandResult {
   error?: ErrorBody;
 }
 
-type Projection = { value: string | null; revision: number | null; retry_at: number | null };
+type Projection = { value: string | null; revision: number | null; rejection: string | null };
 
+// `rejection` yields a JSON error body that replaces a plain CONFLICT when this operation left no receipt.
 async function planReceipt(ctx: RequestScope, access: SessionAccess, spec: Omit<OperationSpec, "access">,
-  projection: CommandStatement, revision?: { sql: string; expected: number }, limitedUntil?: CommandStatement,
+  projection: CommandStatement, { revision, rejection }: { revision?: { sql: string; expected: number }; rejection?: CommandStatement } = {},
 ): Promise<CommandInput<JobCommandResult>> {
   const plan = await planOperation(ctx, { ...spec, access });
   const authorize = spec.authorize ?? { sql: "1" };
   const result = scopedStatement(access, `SELECT (${projection.sql}) AS value, (${revision?.sql ?? "NULL"}) AS revision,
-      CASE WHEN r.operation_id IS NULL THEN (${limitedUntil?.sql ?? "NULL"}) END AS retry_at
+      CASE WHEN r.operation_id IS NULL THEN (${rejection?.sql ?? "NULL"}) END AS rejection
     FROM live_scope scope LEFT JOIN operation_receipts r ON r.account_id = scope.account_id AND r.context_id = scope.context_id
       AND r.operation_id = ? AND r.command = ? WHERE (${authorize.sql})`,
-  ...projection.params ?? [], ...limitedUntil?.params ?? [], spec.operationId, spec.command, ...authorize.params ?? []);
+  ...projection.params ?? [], ...rejection?.params ?? [], spec.operationId, spec.command, ...authorize.params ?? []);
   const index = plan.statements.length;
   return { statements: [...plan.statements, result], decode(results) {
     const operation = plan.decode(results);
     const row = results[index]?.results[0] as Projection | undefined;
     if (operation.outcome.status === "rejected") {
-      const error: ErrorBody = operation.outcome.error.code === "CONFLICT" && revision && row?.revision != null && row.revision !== revision.expected
+      const conflict = operation.outcome.error.code === "CONFLICT";
+      const error: ErrorBody = conflict && revision && row?.revision != null && row.revision !== revision.expected
         ? { code: "STALE_REVISION", current: { kind: "revision", revision: row.revision } }
-        : operation.outcome.error.code === "CONFLICT" && row?.retry_at != null
-          ? { code: "RATE_LIMITED", retryAt: row.retry_at }
-          : operation.outcome.error;
+        : conflict && row?.rejection != null ? JSON.parse(row.rejection) as ErrorBody : operation.outcome.error;
       return { operation, value: null, error };
     }
     return { operation, value: row?.value ?? null };
@@ -68,17 +72,18 @@ function adminScope(condition: string): string {
 const liveIntake = (grant: string) => `${grant}.capability = 'intake' AND ${liveTerm(grant)}`;
 
 function notification(access: SessionAccess, guard: CommandStatement, ref: string, kind: string, audience: CommandStatement,
-  now: number, expiresAt: CommandStatement, jobId?: string,
+  now: number, expiresAt: CommandStatement, link: { kind: string; resource: string },
 ) {
   const event = `${kind}:${ref}`;
   const matching = scopedStatement(access, `SELECT n.id, n.context_id FROM notifications n
     WHERE n.context_id IN (${audience.sql}) AND n.event_key = ?`, ...audience.params ?? [], event);
   const targets = scopedStatement(access, `SELECT ? AS kind, ? AS resource_id, a.context_id AS required_scope,
     (${expiresAt.sql}) AS expires_at, ${at} AS created_at FROM (${audience.sql}) a`,
-  jobId === undefined ? "job_handoff" : "job_update", jobId ?? ref, ...expiresAt.params ?? [], ...audience.params ?? []);
+  link.kind, link.resource, ...expiresAt.params ?? [], ...audience.params ?? []);
   return {
     writes: createLinkedNotifications(targets, guard, event, kind),
-    changes: `SELECT 'notification', n.id, n.context_id, 'upsert', ${at} FROM (${matching.sql}) n`,
+    changes: `SELECT 'notification' AS kind, n.id AS resource_id, n.context_id AS partition_key, 'upsert' AS op, ${at} AS at
+      FROM (${matching.sql}) n`,
     params: matching.params ?? [],
     effects: { sql: `SELECT lower(hex(randomblob(16))) AS id, 'notification_push' AS kind, 'notification_push:' || n.id AS dedupe_key,
       n.id AS resource_ref, ? AS due_at, (${expiresAt.sql}) AS expires_at FROM (${matching.sql}) n`,
@@ -137,6 +142,10 @@ const sentJourney = JSON.stringify(projectJourney({
   jobState: "open", quoteIssued: false, windowConfirmed: false, visitReached: false, signedOff: false, paymentMatched: false,
 }));
 
+const requestTaken = "json_object('code', 'CONFLICT', 'current', json_object('kind', 'request_taken'))";
+const notFound = "json_object('code', 'NOT_FOUND')";
+
+// The request waits in open_requests until a claim seat takes it; nothing is offered to one business.
 export function planRequest(ctx: RequestScope, access: SessionAccess, input: SubmitRequest) {
   const { payload, expectedRevision, operationId } = input;
   const originalText = payload.originalText?.trim() ? payload.originalText : null;
@@ -148,60 +157,133 @@ export function planRequest(ctx: RequestScope, access: SessionAccess, input: Sub
     FROM json_each(?) ids JOIN attachments a ON a.id = ids.value JOIN media_stages stage ON stage.id = a.stage_id
     WHERE ${stagedAttachmentSql("a", "stage", "request", "scope.context_id", "(SELECT id FROM target_place)")}
   )`;
-  const job = crypto.randomUUID(), handoff = crypto.randomUUID();
-  const audience = { sql: offerRecipient, params: [handoff] };
+  const id = crypto.randomUUID();
   const requestAccess: SessionAccess = { sql: `${access.sql}, target_place AS MATERIALIZED (
-      SELECT p.id, p.area_id, p.revision, s.account_id FROM live_scope s JOIN places p ON p.id = ? AND p.state = 'in_area'
+      SELECT p.id, p.revision, p.state, s.account_id FROM live_scope s JOIN places p ON p.id = ?
       JOIN place_people pp ON pp.place_id = p.id AND pp.account_id = s.account_id AND pp.ends_at IS NULL AND pp.verified_from <= ${at}
       JOIN place_grants g ON g.place_id = p.id AND g.account_id = s.account_id AND g.capability = 'request' AND ${liveTerm("g")}
       WHERE s.role = 'customer'
-    ), business_choice AS MATERIALIZED (
-      SELECT min(b.id) AS id FROM target_place p JOIN businesses b ON b.catchment_id = p.area_id AND b.state = 'approved' HAVING count(*) = 1
-    ), target_business AS MATERIALIZED (SELECT b.* FROM business_choice choice JOIN businesses b ON b.id = choice.id),
-    calendar_area AS (SELECT a.* FROM operating_areas a JOIN target_business b ON b.catchment_id = a.id),
-    recipient AS MATERIALIZED (${foremanScope("m.id = (SELECT default_foreman_id FROM target_business)")})`, params: [...access.params, payload.placeId] };
-  const offerAccess = withDeadline(requestAccess, ctx.now, "standard");
-  return planReceipt(ctx, offerAccess, {
-    command: "jobs.submit_request", operationId, input, resultRef: job,
+    )`, params: [...access.params, payload.placeId] };
+  const cap = MAX_UNCLAIMED_REQUESTS_PER_REQUESTER;
+  const unclaimed = `(SELECT count(*) FROM (SELECT 1 FROM open_requests WHERE requester_id = scope.account_id LIMIT ${cap}))`;
+  const daily = receiptQuota(["jobs.submit_request"], MAX_REQUESTS_PER_REQUESTER_PER_DAY, ctx.now);
+  return planReceipt(ctx, requestAccess, {
+    command: "jobs.submit_request", operationId, input, resultRef: id,
     authorize: { sql: "EXISTS (SELECT 1 FROM target_place)" },
-    eligible: { sql: `EXISTS (SELECT 1 FROM target_place WHERE revision = ?) AND EXISTS (SELECT 1 FROM target_business)
+    eligible: { sql: `EXISTS (SELECT 1 FROM target_place WHERE revision = ? AND state = 'active')
       AND NOT EXISTS (SELECT 1 FROM jobs WHERE requester_id = scope.account_id AND request_operation_id = ?)
-      AND (NOT EXISTS (SELECT 1 FROM recipient) OR EXISTS (SELECT 1 FROM deadline)) AND ${mediaEligible}`,
-      params: [expectedRevision, operationId, ...(attachmentIds === null ? [] : [attachmentCount, attachmentIds])] },
+      AND NOT EXISTS (SELECT 1 FROM open_requests WHERE requester_id = scope.account_id AND request_operation_id = ?)
+      AND ${unclaimed} < ${cap} AND ${daily.open.sql} AND ${mediaEligible}`,
+    params: [expectedRevision, operationId, operationId, ...daily.open.params,
+      ...(attachmentIds === null ? [] : [attachmentCount, attachmentIds])] },
     writes: (guard) => {
-      const notice = notification(requestAccess, guard, handoff, "job_handoff_offered", audience, ctx.now,
-        { sql: "SELECT expires_at FROM job_handoffs WHERE id = ?", params: [handoff] });
+      const notice = notification(requestAccess, guard, id, offeredNotice, { sql: `SELECT context_id FROM (${claimSeat("1")})` },
+        ctx.now, { sql: "?", params: [ctx.now + week] }, { kind: "job_request", resource: id });
       return {
-      statements: [
-        scopedStatement(requestAccess, `INSERT INTO jobs (id, reference, business_id, place_id, requester_id, trade, origin, state, request_operation_id)
-          SELECT ?, ?, b.id, p.id, p.account_id, ?, 'plannearby', 'open', ? FROM target_place p CROSS JOIN target_business b WHERE ${guard.sql}`,
-        job, `BB-${job.replaceAll("-", "").toUpperCase()}`, payload.trade ?? null, operationId, ...guard.params ?? []),
-        { sql: `INSERT INTO requests (job_id, original_text, original_language, arrival_arrangement, arrival_contact_name, safe_note, submitted_at)
-          SELECT ?, ?, ?, ?, ?, ?, ? WHERE ${guard.sql}`, params: [job, originalText, payload.originalLanguage ?? null,
-          payload.arrivalArrangement, payload.arrivalContactName ?? null, payload.safeNote ?? null, ctx.now, ...guard.params ?? []] },
-        ...(attachmentIds === null ? [] : [{
-          sql: `INSERT INTO request_attachments (job_id, attachment_id)
-            SELECT ?, value FROM json_each(?) WHERE ${guard.sql}`,
-          params: [job, attachmentIds, ...guard.params ?? []],
-        }, {
-          sql: `UPDATE attachments SET retention_class = 'ordinary', delete_after = NULL
-            WHERE id IN (SELECT value FROM json_each(?)) AND retention_class = 'unlinked' AND ${guard.sql}`,
-          params: [attachmentIds, ...guard.params ?? []],
-        }]),
-        scopedStatement(offerAccess, `INSERT INTO job_handoffs (id, job_id, business_id, recipient_id, policy, offered_at, expires_at, state)
-          SELECT ?, ?, business_id, membership_id, 'standard', ${at}, expires_at, 'offered' FROM recipient CROSS JOIN deadline WHERE ${guard.sql}`,
-        handoff, job, ...guard.params ?? []),
-        addIntakeGrant(requestAccess, guard, handoff),
-        ...notice.writes,
-      ],
-      changes: changesFor(ctx.now, job, `${syncJob(true)} UNION ALL ${handoffChanges(offerRecipient, "upsert")} UNION ALL ${notice.changes}`,
-        handoff, handoff, ...notice.params),
-      effects: notice.effects,
-    }; },
-  }, { sql: `SELECT json_object('jobId', j.id, 'reference', j.reference, 'siteZone', p.site_zone, 'submittedAt', request.submitted_at, 'journey', json(?))
-    FROM jobs j JOIN requests request ON request.job_id = j.id JOIN places p ON p.id = j.place_id
-    WHERE j.id = r.result_ref AND j.requester_id = scope.account_id AND j.place_id = (SELECT id FROM target_place)`, params: [sentJourney] },
-  { sql: "SELECT revision FROM target_place", expected: expectedRevision });
+        statements: [
+          scopedStatement(requestAccess, `INSERT INTO open_requests (id, reference, place_id, requester_id, request_operation_id, trade,
+            original_text, original_language, arrival_arrangement, arrival_contact_name, safe_note, submitted_at)
+            SELECT ?, ?, p.id, p.account_id, ?, ?, ?, ?, ?, ?, ?, ? FROM target_place p WHERE ${guard.sql}`,
+          id, `BB-${id.replaceAll("-", "").toUpperCase()}`, operationId, payload.trade ?? null, originalText,
+          payload.originalLanguage ?? null, payload.arrivalArrangement, payload.arrivalContactName ?? null, payload.safeNote ?? null,
+          ctx.now, ...guard.params ?? []),
+          ...(attachmentIds === null ? [] : [{
+            sql: `INSERT INTO open_request_attachments (request_id, attachment_id) SELECT ?, value FROM json_each(?) WHERE ${guard.sql}`,
+            params: [id, attachmentIds, ...guard.params ?? []],
+          }, {
+            sql: `UPDATE attachments SET retention_class = 'ordinary', delete_after = NULL
+              WHERE id IN (SELECT value FROM json_each(?)) AND retention_class = 'unlinked' AND ${guard.sql}`,
+            params: [attachmentIds, ...guard.params ?? []],
+          }]),
+          ...notice.writes,
+        ],
+        changes: { sql: `WITH clock AS (SELECT ? AS at) ${notice.changes}`, params: [ctx.now, ...notice.params] },
+        effects: notice.effects,
+      };
+    },
+  }, { sql: `SELECT json_object('jobId', x.id, 'reference', x.reference, 'submittedAt', x.submitted_at, 'journey', json(?)) FROM (
+      SELECT id, reference, submitted_at, requester_id, place_id FROM open_requests WHERE id = r.result_ref
+      UNION ALL SELECT j.id, j.reference, request.submitted_at, j.requester_id, j.place_id
+      FROM jobs j JOIN requests request ON request.job_id = j.id WHERE j.id = r.result_ref
+    ) x WHERE x.requester_id = scope.account_id AND x.place_id = (SELECT id FROM target_place)`, params: [sentJourney] }, {
+    revision: { sql: "SELECT revision FROM target_place", expected: expectedRevision },
+    // Only the daily refusal carries retryAt: clients tell it from the open-request cap by that field.
+    rejection: { sql: `CASE WHEN ${unclaimed} >= ${cap} THEN json_object('code', 'RATE_LIMITED') ELSE ${daily.exhausted.sql} END`,
+      params: daily.exhausted.params },
+  });
+}
+
+type Unversioned = RouteResponse<(typeof claimRequestRoute)["input"]>["body"];
+
+// The first claim inserts the job under the request's id and reference; every later claim finds no open row and writes nothing.
+// Only the claimant's own claimed job is ever projected, and only a seat that was offered the request learns it was taken:
+// any other id is NOT_FOUND, so the endpoint never confirms that a job exists.
+export function planClaim(ctx: RequestScope, access: SessionAccess, request: string, { operationId }: Unversioned) {
+  const target: SessionAccess = { sql: `${access.sql},
+    claimant AS MATERIALIZED (${claimSeat("c.id = (SELECT context_id FROM live_scope)")}),
+    target_request AS MATERIALIZED (SELECT o.* FROM open_requests o JOIN places p ON p.id = o.place_id AND p.state = 'active' WHERE o.id = ?)`,
+  params: [...access.params, request] };
+  const offered = `${offeredNotice}:${request}`;
+  const claimed = `SELECT 1 FROM jobs j WHERE j.id = ? AND j.origin = 'plannearby'
+    AND j.accountable_foreman_membership_id = (SELECT membership_id FROM claimant)`;
+  return planReceipt(ctx, target, {
+    command: "jobs.claim_request", operationId, input: [request], resultRef: request,
+    authorize: { sql: "EXISTS (SELECT 1 FROM claimant)" },
+    eligible: { sql: "EXISTS (SELECT 1 FROM target_request)" },
+    unchanged: { sql: `EXISTS (${claimed})`, params: [request] },
+    writes: (guard) => {
+      const fence = guard.params ?? [];
+      // Read from the new job: the open row is gone by the time effects and sync rows are selected.
+      const notice = notification(target, guard, request, claimedNotice, {
+        sql: `SELECT c.id AS context_id FROM jobs j JOIN account_contexts c ON c.account_id = j.requester_id AND c.role = 'customer'
+          WHERE j.id = ? UNION SELECT context_id FROM (${adminScope("m.business_id = (SELECT business_id FROM jobs WHERE id = ?)")})`,
+        params: [request, request],
+      }, ctx.now, { sql: "?", params: [ctx.now + week] }, { kind: "job_update", resource: request });
+      return {
+        statements: [
+          scopedStatement(target, `INSERT INTO jobs (id, reference, business_id, place_id, requester_id, request_operation_id,
+            accountable_foreman_membership_id, trade, origin, state)
+            SELECT o.id, o.reference, c.business_id, o.place_id, o.requester_id, o.request_operation_id, c.membership_id, o.trade,
+              'plannearby', 'open' FROM target_request o CROSS JOIN claimant c WHERE ${guard.sql}`, ...fence),
+          { sql: `INSERT INTO requests (job_id, original_text, original_language, arrival_arrangement, arrival_contact_name, safe_note, submitted_at)
+            SELECT id, original_text, original_language, arrival_arrangement, arrival_contact_name, safe_note, submitted_at
+            FROM open_requests WHERE id = ? AND ${guard.sql}`, params: [request, ...fence] },
+          { sql: `INSERT INTO request_attachments (job_id, attachment_id)
+            SELECT request_id, attachment_id FROM open_request_attachments WHERE request_id = ? AND ${guard.sql}`, params: [request, ...fence] },
+          { sql: `DELETE FROM open_request_attachments WHERE request_id = ? AND ${guard.sql}`, params: [request, ...fence] },
+          { sql: `DELETE FROM open_requests WHERE id = ? AND ${guard.sql}`, params: [request, ...fence] },
+          // Reading the losers' offers clears their badge and stops their pending pushes.
+          { sql: `UPDATE notifications SET read_at = ? WHERE event_key = ? AND read_at IS NULL AND ${guard.sql}`,
+            params: [ctx.now, offered, ...fence] },
+          ...notice.writes,
+        ],
+        changes: changesFor(ctx.now, request, `${syncJob(true)}
+          UNION ALL SELECT 'notification', n.id, n.context_id, 'upsert', ${at} FROM notifications n WHERE n.event_key = ?
+          UNION ALL ${notice.changes}`, offered, ...notice.params),
+        effects: notice.effects,
+      };
+    },
+  }, { sql: `SELECT json_object('jobId', j.id, 'reference', j.reference, 'revision', j.revision) FROM jobs j
+    WHERE j.id = ? AND j.origin = 'plannearby' AND j.accountable_foreman_membership_id = (SELECT membership_id FROM claimant)`, params: [request] },
+  { rejection: { sql: `CASE WHEN EXISTS (SELECT 1 FROM jobs WHERE id = ? AND origin = 'plannearby')
+    AND EXISTS (SELECT 1 FROM notifications WHERE event_key = ? AND context_id = (SELECT context_id FROM claimant))
+    THEN ${requestTaken} ELSE ${notFound} END`, params: [request, offered] } });
+}
+
+export function planWithdrawRequest(ctx: RequestScope, access: SessionAccess, request: string, { operationId }: Unversioned) {
+  return planReceipt(ctx, access, {
+    command: "jobs.withdraw_request", operationId, input: [request], resultRef: request,
+    authorize: { sql: "scope.role = 'customer'" },
+    eligible: { sql: "EXISTS (SELECT 1 FROM open_requests WHERE id = ? AND requester_id = scope.account_id)", params: [request] },
+    writes: (guard) => ({
+      statements: withdrawOpenRequest(request, guard, ctx.now),
+      changes: { sql: `SELECT 'notification' AS kind, n.id AS resource_id, n.context_id AS partition_key, 'upsert' AS op, ? AS at
+        FROM notifications n WHERE n.event_key = ?`, params: [ctx.now, `${offeredNotice}:${request}`] },
+    }),
+  }, { sql: "SELECT json_object('jobId', r.result_ref, 'withdrawnAt', r.committed_at) WHERE r.result_ref = ?", params: [request] }, {
+    rejection: { sql: `CASE WHEN EXISTS (SELECT 1 FROM jobs WHERE id = ? AND requester_id = scope.account_id) THEN ${requestTaken}
+      ELSE ${notFound} END`, params: [request] },
+  });
 }
 
 type Offer = RouteResponse<(typeof offerJobHandoffRoute)["input"]>["body"];
@@ -233,7 +315,7 @@ export function planHandoffOffer(ctx: RequestScope, access: SessionAccess, job: 
         AND ${nextOffer})`, params: [expectedRevision, ...reofferOfId === undefined ? [] : [reofferOfId]] },
     writes: (guard) => {
       const notice = notification(target, guard, handoff, "job_handoff_offered", { sql: offerRecipient, params: [handoff] }, ctx.now,
-        { sql: "SELECT expires_at FROM job_handoffs WHERE id = ?", params: [handoff] });
+        { sql: "SELECT expires_at FROM job_handoffs WHERE id = ?", params: [handoff] }, { kind: "job_handoff", resource: handoff });
       return {
       statements: [
         ...(reofferOfId === undefined ? [] : [
@@ -257,7 +339,7 @@ export function planHandoffOffer(ctx: RequestScope, access: SessionAccess, job: 
       effects: notice.effects,
       topics: [{ kind: "provider-job", opaqueId: job }],
     }; },
-  }, handoffReceipt("offered", expectedRevision + 1), { sql: "SELECT revision FROM target_job", expected: expectedRevision });
+  }, handoffReceipt("offered", expectedRevision + 1), { revision: { sql: "SELECT revision FROM target_job", expected: expectedRevision } });
 }
 
 export function planHandoffDecision(ctx: RequestScope, access: SessionAccess, job: string, handoff: string,
@@ -283,7 +365,7 @@ export function planHandoffDecision(ctx: RequestScope, access: SessionAccess, jo
           SELECT 1 FROM job_grants g WHERE g.job_id = j.id AND g.context_id = scope.context_id AND ${liveIntake("g")})`})`, params: [expectedRevision] },
     writes: (guard) => {
       const notice = notification(target, guard, handoff, `job_handoff_${state}`, { sql: audience }, ctx.now,
-        { sql: "?", params: [ctx.now + week] }, job);
+        { sql: "?", params: [ctx.now + week] }, { kind: "job_update", resource: job });
       return {
       statements: [
         { sql: `UPDATE job_handoffs SET state = ?, ended_at = ?, decline_reason = ? WHERE id = ? AND ${guard.sql}`,
@@ -305,7 +387,7 @@ export function planHandoffDecision(ctx: RequestScope, access: SessionAccess, jo
         UNION ALL SELECT 'thread', t.id, (SELECT context_id FROM (${incumbentContext})) FROM chat_threads t
           WHERE t.job_id = (SELECT id FROM job_record)`, handoff, handoff) : undefined,
     }; },
-  }, handoffReceipt(state, expectedRevision + 1), { sql: "SELECT revision FROM target_job", expected: expectedRevision });
+  }, handoffReceipt(state, expectedRevision + 1), { revision: { sql: "SELECT revision FROM target_job", expected: expectedRevision } });
 }
 
 const operationResource = `CASE r.command
@@ -313,9 +395,11 @@ const operationResource = `CASE r.command
     SELECT 'place' FROM places p JOIN place_people pp ON pp.place_id = p.id AND pp.account_id = scope.account_id
     WHERE p.id = r.result_ref AND ${placeReadable("p", "pp", "scope")})
   WHEN 'jobs.submit_request' THEN (
-    SELECT 'job' FROM jobs j JOIN places p ON p.id = j.place_id
-    JOIN place_people pp ON pp.place_id = p.id AND pp.account_id = scope.account_id
-    WHERE j.id = r.result_ref AND j.requester_id = scope.account_id AND ${placeReadable("p", "pp", "scope")})
+    SELECT 'job' FROM (
+      SELECT place_id FROM open_requests WHERE id = r.result_ref AND requester_id = scope.account_id
+      UNION ALL SELECT place_id FROM jobs WHERE id = r.result_ref AND requester_id = scope.account_id
+    ) x JOIN places p ON p.id = x.place_id JOIN place_people pp ON pp.place_id = p.id AND pp.account_id = scope.account_id
+    WHERE ${placeReadable("p", "pp", "scope")})
   WHEN 'case.report' THEN (
     SELECT 'case' FROM problem_cases pc JOIN jobs j ON j.id = pc.job_id JOIN places p ON p.id = j.place_id
     JOIN place_people pp ON pp.place_id = p.id AND pp.account_id = scope.account_id
@@ -369,8 +453,10 @@ export async function planSupport(ctx: RequestScope, access: SessionAccess | Ano
           SELECT ?, s.account_id, ?, 'open', ?, ?, ?, ?, ? FROM live_scope s WHERE ${guard.sql}`, ...params, operationId, ...guard.params ?? [])],
         effects: supportEffect(id, ctx.now),
       }),
-    }, { sql: `SELECT ${projection} FROM support_cases c WHERE c.id = r.result_ref AND c.reporter_id = scope.account_id` },
-    undefined, { sql: `CASE WHEN ${unusedId} THEN (SELECT received_at + ${day} ${quota}) END`, params: [operationId, cutoff] });
+    }, { sql: `SELECT ${projection} FROM support_cases c WHERE c.id = r.result_ref AND c.reporter_id = scope.account_id` }, {
+      rejection: { sql: `CASE WHEN ${unusedId} THEN (SELECT json_object('code', 'RATE_LIMITED', 'retryAt', received_at + ${day}) ${quota}) END`,
+        params: [operationId, cutoff] },
+    });
   }
   return planAnonymousSupport(ctx, access, input, id, fields, params, projection);
 }

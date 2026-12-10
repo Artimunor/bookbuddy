@@ -46,14 +46,14 @@ function target(gap: string) {
     g.id AS gap_id, g.slot_id, g.safe_cutoff, g.current_round_no, g.state AS gap_state, g.revision,
     g.closed_at, g.revised_window_id, prior.worker_membership_id AS prior_worker, prior.dropped_at,
     sh.id AS shift_id, sh.starts_at, sh.ends_at, sh.state AS shift_state, sh.skill, sh.briefing_language,
-    coalesce(nullif(j.trade, ''), sh.skill) AS task, coalesce(p.site_zone, area.site_zone) AS site_zone, area.name AS town,
+    coalesce(nullif(j.trade, ''), sh.skill) AS task, area.site_zone, area.name AS town,
     v.id AS visit_id, v.state AS visit_state, v.revision AS visit_revision, r.state AS round_state, r.opened_at, r.winner_offer_id,
     r.accepted_at, r.confirm_by, r.ended_at AS round_ended_at,
     d.dispatch_no, d.state AS dispatch_state, d.issued_at, d.reply_until, d.closed_at AS dispatch_closed_at
   FROM cover_gaps g JOIN assignments prior ON prior.id = g.prior_assignment_id
   JOIN shift_slots slot ON slot.id = g.slot_id JOIN shifts sh ON sh.id = slot.shift_id
   JOIN visits v ON v.id = sh.visit_id JOIN jobs j ON j.id = v.job_id JOIN places p ON p.id = j.place_id
-  JOIN businesses b ON b.id = j.business_id JOIN operating_areas area ON area.id = coalesce(p.area_id, b.catchment_id)
+  JOIN businesses b ON b.id = j.business_id JOIN operating_areas area ON area.id = b.catchment_id
   LEFT JOIN cover_rounds r ON r.gap_id = g.id AND r.round_no = g.current_round_no
   LEFT JOIN cover_dispatches d ON d.gap_id = r.gap_id AND d.dispatch_no = r.dispatch_no WHERE ${gap}`;
 }

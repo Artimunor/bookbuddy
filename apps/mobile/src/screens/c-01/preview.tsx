@@ -8,7 +8,7 @@ const heading = { jobId: "job-1042", reference: "BB-1042", title: "Terrace door 
 const place = { placeId: "villa-mar", alias: "Villa Mar" };
 const card = { ...heading, place, journey, state: "open", nextVisit: null, finalAt: null, providerName: "Reformas Ruiz", nextStep: { kind: "review_quote", recordId: "quote-1", at: null, waitingOn: null }, live: false };
 const liveVisit = { ...heading, journey: { ...journey, step: "visit" }, providerName: "Reformas Ruiz", crewName: "Mateo Ruiz", visit: { visitId: "visit-1", window: { startsAt: at, endsAt: at + 3600000 }, step: "on_the_way", status: "on_the_way", arrival: { startsAt: at + 600000, endsAt: at + 1200000 }, nextUpdateAt: null, source: { at: at - 480000, by: "Mateo Ruiz" } } };
-const homeBase = { audience: "customer", unreadCount: 1, place: { ...place, siteZone: "Europe/Madrid" }, liveVisits: [], decisions: [], upcoming: [], recent: [] };
+const homeBase = { audience: "customer", unreadCount: 1, place, liveVisits: [], decisions: [], upcoming: [], recent: [] };
 const parsed = (value: unknown) => {
   const result = homeProjectionSchema.parse(value);
   if (result.audience !== "customer") throw new Error("Expected customer fixture");
@@ -22,7 +22,7 @@ export const liveHome = parsed({ ...homeBase, liveVisits: [liveVisit], recent: [
   { jobId: heading.jobId, recordId: "update-crew", kind: "crew_updated", at: at - 1200000, by: "Mateo Ruiz" },
 ] });
 export const bookingsFixture = (() => {
-  const result = jobsPageSchema.parse({ audience: "customer", segment: "active", siteZone: "Europe/Madrid", unreadCount: 1, page: { cursor: null, hasMore: false }, activeCount: 1, pastCount: 0, items: [card], live: liveVisit });
+  const result = jobsPageSchema.parse({ audience: "customer", segment: "active", unreadCount: 1, page: { cursor: null, hasMore: false }, activeCount: 1, pastCount: 0, items: [card], live: liveVisit });
   if (result.audience !== "customer") throw new Error("Expected customer fixture");
   return result;
 })();

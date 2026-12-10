@@ -101,10 +101,11 @@ export const defaultContextSql = (time: string) => `(SELECT c.id FROM account_co
 
 const sessionsCapability = `CASE
   WHEN active.role = 'customer' THEN (
-    SELECT CASE WHEN count(*) > 0 THEN json_object('areaIds', json_group_array(area_id)) END
-    FROM (SELECT DISTINCT p.area_id FROM place_people pp JOIN places p ON p.id = pp.place_id
-      WHERE ${sessionsCustomerPlace("p", "pp", "s.account_id")} AND ${sessionsMarketEnabled("p.area_id")}
-      ORDER BY p.area_id)
+    SELECT CASE WHEN count(*) > 0 THEN json_object('areaIds', json_group_array(id)) END
+    FROM (SELECT area.id FROM operating_areas area WHERE ${sessionsMarketEnabled("area.id")}
+      AND EXISTS (SELECT 1 FROM place_people pp JOIN places p ON p.id = pp.place_id
+        WHERE ${sessionsCustomerPlace("p", "pp", "s.account_id")})
+      ORDER BY area.id)
   )
   WHEN active.granted_at <= ${at} AND ${sessionsBusinessEnabled("active.business_id")}
     THEN json_object('businessId', active.business_id)

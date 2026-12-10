@@ -7,6 +7,7 @@ import { chatNoticeKind, threadLinkKind } from "../chat/links";
 import { chatParticipants, chatTargets, entryVisible } from "../chat/policy";
 import { actionableDecision, customer, foreman, routedReviewer } from "../commercial/policy";
 import type { CommercialKind } from "../commercial/policy";
+import { claimedNotice, offeredNotice, openRequestIds } from "../jobs/open-requests";
 import { currentMembership, scopedIntakeIds } from "../jobs/projections";
 import { placeCapability } from "../places/policy";
 import { customer as scheduleCustomer, foreman as scheduleForeman, jobOpen, provider as scheduleProvider } from "../schedule/policy";
@@ -80,6 +81,11 @@ function noticePolicy(forPush: boolean): string {
     WHEN n.kind = 'job_handoff_offered' THEN l.kind = 'job_handoff' AND ${exists(`
       WITH recipient(context_id, role, business_id) AS (SELECT ${context}, scope.role, scope.business_id)
       ${scopedIntakeIds("recipient", at, `h.id = ${link}`)}`)}
+    WHEN n.kind = '${offeredNotice}' THEN l.kind = 'job_request' AND ${exists(`
+      WITH recipient(context_id, role) AS (SELECT ${context}, scope.role)
+      ${openRequestIds("recipient", `o.id = ${link}`)}`)}
+    WHEN n.kind = '${claimedNotice}' THEN l.kind = 'job_update'
+      AND ${exists(`SELECT 1 ${ownedJob} AND (${scheduleCustomer("scope")} OR ${scheduleProvider("scope")})`)}
     WHEN n.kind IN ('assignment_offer', 'assignment_withdrawn') THEN l.kind = 'assignment_offer' AND ${assignedOffer}
     WHEN n.kind = 'cover_offer' THEN l.kind = 'cover_offer' AND ${coverOffer}
     WHEN n.kind IN ('assignment_dropped', 'cover_accepted') THEN l.kind = 'cover' AND ${exists(`

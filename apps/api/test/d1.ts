@@ -101,15 +101,33 @@ class SqliteStatement implements D1PreparedStatement {
 // named by the stack that first built it.
 export const preparedStatements = new Map<string, Map<string, string>>();
 
+function statementsFor(schema: readonly string[]): Map<string, string> {
+  const key = schema.join("\n;\n");
+  let prepared = preparedStatements.get(key);
+  if (!prepared) preparedStatements.set(key, prepared = new Map());
+  return prepared;
+}
+
+function applyMigration(sqlite: Database, sql: string) {
+  sqlite.transaction(() => sqlite.run(sql))();
+}
+
 export class TestD1 implements D1Database {
   readonly calls: D1CallCounts = { prepare: 0, batch: 0, query: 0 };
 
-  private readonly prepared: Map<string, string>;
+  private prepared: Map<string, string>;
 
-  constructor(private readonly sqlite: Database, schema: string) {
-    let prepared = preparedStatements.get(schema);
-    if (!prepared) preparedStatements.set(schema, prepared = new Map());
-    this.prepared = prepared;
+  constructor(private readonly sqlite: Database, private readonly schema: string[] = [], private readonly held: string[] = []) {
+    this.prepared = statementsFor(schema);
+  }
+
+  // Statements prepared afterwards are checked against the schema these migrations produce.
+  applyHeldMigrations(): void {
+    for (const sql of this.held.splice(0)) {
+      applyMigration(this.sqlite, sql);
+      this.schema.push(sql);
+    }
+    this.prepared = statementsFor(this.schema);
   }
 
   prepare(sql: string): D1PreparedStatement {
@@ -178,19 +196,28 @@ export class TestD1 implements D1Database {
   }
 }
 
-export async function createTestD1(migrations = new URL("../migrations/", import.meta.url)): Promise<TestD1> {
+// `before` names the first migration to hold back, for tests that seed an older
+// schema and then apply the rest with applyHeldMigrations.
+export async function createTestD1(
+  migrations = new URL("../migrations/", import.meta.url),
+  { before }: { before?: string } = {},
+): Promise<TestD1> {
   const sqlite = new Database(":memory:", { strict: true });
   try {
     sqlite.run("PRAGMA foreign_keys = ON");
     const files = await readdir(migrations, { withFileTypes: true });
     const names = files.filter((file) => file.isFile() && file.name.endsWith(".sql")).map((file) => file.name).sort();
-    const schema: string[] = [];
+    const schema: string[] = [], held: string[] = [];
     for (const name of names) {
       const sql = await Bun.file(new URL(name, migrations)).text();
-      sqlite.transaction(() => sqlite.run(sql))();
+      if (before !== undefined && name >= before) {
+        held.push(sql);
+        continue;
+      }
+      applyMigration(sqlite, sql);
       schema.push(sql);
     }
-    return new TestD1(sqlite, schema.join("\n;\n"));
+    return new TestD1(sqlite, schema, held);
   } catch (error) {
     sqlite.close();
     throw error;

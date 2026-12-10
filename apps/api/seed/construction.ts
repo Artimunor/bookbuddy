@@ -13,9 +13,7 @@ export function constructionSql(until: Checkpoint): string {
   const parts: string[][] = [
     [`INSERT INTO jobs (id,reference,business_id,place_id,requester_id,accountable_foreman_membership_id,trade,origin,state) VALUES (${q(ids.job)},'BB-1042',${q(ids.business)},${q(ids.villa)},${q(ids.claire)},${q(`${ids.mateo}-member`)},'carpentry','plannearby','open');`,
       `INSERT INTO requests (job_id,original_text,original_language,arrival_arrangement,submitted_at) VALUES (${q(ids.job)},'The terrace door needs repair.','en','requester',${mon("08:05")});`,
-      `INSERT INTO jobs (id,reference,business_id,place_id,requester_id,trade,origin,state) VALUES (${q(ids.otherJob)},'BB-1031',${q(ids.business)},${q(ids.casa)},${q(ids.claire)},'carpentry','plannearby','open');`,
-      `INSERT INTO requests (job_id,original_text,original_language,arrival_arrangement,submitted_at) VALUES (${q(ids.otherJob)},'Please inspect the door.','en','requester',${mon("08:00")});`,
-      `INSERT INTO job_handoffs (id,job_id,business_id,recipient_id,issuer_id,policy,offered_at,expires_at,state) VALUES ('seed-handoff-1031',${q(ids.otherJob)},${q(ids.business)},${q(`${ids.ines}-member`)},${q(ids.mateo)},'standard',${mon("08:00")},${mon("10:00")},'offered');`],
+      `INSERT INTO open_requests (id,reference,place_id,requester_id,request_operation_id,trade,original_text,original_language,arrival_arrangement,submitted_at) VALUES (${q(ids.openRequest)},'BB-1031',${q(ids.casa)},${q(ids.claire)},'seed-request-1031','carpentry','Please inspect the door.','en','requester',${mon("08:00")});`],
     [`INSERT INTO visits (id,job_id,kind,state) VALUES ('seed-assessment-1042',${q(ids.job)},'assessment','finished');`,
       `INSERT INTO visit_windows (id,visit_id,starts_at,ends_at,expires_at,provider_authorized,proposed_at,proposed_by,confirmed_at,confirmed_by,state) VALUES ('seed-assessment-window-1042','seed-assessment-1042',${mon("08:09")},${mon("08:14")},${mon("08:09")},1,${mon("08:06")},${q(ids.mateo)},${mon("08:07")},${q(ids.claire)},'confirmed');`],
     [`INSERT INTO quotes (id,job_id) VALUES (${q(ids.quote)},${q(ids.job)});`,

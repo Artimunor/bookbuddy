@@ -207,7 +207,7 @@ export function readSessions(session: SessionAccess, now: number, query: BrowseQ
   return scopedStatement(accessClock(session, now), `, request(area, locality, category, language, from_at, before_at, after_at, after_id)
     AS (VALUES (?, ?, ?, ?, ?, ?, ?, ?)), permitted AS MATERIALIZED (
       SELECT i.* FROM live_scope scope CROSS JOIN request i
-      WHERE scope.role = 'customer' AND ${sessionsCustomerMarket("scope.account_id", "i.area")}
+      WHERE scope.role = 'customer' AND ${sessionsCustomerMarket("scope.account_id")}
     ), enabled(category) AS MATERIALIZED (
       ${sessionsCategories("(SELECT area FROM permitted)")}
     ), candidates AS MATERIALIZED (

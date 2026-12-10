@@ -16,7 +16,7 @@ const address = z.string().trim().min(1).max(500);
 const safeArrivalNote = z.string().trim().min(1).max(500);
 const displayName = z.string().min(1);
 const count = z.int().nonnegative();
-const relationship = z.enum(["owner", "manager", "viewer", "verification_pending"]);
+const relationship = z.enum(["owner", "manager", "viewer"]);
 const placeState = z.enum(PLACE_STATES);
 
 export const placePinSchema = z.strictObject({
@@ -29,8 +29,6 @@ export const placeSummarySchema = z.object({
   id: placeIdSchema,
   alias,
   state: placeState,
-  areaName: z.string().min(1).nullable(),
-  siteZone: z.string().min(1).nullable(),
   relationship,
   ownerDisplayName: displayName.nullable(),
   namedApproverDisplayName: displayName.nullable(),
@@ -96,7 +94,7 @@ export const placeDetailsSchema = placeSummarySchema.extend({
   bookings: z.array(placeBooking),
   actions: z.object({
     edit: z.boolean(),
-    verifyPin: z.boolean(),
+    setPin: z.boolean(),
     invite: z.boolean(),
     changeApprover: z.boolean(),
     transfer: z.boolean(),
@@ -145,10 +143,7 @@ export const getPlaceRoute = defineRoute({
 
 export const createPlaceRoute = defineRoute({
   method: "POST", path: "/places", auth: "context", command: true,
-  input: z.object({ body: commandInputSchema(placeEdit.extend({
-    safeArrivalNote: safeArrivalNote.nullable().optional(),
-    pin: placePinSchema.optional(),
-  })) }),
+  input: z.object({ body: commandInputSchema(placeEdit.extend({ safeArrivalNote: safeArrivalNote.nullable().optional() })) }),
   output: placeDetailsSchema,
 });
 
@@ -163,8 +158,8 @@ export const patchPlacePersonRoute = defineRoute({
   output: placeDetailsSchema,
 });
 
-export const verifyPlacePinRoute = defineRoute({
-  method: "POST", path: "/places/:p/verify-pin", auth: "context", command: true,
+export const setPlacePinRoute = defineRoute({
+  method: "POST", path: "/places/:p/pin", auth: "context", command: true,
   input: versionedPlaceCommand(z.strictObject({ pin: placePinSchema })), output: placeDetailsSchema,
 });
 

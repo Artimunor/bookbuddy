@@ -5,6 +5,7 @@ import {
 import { sql } from "drizzle-orm";
 import { check, foreignKey, index, integer, primaryKey, sqliteTable, text, unique, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { accountContexts, businesses, memberships, placePeople, places } from "./access";
+import { attachments } from "./evidence";
 import { accounts } from "./identity";
 
 export const jobs = sqliteTable("jobs", {
@@ -52,6 +53,45 @@ export const requests = sqliteTable("requests", {
     AND (${t.arrivalArrangement} <> 'nobody' OR ${t.safeNote} IS NOT NULL)
     AND (${t.safeNote} IS NULL OR length(trim(${t.safeNote}, char(9, 10, 11, 12, 13, 32))) > 0)`),
   check("requests_submitted_at", sql`typeof(${t.submittedAt}) = 'integer'`),
+]);
+
+// A request no business has claimed yet. The claim copies it into jobs and
+// requests under the same id and reference and deletes it, so the checks repeat
+// theirs: a bad request fails at submit, never at claim.
+export const openRequests = sqliteTable("open_requests", {
+  id: text().notNull().primaryKey(),
+  reference: text().notNull().unique(),
+  placeId: text("place_id").notNull().references(() => places.id),
+  requesterId: text("requester_id").notNull().references(() => accounts.id),
+  requestOperationId: text("request_operation_id").notNull(),
+  trade: text(),
+  originalText: text("original_text"),
+  originalLanguage: text("original_language"),
+  arrivalArrangement: text("arrival_arrangement", { enum: ARRIVAL_ARRANGEMENTS }).notNull(),
+  arrivalContactName: text("arrival_contact_name"),
+  safeNote: text("safe_note"),
+  submittedAt: integer("submitted_at").notNull(),
+}, (t) => [
+  check("open_requests_reference", sql`${t.reference} GLOB 'BB-[A-Z0-9]*' AND substr(${t.reference}, 4) NOT GLOB '*[^A-Z0-9]*'`),
+  check("open_requests_text", sql`${t.originalText} IS NULL OR length(trim(${t.originalText}, char(9, 10, 11, 12, 13, 32))) > 0`),
+  check("open_requests_arrival", sql`${t.arrivalArrangement} IN ('nobody', 'requester', 'someone_else', 'to_be_arranged')
+    AND (${t.arrivalArrangement} = 'someone_else') = (${t.arrivalContactName} IS NOT NULL)
+    AND (${t.arrivalContactName} IS NULL OR length(trim(${t.arrivalContactName}, char(9, 10, 11, 12, 13, 32))) > 0)
+    AND (${t.arrivalArrangement} <> 'nobody' OR ${t.safeNote} IS NOT NULL)
+    AND (${t.safeNote} IS NULL OR length(trim(${t.safeNote}, char(9, 10, 11, 12, 13, 32))) > 0)`),
+  check("open_requests_submitted_at", sql`typeof(${t.submittedAt}) = 'integer'`),
+  unique().on(t.requesterId, t.requestOperationId),
+  foreignKey({ columns: [t.placeId, t.requesterId], foreignColumns: [placePeople.placeId, placePeople.accountId] }),
+  index("open_requests_order").on(t.submittedAt, t.id),
+  index("open_requests_place").on(t.placeId, t.id),
+]);
+
+export const openRequestAttachments = sqliteTable("open_request_attachments", {
+  requestId: text("request_id").notNull().references(() => openRequests.id),
+  attachmentId: text("attachment_id").notNull().references(() => attachments.id),
+}, (t) => [
+  primaryKey({ columns: [t.requestId, t.attachmentId] }),
+  index("open_request_attachments_attachment").on(t.attachmentId),
 ]);
 
 export const jobHandoffs = sqliteTable("job_handoffs", {

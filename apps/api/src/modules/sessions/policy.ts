@@ -13,15 +13,15 @@ export const sessionsCategories = (areaId: string) => `SELECT substr(flag.scope_
 export const sessionsMarketEnabled = (areaId: string) => `EXISTS (${sessionsCategories(areaId)})`;
 
 export const sessionsCustomerPlace = (place: string, person: string, accountId: string, now = at) =>
-  `${person}.account_id = ${accountId} AND ${place}.state = 'in_area' AND ${currentPerson(person, now)}
+  `${person}.account_id = ${accountId} AND ${place}.state = 'active' AND ${currentPerson(person, now)}
     AND ${placeViewer(place, `${person}.account_id`, now)}`;
 
-export const sessionsCustomerMarket = (accountId: string, areaId: string, now = at) => exists(`
+export const sessionsCustomerMarket = (accountId: string, now = at) => exists(`
   SELECT 1 FROM place_people pp JOIN places p ON p.id = pp.place_id
-  WHERE p.area_id = ${areaId} AND ${sessionsCustomerPlace("p", "pp", accountId, now)}`);
+  WHERE ${sessionsCustomerPlace("p", "pp", accountId, now)}`);
 
 export const sessionsCustomerCategory = (accountId: string, areaId: string, category: string, now = at) =>
-  `(${sessionsCategoryEnabled(areaId, category)} AND ${sessionsCustomerMarket(accountId, areaId, now)})`;
+  `(${sessionsCategoryEnabled(areaId, category)} AND ${sessionsCustomerMarket(accountId, now)})`;
 
 export const sessionsCustomerTarget = (accountId: string, businessId: string, areaId: string, category: string, now = at) =>
   `(${sessionsBusinessEnabled(businessId)} AND ${sessionsCustomerCategory(accountId, areaId, category, now)})`;

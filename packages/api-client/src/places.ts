@@ -1,6 +1,6 @@
 import {
   archivePlaceRoute, changePlaceApproverRoute, createPlaceRoute, getPlaceRoute, invitePlacePersonRoute,
-  listPlacesRoute, patchPlacePersonRoute, patchPlaceRoute, transferPlaceRoute, verifyPlacePinRoute,
+  listPlacesRoute, patchPlacePersonRoute, patchPlaceRoute, setPlacePinRoute, transferPlaceRoute,
 } from "@plannearby/api-contract";
 import type { RouteRequest } from "@plannearby/api-contract";
 import type { ApiClient, RequestOptions } from "./client";
@@ -16,8 +16,8 @@ export function createPlacesClient(api: ApiClient) {
       api.request(patchPlaceRoute, { params: { p }, body }, options),
     patchPlacePerson: (p: string, person: string, body: RouteRequest<typeof patchPlacePersonRoute.input>["body"], options?: RequestOptions) =>
       api.request(patchPlacePersonRoute, { params: { p, person }, body }, options),
-    verifyPlacePin: (p: string, body: RouteRequest<typeof verifyPlacePinRoute.input>["body"], options?: RequestOptions) =>
-      api.request(verifyPlacePinRoute, { params: { p }, body }, options),
+    setPlacePin: (p: string, body: RouteRequest<typeof setPlacePinRoute.input>["body"], options?: RequestOptions) =>
+      api.request(setPlacePinRoute, { params: { p }, body }, options),
     invitePlacePerson: (p: string, body: RouteRequest<typeof invitePlacePersonRoute.input>["body"], options?: RequestOptions) =>
       api.request(invitePlacePersonRoute, { params: { p }, body }, options),
     changePlaceApprover: (p: string, body: RouteRequest<typeof changePlaceApproverRoute.input>["body"], options?: RequestOptions) =>

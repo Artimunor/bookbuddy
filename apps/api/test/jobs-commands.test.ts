@@ -1,5 +1,9 @@
 import { expect, spyOn, test } from "bun:test";
-import { expectedContextHeader, expectedSessionHeader, getJobRoute, offerJobHandoffRoute, openLinkRoute, operationIdHeader, resultSchema, submitRequestRoute, submitSupportRoute } from "@plannearby/api-contract";
+import {
+  claimRequestRoute, createMediaReadGrantsRoute, expectedContextHeader, expectedSessionHeader, getJobRoute, getJobsRoute, getOpenRequestRoute,
+  offerJobHandoffRoute, openLinkRoute, operationIdHeader, resultSchema, submitRequestRoute, submitSupportRoute,
+} from "@plannearby/api-contract";
+import { MAX_REQUESTS_PER_REQUESTER_PER_DAY } from "@plannearby/domain";
 import { createApp } from "../src/app";
 import type { Bindings } from "../src/bindings";
 import { runEffectBatch } from "../src/effects";
@@ -20,9 +24,11 @@ async function fixture() {
   const env = { DB: db, OTP_HMAC_KEY: "a-test-only-support-lookup-key-of-32-bytes", EFFECTS_ENCRYPTION_KEY: "A".repeat(43),
     EFFECTS: { async send(wake: { workKeys: readonly string[] }) { notices.push(wake.workKeys); } },
     LIVE: { getByName() { return { async publishInvalidation() {} }; } },
+    R2_ACCOUNT_ID: "0123456789abcdef0123456789abcdef", R2_EVIDENCE_BUCKET: "evidence-fixture",
+    R2_ACCESS_KEY_ID: "EXAMPLEKEY", R2_SECRET_ACCESS_KEY: "synthetic-test-key-for-sigv4",
   } as unknown as Bindings;
   const execution = { waitUntil() {}, passThroughOnException() {} };
-  const actors = ["customer", "other", "admin", "peer", "first", "second", "third"] as const;
+  const actors = ["customer", "other", "admin", "peer", "first", "second", "third", "rival"] as const;
   const tokens = await Promise.all(actors.map(async (actor) => {
     const token = randomToken();
     return { actor, token, digest: await hashSessionCredential(token) };
@@ -57,11 +63,21 @@ async function fixture() {
       ('peer-handoff', 'business', 'peer-member', 'handoff', 'admin', 1),
       ('membership-admin', 'business', 'admin-member', 'membership_admin', 'peer', 1)`),
     db.prepare("UPDATE businesses SET default_foreman_id = 'first-member' WHERE id = 'business'"),
+    db.prepare("INSERT INTO operating_areas (id, name, site_zone, polygon) VALUES ('rival-area', 'Rival', 'Europe/Lisbon', '[0]')"),
+    db.prepare(`INSERT INTO businesses (id, legal_name, public_name, verified_work_contact, catchment_id, state)
+      VALUES ('rival-business', 'Rival LLC', 'Rival', 'rival@example.test', 'rival-area', 'approved')`),
+    db.prepare("INSERT INTO memberships (id, business_id, account_id, state) VALUES ('rival-member', 'rival-business', 'rival', 'active')"),
+    db.prepare(`INSERT INTO membership_roles (id, membership_id, business_id, account_id, role, granted_at)
+      VALUES ('rival-role', 'rival-member', 'rival-business', 'rival', 'foreman', 1)`),
+    db.prepare(`INSERT INTO account_contexts (id, account_id, role, business_id, role_grant_id)
+      VALUES ('rival-staff', 'rival', 'foreman', 'rival-business', 'rival-role')`),
+    db.prepare("UPDATE sessions SET active_context_id = 'rival-staff' WHERE account_id = 'rival'"),
+    db.prepare("UPDATE businesses SET default_foreman_id = 'rival-member' WHERE id = 'rival-business'"),
     db.prepare(`INSERT INTO places (id, owner_id, alias, normalized_address, state)
-      VALUES ('place', 'customer', 'Home', 'Private address', 'pending_verification')`),
+      VALUES ('place', 'customer', 'Home', 'Private address', 'pending_location')`),
     db.prepare("INSERT INTO place_people (place_id, account_id, verified_from, history_from) VALUES ('place', 'customer', 1, 1)"),
-    db.prepare(`UPDATE places SET state = 'in_area', named_approver_id = 'customer', area_id = 'area', site_zone = 'Europe/Madrid',
-      pin = '{"latitude":0,"longitude":0}' WHERE id = 'place'`),
+    db.prepare(`UPDATE places SET state = 'active', named_approver_id = 'customer',
+      pin = '{"latitude":40.41678,"longitude":-3.70379}' WHERE id = 'place'`),
     db.prepare(`INSERT INTO place_grants (id, place_id, account_id, capability, issuer_id, valid_from)
       VALUES ('request-grant', 'place', 'customer', 'request', 'customer', 1)`),
   ]);
@@ -92,10 +108,36 @@ async function fixture() {
     await db.prepare(`INSERT INTO jobs (id, reference, business_id, place_id, requester_id, accountable_foreman_membership_id, origin, state)
       VALUES ('job', 'BB-JOB', 'business', 'place', 'customer', ?, 'provider', 'open')`).bind(incumbent).run();
   }
-  return { db, call, job, notices };
+  async function submit(operationId: string, payload: Record<string, unknown> = {}) {
+    const response = resultSchema(submitRequestRoute.output).parse((await call("/requests", "customer", {
+      operationId, expectedRevision: 0, payload: { ...requestPayload, ...payload },
+    })).body);
+    if (!response.ok) throw new Error(JSON.stringify(response));
+    return response.data;
+  }
+  const stagePhoto = () => db.batch([
+    db.prepare(`INSERT INTO media_stages VALUES ('draft', 'customer-customer', 'request', 'place', 1, ?)`).bind(tuesday),
+    db.prepare(`INSERT INTO attachments (id, stage_id, object_key, mime, bytes, duration_ms, state, etag, retention_class)
+      VALUES ('photo', 'draft', 'private-photo-key', 'image/jpeg', 1024, NULL, 'ready', 'photo-etag', 'unlinked')`),
+  ]);
+  async function readMedia(actor: Actor, parentScopeId: string) {
+    const { batch, query } = db.calls;
+    const response = await app.request(`${origin}/api/v1/media/read-grants`, {
+      method: "POST", headers: { Authorization: `Bearer ${credentials.get(actor)}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ scope: { caller: "request", parentScopeId }, attachmentIds: ["photo"] }),
+    }, env, execution);
+    expect(db.calls.batch - batch).toBe(1);
+    expect(db.calls.query - query).toBe(0);
+    const result = resultSchema(createMediaReadGrantsRoute.output).parse(await response.json());
+    if (!result.ok) throw new Error(JSON.stringify(result));
+    return result.data.grants[0]!.state;
+  }
+  return { db, call, job, notices, submit, stagePhoto, readMedia };
 }
 
-test("text request makes an unassigned job, durable intake offer and safe replay, never a booking", async () => {
+const command = (operationId: string) => ({ operationId, payload: {} });
+
+test("a request waits unclaimed, is offered to every claim seat in one batch and one wake, and replays safely", async () => {
   const clock = spyOn(Date, "now").mockReturnValue(friday);
   const f = await fixture();
   try {
@@ -106,57 +148,66 @@ test("text request makes an unassigned job, durable intake offer and safe replay
     expect((await f.call("/requests", "other", body)).status).toBe(404);
     expect((await f.call("/requests", "customer", { ...body, expectedRevision: 1 })).body)
       .toMatchObject({ error: { code: "STALE_REVISION", current: { kind: "revision", revision: 0 } } });
+    await f.db.prepare("UPDATE places SET state = 'pending_location' WHERE id = 'place'").run();
+    expect(await f.call("/requests", "customer", body)).toMatchObject({ status: 409, body: { error: { code: "CONFLICT" } } });
+    await f.db.prepare("UPDATE places SET state = 'active' WHERE id = 'place'").run();
+
     const response = resultSchema(submitRequestRoute.output).parse((await f.call("/requests", "customer", body)).body);
     if (!response.ok) throw new Error(JSON.stringify(response));
     const { jobId } = response.data;
     expect(response.data.journey).toEqual({ step: "requested", cancelled: false, complete: false });
-    expect(await f.db.prepare("SELECT state, accountable_foreman_membership_id AS incumbent FROM jobs WHERE id = ?").bind(jobId).first())
-      .toEqual({ state: "open", incumbent: null });
-    expect(await f.db.prepare("SELECT original_text, safe_note FROM requests WHERE job_id = ?").bind(jobId).first())
-      .toEqual({ original_text: requestPayload.originalText, safe_note: safeNote });
-    expect(await f.db.prepare("SELECT count(*) AS count FROM visits WHERE job_id = ?").bind(jobId).first("count")).toBe(0);
-    const offer = await f.db.prepare("SELECT id, recipient_id, expires_at FROM job_handoffs WHERE job_id = ?").bind(jobId)
-      .first<{ id: string; recipient_id: string; expires_at: number }>();
-    expect(offer).toMatchObject({ recipient_id: "first-member", expires_at: tuesday });
-    expect(await f.db.prepare("SELECT valid_until FROM job_grants WHERE job_id = ? AND context_id = 'first-staff' AND capability = 'intake'")
-      .bind(jobId).first("valid_until")).toBe(tuesday);
-    expect(await f.db.prepare("SELECT kind, partition_key FROM sync_changes WHERE resource_id = ?").bind(offer!.id).first())
-      .toMatchObject({ kind: "job_handoff", partition_key: "first-staff" });
-    const link = await f.db.prepare(`SELECT t.token, t.resource_id, t.expires_at FROM notifications n
-      JOIN link_targets t ON t.token = n.link_token AND t.required_scope = n.context_id
-      WHERE n.context_id = 'first-staff' AND t.kind = 'job_handoff'`).first<{ token: string }>();
-    expect(link).toMatchObject({ resource_id: offer!.id, expires_at: tuesday });
-    expect((await f.call(`/jobs/${jobId}`, "first")).status).toBe(404);
-    const path = `/links/${link!.token}`;
-    const opened = resultSchema(openLinkRoute.output).parse((await f.call(path, "first")).body);
-    expect(opened).toMatchObject({ data: { kind: "job", record: { audience: "foreman",
-      job: { jobId, view: "intake", handoff: { handoffId: offer!.id }, request: { originalText: requestPayload.originalText } } } } });
-    expect(JSON.stringify(opened)).not.toContain("Private address");
-    expect((await f.call(path, "second")).body).toMatchObject({ data: { kind: "unavailable", reason: "unavailable" } });
+    expect(await f.db.prepare("SELECT count(*) AS count FROM jobs").first("count")).toBe(0);
+    expect(await f.db.prepare("SELECT reference, original_text, safe_note FROM open_requests WHERE id = ?").bind(jobId).first())
+      .toEqual({ reference: response.data.reference, original_text: requestPayload.originalText, safe_note: safeNote });
+    const offers = (await f.db.prepare(`SELECT n.context_id, t.token, t.kind, t.resource_id FROM notifications n
+      JOIN link_targets t ON t.token = n.link_token WHERE n.event_key = ? ORDER BY n.context_id`).bind(`job_request_offered:${jobId}`)
+      .all<{ context_id: string; token: string; kind: string; resource_id: string }>()).results;
+    expect(offers.map(({ context_id, kind, resource_id }) => [context_id, kind, resource_id]))
+      .toEqual([["first-staff", "job_request", jobId], ["rival-staff", "job_request", jobId]]);
     expect(f.notices).toHaveLength(1);
+    expect(f.notices[0]).toHaveLength(2);
+
+    const token = offers[0]!.token;
+    const opened = resultSchema(openLinkRoute.output).parse((await f.call(`/links/${token}`, "first")).body);
+    expect(opened).toMatchObject({ data: { kind: "job", record: { audience: "foreman", job: {
+      jobId, view: "open", source: "open", siteZone: "Europe/Madrid", submittedAt: friday,
+      approximatePin: { latitude: 40.42, longitude: -3.7 },
+      request: { submitted: { at: friday, by: null }, originalText: requestPayload.originalText },
+    } } } });
+    expect((await f.call(`/links/${token}`, "second")).body).toMatchObject({ data: { kind: "unavailable", reason: "unavailable" } });
+    expect((await f.call(`/jobs/${jobId}`, "first")).status).toBe(404);
+
     await f.db.prepare(`INSERT INTO push_installations (id,account_id,device_id,session_id,token,token_epoch,platform,state,updated_at)
       VALUES ('phone','first','device','first-session','ExpoPushToken[phone]',1,'ios','active',?)`).bind(friday).run();
     const sent: unknown[] = [];
     await runEffectBatch({ DB: f.db, PUBLIC_APP_ORIGIN: origin } as Bindings, f.notices[0]!, friday, async (_url, request) => {
       sent.push(JSON.parse(request.body as string));
-      return Response.json({ data: [{ status: "ok", id: "intake-delivery" }] });
+      return Response.json({ data: [{ status: "ok", id: "offer-delivery" }] });
     });
-    expect(sent).toEqual([[{ to: "ExpoPushToken[phone]", title: "Plan Nearby", body: "You have an update.", data: { url: `${origin}/l/${link!.token}` } }]]);
+    expect(sent).toEqual([[{ to: "ExpoPushToken[phone]", title: "Plan Nearby", body: "You have an update.", data: { url: `${origin}/l/${token}` } }]]);
+
+    expect(resultSchema(getJobsRoute.output).parse((await f.call("/jobs", "customer")).body)).toMatchObject({ ok: true, data: {
+      audience: "customer", activeCount: 1, items: [{ jobId, providerName: null, siteZone: null, nextStep: { kind: "wait_for_provider" } }],
+    } });
+    expect((await f.call(`/jobs/${jobId}`, "customer")).body).toMatchObject({ data: { job: { jobId, view: "whole", providerName: null } } });
+
     await f.db.prepare("UPDATE places SET revision = revision + 1 WHERE id = 'place'").run();
     expect((await f.call("/requests", "customer", body)).body).toMatchObject({ data: response.data });
     const changed = await f.call("/requests", "customer", { ...body, payload: { ...body.payload, originalText: "Changed" } });
     expect(changed.status).toBe(409);
     expect(changed.body).toMatchObject({ error: { code: "OPERATION_ID_REUSED", current: { kind: "operation_id_reused" } } });
-    expect((await f.call("/operations/submit", "customer")).body).toMatchObject({ data: { operationId: "submit", status: "committed", committedAt: friday } });
+    expect((await f.call("/operations/submit?resource=1", "customer")).body).toMatchObject({ data: {
+      operationId: "submit", status: "committed", committedAt: friday, resource: { kind: "job", id: jobId },
+    } });
     expect((await f.call("/operations/submit", "other")).status).toBe(404);
     expect(f.notices).toHaveLength(1);
     await f.db.prepare("DELETE FROM operation_receipts WHERE operation_id = 'submit'").run();
-    expect((await f.call("/requests", "customer", body)).status).toBe(409);
-    expect(await f.db.prepare("SELECT count(*) AS count FROM jobs").first("count")).toBe(1);
+    expect((await f.call("/requests", "customer", { ...body, expectedRevision: 1 })).status).toBe(409);
+    expect(await f.db.prepare("SELECT count(*) AS count FROM open_requests").first("count")).toBe(1);
   } finally { f.db.close(); clock.mockRestore(); }
 });
 
-test("request links staged media, accepts voice instead of text, and projects IDs to authorized readers", async () => {
+test("before a claim a seat sees the request text, files and a rounded position, never who or where", async () => {
   const clock = spyOn(Date, "now").mockReturnValue(friday);
   const f = await fixture();
   try {
@@ -168,32 +219,222 @@ test("request links staged media, accepts voice instead of text, and projects ID
     ]);
     const body = { operationId: "request-with-voice", expectedRevision: 0, payload: {
       ...requestPayload, originalText: " \n\t", originalLanguage: "en", attachmentIds: ["voice", "photo"],
+      arrivalArrangement: "someone_else", arrivalContactName: "Neighbour Nadia", safeNote: "Side door by the garage",
     } };
     const response = resultSchema(submitRequestRoute.output).parse((await f.call("/requests", "customer", body)).body);
     if (!response.ok) throw new Error(JSON.stringify(response));
     const { jobId } = response.data;
-    expect(await f.db.prepare("SELECT original_text FROM requests WHERE job_id = ?").bind(jobId).first()).toEqual({ original_text: null });
-    expect((await f.db.prepare(`SELECT a.id, a.retention_class FROM request_attachments link
-      JOIN attachments a ON a.id = link.attachment_id WHERE link.job_id = ? ORDER BY a.id`).bind(jobId).all()).results)
+    expect((await f.db.prepare(`SELECT a.id, a.retention_class FROM open_request_attachments link
+      JOIN attachments a ON a.id = link.attachment_id WHERE link.request_id = ? ORDER BY a.id`).bind(jobId).all()).results)
       .toEqual([{ id: "photo", retention_class: "ordinary" }, { id: "voice", retention_class: "ordinary" }]);
 
     const customer = resultSchema(getJobRoute.output).parse((await f.call(`/jobs/${jobId}`, "customer")).body);
     expect(customer).toMatchObject({ ok: true, data: { job: { attachmentIds: ["photo", "voice"] } } });
-    const intake = resultSchema(getJobRoute.output).parse((await f.call(`/jobs/${jobId}?view=intake`, "first")).body);
-    expect(intake).toMatchObject({ ok: true, data: { job: { request: {
-      originalText: null, attachmentIds: ["photo", "voice"],
-      photos: [{ attachmentId: "photo", availability: "available" }],
-      originalVoice: { attachmentId: "voice", availability: "available", durationMs: 1200, language: "en" },
-    } } } });
-    expect(JSON.stringify([customer, intake])).not.toMatch(/private-(voice|photo)-key|voice-etag|photo-etag/);
-    expect((await f.call(`/jobs/${jobId}`, "other")).status).toBe(404);
-    expect((await f.call(`/jobs/${jobId}?view=intake`, "second")).status).toBe(404);
+    const detail = resultSchema(getOpenRequestRoute.output).parse((await f.call(`/requests/${jobId}`, "rival")).body);
+    expect(detail).toMatchObject({ ok: true, data: { audience: "foreman", job: {
+      view: "open", siteZone: "Europe/Lisbon", approximatePin: { latitude: 40.42, longitude: -3.7 },
+      request: { originalText: null, attachmentIds: ["photo", "voice"], photos: [{ attachmentId: "photo", availability: "available" }],
+        originalVoice: { attachmentId: "voice", availability: "available", durationMs: 1200, language: "en" } },
+    } } });
+    const list = resultSchema(getJobsRoute.output).parse((await f.call("/jobs?segment=incoming", "first")).body);
+    expect(list).toMatchObject({ ok: true, data: { audience: "foreman", incomingCount: 1, list: { segment: "incoming", items: [{
+      jobId, source: "open", submittedAt: friday, approximatePin: { latitude: 40.42, longitude: -3.7 },
+    }] } } });
+    expect((await f.call("/home", "first")).body).toMatchObject({ data: { needsYouCount: 1,
+      needsYou: [{ jobId, action: { kind: "claim_job", recordId: jobId, at: friday } }] } });
+    expect(JSON.stringify([detail, list])).not.toMatch(
+      /Private address|Home|Neighbour Nadia|Side door|"customer"|customerName|arrival|town|40\.41678|private-(voice|photo)-key|etag/);
+    for (const actor of ["second", "admin", "other"] as const) expect((await f.call(`/requests/${jobId}`, actor)).status).toBe(404);
+    expect((await f.call("/jobs?segment=incoming", "second")).body).toMatchObject({ data: { incomingCount: 0, list: { items: [] } } });
 
     // Receipt replay does not depend on the state of the already consumed draft.
     await f.db.prepare("UPDATE media_stages SET expires_at = ? WHERE id = 'draft'").bind(friday).run();
     expect((await f.call("/requests", "customer", body)).body).toMatchObject({ data: response.data });
-    expect(await f.db.prepare("SELECT count(*) AS count FROM request_attachments").first("count")).toBe(2);
+    expect(await f.db.prepare("SELECT count(*) AS count FROM open_request_attachments").first("count")).toBe(2);
     expect(f.notices).toHaveLength(1);
+  } finally { f.db.close(); clock.mockRestore(); }
+});
+
+test("before a claim the requester and every claim seat read the request's files; after it the claiming business does", async () => {
+  const clock = spyOn(Date, "now").mockReturnValue(friday);
+  const f = await fixture();
+  try {
+    await f.stagePhoto();
+    const { jobId } = await f.submit("submit", { attachmentIds: ["photo"] });
+    const readers = async () => {
+      const states: Record<string, string> = {};
+      for (const actor of ["customer", "first", "rival", "second", "admin", "other"] as const) states[actor] = await f.readMedia(actor, jobId);
+      return states;
+    };
+    expect(await readers()).toEqual({
+      customer: "ready", first: "ready", rival: "ready", second: "unavailable", admin: "unavailable", other: "unavailable",
+    });
+    expect((await f.call(`/requests/${jobId}/claim`, "first", command("claim"))).status).toBe(200);
+    expect(await readers()).toMatchObject({ customer: "ready", first: "ready", rival: "unavailable", admin: "ready", other: "unavailable" });
+  } finally { f.db.close(); clock.mockRestore(); }
+});
+
+test("before a claim the customer's list, home and detail show the request waiting for a provider, under the history rule", async () => {
+  const clock = spyOn(Date, "now").mockReturnValue(friday);
+  const f = await fixture();
+  try {
+    const { jobId, reference } = await f.submit("submit");
+    const waiting = { jobId, reference, providerName: null, siteZone: null, nextStep: { kind: "wait_for_provider" } };
+    expect((await f.call("/jobs", "customer")).body).toMatchObject({ data: { items: [waiting] } });
+    expect((await f.call(`/jobs/${jobId}`, "customer")).body)
+      .toMatchObject({ data: { audience: "customer", job: { ...waiting, view: "whole", journey: { step: "requested" } } } });
+    expect((await f.call("/home", "customer")).body).toMatchObject({ data: {
+      place: { placeId: "place", alias: "Home" }, recent: [{ jobId, kind: "requested", at: friday }],
+    } });
+
+    await f.db.batch([
+      f.db.prepare("INSERT INTO place_people (place_id, account_id, verified_from, history_from) VALUES ('place', 'other', 1, ?)").bind(friday + 1),
+      f.db.prepare(`INSERT INTO place_grants (id, place_id, account_id, capability, issuer_id, valid_from)
+        VALUES ('other-view', 'place', 'other', 'view', 'customer', 1)`),
+    ]);
+    expect((await f.call("/jobs", "other")).body).toMatchObject({ data: { items: [] } });
+    expect((await f.call(`/jobs/${jobId}`, "other")).status).toBe(404);
+    await f.db.prepare("UPDATE place_people SET history_from = ? WHERE account_id = 'other'").bind(friday).run();
+    expect((await f.call("/jobs", "other")).body).toMatchObject({ data: { items: [waiting] } });
+
+    expect((await f.call(`/requests/${jobId}/claim`, "rival", command("claim"))).status).toBe(200);
+    expect((await f.call(`/jobs/${jobId}`, "customer")).body).toMatchObject({ data: { job: {
+      jobId, providerName: "Rival", siteZone: "Europe/Lisbon", nextStep: { kind: expect.not.stringMatching(/^wait_for_provider$/) },
+    } } });
+  } finally { f.db.close(); clock.mockRestore(); }
+});
+
+test("of two seats claiming at once exactly one takes the job; the other writes and sends nothing", async () => {
+  const clock = spyOn(Date, "now").mockReturnValue(friday);
+  const f = await fixture();
+  try {
+    await f.stagePhoto();
+    const receipt = await f.submit("submit", { attachmentIds: ["photo"] });
+    const { jobId, reference } = receipt;
+    const claimPath = `/requests/${jobId}/claim`;
+    for (const actor of ["second", "admin", "customer"] as const) expect((await f.call(claimPath, actor, command("intruder"))).status).toBe(404);
+    const { batch, query } = f.db.calls;
+    const [first, rival] = await Promise.all([
+      f.call(claimPath, "first", command("claim-first"), false), f.call(claimPath, "rival", command("claim-rival"), false),
+    ]);
+    expect(f.db.calls.batch - batch).toBe(2);
+    expect(f.db.calls.query - query).toBe(0);
+    const [winner, loser] = first.status === 200 ? ["first", "rival"] as const : ["rival", "first"] as const;
+    const won = winner === "first" ? first : rival, lost = winner === "first" ? rival : first;
+    expect(resultSchema(claimRequestRoute.output).parse(won.body)).toMatchObject({ ok: true, data: { jobId, reference, revision: 0 } });
+    expect(lost).toMatchObject({ status: 409, body: { error: { code: "CONFLICT", current: { kind: "request_taken" } } } });
+    expect(await f.db.prepare(`SELECT business_id, accountable_foreman_membership_id AS foreman, request_operation_id, reference
+      FROM jobs WHERE id = ?`).bind(jobId).first()).toEqual({
+      business_id: winner === "first" ? "business" : "rival-business", foreman: `${winner}-member`, request_operation_id: "submit", reference,
+    });
+    expect(await f.db.prepare(`SELECT (SELECT count(*) FROM open_requests) AS open, (SELECT count(*) FROM open_request_attachments) AS openFiles,
+      (SELECT original_text FROM requests WHERE job_id = ?1) AS text,
+      (SELECT group_concat(attachment_id) FROM request_attachments WHERE job_id = ?1) AS files,
+      (SELECT count(*) FROM job_handoffs) AS handoffs, (SELECT count(*) FROM operation_receipts WHERE operation_id LIKE 'claim-%') AS receipts,
+      (SELECT count(*) FROM notifications WHERE event_key = 'job_request_offered:' || ?1 AND read_at IS NULL) AS unread`).bind(jobId).first())
+      .toEqual({ open: 0, openFiles: 0, text: requestPayload.originalText, files: "photo", handoffs: 0, receipts: 1, unread: 0 });
+    expect((await f.db.prepare("SELECT context_id FROM notifications WHERE event_key = ? ORDER BY context_id")
+      .bind(`job_request_claimed:${jobId}`).all<{ context_id: string }>()).results.map(({ context_id }) => context_id))
+      .toEqual(winner === "first" ? ["admin-staff", "customer-customer", "peer-staff"] : ["customer-customer"]);
+    expect(f.notices).toHaveLength(2);
+
+    expect((await f.call(claimPath, winner, command(`claim-${winner}`))).body).toMatchObject({ data: won.body.data });
+    expect((await f.call(claimPath, winner, command("second-tap"))).body).toMatchObject({ data: won.body.data });
+    expect((await f.call(claimPath, loser, command("late"))).body).toMatchObject({ error: { current: { kind: "request_taken" } } });
+    expect(f.notices).toHaveLength(2);
+    expect((await f.call(`/requests/${jobId}`, loser)).status).toBe(404);
+    expect((await f.call("/jobs?segment=incoming", loser)).body).toMatchObject({ data: { incomingCount: 0, list: { items: [] } } });
+    expect((await f.call(`/jobs/${jobId}`, winner)).body)
+      .toMatchObject({ data: { audience: "foreman", job: { view: "whole", address: "Private address" } } });
+    expect((await f.call("/jobs", "customer")).body).toMatchObject({ data: { items: [{
+      jobId, providerName: winner === "first" ? "Provider" : "Rival", siteZone: winner === "first" ? "Europe/Madrid" : "Europe/Lisbon",
+    }] } });
+    expect((await f.call("/requests", "customer", { operationId: "submit", expectedRevision: 0,
+      payload: { ...requestPayload, attachmentIds: ["photo"] } })).body).toMatchObject({ data: receipt });
+  } finally { f.db.close(); clock.mockRestore(); }
+});
+
+test("the requester withdraws an unclaimed request once and its offers and files go; a claimed request stays", async () => {
+  const clock = spyOn(Date, "now").mockReturnValue(friday);
+  const f = await fixture();
+  try {
+    await f.stagePhoto();
+    const open = await f.submit("submit-open", { attachmentIds: ["photo"] });
+    const taken = await f.submit("submit-taken");
+    const withdrawPath = `/requests/${open.jobId}/withdraw`;
+    for (const actor of ["other", "first"] as const) expect((await f.call(withdrawPath, actor, command("intruder"))).status).toBe(404);
+    const withdrawn = await f.call(withdrawPath, "customer", command("withdraw-open"));
+    expect(withdrawn.body).toMatchObject({ data: { jobId: open.jobId, withdrawnAt: friday } });
+    expect((await f.call(withdrawPath, "customer", command("withdraw-open"))).body).toMatchObject({ data: withdrawn.body.data });
+    expect(await f.db.prepare(`SELECT (SELECT count(*) FROM open_requests WHERE id = ?1) AS open,
+      (SELECT count(*) FROM open_request_attachments WHERE request_id = ?1) AS files,
+      (SELECT delete_after FROM attachments WHERE id = 'photo') AS deleteAfter,
+      (SELECT count(*) FROM notifications WHERE event_key = 'job_request_offered:' || ?1 AND read_at IS NULL) AS unread`)
+      .bind(open.jobId).first()).toEqual({ open: 0, files: 0, deleteAfter: friday, unread: 0 });
+    expect((await f.call(`/requests/${open.jobId}/claim`, "first", command("claim-open"))).status).toBe(404);
+    expect((await f.call(`/requests/${open.jobId}`, "first")).status).toBe(404);
+    expect(f.notices).toHaveLength(2);
+
+    expect((await f.call(`/requests/${taken.jobId}/claim`, "first", command("claim-taken"))).status).toBe(200);
+    expect((await f.call(`/requests/${taken.jobId}/withdraw`, "customer", command("withdraw-taken"))).body)
+      .toMatchObject({ error: { code: "CONFLICT", current: { kind: "request_taken" } } });
+    expect(await f.db.prepare("SELECT state FROM jobs WHERE id = ?").bind(taken.jobId).first("state")).toBe("open");
+  } finally { f.db.close(); clock.mockRestore(); }
+});
+
+test("a requester holds a capped number of unclaimed requests; a withdrawal frees a slot", async () => {
+  const clock = spyOn(Date, "now").mockReturnValue(friday);
+  const f = await fixture();
+  try {
+    const first = await f.submit("one");
+    for (const operationId of ["two", "three"]) await f.submit(operationId);
+    const capped = await f.call("/requests", "customer", { operationId: "four", expectedRevision: 0, payload: requestPayload });
+    expect(capped.status).toBe(429);
+    expect(capped.body.error).toEqual({ code: "RATE_LIMITED" });
+    expect(await f.db.prepare("SELECT count(*) AS count FROM open_requests").first("count")).toBe(3);
+    expect((await f.call(`/requests/${first.jobId}/withdraw`, "customer", command("withdraw-one"))).status).toBe(200);
+    expect((await f.call("/requests", "customer", { operationId: "four", expectedRevision: 0, payload: requestPayload })).status).toBe(200);
+  } finally { f.db.close(); clock.mockRestore(); }
+});
+
+test("submit and withdraw cycling stops at the rolling daily limit, which tells when to retry; a replay still returns its receipt", async () => {
+  const clock = spyOn(Date, "now").mockReturnValue(friday);
+  const f = await fixture();
+  try {
+    const last = `cycle-${MAX_REQUESTS_PER_REQUESTER_PER_DAY - 1}`;
+    let kept;
+    for (let n = 0; n < MAX_REQUESTS_PER_REQUESTER_PER_DAY; n++) {
+      clock.mockReturnValue(friday + n * 60_000);
+      kept = await f.submit(`cycle-${n}`);
+      if (`cycle-${n}` !== last) expect((await f.call(`/requests/${kept.jobId}/withdraw`, "customer", command(`withdraw-${n}`))).status).toBe(200);
+    }
+    const wakes = f.notices.length;
+    const over = { operationId: "over", expectedRevision: 0, payload: requestPayload };
+    expect(await f.call("/requests", "customer", over))
+      .toMatchObject({ status: 429, body: { error: { code: "RATE_LIMITED", retryAt: friday + 24 * hour } } });
+    expect((await f.call("/requests", "customer", { operationId: last, expectedRevision: 0, payload: requestPayload })).body)
+      .toMatchObject({ data: kept });
+    expect(await f.db.prepare("SELECT count(*) AS count FROM open_requests").first("count")).toBe(1);
+    expect(f.notices).toHaveLength(wakes);
+
+    clock.mockReturnValue(friday + 24 * hour);
+    expect((await f.call("/requests", "customer", over)).status).toBe(200);
+  } finally { f.db.close(); clock.mockRestore(); }
+});
+
+test("a claim never confirms a job that is not the caller's own claimed request", async () => {
+  const clock = spyOn(Date, "now").mockReturnValue(friday);
+  const f = await fixture();
+  try {
+    await f.job();
+    await f.db.prepare(`INSERT INTO jobs (id, reference, business_id, place_id, requester_id, request_operation_id,
+      accountable_foreman_membership_id, origin, state)
+      VALUES ('requested', 'BB-REQ', 'business', 'place', 'customer', 'earlier', 'second-member', 'plannearby', 'open')`).run();
+    for (const [id, actor] of [["job", "first"], ["requested", "first"], ["requested", "rival"], [crypto.randomUUID(), "first"]] as const) {
+      expect(await f.call(`/requests/${id}/claim`, actor, command(`probe-${id}-${actor}`)))
+        .toMatchObject({ status: 404, body: { error: { code: "NOT_FOUND" } } });
+    }
+    expect(await f.db.prepare("SELECT count(*) AS count FROM operation_receipts WHERE command = 'jobs.claim_request'").first("count")).toBe(0);
   } finally { f.db.close(); clock.mockRestore(); }
 });
 
@@ -239,12 +480,11 @@ test("invalid request evidence rejects the entire command in one D1 batch", asyn
       expect(await f.call("/requests", "customer", { operationId, expectedRevision: 0,
         payload: { ...requestPayload, attachmentIds } })).toMatchObject({ status: 409, body: { error: { code: "CONFLICT" } } });
     }
-    expect(await f.db.prepare(`SELECT (SELECT count(*) FROM jobs) AS jobs,
-      (SELECT count(*) FROM requests) AS requests, (SELECT count(*) FROM request_attachments) AS links,
-      (SELECT count(*) FROM operation_receipts) AS receipts, (SELECT count(*) FROM job_handoffs) AS handoffs,
-      (SELECT count(*) FROM sync_changes) AS changes, (SELECT count(*) FROM effect_outbox) AS effects,
-      (SELECT retention_class FROM attachments WHERE id = 'photo') AS photo`).first())
-      .toEqual({ jobs: 0, requests: 0, links: 0, receipts: 0, handoffs: 0, changes: 0, effects: 0, photo: "unlinked" });
+    expect(await f.db.prepare(`SELECT (SELECT count(*) FROM open_requests) AS requests,
+      (SELECT count(*) FROM open_request_attachments) AS links, (SELECT count(*) FROM operation_receipts) AS receipts,
+      (SELECT count(*) FROM notifications) AS notices, (SELECT count(*) FROM sync_changes) AS changes,
+      (SELECT count(*) FROM effect_outbox) AS effects, (SELECT retention_class FROM attachments WHERE id = 'photo') AS photo`).first())
+      .toEqual({ requests: 0, links: 0, receipts: 0, notices: 0, changes: 0, effects: 0, photo: "unlinked" });
     expect(f.notices).toHaveLength(0);
   } finally { f.db.close(); clock.mockRestore(); }
 });

@@ -18,7 +18,7 @@ export function scheduleAccess(session: SessionAccess, now: number, target: Sche
   const access = accessClock(session, now);
   return { sql: `${access.sql}, schedule_target(id) AS (VALUES (?)), schedule_job AS MATERIALIZED (
     SELECT j.*, p.owner_id, p.named_approver_id, p.state AS place_state, p.alias,
-      coalesce(p.site_zone, area.site_zone) AS site_zone, area.site_zone AS business_zone, b.state AS business_state,
+      area.site_zone, area.site_zone AS business_zone, b.state AS business_state,
       r.submitted_at
     FROM schedule_target t JOIN jobs j ON j.id = ${jobFor[target.kind]}
     JOIN places p ON p.id = j.place_id JOIN businesses b ON b.id = j.business_id
@@ -27,12 +27,12 @@ export function scheduleAccess(session: SessionAccess, now: number, target: Sche
 }
 
 export const targetId = "(SELECT id FROM schedule_target)";
-export const jobOpen = (j = "j") => `(${j}.state = 'open' AND ${j}.place_state = 'in_area' AND ${j}.business_state = 'approved')`;
+export const jobOpen = (j = "j") => `(${j}.state = 'open' AND ${j}.place_state = 'active' AND ${j}.business_state = 'approved')`;
 
 // A local second clock does not by itself opt the requester into sharing.
 export const optedInCustomerZone = `(SELECT prefs.display_zone FROM account_preferences prefs
   WHERE prefs.account_id = j.requester_id AND prefs.two_clock = 1 AND prefs.share_display_zone = 1
-    AND j.place_state IN ('in_area', 'out_of_area')
+    AND j.place_state = 'active'
     AND EXISTS (SELECT 1 FROM place_people pp JOIN accounts requester ON requester.id = pp.account_id AND requester.state = 'active'
       WHERE pp.place_id = j.place_id AND pp.account_id = prefs.account_id AND ${currentPerson("pp")}))`;
 
@@ -54,7 +54,7 @@ const bookingGrant = (scope: string, j: string) => `(${namedApprover(scope, j)}
   OR ${placeCapability(`${j}.place_id`, `${scope}.account_id`, "book")})`;
 
 export function customer(scope: string, j = "j", manage = false) {
-  return `(${scope}.role = 'customer' AND ${j}.place_state NOT IN ('restricted', 'pending_verification')
+  return `(${scope}.role = 'customer' AND ${j}.place_state <> 'restricted'
     AND EXISTS (SELECT 1 FROM place_people pp WHERE pp.place_id = ${j}.place_id AND pp.account_id = ${scope}.account_id
       AND ${currentPerson("pp")} AND (${j}.requester_id = pp.account_id OR ${j}.submitted_at >= pp.history_from)
       AND (${bookingGrant(scope, j)}${manage ? "" : ` OR ${j}.owner_id = pp.account_id

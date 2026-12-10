@@ -1,6 +1,7 @@
 import {
-  acceptJobHandoffRoute, declineJobHandoffRoute, getBusinessOverviewRoute, getHandoffRoute, getHomeRoute, getJobRoute,
-  getJobsRoute, getOperationRoute, offerJobHandoffRoute, submitRequestRoute, submitSupportRoute, withdrawJobHandoffRoute,
+  acceptJobHandoffRoute, claimRequestRoute, declineJobHandoffRoute, getBusinessOverviewRoute, getHandoffRoute, getHomeRoute, getJobRoute,
+  getJobsRoute, getOpenRequestRoute, getOperationRoute, offerJobHandoffRoute, submitRequestRoute, submitSupportRoute,
+  withdrawJobHandoffRoute, withdrawRequestRoute,
 } from "@plannearby/api-contract";
 import type { RouteRequest } from "@plannearby/api-contract";
 import type { ApiClient, RequestOptions } from "./client";
@@ -17,6 +18,11 @@ export function createJobsClient(api: ApiClient) {
     getBusinessOverview: (b: string, options?: RequestOptions) => api.request(getBusinessOverviewRoute, { params: { b } }, options),
     submitRequest: (body: RouteRequest<typeof submitRequestRoute.input>["body"], options?: RequestOptions) =>
       api.request(submitRequestRoute, { body }, options),
+    getOpenRequest: (r: string, options?: RequestOptions) => api.request(getOpenRequestRoute, { params: { r } }, options),
+    claimRequest: (r: string, body: RouteRequest<typeof claimRequestRoute.input>["body"], options?: RequestOptions) =>
+      api.request(claimRequestRoute, { params: { r }, body }, options),
+    withdrawRequest: (r: string, body: RouteRequest<typeof withdrawRequestRoute.input>["body"], options?: RequestOptions) =>
+      api.request(withdrawRequestRoute, { params: { r }, body }, options),
     offerJobHandoff: (j: string, body: RouteRequest<typeof offerJobHandoffRoute.input>["body"], options?: RequestOptions) =>
       api.request(offerJobHandoffRoute, { params: { j }, body }, options),
     acceptJobHandoff: (j: string, h: string, body: RouteRequest<typeof acceptJobHandoffRoute.input>["body"], options?: RequestOptions) =>

@@ -11,7 +11,7 @@ import {
   localeTagSchema, operationIdSchema, paginationInputSchema, paginationSchema, revisionSchema, timestampSchema,
 } from "./common";
 import { customerLiveVisitSchema } from "./field";
-import { placeIdSchema } from "./places";
+import { placeIdSchema, placePinSchema } from "./places";
 import { defineRoute } from "./route";
 
 export const jobIdSchema = idSchemaFor<"job">();
@@ -50,13 +50,15 @@ const nextStepFields = { recordId: idSchema.nullable(), at: timestampSchema.null
 const customerNextStep = z.object({
   ...nextStepFields,
   kind: z.enum([
-    "wait_for_quote", "review_quote", "read_quote", "wait_for_approver", "wait_for_windows", "pick_window",
+    "wait_for_provider", "wait_for_quote", "review_quote", "read_quote", "wait_for_approver", "wait_for_windows", "pick_window",
     "review_revised_visit", "visit", "review_change", "review_completion", "sign_off", "see_bill", "open_case", "rate_job",
   ]),
 });
 const foremanNextStep = z.object({
   ...nextStepFields,
-  kind: z.enum(["accept_job", "write_quote", "assign_crew", "find_cover", "review_briefing", "confirm_cover", "share_update", "visit"]),
+  kind: z.enum([
+    "claim_job", "accept_job", "write_quote", "assign_crew", "find_cover", "review_briefing", "confirm_cover", "share_update", "visit",
+  ]),
 });
 const customerMoment = stamp.extend({
   jobId: jobIdSchema, recordId: idSchema,
@@ -71,7 +73,10 @@ const foremanMoment = customerMoment.extend({
   ])),
 });
 const historyPage = z.object({ items: z.array(customerMoment), page: paginationSchema });
-const customerCard = jobCard.extend({ providerName: displayText, nextStep: customerNextStep.nullable(), live: z.boolean() });
+// Before a business claims the request there is no provider and no site zone.
+const customerCard = jobCard.extend({
+  siteZone: siteZone.nullable(), providerName: displayText.nullable(), nextStep: customerNextStep.nullable(), live: z.boolean(),
+});
 const customerLive = jobHeading.extend({
   journey: jobJourneySchema, providerName: displayText, crewName: displayText.nullable(), visit,
 });
@@ -91,9 +96,15 @@ const foremanCard = jobCard.extend({
   flags: z.array(z.enum(["crew_gap", "open_change", "open_problem", "unpaid_bill"])),
 });
 // An intended recipient sees the town, not the place alias, address or arrival notes before acceptance.
-const foremanIncoming = jobHeading.extend({
-  town: displayText, customerName: displayText, journey: jobJourneySchema, handoff,
+const handoffIncoming = jobHeading.extend({
+  source: z.literal("handoff"), town: displayText, customerName: displayText, journey: jobJourneySchema, handoff,
 });
+// Every claim seat sees an open request in its own business's zone; the position is rounded to about 1 km and
+// nothing identifies the customer or the address until a claim.
+const openIncoming = jobHeading.extend({
+  source: z.literal("open"), journey: jobJourneySchema, submittedAt: timestampSchema, approximatePin: placePinSchema,
+});
+const foremanIncoming = z.discriminatedUnion("source", [handoffIncoming, openIncoming]);
 const foremanLiveSummary = jobHeading.extend({ visit });
 const foremanLive = foremanLiveSummary.extend({
   place, customerStatus: visit.nullable(),
@@ -147,7 +158,7 @@ const unpaidBill = jobHeading.extend({
 
 export const homeProjectionSchema = z.discriminatedUnion("audience", [
   z.object({
-    audience: z.literal("customer"), unreadCount: count, place: place.extend({ siteZone: siteZone.nullable() }).nullable(),
+    audience: z.literal("customer"), unreadCount: count, place: place.nullable(),
     liveVisits: z.array(customerLive), decisions: z.array(customerDecision),
     upcoming: z.array(customerCard.extend({ nextVisit: booking })), recent: z.array(customerMoment),
   }),
@@ -169,7 +180,7 @@ const providerSegment = z.enum(["needs_you", "active", "past"]);
 const listPage = z.object({ unreadCount: count, page: paginationSchema });
 export const jobsPageSchema = z.discriminatedUnion("audience", [
   listPage.extend({
-    audience: z.literal("customer"), segment: customerSegment, siteZone: siteZone.nullable(),
+    audience: z.literal("customer"), segment: customerSegment,
     activeCount: count, pastCount: count, items: z.array(customerCard), live: customerLive.nullable(),
   }),
   listPage.extend({
@@ -205,9 +216,12 @@ const intakeRequest = z.object({
   attachmentIds: requestAttachmentIds, translation: translation.nullable(), photos: z.array(attachment).max(5), originalVoice: voicedRequest.nullable(),
 });
 const arrival = z.object({ arrangement: arrivalArrangement, contactName: displayText.nullable(), safeNote: displayText.nullable() });
-const foremanIntake = foremanIncoming.extend({
+const foremanIntake = handoffIncoming.extend({
   view: z.literal("intake"), revision: revisionSchema, request: intakeRequest.nullable(),
   reply: z.enum(["available", "authority_missing", "closed_elsewhere", "closed"]), chatThreadId: idSchemaFor<"chat_thread">().nullable(),
+});
+const openIntake = openIncoming.extend({
+  view: z.literal("open"), request: intakeRequest.extend({ submitted: stamp.extend({ by: z.null() }) }),
 });
 const shiftSlots = z.array(z.object({ shiftId: idSchemaFor<"shift">(), slotIds: z.array(idSchemaFor<"shift_slot">()) }));
 const visitStaffing = { shifts: shiftSlots, vacantSlotId: idSchemaFor<"shift_slot">().nullable().optional() };
@@ -244,6 +258,7 @@ export const jobDetailSchema = z.discriminatedUnion("audience", [
   ]) }),
   z.object({ audience: z.literal("foreman"), job: z.discriminatedUnion("view", [
     foremanIntake,
+    openIntake,
     foremanCard.extend({
       view: z.literal("whole"), revision: revisionSchema, address: displayText, arrival, chatThreadId: idSchemaFor<"chat_thread">().nullable(),
       visits: z.array(z.object({ visitId: idSchemaFor<"visit">(), ...visitStaffing })).optional(),
@@ -301,7 +316,7 @@ const sentJourney = projectJourney({
   jobState: "open", quoteIssued: false, windowConfirmed: false, visitReached: false, signedOff: false, paymentMatched: false,
 });
 export const requestReceiptSchema = z.object({
-  jobId: jobIdSchema, reference, siteZone, submittedAt: timestampSchema,
+  jobId: jobIdSchema, reference, submittedAt: timestampSchema,
   journey: jobJourneySchema.refine((journey) =>
     journey.step === sentJourney.step && journey.cancelled === sentJourney.cancelled && journey.complete === sentJourney.complete),
 });
@@ -309,9 +324,13 @@ const handoffReceipt = z.object({
   jobId: jobIdSchema, handoffId: jobHandoffIdSchema, revision: revisionSchema,
   state: handoffState, expiresAt: timestampSchema, endedAt: timestampSchema.nullable(),
 });
+const claimReceipt = z.object({ jobId: jobIdSchema, reference, revision: revisionSchema });
+const withdrawReceipt = z.object({ jobId: jobIdSchema, withdrawnAt: timestampSchema });
 
 const jobParams = z.object({ j: jobIdSchema });
 const handoffParams = jobParams.extend({ h: jobHandoffIdSchema });
+const requestParams = z.object({ r: jobIdSchema });
+const unversionedCommand = commandInputSchema(z.strictObject({}));
 const commandAtRevision = <Payload extends z.ZodType>(payload: Payload) =>
   commandInputSchema(payload).extend({ expectedRevision: revisionSchema });
 const emptyCommand = commandAtRevision(z.strictObject({}));
@@ -342,6 +361,21 @@ export const submitRequestRoute = defineRoute({
   method: "POST", path: "/requests", auth: "context", command: true,
   input: z.object({ body: commandAtRevision(submitRequestPayloadSchema) }), // Expected revision is the selected place's.
   output: requestReceiptSchema,
+});
+export const getOpenRequestRoute = defineRoute({
+  method: "GET", path: "/requests/:r", auth: "context",
+  input: z.object({ params: requestParams }),
+  output: z.object({ audience: z.literal("foreman"), job: openIntake }),
+});
+// Only a business's default foreman may claim; a loser gets CONFLICT with `request_taken`.
+export const claimRequestRoute = defineRoute({
+  method: "POST", path: "/requests/:r/claim", auth: "context", command: true,
+  input: z.object({ params: requestParams, body: unversionedCommand }), output: claimReceipt,
+});
+// The requester may withdraw a request no business has claimed yet.
+export const withdrawRequestRoute = defineRoute({
+  method: "POST", path: "/requests/:r/withdraw", auth: "context", command: true,
+  input: z.object({ params: requestParams, body: unversionedCommand }), output: withdrawReceipt,
 });
 export const offerJobHandoffRoute = defineRoute({
   method: "POST", path: "/jobs/:j/handoffs", auth: "context", command: true,
@@ -382,4 +416,6 @@ export type JobDetail = z.output<typeof jobDetailSchema>;
 export type SubmitRequest = z.output<typeof submitRequestRoute.input>["body"];
 export type RequestReceipt = z.output<typeof requestReceiptSchema>;
 export type HandoffReceipt = z.output<typeof handoffReceipt>;
+export type ClaimReceipt = z.output<typeof claimReceipt>;
+export type WithdrawReceipt = z.output<typeof withdrawReceipt>;
 export type OperationStatus = z.output<typeof getOperationRoute.output>;

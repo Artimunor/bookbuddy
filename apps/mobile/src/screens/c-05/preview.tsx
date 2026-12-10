@@ -44,11 +44,12 @@ const withdrawal = contractNoticeSchema.parse({
 export const previews: ScreenPreview[] = [
   { id: "C-05", state: "quote-ready", render: () => <JobHomeView {...props} job={job} status="ready" /> },
   { id: "C-05", state: "requested", render: () => <JobHomeView {...props} job={{ ...job, quote: null, foremanName: null, chatThreadId: null, journey: { step: "requested", cancelled: false, complete: false }, nextStep: { kind: "wait_for_quote", recordId: null, at: null, waitingOn: null } }} status="ready" /> },
+  { id: "C-05", state: "waiting-for-provider", render: () => <JobHomeView {...props} onWithdraw={() => {}} job={{ ...job, siteZone: null, providerName: null, quote: null, foremanName: null, chatThreadId: null, journey: { step: "requested", cancelled: false, complete: false }, nextStep: { kind: "wait_for_provider", recordId: null, at: null, waitingOn: null } }} status="ready" /> },
   { id: "C-05", state: "booked", render: () => <JobHomeView {...props} job={confirmedJob} status="ready" /> },
   { id: "C-05", state: "signed-off", render: () => <JobHomeView {...props} job={{ ...confirmedJob, journey: { step: "signed_off", cancelled: false, complete: false }, nextStep: { kind: "see_bill", recordId: "bill-1", at: null, waitingOn: null }, bill: { billId: idSchemaFor<"bill">().parse("bill-1"), total: { minor: 24000, currency: "EUR" }, status: "due" } }} status="ready" /> },
   { id: "C-05", state: "closed", render: () => <JobHomeView {...props} job={{ ...confirmedJob, state: "closed", journey: { step: "paid", cancelled: false, complete: true }, nextStep: null }} status="ready" /> },
   { id: "C-05", state: "cancelled", render: () => <JobHomeView {...props} job={cancelledJob} status="ready" /> },
-  { id: "C-05", state: "withdrawal-receipt", render: () => <JobHomeView {...props} job={cancelledJob} status="ready" receipts={<WithdrawalReceiptList notices={[withdrawal]} siteZone={job.siteZone} />} /> },
+  { id: "C-05", state: "withdrawal-receipt", render: () => <JobHomeView {...props} job={cancelledJob} status="ready" receipts={<WithdrawalReceiptList notices={[withdrawal]} siteZone="Europe/Madrid" />} /> },
   { id: "C-05", state: "problem-open", render: () => <JobHomeView {...props} job={{ ...job, openCase: { caseId: idSchemaFor<"case">().parse("case-1"), state: "awaiting_plan" }, nextStep: { kind: "open_case", recordId: "case-1", at: null, waitingOn: null } }} status="ready" /> },
   { id: "C-05", state: "offline", render: () => <JobHomeView {...props} job={null} status="offline" /> },
 ];

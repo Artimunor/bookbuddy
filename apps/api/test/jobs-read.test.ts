@@ -51,12 +51,11 @@ async function fixture() {
           VALUES (?,?,?,?,'device',1,?)`).bind(`${id}-session`, id, await hashSessionCredential(credential), contextId, now + 24 * 60 * minute);
       })),
       db.prepare(`INSERT INTO places(id,owner_id,alias,normalized_address,state) VALUES
-        ('place','owner','Private alias','121 Private Street','pending_verification'),
-        ('elsewhere','other','Elsewhere','99 Other Street','pending_verification')`),
+        ('place','owner','Private alias','121 Private Street','pending_location'),
+        ('elsewhere','other','Elsewhere','99 Other Street','pending_location')`),
       db.prepare(`INSERT INTO place_people(place_id,account_id,verified_from,history_from) VALUES
         ('place','owner',1,1),('elsewhere','other',1,1),('place','viewer',?,?)`).bind(old + 1, old + 1),
-      db.prepare(`UPDATE places SET state='in_area', area_id='area', site_zone='Europe/Madrid',
-        named_approver_id=owner_id, pin='{"latitude":0,"longitude":0}'`),
+      db.prepare(`UPDATE places SET state='active', named_approver_id=owner_id, pin='{"latitude":0,"longitude":0}'`),
       db.prepare(`INSERT INTO place_grants(id,place_id,account_id,capability,issuer_id,valid_from) VALUES
         ('owner-approve','place','owner','approve','owner',1), ('viewer-view','place','viewer','view','owner',1)`),
       db.prepare(`INSERT INTO jobs(id,reference,business_id,place_id,requester_id,accountable_foreman_membership_id,origin,state) VALUES
@@ -145,12 +144,11 @@ test("implicit customer home prioritizes only readable booked visits without cha
   try {
     await f.db.batch([
       f.db.prepare(`INSERT INTO places(id,owner_id,alias,normalized_address,state) VALUES
-        ('a-idle','owner','Alternate','Alternate Street','pending_verification'),
-        ('b-history','owner','History cutoff','History Street','pending_verification')`),
+        ('a-idle','owner','Alternate','Alternate Street','pending_location'),
+        ('b-history','owner','History cutoff','History Street','pending_location')`),
       f.db.prepare(`INSERT INTO place_people(place_id,account_id,verified_from,history_from) VALUES
         ('a-idle','owner',1,1), ('b-history','owner',1,?), ('b-history','other',1,1)`).bind(now - minute),
-      f.db.prepare(`UPDATE places SET state='in_area', area_id='area', site_zone='Europe/Madrid',
-        named_approver_id=owner_id, pin='{"latitude":0,"longitude":0}' WHERE id IN ('a-idle','b-history')`),
+      f.db.prepare(`UPDATE places SET state='active', named_approver_id=owner_id, pin='{"latitude":0,"longitude":0}' WHERE id IN ('a-idle','b-history')`),
       f.db.prepare(`INSERT INTO jobs(id,reference,business_id,place_id,requester_id,origin,state) VALUES
         ('alternate','BB-5','business','a-idle','owner','plannearby','open'),
         ('before-access','BB-6','business','b-history','other','plannearby','open')`),

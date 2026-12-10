@@ -56,6 +56,21 @@ function canonical(value: unknown): string {
   return encoded;
 }
 
+const day = 24 * 60 * 60_000;
+
+// A rolling 24-hour cap counted on the account's committed receipts, so a withdrawn or deleted result still holds
+// its slot. Both fragments read `scope.account_id`; `exhausted` names the receipt whose expiry frees the next slot.
+export function receiptQuota(commands: readonly string[], limit: number, now: number) {
+  const slot = `SELECT committed_at FROM operation_receipts WHERE account_id = scope.account_id
+    AND command IN (${commands.map(() => "?").join(", ")}) AND committed_at > ?
+    ORDER BY committed_at DESC LIMIT 1 OFFSET ${limit - 1}`;
+  const params = [...commands, now - day];
+  return {
+    open: { sql: `NOT EXISTS (${slot})`, params } satisfies CommandStatement,
+    exhausted: { sql: `(SELECT json_object('code', 'RATE_LIMITED', 'retryAt', committed_at + ${day}) FROM (${slot}))`, params } satisfies CommandStatement,
+  };
+}
+
 // The select's columns are kind, resource_id, partition_key, op, at. A partition
 // is an exact audience context, never a business-wide bag of inaccessible IDs.
 export function recordSyncChanges(guard: CommandStatement, select: CommandStatement): CommandStatement {

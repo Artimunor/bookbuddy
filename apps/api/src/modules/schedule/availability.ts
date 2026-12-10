@@ -34,7 +34,7 @@ type ConfirmedShift = Omit<Day["confirmedShifts"][number], "conflictsWithPrefere
 
 export function confirmedAssignments(member: string, business: string, clock: string) {
   return `FROM assignments work JOIN shift_slots slot ON slot.id = work.slot_id JOIN shifts sh ON sh.id = slot.shift_id
-    JOIN visits v ON v.id = sh.visit_id JOIN jobs work_job ON work_job.id = v.job_id JOIN places work_place ON work_place.id = work_job.place_id
+    JOIN visits v ON v.id = sh.visit_id JOIN jobs work_job ON work_job.id = v.job_id
     WHERE work.worker_membership_id = ${member} AND work_job.business_id = ${business} AND work.state = 'confirmed'
       AND work.confirmed_at <= ${clock} AND sh.state IN ('planned', 'active') AND v.state = 'booked' AND work_job.state = 'open'`;
 }
@@ -61,7 +61,7 @@ export function availabilityJson(m: string, zone: string, now: string, filter: s
     'intervals', json(${intervalsJson(`${m}.id`, `a.kind <> 'duty' AND a.recorded_at <= ${now} AND (${filter})`)}),
     'shifts', json((SELECT json_group_array(json(value)) FROM (
       SELECT json_object('shiftId', sh.id, 'assignmentId', work.id, 'startsAt', work.starts_at, 'endsAt', work.ends_at,
-        'siteZone', coalesce(work_place.site_zone, ${zone})) AS value ${confirmedAssignments(`${m}.id`, `${m}.business_id`, now)}
+        'siteZone', ${zone}) AS value ${confirmedAssignments(`${m}.id`, `${m}.business_id`, now)}
       AND work.starts_at < ${bounds.end} AND work.ends_at > ${bounds.start} ORDER BY work.starts_at, work.id))))`;
 }
 

@@ -38,11 +38,10 @@ async function seedBillRecipient(db: TestD1, billGrantEnds: number | null = null
     db.prepare(`INSERT INTO businesses (id, legal_name, public_name, verified_work_contact, catchment_id, state)
       VALUES ('business','Book Service LLC','Book Service','work@example.test','area','approved')`),
     db.prepare(`INSERT INTO places (id, owner_id, alias, normalized_address, state)
-      VALUES ('property','recipient','Private house','19 Private Street','pending_verification')`),
+      VALUES ('property','recipient','Private house','19 Private Street','pending_location')`),
     db.prepare(`INSERT INTO place_people (place_id, account_id, verified_from, history_from) VALUES
       ('property','recipient',1,1), ('property','other',1,1)`),
-    db.prepare(`UPDATE places SET state='in_area', area_id='area', site_zone='Europe/Lisbon',
-      named_approver_id='recipient', pin='{"latitude":0,"longitude":0}' WHERE id='property'`),
+    db.prepare(`UPDATE places SET state='active', named_approver_id='recipient', pin='{"latitude":0,"longitude":0}' WHERE id='property'`),
     db.prepare(`INSERT INTO place_grants (id,place_id,account_id,capability,issuer_id,valid_from,valid_until) VALUES
       ('recipient-bill','property','recipient','bill_view','recipient',1,?),
       ('other-bill','property','other','bill_view','recipient',1,NULL),
@@ -87,10 +86,9 @@ test("opaque open keeps invitation, recipient, role and live job checks in one D
         VALUES ('invite', ?, 'recipient-mailbox', 'sealed', 'business', 'sender', '{"kind":"business_role","role":"worker"}',
           ?, ? + 172800000, 'recipient', 'pending')`).bind(inviteHash, now - 1, now - 1),
       db.prepare(`INSERT INTO places (id, owner_id, alias, normalized_address, state)
-        VALUES ('property','recipient','Private house','19 Private Street','pending_verification')`),
+        VALUES ('property','recipient','Private house','19 Private Street','pending_location')`),
       db.prepare("INSERT INTO place_people (place_id,account_id,verified_from,history_from) VALUES ('property','recipient',1,1)"),
-      db.prepare(`UPDATE places SET state='in_area', area_id='area', site_zone='Europe/Lisbon',
-        named_approver_id='recipient', pin='{"latitude":0,"longitude":0}' WHERE id='property'`),
+      db.prepare(`UPDATE places SET state='active', named_approver_id='recipient', pin='{"latitude":0,"longitude":0}' WHERE id='property'`),
       db.prepare(`INSERT INTO place_grants (id,place_id,account_id,capability,issuer_id,valid_from)
         VALUES ('approve','property','recipient','approve','recipient',1)`),
       db.prepare(`INSERT INTO invitations (id, token_hash, recipient_key, recipient_email_ciphertext, place_id, address_revision,

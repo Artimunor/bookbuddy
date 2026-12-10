@@ -1,7 +1,7 @@
 import { linkOpeningSchema } from "@plannearby/api-contract";
 import { at } from "../access/policy";
-import { projectIntake, projectIntakeLinkSql, projectJob, projectJobLinkSql } from "../jobs/read";
-import type { ReadRows } from "../jobs/read";
+import { projectIntake, projectIntakeLinkSql, projectJob, projectJobLinkSql, projectOpenRequest, projectOpenRequestLinkSql } from "../jobs/read";
+import type { Intake, OpenIntake, ReadRows } from "../jobs/read";
 import { placeCapability } from "../places/policy";
 import { unavailableLink } from ".";
 import type { LinkResolver } from ".";
@@ -40,8 +40,22 @@ export const jobIntakeLinkResolver: LinkResolver = {
       FROM (SELECT ${projectIntakeLinkSql(resource, scope)} AS value LIMIT 1) WHERE value IS NOT NULL)`;
   },
   decode(value) {
-    const { intake } = value as { intake: ReadRows["incoming"][number] }; // Internal SQL projection above.
+    const { intake } = value as { intake: Intake }; // Internal SQL projection above.
     const opened = projectIntake(intake);
+    return opened ? linkOpeningSchema.parse({ kind: "job", record: opened }) : unavailableLink("removed");
+  },
+};
+
+// An offer link opens only while the reader still holds a claim seat and the request is unclaimed.
+export const jobOpenRequestLinkResolver: LinkResolver = {
+  targetKind: "job",
+  project(resource, scope) {
+    return `(SELECT json_object('kind', 'job', 'open', json(value))
+      FROM (SELECT ${projectOpenRequestLinkSql(resource, scope)} AS value LIMIT 1) WHERE value IS NOT NULL)`;
+  },
+  decode(value) {
+    const { open } = value as { open: OpenIntake }; // Internal SQL projection above.
+    const opened = projectOpenRequest(open);
     return opened ? linkOpeningSchema.parse({ kind: "job", record: opened }) : unavailableLink("removed");
   },
 };

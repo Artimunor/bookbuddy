@@ -1,9 +1,10 @@
 import type { StoredOperation } from "./pending-storage";
 
 export type PendingInput = { operationId: string; expectedRevision?: number };
-export type CommandResult<T> = { ok: true; data: T } | { ok: false; error: { code: string; delivery?: string } };
+export type RejectedError = { code: string; delivery?: string; retryAt?: number; current?: { kind: string } };
+export type CommandResult<T> = { ok: true; data: T } | { ok: false; error: RejectedError };
 type Attempt<P, R> = { kind: "committed"; data: R; input: P } | { kind: "uncertain" } |
-  { kind: "changed"; replacement: () => P } | { kind: "rejected"; code: string } |
+  { kind: "changed"; replacement: () => P } | { kind: "rejected"; code: string; error: RejectedError } |
   { kind: "stale"; operation: StoredOperation };
 
 export async function attemptPendingOperation<P extends PendingInput, R>(
@@ -26,5 +27,5 @@ export async function attemptPendingOperation<P extends PendingInput, R>(
       operationId: input.operationId, expectedRevision: input.expectedRevision, placeId: placeId(input), reviewPlace: true,
     } };
   }
-  return { kind: "rejected", code };
+  return { kind: "rejected", code, error: result.error };
 }

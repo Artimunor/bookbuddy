@@ -4,7 +4,7 @@ import {
   operationIdHeader, patchPlacePersonRoute, reissueInvitationRoute, resultSchema, transferPlaceRoute,
 } from "@plannearby/api-contract";
 import type { ResponseSchema } from "@plannearby/api-contract";
-import { INVITATION_POLICY } from "@plannearby/domain";
+import { INVITATION_POLICY, MAX_PLACE_INVITATIONS_PER_INVITER_PER_DAY } from "@plannearby/domain";
 import { createApp } from "../src/app";
 import type { Bindings } from "../src/bindings";
 import { invitationMailEffect } from "../src/modules/access/mail";
@@ -71,7 +71,7 @@ async function fixture() {
   const create = async () => data(getPlaceRoute.output, await request("/places", owner, { op: "create", payload: placeEdit }));
   const activate = async (place: { id: string; revision: number }) => {
     await verify(place.id, "owner", "place_owner");
-    return data(getPlaceRoute.output, await request(`/places/${place.id}/verify-pin`, owner,
+    return data(getPlaceRoute.output, await request(`/places/${place.id}/pin`, owner,
       { op: "pin", revision: place.revision, payload: { pin: candidate } }));
   };
   const issue = (place: { id: string; revision: number }, email: string, op: string) =>
@@ -95,12 +95,12 @@ function data<T extends ResponseSchema>(schema: T, response: { status: number; b
   return parsed.data;
 }
 
-test("create, scoped address search, normalization, patch, and local pin verification use one batch", async () => {
+test("create, scoped address search, normalization, patch, and owner pin activation use one batch", async () => {
   const clock = spyOn(Date, "now").mockReturnValue(start);
   const f = await fixture();
   try {
     const created = await f.create(), path = `/places/${created.id}`;
-    expect(created).toMatchObject({ address: "12 Praça do Mar", state: "pending_verification", revision: 0,
+    expect(created).toMatchObject({ address: "12 Praça do Mar", state: "pending_location", pin: null, revision: 0,
       viewerIsNamedApprover: true, pendingInvitations: null });
     expect((await f.create()).id).toBe(created.id);
     const matches = data(listPlacesRoute.output, await f.request("/places?q=Pra%C3%A7a", f.owner));
@@ -123,36 +123,80 @@ test("create, scoped address search, normalization, patch, and local pin verific
         expect(JSON.stringify(rejected.body)).not.toContain(safeArrivalNote);
       }
     }
-    await f.verify(created.id, "owner", "place_owner");
-    const hole = data(getPlaceRoute.output, await f.request(`${path}/verify-pin`, f.owner,
-      { op: "hole", revision: 1, payload: { pin: { longitude: -8.8, latitude: 37.2 } } }));
-    expect(hole).toMatchObject({ state: "pending_verification", areaName: null, siteZone: null });
-    const inside = data(getPlaceRoute.output, await f.request(`${path}/verify-pin`, f.owner,
-      { op: "inside", revision: hole.revision, payload: { pin: candidate } }));
-    expect(inside).toMatchObject({ state: "in_area", areaName: "Atlantic", siteZone: "Europe/Lisbon", pin: candidate });
-    const signOff = (id: string, addressRevision: number) => f.db.prepare(`INSERT INTO place_grants
-      (id, place_id, account_id, capability, issuer_id, address_revision, valid_from)
-      VALUES (?, ?, 'owner', 'sign_off', 'owner', ?, ?)`).bind(id, created.id, addressRevision, Date.now()).run();
-    await signOff("original-sign-off", 0);
+    const ownerGrants = ["approve", "bill_view", "book", "message", "request", "sign_off"];
+    const grants = async () => (await f.db.prepare(`SELECT capability, count(*) AS n FROM place_grants WHERE place_id = ?
+      AND account_id = 'owner' AND capability <> 'view' AND revoked_at IS NULL GROUP BY capability ORDER BY capability`)
+      .bind(created.id).all<{ capability: string; n: number }>()).results;
+    const pin = (op: string, revision: number, actor = f.owner, at = candidate) =>
+      f.request(`${path}/pin`, actor, { op, revision, payload: { pin: at } });
+    expect((await pin("outsider-pin", 1, f.outside)).body).toMatchObject(notFound);
+    expect((await pin("stale-pin", 0)).body).toMatchObject({ error: { code: "STALE_REVISION" } });
+    const epoch = await f.epoch("owner");
+    const inside = data(getPlaceRoute.output, await pin("pin", 1));
+    expect(inside).toMatchObject({ state: "active", pin: candidate, revision: 2, actions: { setPin: true, archive: true } });
+    expect(await grants()).toEqual(ownerGrants.map((capability) => ({ capability, n: 1 })));
+    expect(await f.db.prepare("SELECT count(*) AS n FROM authority_verifications").first("n")).toBe(0);
+    expect(await f.epoch("owner")).toBe(epoch! + 1);
+    const nudged = { longitude: -8.001, latitude: 38.001 };
+    expect(data(getPlaceRoute.output, await pin("repin", 2, f.owner, nudged))).toMatchObject({ state: "active", pin: nudged, revision: 3 });
+    expect(await grants()).toEqual(ownerGrants.map((capability) => ({ capability, n: 1 })));
+    expect(await f.epoch("owner")).toBe(epoch! + 1);
     const safeArrivalNote = "Use the stairs to the 2nd floor after 9:00.";
-    const moved = data(getPlaceRoute.output, await f.request(path, f.owner, { op: "move", revision: inside.revision,
+    const moved = data(getPlaceRoute.output, await f.request(path, f.owner, { op: "move", revision: 3,
       method: "PATCH", payload: { address: "1234 Praça do Mar", safeArrivalNote } }));
-    expect(moved).toMatchObject({ address: "1234 Praça do Mar", safeArrivalNote, state: "pending_verification", pin: null,
-      actions: { invite: false, transfer: false } });
-    await f.db.prepare("DELETE FROM access_audit WHERE place_id = ? AND kind = 'grant_revoked'").bind(created.id).run();
-    const reused = data(getPlaceRoute.output, await f.request(`${path}/verify-pin`, f.owner,
-      { op: "stale-proof", revision: moved.revision, payload: { pin: candidate } }));
-    expect(reused.state).toBe("pending_verification");
-    clock.mockReturnValue(start + 1);
-    await f.verify(created.id, "owner", "place_owner");
-    expect(data(getPlaceRoute.output, await f.request(`${path}/verify-pin`, f.owner,
-      { op: "verified-move", revision: reused.revision, payload: { pin: candidate } })).state).toBe("in_area");
-    expect(await f.db.prepare("SELECT revoked_at FROM place_grants WHERE id = 'original-sign-off'").first("revoked_at")).toBe(start);
-    await expect(signOff("old-address-sign-off", 0)).rejects.toThrow();
-    await signOff("new-address-sign-off", 1);
+    expect(moved).toMatchObject({ address: "1234 Praça do Mar", safeArrivalNote, state: "pending_location", pin: null,
+      viewerIsNamedApprover: true, actions: { invite: false, transfer: false, setPin: true } });
+    expect(await grants()).toEqual([{ capability: "bill_view", n: 1 }, { capability: "message", n: 1 }]);
+    const ready = data(getPlaceRoute.output, await pin("new-pin", moved.revision));
+    expect(ready).toMatchObject({ state: "active", pin: candidate });
+    expect(await grants()).toEqual(ownerGrants.map((capability) => ({ capability, n: 1 })));
     const sync = await f.request("/sync", f.owner, { op: "sync", payload: { contextId: "owner-context", cursor: null, operations: [] } });
-    expect(sync.body).toMatchObject({ data: { upserts: [{ kind: "place", value: { id: created.id, alias, state: "in_area" } }] } });
-    expect(JSON.stringify(sync.body)).not.toContain("Praça");
+    expect(sync.body).toMatchObject({ data: { upserts: [{ kind: "place", value: { id: created.id, alias, state: "active" } }] } });
+  } finally { f.db.close(); clock.mockRestore(); }
+});
+
+test("pin activation respects the named approver, bookings, archive and restriction; archive withdraws unclaimed requests", async () => {
+  const clock = spyOn(Date, "now").mockReturnValue(start);
+  const f = await fixture();
+  try {
+    await f.account("other");
+    const place = await f.create(), path = `/places/${place.id}`;
+    await f.db.batch([
+      f.db.prepare(`INSERT INTO place_people (place_id, account_id, verified_from, history_from) VALUES (?, 'other', ?, ?)`)
+        .bind(place.id, start, start),
+      f.db.prepare("UPDATE places SET named_approver_id = 'other' WHERE id = ?").bind(place.id),
+    ]);
+    const pin = (op: string, revision: number, target = path) =>
+      f.request(`${target}/pin`, f.owner, { op, revision, payload: { pin: candidate } });
+    const active = data(getPlaceRoute.output, await pin("pin", place.revision));
+    expect(active.state).toBe("active");
+    const { results } = await f.db.prepare(`SELECT capability FROM place_grants WHERE place_id = ? AND account_id = 'owner'
+      AND revoked_at IS NULL ORDER BY capability`).bind(place.id).all<{ capability: string }>();
+    expect(results.map(({ capability }) => capability)).toEqual(["bill_view", "book", "message", "request", "view"]);
+
+    await f.db.batch([
+      f.db.prepare(`INSERT INTO jobs (id, reference, business_id, place_id, requester_id, origin, state)
+        VALUES ('job', 'BB-1000', 'business', ?, 'owner', 'plannearby', 'open')`).bind(place.id),
+      f.db.prepare("INSERT INTO visits (id, job_id, kind, state) VALUES ('visit', 'job', 'work', 'booked')"),
+    ]);
+    expect((await pin("booked", active.revision)).status).toBe(409);
+    const archive = { op: "archive", revision: active.revision };
+    expect((await f.request(`${path}/archive`, f.owner, archive)).status).toBe(409);
+    await f.db.batch([
+      f.db.prepare("UPDATE visits SET state = 'finished' WHERE id = 'visit'"),
+      f.db.prepare("UPDATE jobs SET state = 'closed' WHERE id = 'job'"),
+      f.db.prepare(`INSERT INTO open_requests (id, reference, place_id, requester_id, request_operation_id, original_text,
+        arrival_arrangement, submitted_at) VALUES ('open-request', 'BB-OPEN', ?, 'owner', 'submit', 'Fix the tap', 'requester', ?)`)
+        .bind(place.id, start),
+    ]);
+    const done = data(archivePlaceRoute.output, await f.request(`${path}/archive`, f.owner, archive));
+    expect(done).toMatchObject({ state: "archived", revision: active.revision + 1 });
+    expect(await f.db.prepare("SELECT count(*) AS n FROM open_requests WHERE place_id = ?").bind(place.id).first("n")).toBe(0);
+    expect((await pin("archived", done.revision)).status).toBe(409);
+
+    const restricted = await f.create();
+    await f.db.prepare("UPDATE places SET state = 'restricted' WHERE id = ?").bind(restricted.id).run();
+    expect((await pin("restricted", restricted.revision, `/places/${restricted.id}`)).body).toMatchObject(notFound);
   } finally { f.db.close(); clock.mockRestore(); }
 });
 
@@ -180,6 +224,31 @@ test("independently verified approver replaces the current grant atomically; los
   } finally { f.db.close(); clock.mockRestore(); }
 });
 
+test("an owner activated by pin alone has no change-approver or transfer, even toward verified successors", async () => {
+  const clock = spyOn(Date, "now").mockReturnValue(start);
+  const f = await fixture();
+  try {
+    const person = await f.account("successor");
+    const created = await f.create(), path = `/places/${created.id}`;
+    const active = data(getPlaceRoute.output, await f.request(`${path}/pin`, f.owner,
+      { op: "pin", revision: created.revision, payload: { pin: candidate } }));
+    expect(active).toMatchObject({ state: "active", viewerIsNamedApprover: true,
+      actions: { setPin: true, invite: true, changeApprover: false, transfer: false, archive: true } });
+    const invite = data(invitePlacePersonRoute.output, await f.issue(active, "successor@example.test", "invite"));
+    await f.request(`/invitations/${invite.id}/accept`, person, { op: "accept" });
+    await f.verify(active.id, "successor", "place_approver");
+    await f.verify(active.id, "successor", "place_transfer");
+    const revision = data(getPlaceRoute.output, await f.request(path, f.owner)).revision;
+    const payload = { successorAccountId: "successor" };
+    for (const [command, op] of [["change-approver", "change"], ["transfer", "transfer"]] as const) {
+      expect((await f.request(`${path}/${command}`, f.owner, { op, revision, payload })).body).toMatchObject({ error: { code: "CONFLICT" } });
+    }
+    expect(await f.db.prepare(`SELECT p.named_approver_id AS approver, p.owner_id AS owner,
+      (SELECT count(*) FROM operation_receipts WHERE operation_id IN ('change', 'transfer')) AS receipts FROM places p WHERE p.id = ?`)
+      .bind(active.id).first()).toEqual({ approver: "owner", owner: "owner", receipts: 0 });
+  } finally { f.db.close(); clock.mockRestore(); }
+});
+
 test("an address change retires the old booking and approver authority, including the approver's old verification", async () => {
   const clock = spyOn(Date, "now").mockReturnValue(start);
   const f = await fixture();
@@ -199,15 +268,81 @@ test("an address change retires the old booking and approver authority, includin
     expect(await f.db.prepare(`SELECT count(*) AS n FROM place_grants WHERE place_id = ? AND revoked_at IS NULL
       AND capability IN ('approve', 'book', 'request')`).bind(active.id).first("n")).toBe(0);
     await f.verify(active.id, "owner", "place_owner");
-    const ready = data(getPlaceRoute.output, await f.request(`${path}/verify-pin`, f.owner,
+    const ready = data(getPlaceRoute.output, await f.request(`${path}/pin`, f.owner,
       { op: "new-pin", revision: moved.revision, payload: { pin: candidate } }));
-    expect(ready).toMatchObject({ state: "in_area", viewerIsNamedApprover: true });
+    expect(ready).toMatchObject({ state: "active", viewerIsNamedApprover: true });
     expect(ready.people.find(({ accountId }) => accountId === "approver")?.capabilities).toEqual(["view"]);
     expect((await replace("appoint-again", ready.revision)).status).toBe(409);
     await f.verify(active.id, "approver", "place_approver");
     expect(data(getPlaceRoute.output, await replace("appoint-again", ready.revision))).toMatchObject({
       namedApproverDisplayName: "approver", viewerIsNamedApprover: false,
     });
+  } finally { f.db.close(); clock.mockRestore(); }
+});
+
+test("an address change waits for open jobs and unclaimed requests; the approver keeps authority while it waits", async () => {
+  const clock = spyOn(Date, "now").mockReturnValue(start);
+  const f = await fixture();
+  try {
+    const person = await f.account("approver");
+    const active = await f.activate(await f.create()), path = `/places/${active.id}`;
+    const invite = data(invitePlacePersonRoute.output, await f.issue(active, "approver@example.test", "invite"));
+    await f.request(`/invitations/${invite.id}/accept`, person, { op: "accept" });
+    await f.verify(active.id, "approver", "place_approver");
+    const appointed = data(getPlaceRoute.output, await f.request(`${path}/change-approver`, f.owner,
+      { op: "appoint", revision: active.revision, payload: { successorAccountId: "approver" } }));
+    const authority = () => f.db.prepare(`SELECT (SELECT named_approver_id FROM places WHERE id = ?1) AS approver,
+      (SELECT group_concat(capability) FROM (SELECT capability FROM place_grants WHERE place_id = ?1 AND account_id = 'approver'
+        AND revoked_at IS NULL ORDER BY capability)) AS grants`).bind(active.id).first();
+    const before = await authority();
+    expect(before).toMatchObject({ approver: "approver" });
+    const move = (op: string, revision: number) =>
+      f.request(path, f.owner, { op, revision, method: "PATCH", payload: { address: "Elsewhere" } });
+    const inUse = { status: 409, body: { error: { code: "CONFLICT", current: { kind: "place_in_use" } } } };
+
+    await f.db.prepare(`INSERT INTO jobs (id, reference, business_id, place_id, requester_id, origin, state)
+      VALUES ('job', 'BB-1000', 'business', ?, 'owner', 'plannearby', 'open')`).bind(active.id).run();
+    expect(await move("claimed", appointed.revision)).toMatchObject(inUse);
+    expect(await authority()).toEqual(before);
+    const renamed = data(getPlaceRoute.output, await f.request(path, f.owner, { op: "rename", revision: appointed.revision,
+      method: "PATCH", payload: { alias: "Renamed", safeArrivalNote: "Back door" } }));
+    expect(renamed).toMatchObject({ alias: "Renamed", safeArrivalNote: "Back door", state: "active" });
+
+    await f.db.batch([
+      f.db.prepare("UPDATE jobs SET state = 'closed' WHERE id = 'job'"),
+      f.db.prepare(`INSERT INTO open_requests (id, reference, place_id, requester_id, request_operation_id, original_text,
+        arrival_arrangement, submitted_at) VALUES ('open-request', 'BB-OPEN', ?, 'owner', 'submit', 'Fix the tap', 'requester', ?)`)
+        .bind(active.id, start),
+    ]);
+    expect(await move("waiting", renamed.revision)).toMatchObject(inUse);
+    expect(await authority()).toEqual(before);
+    expect((await f.request("/requests/open-request/withdraw", f.owner, { op: "withdraw" })).status).toBe(200);
+    expect(data(getPlaceRoute.output, await move("moved", renamed.revision))).toMatchObject({ address: "Elsewhere", state: "pending_location" });
+  } finally { f.db.close(); clock.mockRestore(); }
+});
+
+test("place invitations are capped per inviter across all their places in a rolling day", async () => {
+  const clock = spyOn(Date, "now").mockReturnValue(start);
+  const f = await fixture();
+  try {
+    const home = await f.activate(await f.create());
+    const draft = data(getPlaceRoute.output, await f.request("/places", f.owner, { op: "create-cabin", payload: placeEdit }));
+    const cabin = data(getPlaceRoute.output, await f.request(`/places/${draft.id}/pin`, f.owner,
+      { op: "pin-cabin", revision: draft.revision, payload: { pin: candidate } }));
+    expect(cabin.id).not.toBe(home.id);
+    const earlier = start - 60_000;
+    await f.db.batch(Array.from({ length: MAX_PLACE_INVITATIONS_PER_INVITER_PER_DAY - 2 }, (_, n) =>
+      f.db.prepare(`INSERT INTO operation_receipts (account_id, context_id, operation_id, input_hash, command, result_ref, committed_at)
+        VALUES ('owner', 'owner-context', ?, 'hash', 'places.place_view', ?, ?)`).bind(`earlier-${n}`, `earlier-${n}`, earlier)));
+    expect((await f.issue(home, "one@example.test", "home-invite")).status).toBe(200);
+    expect((await f.issue(cabin, "two@example.test", "cabin-invite")).status).toBe(200);
+    const wakes = f.wakes.length;
+    expect(await f.issue(cabin, "three@example.test", "cabin-over"))
+      .toMatchObject({ status: 429, body: { error: { code: "RATE_LIMITED", retryAt: earlier + 24 * 60 * 60_000 } } });
+    expect(f.wakes).toHaveLength(wakes);
+    expect(data(invitePlacePersonRoute.output, await f.issue(home, "one@example.test", "home-invite"))).toMatchObject({ email: "one@example.test" });
+    clock.mockReturnValue(earlier + 24 * 60 * 60_000);
+    expect((await f.issue(cabin, "three@example.test", "cabin-later")).status).toBe(200);
   } finally { f.db.close(); clock.mockRestore(); }
 });
 
@@ -401,6 +536,23 @@ test("a transfer stays pending until the verified named successor accepts from t
     expect((await f.request(`${path}/transfer`, f.owner, transfer)).status).toBe(409);
     await f.verify(active.id, "successor", "place_transfer");
     const invite = data(transferPlaceRoute.output, await f.request(`${path}/transfer`, f.owner, transfer));
+    const other = await f.account("other"), foreman = await f.account("foreman");
+    const openRequest = (id: string, requester: string) => f.db.prepare(`INSERT INTO open_requests (id, reference, place_id, requester_id,
+      request_operation_id, original_text, arrival_arrangement, submitted_at) VALUES (?, ?, ?, ?, ?, 'Fix the tap', 'requester', ?)`)
+      .bind(id, `BB-${id.toUpperCase()}`, active.id, requester, `submit-${id}`, start);
+    await f.db.batch([
+      f.db.prepare("INSERT INTO place_people (place_id, account_id, verified_from, history_from) VALUES (?, 'other', ?, ?)").bind(active.id, start, start),
+      f.db.prepare(`INSERT INTO place_grants (id, place_id, account_id, capability, issuer_id, valid_from)
+        VALUES ('other-request-grant', ?, 'other', 'request', 'owner', ?)`).bind(active.id, start),
+      openRequest("predecessor", "owner"), openRequest("bystander", "other"),
+      f.db.prepare("INSERT INTO memberships (id, business_id, account_id, state) VALUES ('foreman-member', 'business', 'foreman', 'active')"),
+      f.db.prepare(`INSERT INTO membership_roles (id, membership_id, business_id, account_id, role, granted_at)
+        VALUES ('foreman-role', 'foreman-member', 'business', 'foreman', 'foreman', 1)`),
+      f.db.prepare(`INSERT INTO account_contexts (id, account_id, role, business_id, role_grant_id)
+        VALUES ('foreman-staff', 'foreman', 'foreman', 'business', 'foreman-role')`),
+      f.db.prepare("UPDATE sessions SET active_context_id = 'foreman-staff' WHERE account_id = 'foreman'"),
+      f.db.prepare("UPDATE businesses SET default_foreman_id = 'foreman-member' WHERE id = 'business'"),
+    ]);
     const token = await f.db.prepare("SELECT link_token FROM notifications WHERE context_id = 'successor-context' AND id = ?")
       .bind(invite.id).first<string>("link_token");
     expect(token).toBeTruthy();
@@ -416,8 +568,14 @@ test("a transfer stays pending until the verified named successor accepts from t
     const result = data(acceptInvitationRoute.output, await f.request(`/invitations/${invite.id}/accept`, successor, { op: "accept" }));
     expect(result.currentAccess).toMatchObject({ kind: "place", isOwner: true });
     expect((await f.request(path, f.owner)).body).toMatchObject(notFound);
-    const owned = data(getPlaceRoute.output, await f.request(path, successor));
-    expect(owned).toMatchObject({ viewerIsNamedApprover: true, revision: active.revision + 1 });
+    const accepted = data(getPlaceRoute.output, await f.request(path, successor));
+    expect(accepted).toMatchObject({ viewerIsNamedApprover: true, revision: active.revision + 1 });
+    expect((await f.db.prepare("SELECT id FROM open_requests WHERE place_id = ?").bind(active.id).all()).results).toEqual([{ id: "bystander" }]);
+    expect((await f.request("/requests/predecessor/claim", foreman, { op: "claim-predecessor" })).body).toMatchObject(notFound);
+    expect((await f.request("/requests/bystander/withdraw", other, { op: "withdraw-bystander" })).status).toBe(200);
+    const owned = data(getPlaceRoute.output, await f.request(path, successor, { op: "move", revision: accepted.revision,
+      method: "PATCH", payload: { address: "Successor address" } }));
+    expect(owned).toMatchObject({ address: "Successor address", revision: accepted.revision + 1 });
     expect(await f.db.prepare("SELECT op FROM sync_changes WHERE partition_key = 'owner-context' ORDER BY seq DESC LIMIT 1").first("op")).toBe("remove");
     await f.db.batch([
       f.db.prepare(`INSERT INTO jobs (id, reference, business_id, place_id, requester_id, origin, state)

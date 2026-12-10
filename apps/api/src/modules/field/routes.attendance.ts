@@ -108,7 +108,7 @@ function readVisitLog(session: SessionAccess, now: number, { params, query }: Lo
       'caption', json(CASE WHEN e.safe_detail IS NOT NULL THEN json_object('original',
         json_object('language', e.detail_language, 'text', e.safe_detail), 'reading', NULL) END),
       'canShareWithCustomer', json(CASE WHEN ${photoReady}
-        AND shared.id IS NULL AND l.visit_state = 'booked' AND l.job_state = 'open' AND l.place_state = 'in_area' THEN 'true' ELSE 'false' END))
+        AND shared.id IS NULL AND l.visit_state = 'booked' AND l.job_state = 'open' AND l.place_state = 'active' THEN 'true' ELSE 'false' END))
     FROM log_assignments a JOIN visit_activity_events e ON e.assignment_id = a.id AND e.at <= ${at} AND e.kind = 'progress_photo'
     JOIN log_scope l ON l.visit_id = e.visit_id JOIN accounts actor ON actor.id = e.actor_id
     JOIN shift_evidence evidence ON evidence.activity_event_id = e.id JOIN attachments media ON media.id = evidence.attachment_id

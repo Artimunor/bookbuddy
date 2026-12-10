@@ -1,5 +1,5 @@
 import { threadLinkKind, threadLinkResolver } from "../chat/links";
-import { jobIntakeLinkResolver, jobRecordLinkResolver } from "../links/job";
+import { jobIntakeLinkResolver, jobOpenRequestLinkResolver, jobRecordLinkResolver } from "../links/job";
 import { crewAvailabilityLinkResolver, shiftLinkResolver } from "../links/schedule";
 import { registerLinkResolver } from "../links";
 import type { LinkResolver } from "../links";
@@ -61,6 +61,7 @@ registerLinkResolver("business_member", {
 for (const [kind, resolver] of Object.entries(coverLinkResolver)) registerLinkResolver(kind, resolver);
 for (const kind of ["job_update", "quote_ready", "visit_live"]) registerLinkResolver(kind, jobRecordLinkResolver);
 registerLinkResolver("job_handoff", jobIntakeLinkResolver);
+registerLinkResolver("job_request", jobOpenRequestLinkResolver);
 registerLinkResolver("crew_availability", crewAvailabilityLinkResolver);
 registerLinkResolver("shift", shiftLinkResolver);
 registerLinkResolver(threadLinkKind, threadLinkResolver);

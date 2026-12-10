@@ -264,7 +264,7 @@ test("settings validate zones, consent and revisions; sign-out revokes the beare
   await error(await req(emailPath(attemptId, "verify"), "POST", verify(await code())), 409);
 });
 
-test("sessions capability includes only enabled markets of live verified places", async () => {
+test("sessions capability opens every enabled market once the account has an active place", async () => {
   const { db, req, code } = await fixture();
   const { attemptId } = await data<EmailAttempt>(await req(start, "POST", person));
   const { credential, session } = await data<Verified>(await req(emailPath(attemptId, "verify"), "POST", verify(await code())));
@@ -272,19 +272,20 @@ test("sessions capability includes only enabled markets of live verified places"
   const { id } = session.account;
   await db.batch([
     db.prepare(`INSERT INTO operating_areas (id, name, site_zone, polygon) VALUES
-      ('market', 'Market', 'Europe/Madrid', '[[0,0]]'), ('other', 'Other', 'Europe/Madrid', '[[0,0]]')`),
-    db.prepare(`INSERT INTO places (id, owner_id, alias, normalized_address, pin, area_id, site_zone, state) VALUES
-      ('place', ?, 'Home', 'Home', '{"latitude":0,"longitude":0}', 'market', 'Europe/Madrid', 'pending_verification'),
-      ('pending', ?, 'Pending', 'Pending', '{"latitude":0,"longitude":0}', 'other', 'Europe/Madrid', 'pending_verification')`).bind(id, id),
-    db.prepare(`INSERT INTO place_people (place_id, account_id, verified_from, history_from)
-      VALUES ('place', ?, ?, ?), ('pending', ?, ?, ?)`).bind(id, now, now, id, now, now),
-    db.prepare("UPDATE places SET state = 'in_area', named_approver_id = ? WHERE id = 'place'").bind(id),
+      ('market', 'Market', 'Europe/Madrid', '[[0,0]]'), ('other', 'Other', 'Europe/Madrid', '[[0,0]]'), ('closed', 'Closed', 'Europe/Madrid', '[[0,0]]')`),
+    db.prepare(`INSERT INTO places (id, owner_id, alias, normalized_address, pin, state) VALUES
+      ('place', ?, 'Home', 'Home', '{"latitude":0,"longitude":0}', 'pending_location')`).bind(id),
+    db.prepare("INSERT INTO place_people (place_id, account_id, verified_from, history_from) VALUES ('place', ?, ?, ?)").bind(id, now, now),
     db.prepare(`INSERT INTO feature_flags (key, scope_key, enabled, config_version) VALUES
       ('sessions', 'market:pilates', 1, 1), ('sessions', 'market:yoga', 1, 1), ('sessions', 'other:yoga', 1, 1)`),
   ]);
   const read = () => req("/session", "GET", undefined, auth(credential!)).then(data<SessionBootstrap>);
-  expect((await read()).capabilities).toEqual({ sessions: { areaIds: ["market"] } });
+  expect((await read()).capabilities).toEqual({ sessions: null });
+  await db.prepare("UPDATE places SET state = 'active', named_approver_id = ? WHERE id = 'place'").bind(id).run();
+  expect((await read()).capabilities).toEqual({ sessions: { areaIds: ["market", "other"] } });
   await db.prepare("UPDATE feature_flags SET enabled = 0 WHERE scope_key IN ('market:pilates', 'market:yoga')").run();
+  expect((await read()).capabilities).toEqual({ sessions: { areaIds: ["other"] } });
+  await db.prepare("UPDATE feature_flags SET enabled = 0 WHERE scope_key = 'other:yoga'").run();
   expect((await read()).capabilities).toEqual({ sessions: null });
 });
 

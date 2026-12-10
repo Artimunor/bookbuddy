@@ -19,6 +19,7 @@ import {
   memberJson, nextVisitId, placeZone, scopedIntakeIds, scopedJobIds, visitJson,
 } from "./projections";
 import type { JourneyRow, VisitRow } from "./projections";
+import { openRequestIds } from "./open-requests";
 
 const pageSize = 50;
 const visitDayMargin = 26 * 60 * 60 * 1000;
@@ -44,7 +45,7 @@ function page(items: { position: Position }[]) {
 
 const jsonRows = (projection: string, query: string) => scalar(`SELECT json_group_array(json(payload)) FROM (
   SELECT ${projection} AS payload ${query})`);
-const placePacket = (p: string) => `json_object('placeId', ${p}.id, 'alias', ${p}.alias, 'siteZone', ${p}.site_zone)`;
+const placePacket = (p: string) => `json_object('placeId', ${p}.id, 'alias', ${p}.alias)`;
 const position = (r: string) => `json_object('rank', ${r}.rank, 'time', ${r}.time, 'id', ${r}.id)`;
 const after = (r: string) => `(${r}.rank, ${r}.time, ${r}.id) > (SELECT rank, time, cursor_id FROM input)`;
 const nameOf = (account: string) => scalar(`SELECT ${displayName("named")} FROM accounts named WHERE named.id = ${account}`);
@@ -87,8 +88,9 @@ const changePacket = `json_object('versionId', ch.id, 'state', ch.state, 'minor'
 const proposalPacket = `json_object('id', offered.id, 'proposedAt', offered.proposed_at, 'expiresAt', offered.expires_at,
   'revised', offered.replaces_window_id IS NOT NULL, 'canBook', ${canBook},
   'by', ${nameOf("offered.proposed_by")})`;
-const jobFrom = `JOIN places p ON p.id = j.place_id JOIN businesses b ON b.id = j.business_id
-  JOIN operating_areas area ON area.id = b.catchment_id JOIN accounts customer ON customer.id = j.requester_id`;
+// An unclaimed request has no business yet; every claimed job has both.
+const jobFrom = `JOIN places p ON p.id = j.place_id LEFT JOIN businesses b ON b.id = j.business_id
+  LEFT JOIN operating_areas area ON area.id = b.catchment_id JOIN accounts customer ON customer.id = j.requester_id`;
 const cancelledVisit = `(SELECT ${stamp("cancelled.cancelled_at", "cancelled.cancelled_by")} FROM visits cancelled
   WHERE cancelled.job_id = j.id AND cancelled.state = 'cancelled' AND cancelled.cancelled_at <= ${at}
   ORDER BY cancelled.cancelled_at DESC, cancelled.id DESC LIMIT 1)`;
@@ -112,7 +114,7 @@ const shiftSlots = (visit: string) => jsonRows(`json_object('shiftId', sh.id, 's
   `FROM shifts sh WHERE sh.visit_id = ${visit}.id ORDER BY sh.starts_at, sh.id`);
 const slotUnfilled = `NOT EXISTS (SELECT 1 FROM assignments a WHERE a.slot_id = slot.id AND a.state = 'confirmed')`;
 // Ordinary staffing cannot replace a worker who dropped out, even after cover closes.
-const vacantSlot = `CASE WHEN j.approved_scope AND p.state = 'in_area' AND b.state = 'approved' AND v.state = 'booked' THEN (
+const vacantSlot = `CASE WHEN j.approved_scope AND p.state = 'active' AND b.state = 'approved' AND v.state = 'booked' THEN (
   SELECT slot.id FROM shifts sh JOIN shift_slots slot ON slot.shift_id = sh.id
   WHERE sh.visit_id = v.id AND sh.state = 'planned' AND sh.starts_at > ${at} AND ${slotUnfilled}
     AND NOT EXISTS (SELECT 1 FROM cover_gaps cg WHERE cg.slot_id = slot.id)
@@ -223,10 +225,13 @@ function jobPacket(mode: ReadMode, linked = false): string {
     ${mode === "list" || mode === "whole" ? `, 'readyToBill', j.ready_bill_completion_id IS NOT NULL` : ""}
     ${mode === "list" || mode === "whole" ? `, 'providerInvoice', json(CASE WHEN s.role = 'provider_admin' THEN ${providerInvoice} END)` : ""}
     ${mode === "whole" ? `, 'attachmentIds', json(CASE WHEN s.role = 'customer' THEN (
-      SELECT json_group_array(attachment_id) FROM (
+      SELECT json_group_array(attachment_id) FROM (SELECT attachment_id FROM (
         SELECT link.attachment_id FROM request_attachments link JOIN attachments a ON a.id = link.attachment_id
         WHERE link.job_id = j.id AND ${readyAttachmentSql("a")} AND ${mediaLinkAvailable("j.id", "a.id", "ordinary")}
-        ORDER BY link.attachment_id)) END),
+        UNION ALL
+        SELECT link.attachment_id FROM open_request_attachments link JOIN attachments a ON a.id = link.attachment_id
+        WHERE link.request_id = j.id AND ${readyAttachmentSql("a")}
+      ) ORDER BY attachment_id)) END),
       'crew', json(CASE WHEN s.role = 'customer' AND j.state <> 'cancelled' THEN ${customerCrew} END),
       'cancellation', json(CASE WHEN s.role = 'customer' THEN ${cancelledVisit} END),
       'visits', json(CASE WHEN s.role = 'foreman' THEN ${foremanVisits} END),
@@ -252,7 +257,7 @@ function jobPacket(mode: ReadMode, linked = false): string {
 }
 
 function intakePacket(detail: boolean, reply = "'available'"): string {
-  return `json_object(${headingSql("j", placeZone)}, ${journeySql("j", at)},
+  return `json_object('source', 'handoff', ${headingSql("j", placeZone)}, ${journeySql("j", at)},
     'position', json_object('rank', 0, 'time', h.expires_at, 'id', h.id),
     'revision', j.revision, 'town', area.name, 'customerName', ${displayName("customer")}, 'handoff', ${handoffJson("h", at)}
     ${detail ? `, 'reply', ${reply}, 'request', json(CASE WHEN r.job_id IS NOT NULL THEN json_object(
@@ -265,8 +270,27 @@ function intakePacket(detail: boolean, reply = "'available'"): string {
         WHERE link.job_id = j.id ORDER BY link.attachment_id`)})) END)` : ""})`;
 }
 
+const openJourney = "'state', 'open', 'quoted', 0, 'booked', 0, 'reached', 0, 'signedOff', 0, 'paymentMatched', 0";
+const seatZone = `(SELECT area.site_zone FROM businesses b JOIN operating_areas area ON area.id = b.catchment_id
+  WHERE b.id = s.business_id)`;
+
+// Before a claim a seat sees the request, its files and a position rounded to about 1 km, in the zone the job
+// would get from that seat's business. Nothing names the customer, the place or the arrival.
+function openPacket(zone: string, detail: boolean): string {
+  return `json_object('source', 'open', ${headingSql("o", zone)}, ${openJourney},
+    'position', json_object('rank', 1, 'time', o.submitted_at, 'id', o.id), 'submittedAt', o.submitted_at,
+    'approximatePin', json_object('latitude', round(p.pin ->> '$.latitude', 2), 'longitude', round(p.pin ->> '$.longitude', 2))
+    ${detail ? `, 'request', json_object('submitted', json_object('at', o.submitted_at, 'by', NULL),
+      'originalText', o.original_text, 'originalLanguage', o.original_language,
+      'attachments', json(${jsonRows(`json_object('attachmentId', a.id, 'durationMs', a.duration_ms,
+        'availability', CASE WHEN ${readyAttachmentSql("a")} THEN 'available' ELSE 'unavailable' END)`,
+      `FROM open_request_attachments link JOIN attachments a ON a.id = link.attachment_id
+        WHERE link.request_id = o.id ORDER BY link.attachment_id`)}))` : ""})`;
+}
+const openRowFrom = "JOIN open_requests o ON o.id = k.resource_id JOIN places p ON p.id = o.place_id";
+
 const jobRowFrom = `JOIN reader s ON 1 ${jobFrom}
-  LEFT JOIN requests r ON r.job_id = j.id
+  LEFT JOIN request_rows r ON r.job_id = j.id
   LEFT JOIN visit_windows w ON w.id = j.window_id LEFT JOIN visits v ON v.id = w.visit_id
   LEFT JOIN quote_versions q ON q.id = j.quote_id LEFT JOIN change_versions ch ON ch.id = j.change_id
   LEFT JOIN visit_windows offered ON offered.id = j.proposal_id LEFT JOIN job_handoffs h ON h.id = j.handoff_id`;
@@ -294,7 +318,7 @@ const foremanHistory = `foreman_jobs AS MATERIALIZED (
 ),`;
 const historySql = (whole: boolean) => `${whole ? foremanHistory : ""} history_events(job_id, record_id, kind, stamp_at, actor_id) AS (
   SELECT * FROM (
-    SELECT j.id, j.id, 'requested', r.submitted_at, j.requester_id FROM visible_jobs j JOIN requests r ON r.job_id = j.id
+    SELECT j.id, j.id, 'requested', r.submitted_at, j.requester_id FROM visible_jobs j JOIN request_rows r ON r.job_id = j.id
     UNION ALL SELECT j.id, q.id, 'quote_issued', q.issued_at, q.publisher_id FROM visible_jobs j JOIN quote_versions q ON q.job_id = j.id
     UNION ALL SELECT j.id, q.id, 'quote_approved', a.at, a.account_id FROM visible_jobs j
       JOIN quote_versions q ON q.job_id = j.id JOIN approvals a ON a.quote_version_id = q.id AND a.decision = 'approve'
@@ -339,7 +363,7 @@ const overviewPacket = `json_object(
     WHERE j.state = 'open' AND j.handoff_stuck ORDER BY coalesce(h.ended_at, h.expires_at), j.id LIMIT ${pageSize}`)}))`;
 
 const defaultPlace = `(SELECT id FROM job_places p WHERE i.place_id IS NULL OR p.id = i.place_id
-  ORDER BY p.site_zone IS NULL, p.owned DESC, p.id LIMIT 1)`;
+  ORDER BY p.owned DESC, p.id LIMIT 1)`;
 const homeVisitPlace = `(SELECT j.place_id
   FROM (${scopedJobIds("live_scope", "job_places", at, "s.role = 'customer' AND j.state = 'open'")}) visible
   JOIN jobs j ON j.id = visible.resource_id
@@ -372,6 +396,8 @@ function read(access: SessionAccess, mode: ReadMode, options: {
     : placeId ? "j.place_id = (SELECT place_id FROM input)" : "1";
   const intakeFilter = mode === "intake" ? "j.id = (SELECT job_id FROM input)"
     : mode === "list" || mode === "home" ? "1" : "0";
+  const openFilter = mode === "home" ? "1" : mode === "list" && segment === "incoming"
+    ? "(1, o.submitted_at, o.id) > (SELECT rank, time, cursor_id FROM input)" : "0";
   const matching = segment === "past" ? "state <> 'open'" : segment === "needs_you" ? "needs_you" : "state = 'open'";
   const ordered = "rank, time, id";
   const selected = detail ? "SELECT * FROM sorted_jobs" : mode === "list" ? `SELECT * FROM sorted_jobs j
@@ -390,10 +416,29 @@ function read(access: SessionAccess, mode: ReadMode, options: {
   return scopedStatement(access, `,
     input(place_id, job_id, business_id, rank, time, cursor_id, visit_id) AS (${input}),
     job_places AS MATERIALIZED (${customerPlaces("live_scope", at)}), ${readScope(mode === "home" && placeId === null)},
-    visible_jobs AS MATERIALIZED (SELECT j.* FROM (${scopedJobIds("reader", "job_places", at, jobFilter)}) k JOIN jobs j ON j.id = k.resource_id),
+    visible_jobs AS MATERIALIZED (
+      SELECT j.id, j.reference, j.business_id, j.place_id, j.requester_id, j.request_operation_id,
+        j.accountable_foreman_membership_id, j.trade, j.origin, j.state, j.revision, j.closed_at
+      FROM (${scopedJobIds("reader", "job_places", at, jobFilter)}) k JOIN jobs j ON j.id = k.resource_id
+      UNION ALL
+      SELECT j.id, j.reference, NULL, j.place_id, j.requester_id, j.request_operation_id, NULL, j.trade, 'plannearby', 'open', 0, NULL
+      FROM reader s JOIN job_places p ON s.role = 'customer' JOIN open_requests j ON j.place_id = p.id
+      WHERE (${jobFilter}) AND (j.requester_id = s.account_id OR j.submitted_at >= p.history_from)
+    ),
+    request_rows AS MATERIALIZED (
+      SELECT r.job_id, r.original_text, r.original_language, r.arrival_arrangement, r.arrival_contact_name, r.safe_note, r.submitted_at
+      FROM visible_jobs j JOIN requests r ON r.job_id = j.id WHERE j.business_id IS NOT NULL
+      UNION ALL
+      SELECT o.id, o.original_text, o.original_language, o.arrival_arrangement, o.arrival_contact_name, o.safe_note, o.submitted_at
+      FROM visible_jobs j JOIN open_requests o ON o.id = j.id WHERE j.business_id IS NULL
+    ),
     intake AS MATERIALIZED (
       SELECT h.id, 0 AS rank, h.expires_at AS time FROM (${scopedIntakeIds("reader", at, intakeFilter)}) k
       JOIN job_handoffs h ON h.id = k.resource_id
+    ),
+    open_intake AS MATERIALIZED (
+      SELECT resource_id, 1 AS rank, submitted_at AS time FROM (${openRequestIds("reader", openFilter)})
+      ORDER BY submitted_at, resource_id LIMIT ${pageSize + 1}
     ),
     pending_reviews AS MATERIALIZED (${pendingReviews}),
     review_deadlines AS (SELECT job_id, min(due_at) AS due_at FROM pending_reviews GROUP BY job_id),
@@ -415,7 +460,7 @@ function read(access: SessionAccess, mode: ReadMode, options: {
           AND ${businessCapability("s.membership_id", "issue_bill", at)} THEN (${readyBillCompletion}) END AS ready_bill_completion_id` : ""}
         ${mode === "whole" || mode === "today" ? `, CASE WHEN s.role = 'foreman' AND j.state = 'open' THEN EXISTS (
           SELECT 1 FROM quote_versions q WHERE ${approvedVersion("j")} AND ${noWithdrawal()}) END AS approved_scope` : ""}
-      FROM visible_jobs j CROSS JOIN reader s LEFT JOIN requests r ON r.job_id = j.id
+      FROM visible_jobs j CROSS JOIN reader s LEFT JOIN request_rows r ON r.job_id = j.id
       LEFT JOIN review_deadlines review ON review.job_id = j.id
     ),
     job_order AS (
@@ -448,12 +493,17 @@ function read(access: SessionAccess, mode: ReadMode, options: {
       'offers', json(${mode === "home" ? `CASE WHEN s.role = 'worker'
         THEN ${workerHomeOffers("s.membership_id", "s.business_id")} ELSE '[]' END` : "'[]'"}),
       'jobs', json(${mode === "intake" ? "'[]'" : jsonRows(jobPacket(mode, !!link), `FROM (${selected}) j ${jobRowFrom} ORDER BY j.rank, j.time, j.id`)}),
-      'incoming', json(${intakeFilter === "0" ? "'[]'" : jsonRows(intakePacket(mode === "intake"),
-        `FROM intake k ${intakeRowFrom} ${mode === "intake" ? "LEFT JOIN requests r ON r.job_id = j.id" : ""}
+      'incoming', json(${intakeFilter === "0" ? "'[]'" : jsonRows("u.payload", `FROM (
+        SELECT ${intakePacket(mode === "intake")} AS payload, k.rank, k.time, k.id FROM intake k ${intakeRowFrom}
+          ${mode === "intake" ? "LEFT JOIN requests r ON r.job_id = j.id" : ""}
           WHERE ${mode === "list" ? segment === "incoming" ? after("k") : "0" : "1"}
-          ORDER BY k.time, k.id LIMIT ${pageSize + 1}`)}),
+        UNION ALL
+        SELECT ${openPacket("s.site_zone", false)}, k.rank, k.time, k.resource_id FROM open_intake k ${openRowFrom} CROSS JOIN reader s
+      ) u ORDER BY u.rank, u.time, u.id LIMIT ${pageSize + 1}`)}),
       'counts', json_object('active', (SELECT count(*) FROM sorted_jobs WHERE state = 'open'),
-        'past', (SELECT count(*) FROM sorted_jobs WHERE state <> 'open'), 'incoming', (SELECT count(*) FROM intake),
+        'past', (SELECT count(*) FROM sorted_jobs WHERE state <> 'open'),
+        'incoming', (SELECT count(*) FROM intake) + ${mode === "list" || mode === "home"
+          ? `(SELECT count(*) FROM (SELECT 1 FROM (${openRequestIds("reader", "1")}) LIMIT 99))` : "0"},
         'needsYou', (SELECT count(*) FROM sorted_jobs WHERE needs_you),
         'writeQuote', (SELECT count(*) FROM sorted_jobs WHERE state = 'open' AND write_quote)),
       'live', json(${mode !== "list" || (segment === "active" && cursor.rank < 0) ? "null" : `(SELECT ${jobPacket("list")} FROM sorted_jobs j ${jobRowFrom}
@@ -502,6 +552,19 @@ export function readHandoff(access: SessionAccess, id: string): CommandStatement
         OR j.accountable_foreman_membership_id = ${currentMembership("s", at)})) AS value FROM acting_session`, id);
 }
 
+// Both the offer link and GET /requests/:r open a request only through the reader's claim seat.
+export function projectOpenRequestLinkSql(request: string, scope: string): string {
+  return `(WITH open_scope AS (SELECT ${scope}.context_id AS context_id, ${scope}.role AS role, ${scope}.business_id AS business_id)
+    SELECT ${openPacket(seatZone, true)} FROM (${openRequestIds("open_scope", `o.id = ${request}`)}) k ${openRowFrom}
+    CROSS JOIN open_scope s)`;
+}
+
+export function readOpenRequest(access: SessionAccess, id: string): CommandStatement {
+  return scopedStatement(access, `, open_input(id) AS (VALUES (?))
+    SELECT (SELECT ${openPacket(seatZone, true)} FROM (${openRequestIds("live_scope", "o.id = (SELECT id FROM open_input)")}) k
+      ${openRowFrom} CROSS JOIN live_scope s) AS value FROM acting_session`, id);
+}
+
 export const readJobsBusinessOverview = (access: SessionAccess, businessId: string) =>
   read(access, "overview", { businessId });
 
@@ -511,7 +574,8 @@ interface Published {
 interface Proposed {
   id: string; proposedAt: number; expiresAt: number; revised: number; canBook: number; by: string;
 }
-interface Heading { jobId: string; reference: string; title: string | null; siteZone: string }
+// Only an unclaimed request, which has no business yet, lacks a zone.
+interface Heading { jobId: string; reference: string; title: string | null; siteZone: string | null }
 interface Member { membershipId: string; displayName: string }
 interface Handoff { handoffId: string; expiresAt: number }
 interface Stamp { at: number; by: string | null }
@@ -529,7 +593,7 @@ interface ReadyBill {
   lines: { originalLabel: string; originalLanguage: string; netMinor: number; taxMinor: number }[];
 }
 interface Job extends Heading, JourneyRow {
-  position: Position; revision: number; place: { placeId: string; alias: string }; providerName: string; customerName: string;
+  position: Position; revision: number; place: { placeId: string; alias: string }; providerName: string | null; customerName: string;
   next: VisitRow | null; finalAt: number | null; foreman: Member | null; handoff: Handoff | null;
   quote: (Published & { version: number; state: QuoteVersionState; approved?: Stamp | null }) | null;
   change: (Published & { state: ChangeVersionState }) | null; proposal: Proposed | null;
@@ -546,13 +610,17 @@ interface Job extends Heading, JourneyRow {
   handoffPreview?: Extract<Extract<JobDetail, { audience: "provider_admin" }>["job"], { view: "whole" }>["handoffPreview"];
   address?: string; arrival?: unknown; review?: unknown; canWithdrawHandoff?: number | null;
 }
-interface Intake extends Heading, JourneyRow {
-  position: Position; town: string; customerName: string; handoff: Handoff; revision: number;
-  reply: "available" | "closed_elsewhere" | "closed";
-  request?: {
-    submitted: { at: number; by: string }; originalText: string | null; originalLanguage: string | null;
-    attachments: { attachmentId: string; durationMs: number | null; availability: "available" | "unavailable" }[];
-  } | null;
+interface RequestRow {
+  submitted: { at: number; by: string | null }; originalText: string | null; originalLanguage: string | null;
+  attachments: { attachmentId: string; durationMs: number | null; availability: "available" | "unavailable" }[];
+}
+export interface Intake extends Heading, JourneyRow {
+  source: "handoff"; position: Position; town: string; customerName: string; handoff: Handoff; revision: number;
+  reply: "available" | "closed_elsewhere" | "closed"; request?: RequestRow | null;
+}
+export interface OpenIntake extends Heading, JourneyRow {
+  source: "open"; position: Position; submittedAt: number; approximatePin: { latitude: number; longitude: number };
+  request?: RequestRow;
 }
 interface Moment { position: Position; kind: string; jobId: string; recordId: string; at: number; by: string | null }
 interface Overview {
@@ -563,9 +631,10 @@ interface Overview {
 }
 export interface ReadRows {
   audience: "customer" | "foreman" | "provider_admin" | "worker"; siteZone: string | null; businessName: string | null; unreadCount: number;
-  place: { placeId: string; alias: string; siteZone: string | null } | null;
+  place: { placeId: string; alias: string } | null;
   offers: Extract<HomeProjection, { audience: "worker" }>["offers"];
-  jobs: Job[]; incoming: Intake[]; counts: { active: number; past: number; incoming: number; needsYou: number; writeQuote: number };
+  jobs: Job[]; incoming: (Intake | OpenIntake)[];
+  counts: { active: number; past: number; incoming: number; needsYou: number; writeQuote: number };
   live: Job | null; history: Moment[]; overview: Overview | null;
 }
 
@@ -595,6 +664,7 @@ function projectBooking(row: VisitRow) {
 
 function customerStep(job: Job, now: number) {
   if (job.state !== "open") return null;
+  if (job.providerName === null) return action("wait_for_provider");
   const { quote, proposal, change, next, approver } = job;
   if (change?.state === "issued" && change.expiresAt > now) return change.canApprove
     ? action("review_change", change.versionId, change.expiresAt) : action("wait_for_approver", null, null, approver);
@@ -653,8 +723,9 @@ function providerLive(job: Job, now: number) {
 const customerLive = (job: Job, visit: VisitRow) => ({ ...heading(job), providerName: job.providerName, journey: journey(job),
   crewName: null, visit: projectBooking(visit) });
 const foremanLive = (job: Job, visit: VisitRow) => ({ ...heading(job), place: job.place, customerStatus: null, crew: [], visit: projectBooking(visit) });
-const incomingCard = (row: Intake) => ({ ...heading(row), town: row.town, customerName: row.customerName,
-  handoff: row.handoff, journey: journey(row) });
+const incomingCard = (row: Intake | OpenIntake) => row.source === "open"
+  ? { ...heading(row), source: row.source, journey: journey(row), submittedAt: row.submittedAt, approximatePin: row.approximatePin }
+  : { ...heading(row), source: row.source, town: row.town, customerName: row.customerName, handoff: row.handoff, journey: journey(row) };
 const moment = ({ at, by, jobId, recordId, kind }: Moment) => ({ at, by, jobId, recordId, kind });
 function projectHistory(items: Moment[]) {
   const pagination = page(items);
@@ -685,8 +756,10 @@ export function projectHome(rows: ReadRows, now: number) {
     };
     case "foreman": {
       const future = jobs.filter((job) => job.next && job.next.startsAt > now);
-      const today = future.filter((job) => onSiteDay(job.next!, job.siteZone, now));
-      const needsYou = incoming.map((row) => ({ ...heading(row), action: action("accept_job", row.handoff.handoffId, row.handoff.expiresAt) }));
+      // Only a claimed job has visits, and every claimed job has its business's zone.
+      const today = future.filter((job) => onSiteDay(job.next!, job.siteZone!, now));
+      const needsYou = incoming.map((row) => ({ ...heading(row), action: row.source === "open"
+        ? action("claim_job", row.jobId, row.submittedAt) : action("accept_job", row.handoff.handoffId, row.handoff.expiresAt) }));
       return { audience, unreadCount, businessName, siteZone, gaps: [],
         liveVisits: jobs.flatMap((job) => isLive(job.next, now) ? [foremanLive(job, job.next!)] : []),
         laterVisits: (today.length ? today : future.slice(0, 1)).map((job) => foremanCard(job, now)),
@@ -706,7 +779,7 @@ export function projectJobs(rows: ReadRows, segment: Segment, now: number) {
   const live = rows.live ?? jobs.find((job) => isLive(job.next, now));
   const pagination = page(segment === "incoming" ? incoming : jobs);
   switch (audience) {
-    case "customer": return { audience, segment, siteZone: rows.place?.siteZone ?? null, unreadCount, page: pagination,
+    case "customer": return { audience, segment, unreadCount, page: pagination,
       activeCount: counts.active, pastCount: counts.past, items: jobs.map((job) => customerCard(job, now)),
       live: live?.next ? customerLive(live, live.next) : null,
     };
@@ -727,29 +800,38 @@ export function projectJobs(rows: ReadRows, segment: Segment, now: number) {
   }
 }
 
+function requestDetail(request: RequestRow) {
+  const voice = request.attachments.find(({ durationMs }) => durationMs !== null);
+  return {
+    submitted: request.submitted, originalText: request.originalText, originalLanguage: request.originalLanguage,
+    attachmentIds: request.attachments.map(({ attachmentId }) => attachmentId), translation: null,
+    photos: request.attachments.flatMap(({ attachmentId, durationMs, availability }) => durationMs === null ? [{ attachmentId, availability }] : []),
+    originalVoice: voice ? { ...voice, language: request.originalLanguage } : null,
+  };
+}
+
 export function projectIntake(row: Intake | undefined) {
   if (!row) return null;
-  const request = row.request;
-  const voice = request?.attachments.find(({ durationMs }) => durationMs !== null);
   return { audience: "foreman", job: { ...incomingCard(row), view: "intake", revision: row.revision,
-    request: request ? {
-      submitted: request.submitted, originalText: request.originalText, originalLanguage: request.originalLanguage,
-      attachmentIds: request.attachments.map(({ attachmentId }) => attachmentId), translation: null,
-      photos: request.attachments.flatMap(({ attachmentId, durationMs, availability }) => durationMs === null ? [{ attachmentId, availability }] : []),
-      originalVoice: voice ? { ...voice, language: request.originalLanguage } : null,
-    } : null,
-    reply: row.reply, chatThreadId: null } };
+    request: row.request ? requestDetail(row.request) : null, reply: row.reply, chatThreadId: null } };
+}
+
+export function projectOpenRequest(row: OpenIntake | null) {
+  return row?.request ? { audience: "foreman", job: { ...incomingCard(row), view: "open", request: requestDetail(row.request) } } : null;
 }
 
 export const projectHandoff = (value: string) => projectIntake(JSON.parse(value) as Intake);
 
 export function projectJob(rows: ReadRows, view: View, now: number, exactVisit = false) {
   const { audience } = rows;
-  if (view === "intake") return audience === "foreman" ? projectIntake(rows.incoming[0]) : null;
+  if (view === "intake") {
+    const row = rows.incoming[0];
+    return audience === "foreman" && row?.source === "handoff" ? projectIntake(row) : null;
+  }
   const job = rows.jobs[0];
   if (!job) return null;
   const today = job.state === "cancelled" ? undefined : exactVisit ? job.today?.[0]
-    : job.today?.find((visit) => isLive(visit, now)) ?? job.today?.find((visit) => onSiteDay(visit, job.siteZone, now));
+    : job.today?.find((visit) => isLive(visit, now)) ?? job.today?.find((visit) => onSiteDay(visit, job.siteZone!, now));
   switch (audience) {
     case "customer": {
       const { quote, change } = job;

@@ -253,9 +253,9 @@ test("verified place recipient gains a view grant without inheriting history or 
   try {
     await f.db.batch([
       f.db.prepare(`INSERT INTO places(id, owner_id, alias, normalized_address, state)
-        VALUES ('place', 'admin', 'Private house', 'Fixture address', 'pending_verification')`),
+        VALUES ('place', 'admin', 'Private house', 'Fixture address', 'pending_location')`),
       f.db.prepare("INSERT INTO place_people(place_id, account_id, verified_from, history_from) VALUES ('place', 'admin', 1, 1)"),
-      f.db.prepare(`UPDATE places SET named_approver_id = 'admin', state = 'in_area', area_id = 'area', site_zone = 'Europe/Lisbon',
+      f.db.prepare(`UPDATE places SET named_approver_id = 'admin', state = 'active',
         pin = '{"latitude":0,"longitude":0}' WHERE id = 'place'`),
       f.db.prepare(`INSERT INTO place_grants(id, place_id, account_id, capability, issuer_id, valid_from)
         VALUES ('owner-approve', 'place', 'admin', 'approve', 'admin', 1)`),
@@ -304,7 +304,7 @@ test("verified foreman edits apply role and backup changes in one batch without 
       f.db.prepare("INSERT INTO account_contexts VALUES ('crew-worker', 'crew', 'worker', 'business', 'crew-role')"),
       f.db.prepare("INSERT INTO sync_scope_state VALUES ('crew-worker', 4)"),
       f.db.prepare(`INSERT INTO places (id, owner_id, alias, normalized_address, state)
-        VALUES ('place', 'outsider', 'Place', 'Fixture address', 'pending_verification')`),
+        VALUES ('place', 'outsider', 'Place', 'Fixture address', 'pending_location')`),
       f.db.prepare("INSERT INTO place_people (place_id, account_id, verified_from, history_from) VALUES ('place', 'outsider', 1, 1)"),
     ]);
     const path = "/businesses/business/members/crew-member/roles";
@@ -400,7 +400,7 @@ test.each(["single", "bulk"] as const)("%s foreman removal retires backup author
       f.db.prepare(`INSERT INTO authority_verifications (id, business_id, subject_account_id, kind, verified_by, verified_at)
         VALUES ('foreman-proof', 'business', 'crew', 'membership', 'outsider', 1)`),
       f.db.prepare(`INSERT INTO places (id, owner_id, alias, normalized_address, state)
-        VALUES ('place', 'outsider', 'Place', 'Fixture address', 'pending_verification')`),
+        VALUES ('place', 'outsider', 'Place', 'Fixture address', 'pending_location')`),
       f.db.prepare("INSERT INTO place_people (place_id, account_id, verified_from, history_from) VALUES ('place', 'outsider', 1, 1)"),
       f.db.prepare(`INSERT INTO jobs (id, reference, business_id, place_id, requester_id, origin, state)
         VALUES ('job', 'BB-100', 'business', 'place', 'outsider', 'plannearby', 'open')`),

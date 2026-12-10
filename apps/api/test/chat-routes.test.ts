@@ -57,10 +57,10 @@ async function fixture() {
           VALUES (?,?,?,?,'device',1,?)`).bind(`${id}-session`, id, await hashSessionCredential(token), `${id}-ctx`, now + 24 * 3600_000);
       })),
       db.prepare(`INSERT INTO places (id,owner_id,alias,normalized_address,state)
-        VALUES ('chat-place','customer','Private site','10 Example Road','pending_verification')`),
+        VALUES ('chat-place','customer','Private site','10 Example Road','pending_location')`),
       db.prepare(`INSERT INTO place_people (place_id,account_id,verified_from,history_from)
         VALUES ('chat-place','customer',1,1),('chat-place','viewer',1,1)`),
-      db.prepare(`UPDATE places SET state='in_area',area_id='chat-area',site_zone='Europe/Madrid',
+      db.prepare(`UPDATE places SET state='active',
         named_approver_id='customer',pin='{"latitude":0,"longitude":0}' WHERE id='chat-place'`),
       db.prepare(`INSERT INTO place_grants (id,place_id,account_id,capability,issuer_id,valid_from) VALUES
         ('chat-message','chat-place','customer','message','customer',1),('chat-view','chat-place','viewer','view','customer',1)`),
@@ -155,7 +155,7 @@ test("the inbox scopes tenant keys before materializing either page", async () =
       f.db.prepare(`INSERT INTO businesses (id,legal_name,public_name,verified_work_contact,catchment_id,state)
         VALUES ('elsewhere','Other Ltd','Other','elsewhere@example.test','chat-area','approved')`),
       f.db.prepare(`INSERT INTO places (id,owner_id,alias,normalized_address,state)
-        VALUES ('other-place','viewer','Other site','900 Other Road','pending_verification')`),
+        VALUES ('other-place','viewer','Other site','900 Other Road','pending_location')`),
       f.db.prepare("INSERT INTO place_people (place_id,account_id,verified_from,history_from) VALUES ('other-place','viewer',1,1)"),
       f.db.prepare(`${ids} INSERT INTO jobs (id,reference,business_id,place_id,requester_id,origin,state)
         SELECT printf('a-hidden-%03d', n), printf('BB-H%03d', n), 'elsewhere', 'other-place', 'viewer', 'plannearby', 'open' FROM ids

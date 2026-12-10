@@ -1,4 +1,4 @@
-import { getHandoffRoute, getHomeRoute, getJobRoute, getJobsRoute } from "@plannearby/api-contract";
+import { getHandoffRoute, getHomeRoute, getJobRoute, getJobsRoute, getOpenRequestRoute } from "@plannearby/api-contract";
 import type { ResponseSchema } from "@plannearby/api-contract";
 import { Hono } from "hono";
 import type { Context } from "hono";
@@ -10,7 +10,11 @@ import { accessClock } from "../access/policy";
 import { resolveSession } from "../auth/session";
 import type { SessionAccess } from "../auth/session";
 import { transportFailure, transportSuccess } from "../sync/http";
-import { decodeJobRows, jobPosition, projectHandoff, projectHome, projectJob, projectJobs, readHandoff, readHome, readJob, readJobs } from "./read";
+import {
+  decodeJobRows, jobPosition, projectHandoff, projectHome, projectJob, projectJobs, projectOpenRequest, readHandoff, readHome, readJob,
+  readJobs, readOpenRequest,
+} from "./read";
+import type { OpenIntake } from "./read";
 
 export const jobsReadRoutes = new Hono<ApiEnv>();
 
@@ -65,4 +69,11 @@ jobsReadRoutes.get(getHandoffRoute.path, (c) => {
   const input = getHandoffRoute.input.safeParse({ params: c.req.param() });
   if (!input.success) return transportFailure(c, "VALIDATION_FAILED");
   return readResponse(c, (access) => readHandoff(access, input.data.params.h), projectHandoff, getHandoffRoute.output);
+});
+
+jobsReadRoutes.get(getOpenRequestRoute.path, (c) => {
+  const input = getOpenRequestRoute.input.safeParse({ params: c.req.param() });
+  if (!input.success) return transportFailure(c, "VALIDATION_FAILED");
+  return readResponse(c, (access) => readOpenRequest(access, input.data.params.r),
+    (value) => projectOpenRequest(JSON.parse(value) as OpenIntake), getOpenRequestRoute.output);
 });

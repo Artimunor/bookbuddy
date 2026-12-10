@@ -16,7 +16,7 @@ async function withJob(run: (db: TestD1) => Promise<void>) {
       db.prepare(`INSERT INTO businesses (id, legal_name, public_name, verified_work_contact, catchment_id, state)
         VALUES ('business', 'Provider Legal', 'Provider', 'work@example.test', 'area', 'approved')`),
       db.prepare(`INSERT INTO places (id, owner_id, alias, normalized_address, state)
-        VALUES ('place', 'owner', 'Villa', 'Address', 'pending_verification')`),
+        VALUES ('place', 'owner', 'Villa', 'Address', 'pending_location')`),
       db.prepare("INSERT INTO place_people (place_id, account_id, verified_from, history_from) VALUES ('place', 'owner', 1, 1)"),
       db.prepare(`INSERT INTO jobs (id, reference, business_id, place_id, requester_id, origin, state)
         VALUES ('job', 'BB-123', 'business', 'place', 'owner', 'plannearby', 'open')`),
@@ -63,7 +63,7 @@ test("evidence links require an item or event from the stated parent and do not 
     VALUES (?, 'job', 'quote-v1', ?, 'foreman', 10, 12, 'submitted')`).bind(id, no);
   await db.batch([
     db.prepare(`UPDATE places SET named_approver_id = 'owner', pin = '{"latitude":1,"longitude":1}',
-      site_zone = 'Europe/Madrid', area_id = 'area', state = 'in_area' WHERE id = 'place'`),
+      state = 'active' WHERE id = 'place'`),
     db.prepare(`INSERT INTO place_grants (id, place_id, account_id, capability, issuer_id, valid_from)
       VALUES ('approve', 'place', 'owner', 'approve', 'owner', 1)`),
     db.prepare("INSERT INTO terms_versions VALUES ('terms', 'business', 1, 'Provider Legal', 'Terms', 'es', 'Consent', 'hash')"),

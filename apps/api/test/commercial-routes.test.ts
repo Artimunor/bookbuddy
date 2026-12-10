@@ -57,11 +57,11 @@ async function fixture() {
       ('admin-review', 'business', 'admin-member', 'review_commercial', 'admin', 1),
       ('publish', 'business', 'reviewer-member', 'publish_commercial', 'admin', 1)`),
     db.prepare(`INSERT INTO places(id, owner_id, alias, normalized_address, state)
-      VALUES ('place', 'customer', 'Villa', 'Address', 'pending_verification')`),
+      VALUES ('place', 'customer', 'Villa', 'Address', 'pending_location')`),
     ...(["customer", "guest", "foreman", "reviewer"] as const).map((id) => db.prepare(`INSERT INTO place_people
       (place_id, account_id, verified_from, history_from) VALUES ('place', ?, 1, 1)`).bind(id)),
     db.prepare(`UPDATE places SET named_approver_id = 'customer', pin = '{"latitude":1,"longitude":1}',
-      site_zone = 'Europe/Madrid', area_id = 'area', state = 'in_area' WHERE id = 'place'`),
+      state = 'active' WHERE id = 'place'`),
     ...(["guest", "foreman", "reviewer"] as const).map((id) => db.prepare(`INSERT INTO place_grants
       (id, place_id, account_id, capability, issuer_id, valid_from) VALUES (?, 'place', ?, 'view', 'customer', 1)`).bind(`${id}-view`, id)),
     db.prepare(`INSERT INTO place_grants(id, place_id, account_id, capability, issuer_id, valid_from)

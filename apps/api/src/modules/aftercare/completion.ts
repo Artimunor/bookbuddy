@@ -23,7 +23,7 @@ const readyKind = "completion_ready";
 const revisionMatches = "(? IS NULL OR j.revision = ?)";
 
 export const jobSource = (predicate: string) => `SELECT j.*, p.state AS place_state, p.owner_id, p.named_approver_id, p.alias,
-    coalesce(p.site_zone, area.site_zone) AS site_zone, b.public_name, r.submitted_at
+    area.site_zone, b.public_name, r.submitted_at
   FROM jobs j JOIN places p ON p.id = j.place_id JOIN businesses b ON b.id = j.business_id
   JOIN operating_areas area ON area.id = b.catchment_id LEFT JOIN requests r ON r.job_id = j.id WHERE ${predicate}`;
 
@@ -60,7 +60,7 @@ const scopeRef = (item: string) => `CASE WHEN ${item}.quote_version_id IS NOT NU
   ELSE json_object('kind', 'change', 'changeVersionId', ${item}.change_version_id, 'lineNo', ${item}.line_no) END`;
 const visible = (scope: string) => `(${customer(scope)} OR ${foreman(scope)})`;
 export const signOffGrant = (actor: string) => `SELECT g.id FROM place_grants g WHERE g.place_id = j.place_id
-  AND j.named_approver_id = ${actor} AND j.place_state IN ('in_area', 'out_of_area')
+  AND j.named_approver_id = ${actor} AND j.place_state = 'active'
   AND g.account_id = ${actor} AND g.capability = 'sign_off' AND ${liveTerm("g")}
   ORDER BY g.valid_from DESC, g.id LIMIT 1`;
 
@@ -79,7 +79,7 @@ const checkout = `(SELECT CASE WHEN sum(kind = 'arrival') = sum(kind = 'departur
 
 const returnedOrEmpty = `NOT EXISTS (SELECT 1 FROM completions WHERE job_id = j.id AND state IN ('submitted', 'signed_off'))`;
 export const awaitingSignOff = (completion: string) => `${completion}.state = 'submitted' AND ${completion}.submitted_at <= ${at}
-  AND j.state <> 'cancelled' AND j.place_state IN ('in_area', 'out_of_area')`;
+  AND j.state <> 'cancelled' AND j.place_state = 'active'`;
 
 // All lines are selected from one approved base and its approved change records, never the submitted IDs.
 const approvedLines = (quote: string, cutoff: string, job = "j.id") => `SELECT qi.version_id AS quote_version_id, NULL AS change_version_id,
@@ -160,7 +160,7 @@ export function completionValue(scope: string, version: string, receiptState?: "
         'taxMinor', base.tax_minor + coalesce(sum(delta_tax), 0)) FROM approved_lines) END AS invoice_basis,
       CASE WHEN ${customerView} THEN json_object('signOff', ${flag(isSignOffRecipient(scope, "chosen"))},
         'seeBill', ${flag("chosen.state = 'signed_off'")}, 'reportProblem', ${flag("chosen.id IS NOT NULL AND j.state <> 'cancelled'")})
-      ELSE json_object('submit', ${flag(`j.state = 'open' AND j.place_state IN ('in_area', 'out_of_area')
+      ELSE json_object('submit', ${flag(`j.state = 'open' AND j.place_state = 'active'
         AND work.finished_at IS NOT NULL AND ${returnedOrEmpty}`)},
         'messageApprover', ${flag("chosen.state = 'submitted'")},
         'canIssueBill', ${flag(`EXISTS (${billHintGrant(scope)})`)}) END AS actions,
@@ -273,7 +273,7 @@ export function submitCompletion(ctx: RequestScope, session: SessionAccess, { pa
     authorize: { sql: `EXISTS (SELECT 1 FROM aftercare_job j WHERE ${foreman("scope")})` },
     eligible: { sql: `EXISTS (WITH allowed_photos AS MATERIALIZED (${validPhotos}),
       approved AS MATERIALIZED (${approvedLines(baseId, at, "(SELECT id FROM aftercare_job)")})
-      SELECT 1 FROM aftercare_job j WHERE j.state = 'open' AND j.place_state IN ('in_area', 'out_of_area')
+      SELECT 1 FROM aftercare_job j WHERE j.state = 'open' AND j.place_state = 'active'
         AND j.named_approver_id IS NOT NULL AND ${revisionMatches}
         AND ${currentId} IS ? AND ${returnedOrEmpty} AND EXISTS (${finish})
         AND (SELECT follow_up FROM completion_deadlines) IS NOT NULL

@@ -1,7 +1,7 @@
 import type { CommandInput as WireCommand, ErrorBody, PlacePersonPatch } from "@plannearby/api-contract";
-import { invitationExpiresAt, INVITATION_POLICY } from "@plannearby/domain";
+import { invitationExpiresAt, INVITATION_POLICY, MAX_PLACE_INVITATIONS_PER_INVITER_PER_DAY } from "@plannearby/domain";
 import type { CommandInput, CommandStatement } from "../../db/commit";
-import { bumpVisibilityEpoch, planOperation } from "../../db/operations";
+import { bumpVisibilityEpoch, planOperation, receiptQuota } from "../../db/operations";
 import type { OperationResult, OperationSpec } from "../../db/operations";
 import type { RequestScope } from "../../db/scope";
 import { managedInvitationAt } from "../access/invitations";
@@ -11,10 +11,10 @@ import { at, freePlaceSlots, inviteKind, liveTerm, scopedStatement } from "../ac
 import { mac, mailboxKey, randomToken } from "../auth/crypto";
 import { hashSessionCredential } from "../auth/session";
 import type { SessionAccess } from "../auth/session";
-import { withPinArea } from "./area";
+import { withdrawOpenRequests } from "../jobs/open-requests";
 import { sealTransferLocator, transferNotice } from "./invitation";
 import {
-  activePlace, bookedPlace, currentPerson, normalizedAddress, openPlaceCommitments, ownerVerification,
+  activePlace, bookedPlace, currentPerson, normalizedAddress, openPlaceCommitments,
   placeCapability, placeChanges, placeContextIds, placeManager, verifiedOwner,
 } from "./policy";
 import { placeDetailsAt } from "./read";
@@ -31,24 +31,28 @@ interface PlaceOperation extends OperationSpec {
   authorize: CommandStatement;
   revision?: number;
   projection?: string;
+  // A JSON error body that replaces a plain CONFLICT when this operation left no receipt.
+  rejection?: CommandStatement;
 }
 
 async function preparePlaceOperation(ctx: RequestScope, spec: PlaceOperation): Promise<CommandInput<PlaceCommandResult>> {
   const operation = await planOperation(ctx, spec);
   const position = operation.statements.length;
-  const { authorize, projection = placeDetailsAt("r.result_ref") } = spec;
+  const { authorize, projection = placeDetailsAt("r.result_ref"), rejection } = spec;
   return { statements: [...operation.statements, scopedStatement(spec.access, `SELECT (${projection}) AS value,
-    ${spec.revision === undefined ? "NULL" : "(SELECT revision FROM selected_place)"} AS revision
+    ${spec.revision === undefined ? "NULL" : "(SELECT revision FROM selected_place)"} AS revision,
+    CASE WHEN r.operation_id IS NULL THEN (${rejection?.sql ?? "NULL"}) END AS rejection
     FROM live_scope scope LEFT JOIN operation_receipts r ON r.account_id = scope.account_id AND r.context_id = scope.context_id
       AND r.operation_id = ? AND r.command = ? WHERE ${authorize.sql}`,
-  spec.operationId, spec.command, ...authorize.params ?? [])], decode(results) {
+  ...rejection?.params ?? [], spec.operationId, spec.command, ...authorize.params ?? [])], decode(results) {
     const outcome = operation.decode(results);
-    const row = results[position]?.results[0] as { value: string | null; revision: number | null } | undefined;
+    const row = results[position]?.results[0] as { value: string | null; revision: number | null; rejection: string | null } | undefined;
     if (outcome.outcome.status === "rejected") {
       const error = outcome.outcome.error;
-      return { operation: outcome, value: null, error: error.code === "CONFLICT" && spec.revision !== undefined
-        && row?.revision != null && row.revision !== spec.revision
-        ? { code: "STALE_REVISION", current: { kind: "revision", revision: row.revision } } : error };
+      const conflict = error.code === "CONFLICT";
+      return { operation: outcome, value: null, error: conflict && spec.revision !== undefined && row?.revision != null && row.revision !== spec.revision
+        ? { code: "STALE_REVISION", current: { kind: "revision", revision: row.revision } }
+        : conflict && row?.rejection != null ? JSON.parse(row.rejection) as ErrorBody : error };
     }
     return { operation: outcome, value: row?.value ?? null };
   } };
@@ -67,6 +71,8 @@ const managerOnly = { sql: `EXISTS (SELECT 1 FROM selected_place p WHERE ${activ
 const selected = "(SELECT id FROM selected_place)";
 const ownerVerified = verifiedOwner("p", "p");
 const notBooked = `NOT (${bookedPlace("p.id")})`;
+// A new address resets the approver and voids the request grants, so it waits until no business holds or may claim work here.
+const addressInUse = `(${openPlaceCommitments("p.id")} OR EXISTS (SELECT 1 FROM open_requests o WHERE o.place_id = p.id))`;
 const candidate = (check: string) => `EXISTS (SELECT 1 FROM selected_place p WHERE p.revision = ? AND (${check}))`;
 const byRevision = (revision: number, check: string, ...params: unknown[]): CommandStatement => ({
   sql: candidate(check), params: [revision, ...params],
@@ -79,19 +85,17 @@ function audit(access: SessionAccess, guard: CommandStatement, kind: string, sub
 }
 
 const placeCreationAuditId = "'create:' || scope.account_id || ':' || ?";
-export function createPlace(ctx: RequestScope, base: SessionAccess, input: WireCommand<PlaceEdit & { alias: string; address: string; pin?: Pin }>) {
-  const place = crypto.randomUUID(), { alias, pin, safeArrivalNote = null } = input.payload;
+export function createPlace(ctx: RequestScope, access: SessionAccess, input: WireCommand<PlaceEdit & { alias: string; address: string }>) {
+  const place = crypto.randomUUID(), { alias, safeArrivalNote = null } = input.payload;
   const address = normalizedAddress(input.payload.address);
-  const access = pin ? withPinArea(base, pin) : base;
   return preparePlaceOperation(ctx, {
-    access, operationId: input.operationId, command: "places.create", input: [alias, address, safeArrivalNote, pin ?? null, input.expectedRevision ?? null],
+    access, operationId: input.operationId, command: "places.create", input: [alias, address, safeArrivalNote, input.expectedRevision ?? null],
     resultRef: place, authorize: { sql: "scope.role = 'customer'" },
     eligible: { sql: `NOT EXISTS (SELECT 1 FROM access_audit WHERE id = ${placeCreationAuditId})`, params: [input.operationId] },
     writes: (guard) => ({ statements: [
-      scopedStatement(access, `INSERT INTO places (id, owner_id, alias, normalized_address, safe_arrival_note, pin, area_id, site_zone, state)
-        SELECT ?, scope.account_id, ?, ?, ?, ?, ${pin ? "(SELECT id FROM pin_area), (SELECT site_zone FROM pin_area)" : "NULL, NULL"},
-          'pending_verification' FROM live_scope scope WHERE ${guard.sql}`,
-      place, alias, address, safeArrivalNote, pin ? JSON.stringify(pin) : null, ...guard.params ?? []),
+      scopedStatement(access, `INSERT INTO places (id, owner_id, alias, normalized_address, safe_arrival_note, state)
+        SELECT ?, scope.account_id, ?, ?, ?, 'pending_location' FROM live_scope scope WHERE ${guard.sql}`,
+      place, alias, address, safeArrivalNote, ...guard.params ?? []),
       scopedStatement(access, `INSERT INTO place_people (place_id, account_id, verified_from, history_from)
         SELECT ?, account_id, ${at}, ${at} FROM live_scope WHERE ${guard.sql}`, place, ...guard.params ?? []),
       scopedStatement(access, `UPDATE places SET named_approver_id = owner_id WHERE id = ? AND ${guard.sql}`, place, ...guard.params ?? []),
@@ -116,7 +120,9 @@ export function patchPlace(ctx: RequestScope, base: SessionAccess, place: string
   return preparePlaceOperation(ctx, {
     access, operationId: input.operationId, command: "places.patch", input: [place, input.expectedRevision, { alias, address, safeArrivalNote }],
     resultRef: place, revision: input.expectedRevision, authorize: ownerOnly,
-    eligible: byRevision(input.expectedRevision, `p.state <> 'archived' AND (NOT ${moving} OR ${notBooked})`, address ?? null, address ?? null),
+    eligible: byRevision(input.expectedRevision, `p.state <> 'archived' AND NOT (${moving} AND ${addressInUse})`, address ?? null, address ?? null),
+    rejection: { sql: `SELECT json_object('code', 'CONFLICT', 'current', json_object('kind', 'place_in_use'))
+      FROM selected_place p WHERE ${moving} AND ${addressInUse}`, params: [address ?? null, address ?? null] },
     writes: (guard) => ({ statements: [
       ...address === undefined || !audience ? [] : [
         scopedStatement(access, `INSERT INTO access_audit (id, place_id, actor_id, subject_account_id, kind, at)
@@ -133,49 +139,42 @@ export function patchPlace(ctx: RequestScope, base: SessionAccess, place: string
         params: [...audience.params ?? [], ...access.params, address] }),
       ],
       scopedStatement(access, `, edits(alias, address, has_note, note) AS (VALUES (?, ?, ?, ?))
-        UPDATE places AS p SET (alias, normalized_address, address_revision, named_approver_id, safe_arrival_note, pin, area_id, site_zone, state, revision) = (
+        UPDATE places AS p SET (alias, normalized_address, address_revision, named_approver_id, safe_arrival_note, pin, state, revision) = (
           SELECT coalesce(e.alias, p.alias), coalesce(e.address, p.normalized_address),
             CASE WHEN e.address IS NOT NULL AND e.address <> p.normalized_address THEN p.address_revision + 1 ELSE p.address_revision END,
             CASE WHEN e.address IS NOT NULL AND e.address <> p.normalized_address THEN p.owner_id ELSE p.named_approver_id END,
             CASE WHEN e.has_note THEN e.note ELSE p.safe_arrival_note END,
             CASE WHEN e.address IS NULL OR e.address = p.normalized_address THEN p.pin END,
-            CASE WHEN e.address IS NULL OR e.address = p.normalized_address THEN p.area_id END,
-            CASE WHEN e.address IS NULL OR e.address = p.normalized_address THEN p.site_zone END,
-            CASE WHEN e.address IS NOT NULL AND e.address <> p.normalized_address THEN 'pending_verification' ELSE p.state END,
+            CASE WHEN e.address IS NOT NULL AND e.address <> p.normalized_address THEN 'pending_location' ELSE p.state END,
             p.revision + 1 FROM edits e) WHERE p.id = ${selected} AND ${guard.sql}`,
       alias ?? null, address ?? null, safeArrivalNote !== undefined, safeArrivalNote ?? null, ...guard.params ?? []),
     ], changes: placeChanges(place, ctx.now) }),
   });
 }
 
-const ownerPinCapabilities = '["message","request","book","approve"]';
-export function verifyPlacePin(ctx: RequestScope, base: SessionAccess, place: string, input: Versioned<{ pin: Pin }>) {
+const ownerPinCapabilities = '["message","request","book","bill_view","approve","sign_off"]';
+const approverCapabilities = "('approve', 'sign_off')";
+export function setPlacePin(ctx: RequestScope, base: SessionAccess, place: string, input: Versioned<{ pin: Pin }>) {
   const { pin } = input.payload;
-  const access = withPinArea(withPlace(base, place), pin);
-  // When no unambiguous approved area supplies the site's zone, operations
-  // must resolve it. `out_of_area` is only valid with an independently known zone.
-  const verifyOwner = `(SELECT (${ownerVerification("p", "p")}) FROM selected_place p)`;
-  const activate = `${verifyOwner} IS NOT NULL AND EXISTS (SELECT 1 FROM pin_area)`;
+  const access = withPlace(base, place);
   const audience = placeContextIds(place, ctx.now);
+  const activating = { sql: "EXISTS (SELECT 1 FROM selected_place p WHERE p.state <> 'active')" };
   return preparePlaceOperation(ctx, {
-    access, operationId: input.operationId, command: "places.verify_pin", input: [place, input.expectedRevision, pin],
+    access, operationId: input.operationId, command: "places.set_pin", input: [place, input.expectedRevision, pin],
     resultRef: place, revision: input.expectedRevision, authorize: ownerOnly,
     eligible: byRevision(input.expectedRevision, `p.state <> 'archived' AND ${notBooked}`),
     writes: (guard) => ({ statements: [
-      bumpVisibilityEpoch(guard, { sql: `SELECT context_id FROM (${audience.sql}) WHERE EXISTS (
-        ${access.sql} SELECT 1 FROM selected_place p WHERE (${activePlace("p")}) <> (${activate}))`,
-      params: [...audience.params ?? [], ...access.params] }),
-      scopedStatement(access, `UPDATE places SET pin = ?, area_id = (SELECT id FROM pin_area), site_zone = (SELECT site_zone FROM pin_area),
-        state = CASE WHEN ${activate} THEN 'in_area' ELSE 'pending_verification' END, revision = revision + 1
+      bumpVisibilityEpoch(guard, { sql: `SELECT context_id FROM (${audience.sql}) WHERE EXISTS (${access.sql} SELECT 1 WHERE ${activating.sql})`,
+        params: [...audience.params ?? [], ...access.params] }),
+      audit(access, { sql: `${guard.sql} AND ${activating.sql}`, params: guard.params }, "grant_issued", "p.owner_id"),
+      scopedStatement(access, `UPDATE places SET pin = ?, state = 'active', revision = revision + 1
         WHERE id = ${selected} AND ${guard.sql}`, JSON.stringify(pin), ...guard.params ?? []),
-      scopedStatement(access, `INSERT INTO place_grants (id, place_id, account_id, capability, issuer_id, approval_verification_id, address_revision, valid_from)
-        SELECT lower(hex(randomblob(16))), p.id, p.owner_id, capability, p.actor_id, (${ownerVerification("p", "p")}), p.address_revision, ${at}
+      scopedStatement(access, `INSERT INTO place_grants (id, place_id, account_id, capability, issuer_id, address_revision, valid_from)
+        SELECT lower(hex(randomblob(16))), p.id, p.owner_id, capability, p.actor_id, p.address_revision, ${at}
         FROM selected_place p CROSS JOIN (SELECT value AS capability FROM json_each(?)) cap
-        WHERE p.state = 'in_area' AND ${guard.sql}
-          AND (capability <> 'approve' OR p.named_approver_id = p.owner_id)
+        WHERE ${guard.sql} AND (capability NOT IN ${approverCapabilities} OR p.named_approver_id = p.owner_id)
         ON CONFLICT (place_id, account_id, capability) WHERE revoked_at IS NULL DO NOTHING`,
       ownerPinCapabilities, ...guard.params ?? []),
-      audit(access, { sql: `${guard.sql} AND p.state = 'in_area'`, params: guard.params }, "place_verified", "p.owner_id", verifyOwner),
     ], changes: placeChanges(place, ctx.now) }),
   });
 }
@@ -293,10 +292,11 @@ export function archivePlace(ctx: RequestScope, base: SessionAccess, place: stri
   return preparePlaceOperation(ctx, {
     access, operationId: input.operationId, command: "places.archive", input: [place, input.expectedRevision], resultRef: place,
     revision: input.expectedRevision, authorize: ownerOnly,
-    eligible: byRevision(input.expectedRevision, `p.state <> 'archived' AND ${ownerVerified} AND NOT ${openPlaceCommitments("p.id")}`),
+    eligible: byRevision(input.expectedRevision, `p.state <> 'archived' AND NOT ${openPlaceCommitments("p.id")}`),
     projection: `SELECT json_object('id', p.id, 'revision', p.revision, 'state', p.state, 'archivedAt', r.committed_at)
       FROM selected_place p WHERE p.id = r.result_ref AND p.state = 'archived'`,
     writes: (guard) => ({ statements: [
+      ...withdrawOpenRequests(place, guard, ctx.now),
       bumpVisibilityEpoch(guard, placeContextIds(place, ctx.now)),
       scopedStatement(access, `UPDATE places SET state = 'archived', revision = revision + 1
         WHERE id = ${selected} AND ${guard.sql}`, ...guard.params ?? []),
@@ -338,6 +338,7 @@ export async function issuePlaceInvitation(ctx: RequestScope, base: SessionAcces
     transfer ? sealTransferLocator(keys.encryption, place, recipient) : sealInviteEmail(keys.encryption, recipientLookup, recipient),
     link ? link.tokenHash : hashSessionCredential(transferToken!),
   ]);
+  const quota = receiptQuota(["places.place_view", "places.place_transfer"], MAX_PLACE_INVITATIONS_PER_INVITER_PER_DAY, ctx.now);
   return preparePlaceOperation(ctx, {
     access, operationId: input.operationId, command: `places.${kind}`, input: [place, input.expectedRevision, recipientLookup],
     resultRef: id, revision: input.expectedRevision, authorize: transfer ? ownerOnly : managerOnly,
@@ -351,8 +352,10 @@ export async function issuePlaceInvitation(ctx: RequestScope, base: SessionAcces
       AND EXISTS (SELECT 1 FROM target WHERE (${availableSlot}) IS NOT NULL)
       AND ${transfer ? `${ownerVerified} AND EXISTS (SELECT 1 FROM transfer_verification)` : `NOT EXISTS (
         SELECT 1 FROM recipient a JOIN place_people peer ON peer.place_id = p.id AND peer.account_id = a.id
-        WHERE ${currentPerson("peer")} AND (p.owner_id = a.id OR ${placeCapability("p.id", "a.id", "view")}))`}`,
-    id, recipient, kind),
+        WHERE ${currentPerson("peer")} AND (p.owner_id = a.id OR ${placeCapability("p.id", "a.id", "view")}))`}
+      AND ${quota.open.sql}`,
+    id, recipient, kind, ...quota.open.params),
+    rejection: quota.exhausted,
     projection: managedInvitationAt("r.result_ref"),
     writes: (guard) => ({ statements: [
       scopedStatement(access, `UPDATE invitations SET state = 'expired', ended_at = ${at}

@@ -17,10 +17,11 @@ export function commercialAccess(session: SessionAccess, now: number, id: string
   const clock = accessClock(session, now);
   const targetJob = versionKind ? `(SELECT job_id FROM ${models[versionKind].versions} WHERE id = input.id)` : "input.id";
   return { sql: `${clock.sql}, commercial_input AS (SELECT ? AS id), commercial_job AS MATERIALIZED (
-    SELECT j.*, p.site_zone, p.state AS place_state, p.owner_id, p.named_approver_id, p.alias,
-      b.public_name, b.state AS business_state, p.area_id, r.submitted_at
+    SELECT j.*, area.site_zone, p.state AS place_state, p.owner_id, p.named_approver_id, p.alias,
+      b.public_name, b.state AS business_state, b.catchment_id AS area_id, r.submitted_at
     FROM commercial_input input JOIN jobs j ON j.id = ${targetJob}
     JOIN places p ON p.id = j.place_id JOIN businesses b ON b.id = j.business_id
+    JOIN operating_areas area ON area.id = b.catchment_id
     LEFT JOIN requests r ON r.job_id = j.id
   ), commercial_actor AS MATERIALIZED (
     SELECT s.*, role.membership_id FROM live_scope s JOIN account_contexts c ON c.id = s.context_id
@@ -28,7 +29,7 @@ export function commercialAccess(session: SessionAccess, now: number, id: string
   )`, params: [...clock.params, id] };
 }
 
-export const jobOpen = `(j.state = 'open' AND j.business_state = 'approved' AND j.place_state = 'in_area')`;
+export const jobOpen = `(j.state = 'open' AND j.business_state = 'approved' AND j.place_state = 'active')`;
 
 export const foreman = (scope: string) => `(${scope}.role = 'foreman' AND ${scope}.business_id = j.business_id
   AND ${scope}.membership_id = j.accountable_foreman_membership_id)`;

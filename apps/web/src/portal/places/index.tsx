@@ -4,12 +4,13 @@ import { looksLikeAccessCode } from "@plannearby/domain";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { Button, Card, Dialog, Dock, Glyph, Select, TextField } from "../../ui";
-import { Frame, stageLabel, usePortal } from "../now/common";
+import { Frame, stageLabel, usePortal, viewerTime } from "../now/common";
 import { storeCheckedOpening, takeCheckedOpening } from "../notifications/handoff";
 import { usePendingOperation } from "../session/pending-operation";
 import { PendingReceiptNotice } from "../session/pending-receipt";
-import { formatPortalTime, siteZoneLabel } from "../time";
+import { formatPortalTime } from "../time";
 import { PlacePersonDialog } from "./people";
+import { PlacePinStep } from "./pin";
 import { placeSearch } from "./search";
 
 function usePlaces() {
@@ -17,7 +18,7 @@ function usePlaces() {
   return useMemo(() => createPlacesClient(api), [api]);
 }
 export function Places() {
-  const { t, locale } = usePortal(); const api = usePlaces();
+  const { t } = usePortal(); const api = usePlaces();
   const [query, setQuery] = useState(() => placeSearch.query);
   const location = useLocation(); const navigate = useNavigate();
   useEffect(() => {
@@ -46,7 +47,7 @@ export function Places() {
       <p className="text-supporting text-muted">{t("web.portal.ps.placeCount", { count: page.total })}</p>
       {shown?.length ? <ul className="space-y-3">{shown.map(p => <li key={p.id}>
         <Link className="bb-card bb-booking-card" to={`/portal/places/${encodeURIComponent(p.id)}`}>
-          <div className="bb-card-heading"><div><h2 className="text-section-title" dir="auto">{p.alias}</h2><p className="text-supporting text-muted">{[p.areaName,siteZoneLabel(p.siteZone,locale)].filter(Boolean).join(" · ")}</p></div><Glyph name="chevron" /></div>
+          <div className="bb-card-heading"><div><h2 className="text-section-title" dir="auto">{p.alias}</h2>{p.state === "pending_location" && <p className="text-supporting text-muted">{t("web.portal.ps.needsLocation")}</p>}</div><Glyph name="chevron" /></div>
           <p>{p.relationship === "manager" && p.ownerDisplayName ? t("web.portal.ps.managedFor", { name: p.ownerDisplayName }) : p.relationship === "owner" ? t("web.portal.ps.owner") : t("web.portal.ps.viewer")}{p.viewerIsNamedApprover ? ` · ${t("web.portal.ps.namedApprover")}` : ""}</p>
           <p className="text-supporting text-muted">{t("web.portal.ps.bookingsCount", { count: p.openBookingCount })}</p>
         </Link>
@@ -79,7 +80,7 @@ function PlaceDetailPage({ id }: { id: string }) {
   const [personId, setPersonId] = useState<string | null>(null);
   const [invitationAction, setInvitationAction] = useState<{ id: string; email: string; action: "reissue" | "withdraw" } | null>(null);
   const access = useMemo(() => createAccessClient(portalApi), [portalApi]);
-  const [email, setEmail] = useState(""); const [successor, setSuccessor] = useState(""); const [confirm, setConfirm] = useState(false); const [editing, setEditing] = useState(id === "new"); const [alias,setAlias] = useState(""); const [address,setAddress] = useState(""); const [note,setNote] = useState("");
+  const [email, setEmail] = useState(""); const [successor, setSuccessor] = useState(""); const [confirm, setConfirm] = useState(false); const [editing, setEditing] = useState(id === "new"); const [alias,setAlias] = useState(""); const [address,setAddress] = useState(""); const [note,setNote] = useState(""); const [locating, setLocating] = useState(false);
   useEffect(() => {
     if (id === "new") return;
     const checked = takeCheckedOpening(location.state, bootstrap?.sessionId, activeContext?.contextId ?? null);
@@ -90,13 +91,23 @@ function PlaceDetailPage({ id }: { id: string }) {
     return () => controller.abort();
   }, [api, id, location.state, bootstrap?.sessionId, activeContext?.contextId, generation]);
   const blocked = looksLikeAccessCode(note);
+  const [refusal, setRefusal] = useState<{ kind: "address" } | { kind: "invites"; retryAt: number } | null>(null);
+  // Only these two refusals have a way forward the customer can act on; any other failure keeps the generic alert.
+  function refused<T>(result: ApiResult<T>, kind: "edit" | "invite"): ApiResult<T> {
+    if (result.ok) return result;
+    const { error } = result;
+    if (kind === "edit" && "current" in error && error.current?.kind === "place_in_use") setRefusal({ kind: "address" });
+    else if (kind === "invite" && error.code === "RATE_LIMITED" && "retryAt" in error && error.retryAt !== undefined) setRefusal({ kind: "invites", retryAt: error.retryAt });
+    return result;
+  }
   async function send(input: PlaceOperation): Promise<ApiResult<PlaceDetails | PlaceInvite | null>> {
     const { operationId, kind } = input;
+    setRefusal(null);
     switch (kind) {
       case "create": return api.createPlace({ operationId, payload: input.payload });
-      case "edit": return api.patchPlace(id, { operationId, payload: input.payload, expectedRevision: input.expectedRevision });
+      case "edit": return refused(await api.patchPlace(id, { operationId, payload: input.payload, expectedRevision: input.expectedRevision }), kind);
       case "person": return api.patchPlacePerson(id, input.person, { operationId, payload: input.payload, expectedRevision: input.expectedRevision });
-      case "invite": return api.invitePlacePerson(id, { operationId, payload: input.payload, expectedRevision: input.expectedRevision });
+      case "invite": return refused(await api.invitePlacePerson(id, { operationId, payload: input.payload, expectedRevision: input.expectedRevision }), kind);
       case "approver": return api.changePlaceApprover(id, { operationId, payload: input.payload, expectedRevision: input.expectedRevision });
       case "reissue": {
         const result = await access.reissueInvitation(input.invitation, { operationId, payload: {} });
@@ -178,11 +189,16 @@ function PlaceDetailPage({ id }: { id: string }) {
   const back = location.pathname.startsWith("/portal/new/") ? "/portal/new/place" : "/portal/places";
   const viewerZone = bootstrap?.preferences.twoClock ? bootstrap.preferences.displayZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone : undefined;
   return <Frame current="places"><Link to={back}>{t("web.portal.ps.backPlaces")}</Link>
-    <header className="space-y-1"><h1 className="text-page-title" dir="auto">{title}</h1>{place && <p className="text-supporting text-muted">{[place.areaName,siteZoneLabel(place.siteZone,locale)].filter(Boolean).join(" · ")}</p>}</header>
-    {(failed || command.state === "failed") && <p role="alert">{t("web.portal.work.failed")}</p>}
+    <header className="space-y-1"><h1 className="text-page-title" dir="auto">{title}</h1>{place?.state === "pending_location" && <p className="text-supporting text-muted">{t("web.portal.ps.needsLocation")}</p>}</header>
+    {command.state === "failed" && refusal ? <p role="alert">{refusal.kind === "address" ? t("web.portal.ps.addressInUse")
+      : t("web.portal.ps.inviteDailyLimit", { time: viewerTime(t, locale, refusal.retryAt, viewerZone) })}</p>
+      : (failed || command.state === "failed") && <p role="alert">{t("web.portal.work.failed")}</p>}
     <PendingReceiptNotice state={command.state} />
     {checking && <><p role="status">{t("web.portal.auth.uncertain")}</p><Button onClick={command.check}>{t("web.portal.work.checkAgain")}</Button></>}
     {id !== "new" && !place && !failed && <p role="status">{t("web.portal.work.loading")}</p>}
+    {!editing && place?.actions.setPin && (place.state === "pending_location" || locating
+      ? <PlacePinStep place={place} onPlace={value => { setPlace(value); setLocating(false); }} />
+      : <Button variant="secondary" disabled={busy || checking} onClick={() => setLocating(true)}>{t("web.portal.map.changePin")}</Button>)}
     {editing ? <>
       <Card><div className="space-y-4">
         <TextField label={t("web.portal.ps.placeName")} value={alias} maxLength={100} readOnly={busy || checking} onChange={e=>setAlias(e.target.value)}/>
@@ -202,7 +218,7 @@ function PlaceDetailPage({ id }: { id: string }) {
     </Card>)}
     {canEditPeople && person && <PlacePersonDialog key={person.accountId} person={person} place={place} busy={busy || checking} close={() => setPersonId(null)} save={editPerson} />}
     {place.pendingInvitations?.map(invite => {
-      const zone = invite.siteZone ?? place.siteZone;
+      const zone = invite.siteZone;
       const issued = formatPortalTime(invite.issuedAt, zone, locale, viewerZone);
       const retry = invite.reissue.status === "wait" ? formatPortalTime(invite.reissue.retryAt, zone, locale, viewerZone) : null;
       const fallback = !issued || (invite.reissue.status === "wait" && !retry) ? new Intl.DateTimeFormat(locale,{dateStyle:"medium",timeStyle:"short",timeZone:viewerZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone}) : null;

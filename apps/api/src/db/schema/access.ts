@@ -122,18 +122,14 @@ export const places = sqliteTable("places", {
   normalizedAddress: text("normalized_address").notNull(),
   addressRevision: integer("address_revision").notNull().default(0),
   pin: text({ mode: "json" }).$type<PlacePin>(),
-  siteZone: text("site_zone"),
-  areaId: text("area_id"),
   safeArrivalNote: text("safe_arrival_note"),
   revision: integer().notNull().default(0),
   state: text({ enum: PLACE_STATES }).notNull(),
 }, (t) => [
-  check("places_state", sql`${t.state} IN ('pending_verification', 'in_area', 'out_of_area', 'restricted', 'archived')`),
+  check("places_state", sql`${t.state} IN ('pending_location', 'active', 'restricted', 'archived')`),
   check("places_revision", sql`${t.revision} >= 0`),
   check("places_address_revision", sql`typeof(${t.addressRevision}) = 'integer' AND ${t.addressRevision} >= 0`),
-  check("places_verified", sql`(${t.state} NOT IN ('in_area', 'out_of_area')
-    OR (${t.pin} IS NOT NULL AND ${t.siteZone} IS NOT NULL AND ${t.namedApproverId} IS NOT NULL))
-    AND (${t.state} <> 'in_area' OR ${t.areaId} IS NOT NULL) AND (${t.areaId} IS NULL OR ${t.siteZone} IS NOT NULL)`),
+  check("places_located", sql`${t.state} <> 'active' OR (${t.pin} IS NOT NULL AND ${t.namedApproverId} IS NOT NULL)`),
   check("places_pin", sql`CASE WHEN ${t.pin} IS NULL THEN 1 WHEN json_valid(${t.pin}) THEN COALESCE(
     json_type(${t.pin}) = 'object'
     AND json_type(${t.pin}, '$.latitude') IN ('integer', 'real') AND json_extract(${t.pin}, '$.latitude') BETWEEN -90 AND 90
@@ -141,10 +137,8 @@ export const places = sqliteTable("places", {
     0
   ) ELSE 0 END`),
   unique().on(t.id, t.addressRevision),
-  foreignKey({ columns: [t.areaId, t.siteZone], foreignColumns: [operatingAreas.id, operatingAreas.siteZone] }),
   foreignKey({ columns: [t.id, t.namedApproverId], foreignColumns: [placePeople.placeId, placePeople.currentAccountId] }),
   index("places_owner_state").on(t.ownerId, t.state, t.id),
-  index("places_area_state").on(t.areaId, t.state, t.id),
 ]);
 
 export const placePeople = sqliteTable("place_people", {

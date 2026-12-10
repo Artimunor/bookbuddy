@@ -63,7 +63,7 @@ export function NowView({ home, status, confirmed, name, twoClock = false, draft
   const date = leadVisit ? format.siteTime((leadVisit.visit.arrival ?? leadVisit.visit.window).startsAt, leadVisit.siteZone) : null;
   const subtitle = date?.kind === "available" ? [date.site.date, summary].filter(Boolean).join(" · ") : summary;
   return <Screen title={t("mobile.customerHome.now")} subtitle={subtitle} identity={<HeaderIdentity name={name} place={home?.place?.alias ?? null} onPress={onIdentity} />} bell={<Bell count={home?.unreadCount ?? 0} onPress={onBell} />}>
-    {offline && <OfflineNotice confirmed={confirmed} zone={home?.place?.siteZone ?? null} />}
+    {offline && <OfflineNotice confirmed={confirmed} />}
     {draftCount > 0 ? <><Card onPress={onResume} accessibilityLabel={draftCount === 1 ? t("mobile.customerHome.draft") : t("mobile.customerHome.drafts", { count: draftCount })}><Copy variant="sectionTitle">{draftCount === 1 ? t("mobile.customerHome.draft") : t("mobile.customerHome.drafts", { count: draftCount })}</Copy>{!!draftDescription && <Copy>{draftDescription}</Copy>}</Card><Copy variant="supporting">{t("mobile.customerHome.draftNotice")}</Copy><Button variant="quiet" label={t("mobile.customerHome.newRequest")} onPress={() => onAsk()} /></> : <AskBar onAsk={onAsk} />}
     {(status === "loading" || status === "idle") && <Copy>{t("mobile.customerHome.loading")}</Copy>}
     {status === "error" && !home && <EmptyState title={t("mobile.customerHome.unavailable")} description={t("mobile.customerHome.offline")} action={{ label: t("mobile.customerHome.retry"), onPress: onRetry }} />}
@@ -123,7 +123,7 @@ export function CachedNowView({ home, confirmed, name, draftCount = 0, draftDesc
 }) {
   const t = useT();
   return <Screen title={t("mobile.customerHome.now")} identity={<HeaderIdentity name={name} place={t("mobile.customerHome.allPlaces")} onPress={onIdentity} />} bell={<Bell count={home?.unreadCount ?? 0} onPress={onBell} />}>
-    <OfflineNotice confirmed={confirmed} zone={home?.place?.siteZone ?? home?.liveVisits[0]?.siteZone ?? home?.upcoming[0]?.siteZone ?? home?.decisions[0]?.siteZone ?? null} />
+    <OfflineNotice confirmed={confirmed} zone={home?.liveVisits[0]?.siteZone ?? home?.upcoming[0]?.siteZone ?? home?.decisions[0]?.siteZone ?? null} />
     {draftCount > 0 ? <><Card onPress={onResume} accessibilityLabel={draftCount === 1 ? t("mobile.customerHome.draft") : t("mobile.customerHome.drafts", { count: draftCount })}><Copy variant="sectionTitle">{draftCount === 1 ? t("mobile.customerHome.draft") : t("mobile.customerHome.drafts", { count: draftCount })}</Copy>{!!draftDescription && <Copy>{draftDescription}</Copy>}</Card><Copy variant="supporting">{t("mobile.customerHome.draftNotice")}</Copy><Button variant="quiet" label={t("mobile.customerHome.newRequest")} onPress={onAsk} /></> : <Button variant="neutral" label={t("mobile.customerHome.ask")} onPress={onAsk} />}
     {!!home?.liveVisits.length && <Section title={t("mobile.customerHome.liveNow")}>{home.liveVisits.map((item) => <CachedVisit key={item.jobId} item={item} />)}</Section>}
     {!!home?.decisions.length && <Section title={t("mobile.customerHome.needsYou")}>{home.decisions.map((item) => <Card key={`${item.kind}-${item.jobId}`}><Copy variant="sectionTitle">{decisionAction(t, item.kind)}</Copy><Copy>{item.title || t("mobile.customerHome.untitled")} · {item.reference}</Copy><Journey journey={item.journey} quiet /></Card>)}</Section>}

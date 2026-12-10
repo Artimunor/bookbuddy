@@ -3,3 +3,8 @@ export const ARRIVAL_ARRANGEMENTS = ["nobody", "requester", "someone_else", "to_
 export const HANDOFF_POLICIES = ["standard", "urgent"] as const;
 export const JOB_GRANT_CAPABILITIES = ["intake", "reviewer", "backup", "rectification"] as const;
 export const SUPPORT_CASE_KINDS = ["sign_in", "access", "eligibility", "property", "other"] as const;
+// Bounds how many requests one requester can broadcast to every claim seat while none has accepted.
+export const MAX_UNCLAIMED_REQUESTS_PER_REQUESTER = 3;
+// Rolling 24-hour caps on durable sends: withdrawing frees an unclaimed slot, so only these bound the pushes and mail.
+export const MAX_REQUESTS_PER_REQUESTER_PER_DAY = 10;
+export const MAX_PLACE_INVITATIONS_PER_INVITER_PER_DAY = 20;

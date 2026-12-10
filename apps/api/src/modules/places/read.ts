@@ -11,7 +11,7 @@ import { currentTransferMailbox } from "./invitation";
 
 const pageSize = 50;
 const placeJoins = `JOIN place_people person ON person.account_id = scope.account_id
-  JOIN places property ON property.id = person.place_id LEFT JOIN operating_areas area ON area.id = property.area_id`;
+  JOIN places property ON property.id = person.place_id`;
 const readable = placeReadable("property", "person", "scope");
 const owner = placeOwner("property", "scope.account_id");
 const active = activePlace("property");
@@ -29,9 +29,7 @@ const bookingCounts = `SELECT json_object('openBookingCount', count(*), 'liveBoo
 
 const summary = `
   'id', property.id, 'alias', property.alias, 'state', property.state,
-  'areaName', area.name, 'siteZone', property.site_zone,
-  'relationship', CASE WHEN property.state = 'pending_verification' AND ${owner} THEN 'verification_pending'
-    WHEN ${owner} THEN 'owner' WHEN scope.account_id = property.named_approver_id
+  'relationship', CASE WHEN ${owner} THEN 'owner' WHEN scope.account_id = property.named_approver_id
     OR ${placeCapability("property.id", "scope.account_id", "delegate")}
     OR ${placeCapability("property.id", "scope.account_id", "request")} THEN 'manager' ELSE 'viewer' END,
   'ownerDisplayName', (SELECT nullif(display_name, '') FROM accounts WHERE id = property.owner_id AND state = 'active'),
@@ -65,7 +63,7 @@ export function readPlaces(access: SessionAccess, q: string, position: PlacePosi
       FROM live_scope scope ${placeJoins} CROSS JOIN search
       WHERE ${readable} AND property.state <> 'archived'
         AND (search.q = '' OR instr(lower(property.alias), search.q) > 0
-          OR instr(lower(area.name), search.q) > 0 OR instr(lower(property.normalized_address), search.q) > 0)),
+          OR instr(lower(property.normalized_address), search.q) > 0)),
     ordered AS (SELECT id, name, summary, json_extract(counts, '$.open') AS open, json_extract(counts, '$.live') AS live FROM matching),
     page AS (SELECT id, name, summary, open, live FROM ordered
       ${position ? "WHERE (-live, -open, name, id) > (?, ?, ?, ?)" : ""}
@@ -124,14 +122,13 @@ export function placeDetailsAt(place: string) {
     'people', json((${people})), 'pendingInvitations', json(CASE WHEN ${active} AND ${manager} THEN (${invitations}) END),
     'bookings', json((${bookings})), 'actions', json_object(
       'edit', ${yes(`${owner} AND property.state <> 'archived'`)},
-      'verifyPin', ${yes(`${owner} AND property.state <> 'archived' AND NOT (${booked})`)},
+      'setPin', ${yes(`${owner} AND property.state <> 'archived' AND NOT (${booked})`)},
       'invite', ${yes(`${active} AND ${manager}`)},
       'changeApprover', ${yes(`${active} AND ${owner} AND ${verified}`)},
       'transfer', ${yes(`${active} AND ${owner} AND ${verified}`)},
-      'archive', ${yes(`${owner} AND ${verified} AND property.state <> 'archived' AND NOT ${openPlaceCommitments("property.id")}`)})),
+      'archive', ${yes(`${owner} AND property.state <> 'archived' AND NOT ${openPlaceCommitments("property.id")}`)})),
       (${bookingCounts})) AS value
     FROM place_people person JOIN places property ON property.id = person.place_id
-    LEFT JOIN operating_areas area ON area.id = property.area_id
     WHERE person.account_id = scope.account_id AND property.id = ${place} AND ${readable}`;
 }
 

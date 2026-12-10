@@ -20,9 +20,8 @@ const items = (select: string) => `(SELECT json_group_array(json(value)) FROM ($
 const threadFields = (t: string) => `'id', ${t}.id, 'audience', ${t}.audience,
   CASE WHEN ${t}.audience = 'session' THEN 'session' ELSE 'job' END,
   json_object('id', coalesce(${t}.job_id, ${t}.session_booking_id), 'reference', ${t}.reference, 'title', nullif(${t}.title, ''),
-    'siteZone', coalesce(${t}.site_zone, (SELECT coalesce(p.site_zone, area.site_zone)
-      FROM places p JOIN businesses b ON b.id = ${t}.business_id
-      JOIN operating_areas area ON area.id = b.catchment_id WHERE p.id = ${t}.place_id))),
+    'siteZone', coalesce(${t}.site_zone, (SELECT area.site_zone FROM businesses b
+      JOIN operating_areas area ON area.id = b.catchment_id WHERE b.id = ${t}.business_id))),
   'writeState', CASE WHEN NOT ${t}.parent_open THEN 'read_only' ELSE ${t}.write_state END`;
 const actorFields = (account: string, context: string, viewer: string) => `'displayName', ${displayName(account)},
   'role', ${context}.role, 'isViewer', ${bool(`${context}.context_id = ${viewer}.context_id`)}`;
