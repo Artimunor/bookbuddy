@@ -1,0 +1,3 @@
+# Vite loads mode-specific .env* files itself; Bun's auto-loader would inject
+# .env.local / .env.development.local into process.env and shadow .env.production.local.
+env = false

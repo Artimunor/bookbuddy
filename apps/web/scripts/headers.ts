@@ -1,4 +1,15 @@
 import { readFile, writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { loadEnv } from "vite";
+
+const webDir = fileURLToPath(new URL("..", import.meta.url));
+const webEnv = loadEnv("production", webDir, "VITE_");
+if (!webEnv.VITE_PLANNEARBY_CARTO_BASEMAPS_KEY?.trim()) {
+  throw new Error(
+    "VITE_PLANNEARBY_CARTO_BASEMAPS_KEY is required for web production deploys (set it in apps/web/.env.production.local or the shell)",
+  );
+}
+if (Bun.argv.includes("--check-env")) process.exit(0);
 
 // The API config is the single place the public origin and the media bucket are written down.
 const apiConfig = new URL("../../api/wrangler.jsonc", import.meta.url);
