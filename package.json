@@ -24,6 +24,7 @@
     "dev:web": "bun run --cwd apps/web dev",
     "dev:mobile": "bun scripts/dev-mobile.ts",
     "ios:local": "bun scripts/ios-local.ts",
+    "deploy:all": "bun scripts/deploy-all.ts",
     "deploy:ios": "bun scripts/ios-device.ts",
     "build:web": "bun run --cwd apps/web build",
     "export:ios": "bun run --cwd apps/mobile export:ios",
