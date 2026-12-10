@@ -347,8 +347,8 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.2rem;
-    inline-size: min(23.5rem, calc(100vw - 1.5rem));
-    max-block-size: min(34rem, calc(100dvh - 5.5rem));
+    inline-size: min(26.5rem, calc(100vw - 1.5rem));
+    max-block-size: min(39rem, calc(100dvh - 5.5rem));
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: 0.45rem;
@@ -365,7 +365,7 @@
   @media (width < 28rem) {
     .pn-locale-menu {
       grid-template-columns: minmax(0, 1fr);
-      inline-size: min(15.5rem, calc(100vw - 1.5rem));
+      inline-size: min(17rem, calc(100vw - 1.5rem));
     }
   }
 
