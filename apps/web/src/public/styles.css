@@ -499,6 +499,9 @@
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
+    justify-self: start;
+    inline-size: fit-content;
+    max-inline-size: 100%;
     padding: 0.35rem 0.85rem;
     border-radius: var(--radius-pill);
     border: 1px solid var(--beacon-color-separator);
@@ -895,6 +898,7 @@
     background: rgba(255, 255, 255, 0.06);
     border: 1px solid rgba(244, 250, 247, 0.12);
     display: grid;
+    align-content: start;
     gap: 0.25rem;
   }
 
