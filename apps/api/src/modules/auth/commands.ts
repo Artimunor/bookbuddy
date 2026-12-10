@@ -96,7 +96,6 @@ interface Receipt { input_hash: string | null; command: string | null; result_re
 const preferenceColumns = {
   uiLocale: "ui_locale", readingLocale: "reading_locale", displayZone: "display_zone",
   theme: "theme", fieldMode: "field_mode", twoClock: "two_clock",
-  shareDisplayZone: "share_display_zone",
 } as const;
 
 export async function changeSettings(ctx: RequestScope, access: SessionAccess, operationId: string, revision: number, patch: AccountSettingsPatch): Promise<SessionCommand> {
@@ -108,8 +107,9 @@ export async function changeSettings(ctx: RequestScope, access: SessionAccess, o
     SELECT s.account_id, (SELECT c.id FROM account_contexts c WHERE c.account_id = s.account_id
       ORDER BY c.role <> 'customer', c.id LIMIT 1) AS receipt_context FROM acting_session s
   )`;
+  const normalized: AccountSettingsPatch = patch.twoClock === false ? { ...patch, displayZone: null } : patch;
   const fields = (Object.keys(preferenceColumns) as (keyof typeof preferenceColumns)[]).flatMap((key) => {
-    const value = patch[key];
+    const value = normalized[key];
     return value === undefined ? [] : [{ column: preferenceColumns[key], value: typeof value === "boolean" ? Number(value) : value }];
   });
   const assignments = fields.map(({ column }) => `${column} = ?`);

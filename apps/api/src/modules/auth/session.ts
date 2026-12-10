@@ -124,7 +124,7 @@ export function sessionProjection(prefix: CommandStatement, now: number): Comman
     )
       SELECT s.session_id, s.expires_at, s.context_id, a.id AS account_id, a.email_normalized,
              a.display_name, a.setup_at, p.ui_locale, p.reading_locale, p.display_zone,
-             p.theme, p.field_mode, p.two_clock, p.share_display_zone, p.revision,
+            p.theme, p.field_mode, p.two_clock, p.revision,
              ${sessionsCapability} AS sessions_capability,
              (SELECT json_group_array(json(choice)) FROM (
                SELECT json_patch(json_object('contextId', c.id, 'role', c.role, 'businessId', c.business_id),
@@ -151,7 +151,6 @@ interface SessionRow {
   theme: string;
   field_mode: number | null;
   two_clock: number;
-  share_display_zone: number;
   revision: number;
   sessions_capability: string | null;
   contexts: string;
@@ -167,8 +166,7 @@ export function decodeSession(result?: D1Result): SessionBootstrap | null {
     setup: row.setup_at === null ? "required" : "complete",
     preferences: {
       uiLocale: row.ui_locale, readingLocale: row.reading_locale, displayZone: row.display_zone, theme: row.theme,
-      fieldMode: row.field_mode === null ? null : row.field_mode === 1, twoClock: row.two_clock === 1,
-      shareDisplayZone: row.share_display_zone === 1, revision: row.revision,
+      fieldMode: row.field_mode === null ? null : row.field_mode === 1, twoClock: row.two_clock === 1, revision: row.revision,
     },
     activeContext: contexts.find(({ contextId }) => contextId === row.context_id) ?? null,
     contexts,
