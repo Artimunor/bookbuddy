@@ -25,10 +25,11 @@ Options:
   -h, --help            Show this help.
 
 Read from apps/mobile/.env (copy apps/mobile/.env.example); a variable set in the shell wins:
-  PLANNEARBY_IOS_DEVICE     iPhone UDID (required unless --device is given).
-  PLANNEARBY_APPLE_TEAM_ID  Personal Team id that signs the app (required).
-  PLANNEARBY_API_BASE_URL   API the app talks to (required).
-  PLANNEARBY_IOS_BUNDLE_ID  Bundle id; defaults to ${defaultBundleId()}.`;
+  PLANNEARBY_IOS_DEVICE          iPhone UDID (required unless --device is given).
+  PLANNEARBY_APPLE_TEAM_ID       Personal Team id that signs the app (required).
+  PLANNEARBY_API_BASE_URL        API the app talks to (required).
+  PLANNEARBY_CARTO_BASEMAPS_KEY  Unrestricted CARTO basemap API key (required).
+  PLANNEARBY_IOS_BUNDLE_ID       Bundle id; defaults to ${defaultBundleId()}.`;
 
 function fail(message: string): never {
   console.error(message);
@@ -110,6 +111,8 @@ const inputs = {
   appleTeamId: process.env.PLANNEARBY_APPLE_TEAM_ID || missing("PLANNEARBY_APPLE_TEAM_ID"),
 };
 const apiBaseUrl = inputs.apiBaseUrl;
+const cartoBasemapsKey = process.env.PLANNEARBY_CARTO_BASEMAPS_KEY || missing("PLANNEARBY_CARTO_BASEMAPS_KEY");
+if (!cartoBasemapsKey.trim()) missing("PLANNEARBY_CARTO_BASEMAPS_KEY");
 const developerDir = requireXcode();
 const realNode = findRealNode();
 printPlan(developerDir, realNode, inputs);
@@ -156,10 +159,19 @@ console.log(`Build succeeded in ${minutes} min.`);
 const appPath = join(derivedData, "Build/Products/Release-iphoneos/PlanNearby.app");
 const embeddedConfigPath = join(appPath, "EXConstants.bundle/app.config");
 const embedded = existsSync(embeddedConfigPath)
-  ? (JSON.parse(readFileSync(embeddedConfigPath, "utf8")) as { extra?: { apiBaseUrl?: unknown }; ios?: { bundleIdentifier?: unknown } })
+  ? (JSON.parse(readFileSync(embeddedConfigPath, "utf8")) as {
+    extra?: { apiBaseUrl?: unknown; cartoBasemapsKey?: unknown };
+    ios?: { bundleIdentifier?: unknown };
+  })
   : undefined;
-if (embedded?.extra?.apiBaseUrl !== apiBaseUrl || embedded.ios?.bundleIdentifier !== inputs.bundleId) {
-  fail(`The built app's embedded config does not match (apiBaseUrl ${String(embedded?.extra?.apiBaseUrl)}, bundle id ${String(embedded?.ios?.bundleIdentifier)}); not installing.`);
+if (
+  embedded?.extra?.apiBaseUrl !== apiBaseUrl
+  || embedded?.extra?.cartoBasemapsKey !== cartoBasemapsKey
+  || embedded.ios?.bundleIdentifier !== inputs.bundleId
+) {
+  fail(
+    `The built app's embedded config does not match (apiBaseUrl ${String(embedded?.extra?.apiBaseUrl)}, bundle id ${String(embedded?.ios?.bundleIdentifier)}, cartoBasemapsKey ${embedded?.extra?.cartoBasemapsKey === cartoBasemapsKey ? "ok" : "mismatch"}); not installing.`,
+  );
 }
 if (!existsSync(join(appPath, "main.jsbundle"))) fail("The built app has no embedded main.jsbundle; not installing.");
 console.log(`Embedded config points at ${apiBaseUrl}.`);
