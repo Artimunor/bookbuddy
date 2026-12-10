@@ -11,17 +11,17 @@ seasonality: "winter-summer-dual"
 primary_model_fit: "adjacent-tourism-first"
 scores:
   F_property_demand: 3
-  L_language_mismatch: 3
+  L_language_mismatch: 4
   R_renovation_base: 3
   C_crew_coordination: 4
   X_adjacent_demand: 5
   E_delivery_practicality: 2
   S_scale_ceiling: 3
   P_beachhead_compactness: 3
-  owner_score_100: 64
-  beachhead_score_100: 61
-  scale_score_100: 67
-  foreman_saas_100: 65
+  owner_score_100: 68
+  beachhead_score_100: 65
+  scale_score_100: 69
+  foreman_saas_100: 67
 ---
 
 [← Austria Index](index.md) · [← Europe Index](../index.md) · [← Markets Index](../../index.md)
@@ -30,7 +30,7 @@ scores:
 
 ## 1. Executive Summary & Micro-Clusters
 
-**Verdict: Austria's second tourism state and its only state with growing 2024 property volumes (`Owner 64/100`, `Beachhead 61/100`, `Scale 67/100`, `Foreman SaaS 65/100`) — ~30 million nights and EUR 4,926/m² condo medians, with a Salzburg city cluster that is compact and year-round, but a tightly regulated second-home regime (91 restricted municipalities plus the whole city) and Gewerbeordnung licensing (`E=2`).**
+**Verdict: Austria's second tourism state and its only state with growing 2024 property volumes (`Owner 68/100`, `Beachhead 65/100`, `Scale 69/100`, `Foreman SaaS 67/100`) — ~30 million nights and EUR 4,926/m² condo medians, with a Salzburg city cluster that is compact and year-round, but a tightly regulated second-home regime (91 restricted municipalities plus the whole city) and Gewerbeordnung licensing (`E=2`).**
 
 Salzburg (`AT32`) has **572,846 residents** (1 Jan 2025) and about **30 million nights** in 2024. It is the one Austrian state where 2024 transaction volume rose (RE/MAX ImmoSpiegel: roughly +1.1% all property, +3.6% for flats), with value up ~6.4% and an average flat price near EUR 5,013/m² (broker-aggregated) — second only to Vienna in several measures.
 
@@ -54,7 +54,7 @@ Two different markets sit side by side. **Salzburg city and its Flachgau belt** 
 - **Population (Land Salzburg / Statistik Austria):** **572,846** on 1 Jan 2025.
 - **Foreign citizens:** roughly **20–21%** (sources differ: ~21.1% cited for 1 Jan 2026; state-level 1 Jan 2025 figure `[unverified]`). Microcensus 2025: ~150,600 people with a migration background (~113,800 first generation).
 - **Origin:** Germany is the largest group in Salzburg (the state shares a long Bavarian border and a commuter flow with Freilassing/Bad Reichenhall), followed by Balkan, Turkish and Eastern European cohorts.
-- **Language:** Austria 38% English baseline (Eurobarometer 540); `L=3` because German/Bavarian visitors, owners and commuters dominate the cross-border demand, while English-only owners (UK/US/Scandinavia) face dialect and paperwork barriers — the same logic as Tyrol.
+- **Language:** Austria 38% English baseline (Eurobarometer 540); `L=4` (Austria's 38% English baseline maps to rubric band 4; no Spanish/Portuguese-style cohort softens it) because German/Bavarian visitors, owners and commuters dominate the cross-border demand, while English-only owners (UK/US/Scandinavia) face dialect and paperwork barriers — the same logic as Tyrol.
 
 ---
 
@@ -101,7 +101,7 @@ Two different markets sit side by side. **Salzburg city and its Flachgau belt** 
 | Criterion | Score (1–5) | Evidence-Led Rationale |
 |---|---:|---|
 | **F — International property demand** | 3 | Rubric lists Salzburg among 3; Bavarian cross-border and international second-home pocket, but foreign share `[unverified]`; S-GVG §21 and 91 restricted municipalities cap inflows. |
-| **L — Language mismatch** | 3 | Austria 38% English; German-speaking owner cohort; English-only owners face dialect/paperwork friction. |
+| **L — Language mismatch** | 4 | Austria 38% English (rubric band 4); German/Bavarian owners can partly self-serve, but trades, notaries and Grundverkehr paperwork run in German/dialect, so English-only owners face real friction. |
 | **R — Renovation / repair base** | 3 | Strong prices (EUR 4,926/m²) and Sanierung growth, but construction volume ~EUR 2bn and falling (-5.4%) in a small state. |
 | **C — Crew coordination need** | 4 | ~33% national foreign construction share, resort-staff and multilingual crews; state share `[unverified]`. |
 | **X — Adjacent demand** | 5 | ~30.2M nights (>25M band), ~52,700 nights per 1,000 residents, dual-season. |
@@ -110,10 +110,10 @@ Two different markets sit side by side. **Salzburg city and its Flachgau belt** 
 | **P — First-cluster compactness** | 3 | Salzburg–Flachgau cluster is serviceable; Pinzgau/Pongau resorts are distant and seasonal. |
 
 **Composite Scores (out of 100):**
-- **Owner-Managed Baseline:** `64 / 100`
-- **First-Cluster Beachhead Fit:** `61 / 100`
-- **Multi-Year Scale Ceiling:** `67 / 100`
-- **Foreman / Crew SaaS Fit:** `65 / 100`
+- **Owner-Managed Baseline:** `68 / 100`
+- **First-Cluster Beachhead Fit:** `65 / 100`
+- **Multi-Year Scale Ceiling:** `69 / 100`
+- **Foreman / Crew SaaS Fit:** `67 / 100`
 
 ---
 
