@@ -23,14 +23,20 @@ export interface SlippyTile {
   size: number;
 }
 
-/**
- * Default free OpenStreetMap-backed raster street tiles (CARTO Voyager & Dark Matter).
- * Swap to self-hosted Cloudflare R2 raster tiles or PMTiles in one line when traffic scales.
- */
-export const DEFAULT_MAP_TILE_URLS = {
+const CARTO_TILE_TEMPLATES = {
   light: "https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png",
   dark: "https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
 } as const;
+
+export function cartoBasemapTileUrls(apiKey: string | undefined): { readonly light: string; readonly dark: string } {
+  const trimmed = apiKey?.trim();
+  if (!trimmed) return CARTO_TILE_TEMPLATES;
+  const query = `?key=${encodeURIComponent(trimmed)}`;
+  return {
+    light: `${CARTO_TILE_TEMPLATES.light}${query}`,
+    dark: `${CARTO_TILE_TEMPLATES.dark}${query}`,
+  };
+}
 
 const EARTH_RADIUS_METERS = 6_371_000;
 const MAX_MERCATOR_LAT = 85.05112878;

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import {
-  DEFAULT_MAP_TILE_URLS,
+  cartoBasemapTileUrls,
   bearingDegrees,
   buildSlippyTileGrid,
   estimateEtaMinutes,
@@ -45,8 +45,29 @@ test("fitMapViewport projects all points inside bounds and builds valid Web Merc
     expect(projected.y).toBeLessThan(200);
   }
 
-  const tiles = buildSlippyTileGrid(viewport, DEFAULT_MAP_TILE_URLS.light);
+  const tiles = buildSlippyTileGrid(viewport, cartoBasemapTileUrls(undefined).light);
   expect(tiles.length).toBeGreaterThanOrEqual(2);
   expect(tiles[0]?.url).toContain("basemaps.cartocdn.com/rastertiles/voyager/");
   expect(tiles[0]?.url).not.toContain("{z}");
+});
+
+test("cartoBasemapTileUrls encodes non-empty keys and omits query string when blank", () => {
+  for (const blank of [undefined, "", "   "]) {
+    const urls = cartoBasemapTileUrls(blank);
+    expect(urls.light).toEndWith("@2x.png");
+    expect(urls.dark).toEndWith("@2x.png");
+    expect(urls.light).not.toContain("?");
+    expect(urls.dark).not.toContain("?");
+  }
+
+  const viewport = fitMapViewport([{ latitude: 38.7895, longitude: 0.1661 }], 340, 220, { padding: 40 });
+  const keyed = cartoBasemapTileUrls(" a b/c ");
+  for (const template of [keyed.light, keyed.dark]) {
+    const tiles = buildSlippyTileGrid(viewport, template);
+    expect(tiles.length).toBeGreaterThanOrEqual(1);
+    for (const tile of tiles) {
+      expect(tile.url).toEndWith("@2x.png?key=a%20b%2Fc");
+      expect(tile.url).not.toContain("{");
+    }
+  }
 });
