@@ -11,17 +11,17 @@ seasonality: "summer-peak"
 primary_model_fit: "adjacent-tourism-first"
 scores:
   F_property_demand: 2
-  L_language_mismatch: 3
+  L_language_mismatch: 4
   R_renovation_base: 3
   C_crew_coordination: 3
   X_adjacent_demand: 4
   E_delivery_practicality: 2
   S_scale_ceiling: 3
   P_beachhead_compactness: 3
-  owner_score_100: 54
-  beachhead_score_100: 54
-  scale_score_100: 58
-  foreman_saas_100: 58
+  owner_score_100: 58
+  beachhead_score_100: 58
+  scale_score_100: 60
+  foreman_saas_100: 60
 ---
 
 [← Austria Index](index.md) · [← Europe Index](../index.md) · [← Markets Index](../../index.md)
@@ -30,7 +30,7 @@ scores:
 
 ## 1. Executive Summary & Micro-Clusters
 
-**Verdict: A summer-peak lake market with a visible Wörthersee luxury pocket but mostly domestic demand (`Owner 54/100`, `Beachhead 54/100`, `Scale 58/100`, `Foreman SaaS 58/100`) — 13.1 million nights and EUR 3,322/m² condo medians, steep 2024 transaction decline (-17.9%), a tight leisure-residence regime and Slovenian/Italian cross-border labour.**
+**Verdict: A summer-peak lake market with a visible Wörthersee luxury pocket but mostly domestic demand (`Owner 58/100`, `Beachhead 58/100`, `Scale 60/100`, `Foreman SaaS 60/100`) — 13.1 million nights and EUR 3,322/m² condo medians, steep 2024 transaction decline (-17.9%), a tight leisure-residence regime and Slovenian/Italian cross-border labour.**
 
 Carinthia (`AT21`) had about **570,095 residents** on 1 Jan 2025 (+0.1%) and the lowest foreign-citizen share of the western/southern tourism states: **13.6% (~77,000–79,000)** against 20.2% nationally. The Wörthersee (Velden, Pörtschach, Krumpendorf, Klagenfurt) is the premium second-home zone; the Millstätter See, Ossiacher See, Bad Kleinkirchheim and Nassfeld are secondary pockets; Villach is the Alps-Adriatic transport hub.
 
@@ -52,7 +52,7 @@ The market is predominantly **domestic and regional** — broker sources describ
 
 - **Population:** ~**570,095** (1 Jan 2025, +~0.1% yoy; Kleine Zeitung/Statistik Austria).
 - **Foreign citizens:** **13.6% (~77,000–79,000)** at 1 Jan 2025 — well below Austria's 20.2%.
-- **Language:** Austria 38% English (Eurobarometer 540). Carinthia has a recognised **Slovene-speaking minority** in the south and strong German-language dominance; trades work in German. Owners in the Wörthersee are largely German-speaking (Austrians, Germans), so `L=3`; English-only buyers (UK, Scandinavia, Netherlands) face real friction but are a small share.
+- **Language:** Austria 38% English (Eurobarometer 540). Carinthia has a recognised **Slovene-speaking minority** in the south and strong German-language dominance; trades work in German. Owners in the Wörthersee are largely German-speaking (Austrians, Germans), so `L=4` (Austria's 38% English baseline maps to rubric band 4); English-only buyers (UK, Scandinavia, Netherlands) face real friction but are a small share.
 - **Cross-border labour:** Slovene and Croatian speakers commute into Carinthia, particularly in construction.
 
 ---
@@ -97,7 +97,7 @@ The market is predominantly **domestic and regional** — broker sources describ
 | Criterion | Score (1–5) | Evidence-Led Rationale |
 |---|---:|---|
 | **F — International property demand** | 2 | Mostly domestic (Vienna/Graz) plus German buyers; no verified foreign share; K-GVG restricts non-EU buyers; Wörthersee pocket does not lift above 2. |
-| **L — Language mismatch** | 3 | Austria 38% English; German-speaking owners; Slovene minority and cross-border crews add some mixed-language needs. |
+| **L — Language mismatch** | 4 | Austria 38% English (rubric band 4); German-speaking owners can partly self-serve; Slovene minority, Slovene/Croatian crews and dialect/paperwork add friction for English-only owners. |
 | **R — Renovation / repair base** | 3 | EUR 3,322/m² median, public K-BIP EUR 1.13bn, renovation shift in a depressed new-build market. |
 | **C — Crew coordination need** | 3 | Slovene commuting crews and national ~33% foreign share, but low foreign population (13.6%) and no state data. |
 | **X — Adjacent demand** | 4 | 13.1M nights (8–25M band), summer-peaked. |
@@ -106,10 +106,10 @@ The market is predominantly **domestic and regional** — broker sources describ
 | **P — First-cluster compactness** | 3 | Wörthersee–Klagenfurt–Villach belt serviceable but summer-weighted and dispersed beyond it. |
 
 **Composite Scores (out of 100):**
-- **Owner-Managed Baseline:** `54 / 100`
-- **First-Cluster Beachhead Fit:** `54 / 100`
-- **Multi-Year Scale Ceiling:** `58 / 100`
-- **Foreman / Crew SaaS Fit:** `58 / 100`
+- **Owner-Managed Baseline:** `58 / 100`
+- **First-Cluster Beachhead Fit:** `58 / 100`
+- **Multi-Year Scale Ceiling:** `60 / 100`
+- **Foreman / Crew SaaS Fit:** `60 / 100`
 
 ---
 
