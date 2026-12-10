@@ -153,8 +153,8 @@
   .bb-select > .bb-glyph {
     position: absolute;
     inset-inline-end: 1rem;
-    inset-block-start: 50%;
-    translate: 0 -50%;
+    inset-block: 0;
+    margin-block: auto;
     transform: rotate(90deg);
     color: var(--beacon-color-muted);
     pointer-events: none;
