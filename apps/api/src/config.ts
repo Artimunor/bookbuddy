@@ -11,8 +11,9 @@ export interface AuthBindings {
   OTP_HMAC_KEY?: string;
   EFFECTS_ENCRYPTION_KEY?: string;
   SEND_EMAIL?: SendEmail;
+  MAIL_TRANSPORT?: string;
   MAIL_FROM?: string;
-  MAIL_OPERATOR_HANDOFF?: string;
+  RESEND_API_KEY?: string;
   [localMailDelivery]?: MailDelivery;
   OTP_MAIL_DEV?: string;
   OTP_DEV_LOG_CODE?: string;

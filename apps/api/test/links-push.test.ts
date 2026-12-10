@@ -277,6 +277,7 @@ test("mail and Expo share the invocation budget; only the unstarted device suffi
   const recipients: string[] = [];
   env.OTP_HMAC_KEY = "test-only-mixed-effects-budget-key";
   env.EFFECTS_ENCRYPTION_KEY = "A".repeat(43);
+  env.MAIL_TRANSPORT = "cloudflare";
   env.MAIL_FROM = "mail@example.test";
   env.SEND_EMAIL = { async send({ to }: EmailMessageBuilder) {
     recipients.push(String(to));

@@ -31,7 +31,7 @@ To issue a first quote through the app, seed through `assessment-done` instead. 
 
 See [Cloudflare account and Wrangler profile](../../docs/operations/cloudflare-auth.md) for account setup and deployment, and [Worker secrets and environment](../../docs/operations/secrets-and-environment.md) for resource names, secrets, and local overrides.
 
-The deployed pilot has no sending domain, so mail goes to the operator's live log; see [the pilot decision](../../docs/decisions/2026-12-06-free-plan-pilot.md). Real mail is set up in [Email Sending](../../docs/operations/secrets-and-environment.md#cloudflare-email-sending). The Bun-only demo uses neither.
+Production mail setup is documented in [Worker secrets and environment](../../docs/operations/secrets-and-environment.md). The Bun-only demo uses its own local fixture.
 
 ## Production live upgrades
 

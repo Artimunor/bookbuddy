@@ -1,3 +1,5 @@
+import { createResendDelivery } from "./resend";
+import type { MailFetch } from "./resend";
 import { localMailDelivery } from "../config";
 import type { AuthBindings } from "../config";
 
@@ -10,47 +12,52 @@ export interface MailMessage {
 }
 export type MailResult = { state: "delivered"; providerRef?: string } | { state: "failed" | "retryable" | "unknown" };
 export interface MailDelivery {
-  send(message: MailMessage): Promise<MailResult>;
+  // effectId names the outbox intent on every attempt; a transport may give it to its provider to refuse duplicates.
+  send(message: MailMessage, effectId: string): Promise<MailResult>;
 }
 
+export const mailSenderPattern = /^[^\s@,<>]+@[^\s@,<>]+\.[^\s@,<>]+$/;
 // Deployment vars never select the in-process fixture. A stray fixture flag disables every real transport.
-function fixtureFlagged(env: AuthBindings): boolean {
-  return env.OTP_MAIL_DEV !== undefined || env.OTP_DEV_LOG_CODE !== undefined || env.OTP_DEV_TEST_CODE !== undefined;
-}
+export const mailFixtureVars = ["OTP_MAIL_DEV", "OTP_DEV_LOG_CODE", "OTP_DEV_TEST_CODE"] as const;
 
-function configuredSender(env: AuthBindings): string | undefined {
-  if (fixtureFlagged(env)) return;
+type ResolvedTransport =
+  | { kind: "resend"; from: string; apiKey: string }
+  | { kind: "cloudflare"; from: string; binding: SendEmail };
+
+const senderName = "Plan Nearby";
+
+function resolveTransport(env: AuthBindings): ResolvedTransport | null {
+  if (mailFixtureVars.some((key) => env[key] !== undefined)) return null;
   const from = env.MAIL_FROM?.trim();
-  if (typeof env.SEND_EMAIL?.send === "function" && from && /^[^\s@,<>]+@[^\s@,<>]+\.[^\s@,<>]+$/.test(from)) return from;
-}
-
-function operatorHandoffEnabled(env: AuthBindings): boolean {
-  return !fixtureFlagged(env) && env.MAIL_OPERATOR_HANDOFF === "tail";
+  if (!from || !mailSenderPattern.test(from)) return null;
+  switch (env.MAIL_TRANSPORT) {
+    case "resend": {
+      const apiKey = env.RESEND_API_KEY?.trim();
+      return apiKey ? { kind: "resend", from, apiKey } : null;
+    }
+    case "cloudflare":
+      return typeof env.SEND_EMAIL?.send === "function" ? { kind: "cloudflare", from, binding: env.SEND_EMAIL } : null;
+    default:
+      return null;
+  }
 }
 
 export function canSendMail(env: AuthBindings): boolean {
-  return !!env[localMailDelivery] || configuredSender(env) !== undefined || operatorHandoffEnabled(env);
+  return !!env[localMailDelivery] || resolveTransport(env) !== null;
 }
 
 export function isSyntheticMailbox(email: string): boolean {
   return /@(?:[a-z0-9-]+\.)*(?:test|invalid)$/.test(email);
 }
 
-// No sending domain exists in the closed pilot, so the message goes to the live log only.
-// check-wrangler refuses any log storage while this is on. This is the one transport that logs a message.
-function operatorHandoff(): MailDelivery {
-  return { async send({ to, subject, text }) {
-    console.log(JSON.stringify({ event: "plannearby.mail.operator_handoff", to, subject, text }));
-    return { state: "delivered", providerRef: "operator-handoff" };
-  } };
-}
-
-export function createMailDelivery(env: AuthBindings): MailDelivery | null {
+export function createMailDelivery(env: AuthBindings, fetcher?: MailFetch): MailDelivery | null {
   const fixture = env[localMailDelivery];
   if (fixture) return fixture;
-  const email = configuredSender(env), binding = env.SEND_EMAIL;
-  if (!email || !binding) return operatorHandoffEnabled(env) ? operatorHandoff() : null;
-  const from = { name: "Plan Nearby", email };
+  const transport = resolveTransport(env);
+  if (!transport) return null;
+  if (transport.kind === "resend") return createResendDelivery(transport.apiKey, `${senderName} <${transport.from}>`, fetcher);
+  const from = { name: senderName, email: transport.from };
+  const { binding } = transport;
   return { async send({ to, subject, text }) {
     try {
       const result = await binding.send({ from, to, subject, text });

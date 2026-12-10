@@ -8,7 +8,7 @@
   "compatibility_flags": [],
   "workers_dev": false,
   "preview_urls": false,
-  // Stated because new Workers default to it on, and handoff mail prints sign-in codes to the log.
+  // Stated because new Workers default to it on, and request paths carry sign-in attempt and link tokens.
   "observability": { "enabled": false },
   "d1_databases": [
     {
@@ -53,10 +53,11 @@
       "durable_objects": {
         "bindings": [{ "name": "LIVE", "class_name": "LiveTopic" }]
       },
+      "secrets": { "required": ["RESEND_API_KEY"] },
       "vars": {
         "PUBLIC_APP_ORIGIN": "https://plannearby.com",
-        // No sending domain exists. Mail is handed to the operator's live log.
-        "MAIL_OPERATOR_HANDOFF": "tail"
+        "MAIL_TRANSPORT": "resend",
+        "MAIL_FROM": "no-reply@mail.plannearby.com"
       }
     }
   }

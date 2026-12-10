@@ -255,7 +255,7 @@ async function dispatchMail(env: Bindings, jobs: readonly ClaimedRow[], claim: s
       continue;
     }
     try {
-      const result = await mail.send(message);
+      const result = await mail.send(message, id);
       outcomes.push(result.state === "delivered" ? { id, attempt, ...result, acceptedAt: Date.now() } : { id, attempt, ...result });
     } catch {
       outcomes.push({ id, attempt, state: "unknown" });

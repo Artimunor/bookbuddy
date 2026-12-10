@@ -2,12 +2,23 @@ import { expect, test } from "bun:test";
 import { checkApiMail } from "./check-wrangler";
 
 type Config = Record<string, unknown>;
-const handoff: Config = {
-  observability: { enabled: false },
-  env: { production: { vars: { MAIL_OPERATOR_HANDOFF: "tail" } } },
+
+const resendProfile: Config = {
+  env: {
+    production: {
+      secrets: { required: ["RESEND_API_KEY"] },
+      vars: { MAIL_TRANSPORT: "resend", MAIL_FROM: "no-reply@mail.plannearby.com" },
+    },
+  },
 };
-const fullMail: Config = {
-  env: { production: { send_email: [{ name: "SEND_EMAIL" }], vars: { MAIL_FROM: "mail@example.com" } } },
+
+const cloudflareProfile: Config = {
+  env: {
+    production: {
+      send_email: [{ name: "SEND_EMAIL" }],
+      vars: { MAIL_TRANSPORT: "cloudflare", MAIL_FROM: "no-reply@mail.plannearby.com" },
+    },
+  },
 };
 
 function production(config: Config, patch: Config): Config {
@@ -21,21 +32,71 @@ function problems(config: Config): string[] {
   return found;
 }
 
-test("the clean handoff and the clean full-mail profiles pass", () => {
-  expect(problems(handoff)).toEqual([]);
-  expect(problems(fullMail)).toEqual([]);
+test("the clean resend and cloudflare mail profiles pass", () => {
+  expect(problems(resendProfile)).toEqual([]);
+  expect(problems(cloudflareProfile)).toEqual([]);
 });
 
-test("handoff refuses every way to store the log or to mix in real mail", () => {
-  const { observability: _, ...withoutObservability } = handoff;
+test("checkApiMail refuses every misconfigured or mixed mail profile", () => {
   const refused: Record<string, Config> = {
-    "observability absent": withoutObservability,
-    "observability enabled": { ...handoff, observability: { enabled: true } },
-    "log persistence": { ...handoff, observability: { enabled: false, logs: { enabled: true } } },
-    "logpush": { ...handoff, logpush: true },
-    "tail consumer": { ...handoff, tail_consumers: [{ service: "collector" }] },
-    "send_email beside handoff": production(handoff, { send_email: [{ name: "SEND_EMAIL" }] }),
-    "top-level handoff var": { ...handoff, vars: { MAIL_OPERATOR_HANDOFF: "tail" } },
+    "missing MAIL_TRANSPORT": production(resendProfile, {
+      vars: { MAIL_FROM: "no-reply@mail.plannearby.com" },
+    }),
+    "unknown MAIL_TRANSPORT": production(resendProfile, {
+      vars: { MAIL_TRANSPORT: "smtp", MAIL_FROM: "no-reply@mail.plannearby.com" },
+    }),
+    "missing MAIL_FROM": production(resendProfile, {
+      vars: { MAIL_TRANSPORT: "resend" },
+    }),
+    "blank MAIL_FROM": production(resendProfile, {
+      vars: { MAIL_TRANSPORT: "resend", MAIL_FROM: "   " },
+    }),
+    "cloudflare without SEND_EMAIL": production(cloudflareProfile, {
+      send_email: undefined,
+    }),
+    "display-name MAIL_FROM": production(resendProfile, {
+      vars: { MAIL_TRANSPORT: "resend", MAIL_FROM: "Plan Nearby <no-reply@mail.plannearby.com>" },
+    }),
+    "OTP_MAIL_DEV in production vars": production(resendProfile, {
+      vars: { MAIL_TRANSPORT: "resend", MAIL_FROM: "no-reply@mail.plannearby.com", OTP_MAIL_DEV: "false" },
+    }),
+    "OTP_DEV_LOG_CODE in production vars": production(resendProfile, {
+      vars: { MAIL_TRANSPORT: "resend", MAIL_FROM: "no-reply@mail.plannearby.com", OTP_DEV_LOG_CODE: "false" },
+    }),
+    "OTP_DEV_TEST_CODE in production vars": production(resendProfile, {
+      vars: { MAIL_TRANSPORT: "resend", MAIL_FROM: "no-reply@mail.plannearby.com", OTP_DEV_TEST_CODE: "" },
+    }),
+    "resend with send_email": production(resendProfile, {
+      send_email: [{ name: "SEND_EMAIL" }],
+    }),
+    "resend without required RESEND_API_KEY secret": production(resendProfile, {
+      secrets: { required: [] },
+    }),
+    "cloudflare with required RESEND_API_KEY secret": production(cloudflareProfile, {
+      secrets: { required: ["RESEND_API_KEY"] },
+    }),
+    "RESEND_API_KEY in production vars": production(resendProfile, {
+      vars: { MAIL_TRANSPORT: "resend", MAIL_FROM: "no-reply@mail.plannearby.com", RESEND_API_KEY: "re_leak" },
+    }),
+    "RESEND_API_KEY in top-level vars": {
+      ...resendProfile,
+      vars: { RESEND_API_KEY: "re_leak" },
+    },
+    "top-level send_email": {
+      ...cloudflareProfile,
+      send_email: [{ name: "SEND_EMAIL" }],
+    },
+    "top-level MAIL_FROM": {
+      ...resendProfile,
+      vars: { MAIL_FROM: "no-reply@mail.plannearby.com" },
+    },
+    "top-level MAIL_TRANSPORT": {
+      ...resendProfile,
+      vars: { MAIL_TRANSPORT: "resend" },
+    },
   };
-  for (const [name, config] of Object.entries(refused)) expect({ name, refused: problems(config).length > 0 }).toEqual({ name, refused: true });
+
+  for (const [name, config] of Object.entries(refused)) {
+    expect({ name, refused: problems(config).length > 0 }).toEqual({ name, refused: true });
+  }
 });
