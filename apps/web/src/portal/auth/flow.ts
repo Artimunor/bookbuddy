@@ -17,7 +17,3 @@ export function sanitizeNextTarget(value: string | null): string {
   }
   return "/portal/now";
 }
-
-export function initialSetupClocks(viewerZone: string) {
-  return { twoClock: viewerZone !== "Europe/Madrid", shareDisplayZone: false };
-}
