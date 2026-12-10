@@ -1,10 +1,11 @@
 import { emailStartRoute, type AccountSettingsPatch, type EmailAttempt, type SessionBootstrap } from "@plannearby/api-contract";
-import { enabledLocales, type LocaleTag } from "@plannearby/i18n/locales";
+import { type LocaleTag } from "@plannearby/i18n/locales";
 import { createWebTranslator } from "@plannearby/i18n/web";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { localizedPath } from "../../entry/public-paths";
 import { BrandLockup } from "../../public/brand";
+import { LocaleDropdown } from "../../public/LocaleDropdown";
 import { ActionLink, Button, Card, CodeField, Dock, Select, SwitchRow, TextField, TwoClock } from "../../ui";
 import { usePortalAuth, useSession } from "../session";
 import { usePendingOperation } from "../session/pending-operation";
@@ -78,24 +79,11 @@ function Frame({ step, children }: { step: 1 | 2 | 3; children: ReactNode }) {
               {t("web.portal.auth.viewDeck")}
             </Link>
             {!bootstrap && (
-              <div className="pn-locale-switch" role="group" aria-label={t("web.public.nav.language")}>
-                {enabledLocales.map((entry) => {
-                  const active = entry.tag === locale;
-                  const shortLabel = entry.tag === "pt-PT" ? "PT" : "EN";
-                  return (
-                    <button
-                      key={entry.tag}
-                      type="button"
-                      lang={entry.tag}
-                      aria-pressed={active}
-                      className={`pn-locale-pill${active ? " is-active" : ""}`}
-                      onClick={() => setGuestLocale(entry.tag as LocaleTag)}
-                    >
-                      {shortLabel}
-                    </button>
-                  );
-                })}
-              </div>
+              <LocaleDropdown
+                currentTag={locale}
+                label={t("web.public.nav.language")}
+                onSelect={setGuestLocale}
+              />
             )}
           </div>
         </div>

@@ -18,6 +18,8 @@
 }
 
 .auth-topbar {
+  position: relative;
+  z-index: 40;
   border-block-end: 1px solid var(--beacon-color-separator);
   background: color-mix(in srgb, var(--beacon-color-surface) 95%, transparent);
   backdrop-filter: blur(18px);

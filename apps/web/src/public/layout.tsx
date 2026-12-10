@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { Link, Outlet, useLoaderData, useLocation } from "react-router";
 import { localizedPath, type PublicPath } from "../entry/public-paths";
 import { BrandLockup } from "./brand";
+import { FlagIcon } from "./flags";
+import { LocaleDropdown } from "./LocaleDropdown";
 import {
   applyPublicTheme,
   publicPageMeta,
@@ -121,25 +123,11 @@ export function PublicLayout() {
           </nav>
 
           <div className="pn-header-actions">
-            <div className="pn-locale-switch" role="group" aria-label={t("web.public.nav.language")}>
-              {enabledLocales.map((entry) => {
-                const active = entry.tag === locale.tag;
-                const shortLabel = entry.tag === "pt-PT" ? "PT" : "EN";
-                return (
-                  <Link
-                    key={entry.tag}
-                    to={switchLocalePath(location.pathname, entry.tag as LocaleTag)}
-                    lang={entry.tag}
-                    title={entry.autonym}
-                    aria-current={active ? "true" : undefined}
-                    className={`pn-locale-pill${active ? " is-active" : ""}`}
-                    onClick={() => saveLocalePreference(entry.tag as LocaleTag)}
-                  >
-                    {shortLabel}
-                  </Link>
-                );
-              })}
-            </div>
+            <LocaleDropdown
+              currentTag={locale.tag}
+              label={t("web.public.nav.language")}
+              hrefFor={(tag) => switchLocalePath(location.pathname, tag)}
+            />
 
             {mounted && (
               <button
@@ -245,7 +233,7 @@ export function PublicLayout() {
 
           <div className="pn-footer-bottom">
             <p>{t("web.public.footer.platforms")}</p>
-            <div className="pn-footer-locales">
+            <div className="pn-footer-locales" aria-label={t("web.public.nav.language")}>
               {enabledLocales.map((entry) => (
                 <Link
                   key={entry.tag}
@@ -254,7 +242,8 @@ export function PublicLayout() {
                   aria-current={entry.tag === locale.tag ? "true" : undefined}
                   onClick={() => saveLocalePreference(entry.tag as LocaleTag)}
                 >
-                  {entry.autonym}
+                  <FlagIcon code={entry.flag} className="pn-footer-locale-flag" />
+                  <span>{entry.autonym}</span>
                 </Link>
               ))}
             </div>
