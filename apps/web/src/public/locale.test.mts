@@ -19,7 +19,9 @@ test("switchLocalePath maps current page across locales", () => {
 test("readLocaleCookie reads valid enabled tags and ignores unknown values", () => {
   expect(readLocaleCookie("foo=1; plannearby_ui_locale=pt-PT; bar=2")).toBe("pt-PT");
   expect(readLocaleCookie("plannearby_ui_locale=en")).toBe("en");
-  expect(readLocaleCookie("plannearby_ui_locale=fr")).toBeUndefined();
+  expect(readLocaleCookie("plannearby_ui_locale=fr")).toBe("fr");
+  expect(readLocaleCookie("plannearby_ui_locale=ga")).toBe("ga");
+  expect(readLocaleCookie("plannearby_ui_locale=ja")).toBeUndefined();
   expect(readLocaleCookie(undefined)).toBeUndefined();
 });
 

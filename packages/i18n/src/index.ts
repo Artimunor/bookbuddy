@@ -7,7 +7,9 @@ import type { LocaleInput, Translator } from "./translator";
 
 export type { MessageKey, MessageValues, Surface } from "./generated/types";
 export type { LocaleInput, Translator } from "./translator";
-export { defaultLocale, directionOf, enabledLocales, resolveLocale, type LocaleTag } from "./locales";
+export {
+  defaultLocale, directionOf, enabledLocales, flagEmojiOf, isEnabledLocale, resolveLocale, type LocaleFlag, type LocaleTag,
+} from "./locales";
 
 const factories: { [S in Surface]: (locale?: LocaleInput) => Translator<S> } = {
   shared: createSharedTranslator,

@@ -1,11 +1,18 @@
 import config from "../locales.json";
 
 export type LocaleTag = keyof typeof config.enabledLocales;
+export type LocaleFlag = (typeof config.enabledLocales)[LocaleTag]["flag"];
 type PseudoLocaleTag = keyof typeof config.pseudoLocales;
 type Direction = "ltr" | "rtl";
 
-function isEnabledLocale(tag: string): tag is LocaleTag {
+export function isEnabledLocale(tag: string): tag is LocaleTag {
   return Object.hasOwn(config.enabledLocales, tag);
+}
+
+export function flagEmojiOf(flag: string): string {
+  const upper = flag.toUpperCase();
+  if (!/^[A-Z]{2}$/.test(upper)) return "";
+  return String.fromCodePoint(0x1f1e6 + upper.charCodeAt(0) - 65, 0x1f1e6 + upper.charCodeAt(1) - 65);
 }
 
 export const defaultLocale: LocaleTag = (() => {
@@ -19,9 +26,16 @@ export function directionOf(tag: LocaleTag | PseudoLocaleTag): Direction {
   return dir;
 }
 
-export const enabledLocales = Object.freeze((Object.keys(config.enabledLocales) as LocaleTag[]).map((tag) =>
-  Object.freeze({ tag, autonym: config.enabledLocales[tag].autonym, dir: directionOf(tag) }),
-));
+export const enabledLocales = Object.freeze((Object.keys(config.enabledLocales) as LocaleTag[]).map((tag) => {
+  const entry = config.enabledLocales[tag];
+  return Object.freeze({
+    tag,
+    autonym: entry.autonym,
+    dir: directionOf(tag),
+    flag: entry.flag as LocaleFlag,
+    flagEmoji: flagEmojiOf(entry.flag),
+  });
+}));
 
 export function resolveLocale(requested: readonly string[]): LocaleTag {
   for (const request of requested) {

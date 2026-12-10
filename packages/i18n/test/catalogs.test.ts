@@ -6,17 +6,27 @@ import { parse, TYPE, type MessageFormatElement } from "@formatjs/icu-messagefor
 import { runBuild } from "../scripts/build";
 import { pseudolocalize } from "../scripts/compiler";
 import { extractKeys } from "../scripts/extract";
-import { createTranslator, directionOf, resolveLocale } from "../src";
+import { createTranslator, directionOf, enabledLocales, flagEmojiOf, resolveLocale } from "../src";
 import { createTranslator as createDevTranslator } from "../src/dev";
 import { createMobileTranslator } from "../src/mobile";
 import { bindTranslator, createNamespace } from "../src/translator";
 
-test("resolveLocale uses ordered exact, parent and configured language defaults", () => {
+test("resolveLocale uses ordered exact, parent and configured language defaults across all 24 EU locales", () => {
+  expect(enabledLocales).toHaveLength(24);
+  expect(enabledLocales.find((entry) => entry.tag === "en")?.flag).toBe("GB");
+  expect(enabledLocales.find((entry) => entry.tag === "ga")?.flag).toBe("IE");
+  expect(flagEmojiOf("GB")).toBe("🇬🇧");
+  expect(flagEmojiOf("PT")).toBe("🇵🇹");
   expect(resolveLocale(["pt-PT"])).toBe("pt-PT");
-  expect(resolveLocale(["invalid_tag", "es", " pT-Br ", "en"])).toBe("pt-PT");
+  expect(resolveLocale(["invalid_tag", "ja", " pT-Br ", "en"])).toBe("pt-PT");
   expect(resolveLocale(["pt"])).toBe("pt-PT");
   expect(resolveLocale(["en-GB", "pt-PT"])).toBe("en");
-  expect(resolveLocale(["es", "ar-XB"])).toBe("en");
+  expect(resolveLocale(["de-AT"])).toBe("de");
+  expect(resolveLocale(["fr-BE"])).toBe("fr");
+  expect(resolveLocale(["nl-BE"])).toBe("nl");
+  expect(resolveLocale(["el-CY"])).toBe("el");
+  expect(resolveLocale(["ga-IE"])).toBe("ga");
+  expect(resolveLocale(["ja", "ar-XB"])).toBe("en");
 });
 
 test("surface selection is cached and pt-PT formats zero as other", () => {
@@ -71,7 +81,9 @@ test("contribution keys pass extraction before merge and merge updates both cata
     const key = "mobile.place.welcome";
     const contribution = join(root, "contributions", "places.json");
     const context = "Greet by given name after adding a place.";
-    const messages = { en: "Welcome, {name}.", "pt-PT": "Olá, {name}." };
+    const messages = Object.fromEntries(enabledLocales.map(({ tag }) => [
+      tag, tag === "pt-PT" ? "Olá, {name}." : "Welcome, {name}.",
+    ]));
     await writeFile(contribution, JSON.stringify([{ surface: "mobile", key, messages, context }]));
     const apps = join(workspace, "apps");
     await mkdir(join(apps, "mobile"), { recursive: true });
@@ -105,13 +117,16 @@ test("replacement contributions revise only existing keys after validation", asy
     await mkdir(join(root, "contributions"), { recursive: true });
     await cp(join(import.meta.dir, "../catalogs"), join(root, "catalogs"), { recursive: true });
     const key = "mobile.replace.example";
-    const entry = { surface: "mobile", key, messages: { en: "Welcome", "pt-PT": "Bem-vindo" }, context: "Original note." };
+    const allMessages = (enText: string, ptText: string) => Object.fromEntries(enabledLocales.map(({ tag }) => [
+      tag, tag === "pt-PT" ? ptText : enText,
+    ]));
+    const entry = { surface: "mobile", key, messages: allMessages("Welcome", "Bem-vindo"), context: "Original note." };
     const contribution = join(root, "contributions", "replacement.json");
     await writeFile(contribution, JSON.stringify([{ ...entry, replace: true }]));
     await expect(runBuild(root, "merge")).rejects.toThrow("cannot replace missing key");
     await writeFile(contribution, JSON.stringify([entry]));
     await runBuild(root, "merge");
-    const revised = { ...entry, messages: { en: "Hello", "pt-PT": "Olá" }, context: "Revised note." };
+    const revised = { ...entry, messages: allMessages("Hello", "Olá"), context: "Revised note." };
     await writeFile(contribution, JSON.stringify([revised]));
     await expect(runBuild(root, "merge")).rejects.toThrow("key already exists");
     await writeFile(contribution, JSON.stringify([{ ...revised, replace: true, messages: { ...revised.messages, en: "Hello, {name}" } }]));

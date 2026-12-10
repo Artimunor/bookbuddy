@@ -30,7 +30,10 @@ test("redirectPublicEntry negotiates locale cookie before Accept-Language and pr
   );
   expect(cookieOverridesHeader?.headers.get("Location")).toBe("/en/deck");
 
-  const homeDefault = redirectPublicEntry("HEAD", new URL("https://plannearby.com/"), undefined, "de-DE");
+  const euLocaleFromHeader = redirectPublicEntry("HEAD", new URL("https://plannearby.com/"), undefined, "de-AT,de;q=0.9");
+  expect(euLocaleFromHeader?.headers.get("Location")).toBe("/de/");
+
+  const homeDefault = redirectPublicEntry("HEAD", new URL("https://plannearby.com/"), undefined, "ja-JP");
   expect(homeDefault?.headers.get("Location")).toBe("/en/");
 
   const postIgnored = redirectPublicEntry("POST", new URL("https://plannearby.com/deck"), undefined, "en");

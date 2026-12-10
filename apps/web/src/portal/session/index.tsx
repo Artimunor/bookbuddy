@@ -1,5 +1,6 @@
 import { createAuthClient, type ApiClient } from "@plannearby/api-client";
 import type { SessionBootstrap } from "@plannearby/api-contract";
+import { directionOf, resolveLocale, type LocaleTag } from "@plannearby/i18n/locales";
 import { createWebTranslator } from "@plannearby/i18n/web";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Navigate, Outlet, useLocation } from "react-router";
@@ -11,16 +12,20 @@ import { createPortalApi, type PortalIdentity } from "./api";
 import { activatePendingOperations, anonymousSupportScope, clearPendingOperationsForSession, migrateLegacyPendingOperations, suspendPendingOperations } from "./pending-storage";
 import { connectSessionSignals, type SessionSignals } from "./signals";
 
-type Locale = "en" | "pt-PT";
+type Locale = LocaleTag;
 function browserLocale(): Locale {
   if (typeof document !== "undefined") {
     const cookieLocale = readLocaleCookie(document.cookie);
-    if (cookieLocale === "en" || cookieLocale === "pt-PT") return cookieLocale;
+    if (cookieLocale) return cookieLocale;
   }
-  return typeof navigator !== "undefined" && navigator.language.toLowerCase().startsWith("pt") ? "pt-PT" : "en";
+  if (typeof navigator !== "undefined") {
+    const languages = navigator.languages?.length ? navigator.languages : [navigator.language];
+    return resolveLocale(languages);
+  }
+  return "en";
 }
 function supportedLocale(locale: string | null | undefined, guestOverride: Locale | null): Locale {
-  if (locale) return locale.toLowerCase().startsWith("pt") ? "pt-PT" : "en";
+  if (locale) return resolveLocale([locale]);
   return guestOverride ?? browserLocale();
 }
 type SessionContext = {
@@ -153,7 +158,7 @@ export function PortalSessionProvider({ children }: { children: ReactNode }) {
       signals.current?.publish({ kind: "signed_out", sessionId });
     } else if (epoch.current === renderEpoch) setSignOutStatus("failed");
   }, [api, markUnauthenticated, renderEpoch, sessionId]);
-  useEffect(() => { document.documentElement.lang = locale; document.documentElement.dir = "ltr"; }, [locale]);
+  useEffect(() => { document.documentElement.lang = locale; document.documentElement.dir = directionOf(locale); }, [locale]);
   useEffect(() => {
     const root = document.documentElement;
     const preference = bootstrap?.preferences;

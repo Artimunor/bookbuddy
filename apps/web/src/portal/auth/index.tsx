@@ -392,7 +392,7 @@ export function Setup() {
   if (bootstrap.setup === "complete") return <Navigate replace to={next} />;
   return <SetupForm key={bootstrap.sessionId} session={bootstrap} next={next} accept={acceptBootstrap} locale={locale} />;
 }
-function SetupForm({ session, next, accept, locale }: { session: SessionBootstrap; next: string; accept: (value: SessionBootstrap) => boolean; locale: "en" | "pt-PT" }) {
+function SetupForm({ session, next, accept, locale }: { session: SessionBootstrap; next: string; accept: (value: SessionBootstrap) => boolean; locale: LocaleTag }) {
   const { t } = createWebTranslator(locale);
   const navigate = useNavigate();
   const offline = useOffline();
