@@ -56,6 +56,16 @@ bunx --no-install wrangler secret put EXPO_ACCESS_TOKEN --env production
 bunx --no-install wrangler secret put GOOGLE_TRANSLATION_CREDENTIAL --env production
 ```
 
+## CARTO basemap keys
+
+CARTO's free basemap API key portal (`https://carto.com/basemaps/apikey`) allows up to 1,000,000 commercial tile requests per month counted across all keys on the account and across both raster and vector services. Since 25 September 2026, requests without a key return "API KEY REQUIRED" placeholder tiles.
+
+CARTO website restrictions match host names only—do not include a scheme (`https://`), port, or path. Matching is exact per host, so add `www.plannearby.com` as a separate entry if served. Provision separate keys by surface:
+
+- **Production web:** Create a key restricted to the production host (e.g., `plannearby.com`) and put `VITE_PLANNEARBY_CARTO_BASEMAPS_KEY` in `apps/web/.env.production.local` or the deploy shell.
+- **Local web development:** Create a separate key restricted to `localhost` and `127.0.0.1` and put `VITE_PLANNEARBY_CARTO_BASEMAPS_KEY` in `apps/web/.env.development.local`.
+- **Mobile (iOS / Android):** Create a separate key with **no website restriction** (native image requests send no `Referer` header) and put `PLANNEARBY_CARTO_BASEMAPS_KEY` in `apps/mobile/.env` or the deploy shell.
+
 ## Local overrides
 
 Copy `apps/api/.dev.vars.example` to `apps/api/.dev.vars`. Wrangler loads this ignored file for local development; local D1, R2, and queue emulation do not require a Cloudflare login or real IDs. Add any other local Worker var overrides there, not in the production config.
