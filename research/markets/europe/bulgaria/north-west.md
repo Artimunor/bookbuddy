@@ -30,15 +30,15 @@ scores:
 
 ## 1. Executive Summary & Micro-Clusters
 
-**Verdict:** Severozapaden (`BG31`, **647,273** residents at 31 December 2025, **10.1%** of Bulgaria, **-8,157 / -1.24%** — the fastest-shrinking region of Bulgaria) is among the **economically weakest regions of the EU** (GDP per capita roughly **€10,100–€10,700**, about **41–42%** of the EU average in PPS, per secondary reading of Eurostat). It is firmly **`low-priority`** (**Owner `42`**, **Beachhead `39`**, **Scale `41`**, **Foreman SaaS `45`**): negligible international residential demand (**F = 1**), the national-maximum language gap (**L = 5**), a very low-value, shrinking renovation base (**R = 1**), local-language crews (**C = 2**), minimal tourism (**X = 1**), sparse delivery geography (**E = 2**, **P = 1**). Population (**S = 3**) is its only mid-band indicator and is falling.
+**Verdict:** Severozapaden (`BG31`, **647,273** residents at 31 December 2025, **10.1%** of Bulgaria, **-8,157 / -1.24%** — the fastest-shrinking region of Bulgaria) is among the **economically weakest regions of the EU** (Eurostat regional GDP per capita, NUTS 2 `BG31` — the exact current-year € and PPS-index values were not captured and are `[unverified]`; the region is consistently reported at the bottom of the EU-27 ranking — see Eurostat dataset `nama_10r_2gdp`). It is firmly **`low-priority`** (**Owner `42`**, **Beachhead `39`**, **Scale `41`**, **Foreman SaaS `45`**): negligible international residential demand (**F = 1**), the national-maximum language gap (**L = 5**), a very low-value, shrinking renovation base (**R = 1**), local-language crews (**C = 2**), minimal tourism (**X = 1**), sparse delivery geography (**E = 2**, **P = 1**). Population (**S = 3**) is its only mid-band indicator and is falling.
 
 ### Sub-Region / Micro-Cluster Breakdown
 
 | Micro-Cluster / Sub-Area | Province & Geographic Role | Typical Price Band | International Demand & Buyer Profile | Tourism / STR & Operational Profile |
 |---|---|---|---|---|
-| **Pleven** | Pleven province; largest economic hub of the region; highest share of regional residential/public building permits (NSI, qualitative) | `[unverified]` for city average | Domestic; no documented foreign buyer pocket | Cultural/transit/business tourism; ~**80,000–150,000** annual nights per Eurostat-linked reading of NUTS 3 data `[approximate]` |
-| **Vidin & Danube bridge (Calafat–Vidin)** | Vidin province; Danube Bridge 2 (opened 2013) to Romania; demographic "ground zero" | Apartments **~€600–€1,100/m²**, renovated/river-view **€1,200–€1,500+** (agency); village houses **€15,000–€40,000** | Very low; occasional cross-border Romanian and low-budget rural buyers `[unverified]` | River-cruise/Baba Vida fortress; ~**30,000–75,000** nights/yr `[approximate]` |
-| **Lovech, Troyan & Balkan foothills** | Lovech province; spa and rural tourism (Troyan, Apriltsi) | `[unverified]` | Small rural-house trickle | ~**190,000–300,000** nights/yr — the region's highest tourism volume `[approximate]` |
+| **Pleven** | Pleven province; largest economic hub of the region; highest share of regional residential/public building permits (NSI, qualitative) | `[unverified]` for city average | Domestic; no documented foreign buyer pocket | Cultural/transit/business tourism; annual nights `[unverified]` (NSI/Eurostat `tour_occ_nin2` NUTS 3 value not retrieved) |
+| **Vidin & Danube bridge (Calafat–Vidin)** | Vidin province; Danube Bridge 2 (opened 2013) to Romania; demographic "ground zero" | Apartments **~€600–€1,100/m²**, renovated/river-view **€1,200–€1,500+** (agency); village houses **€15,000–€40,000** | Very low; occasional cross-border Romanian and low-budget rural buyers `[unverified]` | River-cruise/Baba Vida fortress; annual nights `[unverified]` (lowest of the region's provinces in qualitative NSI reporting) |
+| **Lovech, Troyan & Balkan foothills** | Lovech province; spa and rural tourism (Troyan, Apriltsi) | `[unverified]` | Small rural-house trickle | highest tourism volume among the region's provinces in qualitative NSI/Eurostat reporting; annual nights `[unverified]` |
 | **Vratsa & Montana** | Industrial/rural northwest, Vratsa Balkan nature park | `[unverified]` | Negligible | Domestic, nature and day trips |
 
 ---
@@ -70,7 +70,7 @@ scores:
 
 ## 5. Adjacent Demand: Tourism, Short-Term Rentals & Wellness
 
-- **Tourism:** Highest NUTS 3 volume is Lovech (Troyan/Apriltsi spa and rural tourism), then Pleven (business/heritage), lowest Vidin (river cruises) — in the **tens to a few hundred thousand nights** per province per year (approximate readings; exact NSI 2024 values `[unverified]`), a tiny share of Bulgaria's **27.6 million** nights (2024).
+- **Tourism:** Highest NUTS 3 volume is Lovech (Troyan/Apriltsi spa and rural tourism), then Pleven (business/heritage), lowest Vidin (river cruises) — exact NSI 2024 nights per province are `[unverified]`; the region's share of Bulgaria's **27.6 million** nights (2024) is small relative to the Black Sea and Sofia/Bansko.
 - **STR/wellness:** Small guesthouse segment; regulated by Tourism Act registration and ESTI; no meaningful wellness/coaching market.
 
 ---
@@ -89,9 +89,9 @@ scores:
 |---|---:|---|
 | **F — International property demand** | 1 | No documented foreign-buyer concentration; lowest prices in the EU; demand is corporate/logistics-led, not residential. |
 | **L — Language mismatch** | 5 | National English 24% (55+ 9%); oldest, least international region. |
-| **R — Renovation / repair base** | 1 | GDP/capita ~41–42% of EU (PPS), -1.24% population, €600–€1,100/m² apartments, municipal-led construction. |
+| **R — Renovation / repair base** | 1 | Among the lowest GDP/capita in the EU (Eurostat, exact value `[unverified]`), -1.24% population, €600–€1,100/m² apartments, municipal-led construction. |
 | **C — Crew coordination need** | 2 | Local-language crews; no verified migrant concentration. |
-| **X — Adjacent demand** | 1 | Tens–hundreds of thousands of nights per province; minimal foreign visitor volume. |
+| **X — Adjacent demand** | 1 | Provincial nights `[unverified]` but qualitatively small; minimal foreign visitor volume. |
 | **E — Entry / delivery practicality** | 2 | Sparse, poorly connected territory with a tiny contractor pool and long drives. |
 | **S — Absolute scale ceiling** | 3 | **647,273** residents (500k–1.5M band), but shrinking >1% a year. |
 | **P — First-cluster compactness** | 1 | Very sparse and remote across five dispersed provinces. |
@@ -108,9 +108,9 @@ scores:
 
 ### Evidence Gaps (`[unverified]`)
 - Registry Agency deed counts and buyer-citizenship; regional HPI.
-- Exact NSI 2024 nights by province (the Lovech/Pleven/Vidin figures above are approximate multi-year readings); STR counts.
+- Exact NSI 2024 nights by province (Lovech/Pleven/Vidin); STR counts.
 - Foreign-citizen residents; regional construction output/permit counts; migrant share of crews.
-- Eurostat GDP per capita is quoted from a secondary summary; verify against the Eurostat regional GDP dataset (`nama_10r_2gdp`).
+- Eurostat GDP per capita (€ and PPS index) for BG31 not captured; verify against dataset `nama_10r_2gdp`.
 
 ### Sources
 1. **NSI Bulgaria (2026):** *Population by statistical regions, 31.12.2025* (Severozapaden 647,273; -8,157) — [nsi.bg](https://www.nsi.bg/en/content/2977/population-statistical-regions-districts-and-municipalities).
