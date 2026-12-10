@@ -1,4 +1,6 @@
 import type { AccountSettingsPatch } from "@plannearby/api-contract";
+import { enabledLocales, type LocaleTag } from "@plannearby/i18n/locales";
+import { saveLocalePreference } from "../../public/locale";
 import { Button, Card, SegmentedControl, Select, SwitchRow } from "../../ui";
 import { Frame, SignOutControl, usePortal } from "../now/common";
 import { usePortalAuth } from "../session";
@@ -18,7 +20,15 @@ export function Settings() {
   }
   const names = new Intl.DisplayNames([locale], { type: "language" });
   return <Frame current="settings"><h1 className="text-page-title">{t("web.portal.ps.languageDisplay")}</h1>
-    <Card><SegmentedControl label={t("web.portal.ps.appLanguage")} value={locale} options={[{value:"en",label:"English"},{value:"pt-PT",label:"Português"}]} disabled={disabled} onValueChange={value=>{ if (value !== locale) void save({uiLocale:value}); }}/></Card>
+    <Card><Select label={t("web.portal.ps.appLanguage")} value={locale} disabled={disabled} onChange={e => {
+      const next = e.target.value as LocaleTag;
+      if (next !== locale) {
+        saveLocalePreference(next);
+        void save({ uiLocale: next });
+      }
+    }}>
+      {enabledLocales.map(entry => <option key={entry.tag} value={entry.tag} lang={entry.tag}>{`${entry.flagEmoji} ${entry.autonym}`}</option>)}
+    </Select></Card>
     <Card><Select label={t("web.portal.auth.reading")} hint={t("web.portal.auth.originalHint")} value={preferences.readingLocale ?? ""} disabled={disabled} onChange={e=>void save({readingLocale:e.target.value || null})}>
       <option value="">{t("web.portal.auth.original")}</option>{["en","es","de","ro","ar","pt-PT"].map(tag=><option key={tag} value={tag}>{names.of(tag)}</option>)}
     </Select></Card>
