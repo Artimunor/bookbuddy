@@ -21,6 +21,9 @@ test("readLocaleCookie reads valid enabled tags and ignores unknown values", () 
   expect(readLocaleCookie("plannearby_ui_locale=en")).toBe("en");
   expect(readLocaleCookie("plannearby_ui_locale=fr")).toBe("fr");
   expect(readLocaleCookie("plannearby_ui_locale=ga")).toBe("ga");
+  expect(readLocaleCookie("plannearby_ui_locale=nb")).toBe("nb");
+  expect(readLocaleCookie("plannearby_ui_locale=de-CH")).toBe("de-CH");
+  expect(readLocaleCookie("plannearby_ui_locale=is")).toBe("is");
   expect(readLocaleCookie("plannearby_ui_locale=ja")).toBeUndefined();
   expect(readLocaleCookie(undefined)).toBeUndefined();
 });

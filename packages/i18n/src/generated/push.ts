@@ -26,6 +26,12 @@ export default {
     "push.generic.title": [{"type":0,"value":"Plan Nearby"}],
     "push.placeInvite.body": [{"type":0,"value":"Sie haben eine Einladung. Öffnen Sie Plan Nearby, um sie zu prüfen."}],
   },
+  "de-CH": {
+    "push.coverOffer.body": [{"type":0,"value":"Sie haben ein Vertretungsangebot. Öffnen Sie Plan Nearby, um es zu prüfen."}],
+    "push.generic.body": [{"type":0,"value":"Es gibt eine Aktualisierung."}],
+    "push.generic.title": [{"type":0,"value":"Plan Nearby"}],
+    "push.placeInvite.body": [{"type":0,"value":"Sie haben eine Einladung. Öffnen Sie Plan Nearby, um sie zu prüfen."}],
+  },
   "el": {
     "push.coverOffer.body": [{"type":0,"value":"Έχετε μια προσφορά κάλυψης. Ανοίξτε το Plan Nearby για να την εξετάσετε."}],
     "push.generic.body": [{"type":0,"value":"Έχετε μια ενημέρωση."}],
@@ -80,6 +86,12 @@ export default {
     "push.generic.title": [{"type":0,"value":"Plan Nearby"}],
     "push.placeInvite.body": [{"type":0,"value":"Meghívód érkezett. Nyisd meg a Plan Nearby alkalmazást a megtekintéséhez."}],
   },
+  "is": {
+    "push.coverOffer.body": [{"type":0,"value":"Þú átt tilboð um afleysingu. Opnaðu Plan Nearby til að skoða það."}],
+    "push.generic.body": [{"type":0,"value":"Þú átt nýja uppfærslu."}],
+    "push.generic.title": [{"type":0,"value":"Plan Nearby"}],
+    "push.placeInvite.body": [{"type":0,"value":"Þú átt boð. Opnaðu Plan Nearby til að skoða það."}],
+  },
   "it": {
     "push.coverOffer.body": [{"type":0,"value":"Hai un’offerta di sostituzione. Apri Plan Nearby per esaminarla."}],
     "push.generic.body": [{"type":0,"value":"Hai un aggiornamento."}],
@@ -103,6 +115,12 @@ export default {
     "push.generic.body": [{"type":0,"value":"Għandek aġġornament."}],
     "push.generic.title": [{"type":0,"value":"Plan Nearby"}],
     "push.placeInvite.body": [{"type":0,"value":"Għandek stedina. Iftaħ Plan Nearby biex tirrevediha."}],
+  },
+  "nb": {
+    "push.coverOffer.body": [{"type":0,"value":"Du har et vikartilbud. Åpne Plan Nearby for å se gjennom det."}],
+    "push.generic.body": [{"type":0,"value":"Du har en oppdatering."}],
+    "push.generic.title": [{"type":0,"value":"Plan Nearby"}],
+    "push.placeInvite.body": [{"type":0,"value":"Du har en invitasjon. Åpne Plan Nearby for å se gjennom den."}],
   },
   "nl": {
     "push.coverOffer.body": [{"type":0,"value":"Je hebt een vervangingsaanbod ontvangen. Open Plan Nearby om het te bekijken."}],

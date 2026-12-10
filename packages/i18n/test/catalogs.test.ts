@@ -11,17 +11,31 @@ import { createTranslator as createDevTranslator } from "../src/dev";
 import { createMobileTranslator } from "../src/mobile";
 import { bindTranslator, createNamespace } from "../src/translator";
 
-test("resolveLocale uses ordered exact, parent and configured language defaults across all 24 EU locales", () => {
-  expect(enabledLocales).toHaveLength(24);
+test("resolveLocale uses ordered exact, parent and configured language defaults across all 27 EU and EFTA locales", () => {
+  expect(enabledLocales).toHaveLength(27);
   expect(enabledLocales.find((entry) => entry.tag === "en")?.flag).toBe("GB");
   expect(enabledLocales.find((entry) => entry.tag === "ga")?.flag).toBe("IE");
+  expect(enabledLocales.find((entry) => entry.tag === "nb")?.flag).toBe("NO");
+  expect(enabledLocales.find((entry) => entry.tag === "de-CH")?.flag).toBe("CH");
+  expect(enabledLocales.find((entry) => entry.tag === "is")?.flag).toBe("IS");
   expect(flagEmojiOf("GB")).toBe("🇬🇧");
   expect(flagEmojiOf("PT")).toBe("🇵🇹");
+  expect(flagEmojiOf("NO")).toBe("🇳🇴");
+  expect(flagEmojiOf("CH")).toBe("🇨🇭");
+  expect(flagEmojiOf("IS")).toBe("🇮🇸");
   expect(resolveLocale(["pt-PT"])).toBe("pt-PT");
   expect(resolveLocale(["invalid_tag", "ja", " pT-Br ", "en"])).toBe("pt-PT");
   expect(resolveLocale(["pt"])).toBe("pt-PT");
   expect(resolveLocale(["en-GB", "pt-PT"])).toBe("en");
   expect(resolveLocale(["de-AT"])).toBe("de");
+  expect(resolveLocale(["de-CH"])).toBe("de-CH");
+  expect(resolveLocale(["gsw-CH"])).toBe("de-CH");
+  expect(resolveLocale(["fr-CH"])).toBe("fr");
+  expect(resolveLocale(["it-CH"])).toBe("it");
+  expect(resolveLocale(["nb-NO"])).toBe("nb");
+  expect(resolveLocale(["no"])).toBe("nb");
+  expect(resolveLocale(["nn-NO"])).toBe("nb");
+  expect(resolveLocale(["is-IS"])).toBe("is");
   expect(resolveLocale(["fr-BE"])).toBe("fr");
   expect(resolveLocale(["nl-BE"])).toBe("nl");
   expect(resolveLocale(["el-CY"])).toBe("el");

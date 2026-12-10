@@ -7,8 +7,8 @@ import { routes } from "../entry/routes";
 import { FlagIcon } from "./flags";
 import { LocaleDropdown } from "./LocaleDropdown";
 
-test("every enabled EU locale renders a non-empty inline SVG flag", () => {
-  expect(enabledLocales).toHaveLength(24);
+test("every enabled EU and EFTA locale renders a non-empty inline SVG flag", () => {
+  expect(enabledLocales).toHaveLength(27);
   for (const entry of enabledLocales) {
     const svg = renderToStaticMarkup(createElement(FlagIcon, { code: entry.flag }));
     expect(svg).toContain("<svg");
@@ -39,15 +39,15 @@ test("closed LocaleDropdown trigger displays only the selected language flag wit
   expect(html).toContain('aria-expanded="false"');
 });
 
-test("public layout renders flag dropdown in header and all 24 EU languages with flags in footer", async () => {
+test("public layout renders flag dropdown in header and all 27 EU and EFTA languages with flags in footer", async () => {
   const { dataRoutes, query } = createStaticHandler(routes);
-  const context = await query(new Request("https://plannearby.com/de/"));
+  const context = await query(new Request("https://plannearby.com/de-CH/"));
   if (context instanceof Response) throw new Error("Unexpected redirect");
   const router = createStaticRouter(dataRoutes, context);
   const html = renderToString(createElement(StaticRouterProvider, { router, context, hydrate: false }));
 
   expect(html).toContain('class="pn-locale-trigger"');
-  expect(html).toContain("pn-flag-DE-");
+  expect(html).toContain("pn-flag-CH-");
   expect(html).not.toContain("pn-locale-switch");
   for (const entry of enabledLocales) {
     expect(html).toContain(`href="/${entry.tag}/"`);

@@ -33,6 +33,15 @@ test("redirectPublicEntry negotiates locale cookie before Accept-Language and pr
   const euLocaleFromHeader = redirectPublicEntry("HEAD", new URL("https://plannearby.com/"), undefined, "de-AT,de;q=0.9");
   expect(euLocaleFromHeader?.headers.get("Location")).toBe("/de/");
 
+  const swissFromHeader = redirectPublicEntry("HEAD", new URL("https://plannearby.com/"), undefined, "de-CH,de;q=0.9");
+  expect(swissFromHeader?.headers.get("Location")).toBe("/de-CH/");
+
+  const norwegianFromHeader = redirectPublicEntry("HEAD", new URL("https://plannearby.com/"), undefined, "no-NO,nb;q=0.8");
+  expect(norwegianFromHeader?.headers.get("Location")).toBe("/nb/");
+
+  const icelandicFromHeader = redirectPublicEntry("HEAD", new URL("https://plannearby.com/"), undefined, "is-IS");
+  expect(icelandicFromHeader?.headers.get("Location")).toBe("/is/");
+
   const homeDefault = redirectPublicEntry("HEAD", new URL("https://plannearby.com/"), undefined, "ja-JP");
   expect(homeDefault?.headers.get("Location")).toBe("/en/");
 

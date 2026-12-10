@@ -8,7 +8,7 @@ export interface FlagIconProps {
   className?: string;
 }
 
-/** Crisp 4:3 inline SVG flags for all 24 official EU languages (UK/GB for English). */
+/** Crisp 4:3 inline SVG flags for all 27 EU and EFTA locales (UK/GB for English). */
 export function FlagIcon({ code, className }: FlagIconProps) {
   const uid = useId();
   const clipId = `pn-flag-${code}-${uid}`;
@@ -328,6 +328,37 @@ function renderFlagArtwork(code: FlagCode) {
           <rect width="24" height="18" fill="#006AA7" />
           <rect x="7" width="3.2" height="18" fill="#FECC02" />
           <rect y="7.4" width="24" height="3.2" fill="#FECC02" />
+        </>
+      );
+
+    case "NO":
+      return (
+        <>
+          <rect width="24" height="18" fill="#BA0C2F" />
+          <rect x="6.5" width="4.4" height="18" fill="#FFFFFF" />
+          <rect y="6.8" width="24" height="4.4" fill="#FFFFFF" />
+          <rect x="7.6" width="2.2" height="18" fill="#00205B" />
+          <rect y="7.9" width="24" height="2.2" fill="#00205B" />
+        </>
+      );
+
+    case "CH":
+      return (
+        <>
+          <rect width="24" height="18" fill="#DA291C" />
+          <rect x="10.2" y="3.6" width="3.6" height="10.8" fill="#FFFFFF" />
+          <rect x="6.6" y="7.2" width="10.8" height="3.6" fill="#FFFFFF" />
+        </>
+      );
+
+    case "IS":
+      return (
+        <>
+          <rect width="24" height="18" fill="#02529C" />
+          <rect x="6.5" width="4.4" height="18" fill="#FFFFFF" />
+          <rect y="6.8" width="24" height="4.4" fill="#FFFFFF" />
+          <rect x="7.6" width="2.2" height="18" fill="#DC1E35" />
+          <rect y="7.9" width="24" height="2.2" fill="#DC1E35" />
         </>
       );
   }
