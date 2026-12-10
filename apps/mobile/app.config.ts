@@ -9,6 +9,7 @@ export default function configureApp({ projectRoot }: ConfigContext): ExpoConfig
   const appleTeamId = process.env.PLANNEARBY_APPLE_TEAM_ID || undefined;
   const apiBaseUrl = process.env.PLANNEARBY_API_BASE_URL
     ?? (process.env.APP_ENV === "local" ? "http://localhost:8787/api/v1" : undefined);
+  const cartoBasemapsKey = process.env.PLANNEARBY_CARTO_BASEMAPS_KEY;
 
   const plugins: NonNullable<ExpoConfig["plugins"]> = [
     "expo-router",
@@ -92,7 +93,11 @@ export default function configureApp({ projectRoot }: ConfigContext): ExpoConfig
       }),
     },
     web: { bundler: "metro", output: "single", favicon: "./assets/icons/favicon.png" },
-    extra: { apiBaseUrl, ...(process.env.EAS_PROJECT_ID ? { eas: { projectId: process.env.EAS_PROJECT_ID } } : {}) },
+    extra: {
+      apiBaseUrl,
+      cartoBasemapsKey,
+      ...(process.env.EAS_PROJECT_ID ? { eas: { projectId: process.env.EAS_PROJECT_ID } } : {}),
+    },
     plugins,
     experiments: { typedRoutes: true },
   };
