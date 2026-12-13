@@ -21,6 +21,7 @@ const { values } = parseArgs({
 
 const marketsDir = resolve(root, values.source);
 const europeDir = join(marketsDir, 'europe');
+const workforceDir = join(marketsDir, 'workforce-economics');
 const outputPdf = resolve(root, values.out);
 const bookTitle = values.title;
 const home = homedir();
@@ -90,6 +91,110 @@ type CountryEntry = {
   indexMd: string;
   regions: RegionDoc[];
 };
+
+type WorkforceReportSpec = {
+  fileName: string;
+  relPath: string;
+  id: string;
+  tocTitle: string;
+  tocSubtitle: string;
+  kickerLabel: string;
+  segments: Array<{
+    splitBefore?: string;
+    layout: 'portrait' | 'wide' | 'wide-subpage';
+    id?: string;
+    kickerSuffix?: string;
+  }>;
+};
+
+type WorkforceDoc = WorkforceReportSpec & {
+  title: string;
+  md: string;
+};
+
+const WORKFORCE_REPORTS: WorkforceReportSpec[] = [
+  {
+    fileName: 'index.md',
+    relPath: 'workforce-economics/index.md',
+    id: 'doc-workforce-index',
+    tocTitle: 'Workforce Economics & Quality Synthesis',
+    tocSubtitle: '32-country rankings & GTM',
+    kickerLabel: 'Part II · Workforce Economics & Quality · Master Synthesis',
+    segments: [
+      { layout: 'portrait' },
+      { splitBefore: '\n## 2. Master Table 1', layout: 'wide', id: 'workforce-master-table-1', kickerSuffix: 'Master Table 1 & Regional Extremes' },
+      { splitBefore: '\n## 4. Master Table 2', layout: 'wide-subpage', id: 'workforce-master-table-2', kickerSuffix: 'Master Table 2 · Workmanship Quality' },
+      { splitBefore: '\n## 5. Master Table 3', layout: 'wide-subpage', id: 'workforce-master-table-3', kickerSuffix: 'Master Table 3 · Strategic GTM Matrix' },
+    ],
+  },
+  {
+    fileName: 'wages-and-housing-southern-med.md',
+    relPath: 'workforce-economics/wages-and-housing-southern-med.md',
+    id: 'doc-workforce-southern-med',
+    tocTitle: 'Southern & Western Mediterranean',
+    tocSubtitle: '8 countries · 32+ regions',
+    kickerLabel: 'Part II · Workforce Economics · Southern & Western Mediterranean',
+    segments: [
+      { layout: 'portrait' },
+      { splitBefore: '\n## 2. Pan-Mediterranean Macro Synthesis', layout: 'wide', kickerSuffix: 'Macro & National Benchmarks' },
+      { splitBefore: '\n## 3. Master Regional Comparison', layout: 'wide-subpage', kickerSuffix: '32-Region Matrix & Country Tables' },
+      { splitBefore: '\n## 14. Explicit ', layout: 'portrait', kickerSuffix: 'Data Gaps & Primary Sources' },
+    ],
+  },
+  {
+    fileName: 'wages-and-housing-dach-benelux-uk.md',
+    relPath: 'workforce-economics/wages-and-housing-dach-benelux-uk.md',
+    id: 'doc-workforce-dach-benelux-uk',
+    tocTitle: 'DACH, Benelux, UK & Ireland',
+    tocSubtitle: '9 countries · 34 regions',
+    kickerLabel: 'Part II · Workforce Economics · DACH, Benelux, UK & Ireland',
+    segments: [
+      { layout: 'portrait' },
+      { splitBefore: '\n## 3. Master National Comparison', layout: 'wide', kickerSuffix: 'National, Regional & Commuter Matrices' },
+      { splitBefore: '\n## 6. Primary Sources', layout: 'portrait', kickerSuffix: 'Primary Sources & Official References' },
+    ],
+  },
+  {
+    fileName: 'wages-and-housing-nordic-baltic.md',
+    relPath: 'workforce-economics/wages-and-housing-nordic-baltic.md',
+    id: 'doc-workforce-nordic-baltic',
+    tocTitle: 'Nordic & Baltic Markets',
+    tocSubtitle: '8 countries · 16 hubs',
+    kickerLabel: 'Part II · Workforce Economics · Nordic & Baltic Markets',
+    segments: [
+      { layout: 'portrait' },
+      { splitBefore: '\n## 3. Master Comparative Table', layout: 'wide', kickerSuffix: 'Master Comparative Table (2025)' },
+      { splitBefore: '\n## 4. Eurostat Housing Cost Overburden', layout: 'portrait', kickerSuffix: 'Country Deep Dives & Mobility' },
+    ],
+  },
+  {
+    fileName: 'wages-and-housing-central-east.md',
+    relPath: 'workforce-economics/wages-and-housing-central-east.md',
+    id: 'doc-workforce-central-east',
+    tocTitle: 'Central & Eastern Europe',
+    tocSubtitle: '7 countries · 21 hubs',
+    kickerLabel: 'Part II · Workforce Economics · Central & Eastern Europe',
+    segments: [
+      { layout: 'portrait' },
+      { splitBefore: '\n## 3. Master Comparative Table', layout: 'wide', kickerSuffix: 'Master Comparative Table (2025)' },
+      { splitBefore: '\n## 4. Eurostat Housing Cost Overburden', layout: 'portrait', kickerSuffix: 'Country Deep Dives & Arbitrage' },
+    ],
+  },
+  {
+    fileName: 'workmanship-quality-and-defects.md',
+    relPath: 'workforce-economics/workmanship-quality-and-defects.md',
+    id: 'doc-workforce-quality',
+    tocTitle: 'Workmanship Quality & Defect Forensics',
+    tocSubtitle: '32-country Quality /100',
+    kickerLabel: 'Part II · Workmanship Quality & Defect Forensics',
+    segments: [
+      { layout: 'portrait' },
+      { splitBefore: '\n### Table A:', layout: 'wide', kickerSuffix: 'Table A · 32-Country Quality Ranking' },
+      { splitBefore: '\n### Table B:', layout: 'wide-subpage', kickerSuffix: 'Table B · Quality-Pain Wedge' },
+      { splitBefore: '\n## 8. Primary-Source Register', layout: 'portrait', kickerSuffix: 'Primary-Source Register' },
+    ],
+  },
+];
 
 async function existing(candidates: string[], label: string): Promise<string> {
   for (const candidate of candidates) {
@@ -204,7 +309,217 @@ function parseFrontmatter(text: string, relPath: string): { meta: RegionFrontmat
 }
 
 function stripLeadingBreadcrumb(md: string): string {
-  return md.replace(/^\s*\[← [^\n]+\r?\n+/, '');
+  return md.replace(/^\s*(?:\[← [^\n]+|\[Research\]\([^\n]+)\r?\n+/, '');
+}
+
+function readBracedGroup(src: string, startIndex: number): { content: string; nextIndex: number } | null {
+  if (src[startIndex] !== '{') return null;
+  let depth = 0;
+  for (let i = startIndex; i < src.length; i++) {
+    const ch = src[i];
+    if (ch === '\\') {
+      i++;
+      continue;
+    }
+    if (ch === '{') depth++;
+    else if (ch === '}') {
+      depth--;
+      if (depth === 0) {
+        return { content: src.slice(startIndex + 1, i), nextIndex: i + 1 };
+      }
+    }
+  }
+  return null;
+}
+
+function renderLatexExpr(raw: string): string {
+  let out = '';
+  let i = 0;
+
+  while (i < raw.length) {
+    const ch = raw[i]!;
+
+    if (ch === '\\') {
+      // Handle escaped single-character commands (\_, \!, \,, \;, \{, \})
+      const next = raw[i + 1] ?? '';
+      if (next === '_') {
+        out += '_';
+        i += 2;
+        continue;
+      }
+      if (next === '!' || next === ' ') {
+        i += 2;
+        continue;
+      }
+      if (next === ',' || next === ';') {
+        out += '&thinsp;';
+        i += 2;
+        continue;
+      }
+      if (next === '{' || next === '}' || next === '%') {
+        out += escapeHtml(next);
+        i += 2;
+        continue;
+      }
+
+      const cmdMatch = raw.slice(i + 1).match(/^([a-zA-Z]+)/);
+      if (cmdMatch) {
+        const cmd = cmdMatch[1]!;
+        const afterCmd = i + 1 + cmd.length;
+        if (cmd === 'frac') {
+          let cursor = afterCmd;
+          while (cursor < raw.length && raw[cursor] === ' ') cursor++;
+          const num = readBracedGroup(raw, cursor);
+          if (num) {
+            let c2 = num.nextIndex;
+            while (c2 < raw.length && raw[c2] === ' ') c2++;
+            const den = readBracedGroup(raw, c2);
+            if (den) {
+              out += `<span class="math-frac"><span class="math-num">${renderLatexExpr(num.content)}</span><span class="math-den">${renderLatexExpr(den.content)}</span></span>`;
+              i = den.nextIndex;
+              continue;
+            }
+          }
+        }
+        if (cmd === 'text' || cmd === 'mathrm') {
+          const grp = readBracedGroup(raw, afterCmd);
+          if (grp) {
+            const plain = grp.content.replace(/\\_/g, '_').replace(/\\(%|&)/g, '$1');
+            out += `<span class="math-text">${escapeHtml(plain)}</span>`;
+            i = grp.nextIndex;
+            continue;
+          }
+        }
+        if (cmd === 'operatorname') {
+          const grp = readBracedGroup(raw, afterCmd);
+          if (grp) {
+            const plain = grp.content.replace(/\\_/g, '_');
+            out += `<span class="math-op">${escapeHtml(plain)}</span>`;
+            i = grp.nextIndex;
+            continue;
+          }
+        }
+        if (cmd === 'left' || cmd === 'right') {
+          const delim = raw[afterCmd] ?? '';
+          if (delim && delim !== '.') {
+            out += `<span class="math-paren">${escapeHtml(delim)}</span>`;
+            i = afterCmd + 1;
+          } else {
+            i = afterCmd + (delim === '.' ? 1 : 0);
+          }
+          continue;
+        }
+        const symbols: Record<string, string> = {
+          cdot: '&middot;',
+          times: '&times;',
+          pm: '&plusmn;',
+          leq: '&le;',
+          geq: '&ge;',
+          neq: '&ne;',
+          approx: '&approx;',
+          div: '&divide;',
+          to: '&rarr;',
+          rightarrow: '&rarr;',
+        };
+        if (cmd in symbols) {
+          out += symbols[cmd]!;
+          i = afterCmd;
+          continue;
+        }
+      }
+    }
+
+    if (ch === '_' || ch === '^') {
+      const tag = ch === '_' ? 'sub' : 'sup';
+      const grp = readBracedGroup(raw, i + 1);
+      if (grp) {
+        out += `<${tag}>${renderLatexExpr(grp.content)}</${tag}>`;
+        i = grp.nextIndex;
+        continue;
+      }
+      if (i + 1 < raw.length) {
+        out += `<${tag}>${escapeHtml(raw[i + 1]!)}</${tag}>`;
+        i += 2;
+        continue;
+      }
+    }
+
+    if (ch === '{') {
+      const grp = readBracedGroup(raw, i);
+      if (grp) {
+        out += renderLatexExpr(grp.content);
+        i = grp.nextIndex;
+        continue;
+      }
+    }
+
+    // Italicize single Latin math variable letters (e.g., Q in 5 Q_{vet})
+    if (/[A-Za-z]/.test(ch)) {
+      const prev = i > 0 ? raw[i - 1]! : '';
+      const next = i + 1 < raw.length ? raw[i + 1]! : '';
+      if (!/[A-Za-z]/.test(prev) && !/[A-Za-z]/.test(next)) {
+        out += `<i>${ch}</i>`;
+        i++;
+        continue;
+      }
+    }
+
+    if (ch === '-') {
+      out += '&minus;';
+      i++;
+      continue;
+    }
+
+    out += escapeHtml(ch);
+    i++;
+  }
+
+  return out;
+}
+
+function extractMathPlaceholders(md: string): { text: string; replacements: Map<string, string> } {
+  const replacements = new Map<string, string>();
+  let counter = 0;
+
+  // Preserve inline code spans and fenced code blocks untouched.
+  const codeSpans: string[] = [];
+  let masked = md.replace(/```[\s\S]*?```|`[^`\n]+`/g, (match) => {
+    const idx = codeSpans.push(match) - 1;
+    return `@@CODE_SPAN_${idx}@@`;
+  });
+
+  // 1. Display math blocks: $$...$$
+  masked = masked.replace(/\$\$([\s\S]+?)\$\$/g, (_full, inner: string) => {
+    const token = `@@MATH_BLOCK_${counter++}@@`;
+    replacements.set(token, `<div class="math-block">${renderLatexExpr(inner.trim())}</div>`);
+    return `\n\n${token}\n\n`;
+  });
+
+  // 2. Inline LaTeX math: $...$ (strictly requires LaTeX/math syntax so literal currency like $100 is untouched)
+  masked = masked.replace(/(?<!\\)\$(?!\s)([^$\n]+?)(?<!\s)\$/g, (full, inner: string) => {
+    if (!/(\\[a-zA-Z]+|[_^]\{|\s=\s)/.test(inner)) {
+      return full;
+    }
+    const token = `@@MATH_INLINE_${counter++}@@`;
+    replacements.set(token, `<span class="math-inline">${renderLatexExpr(inner.trim())}</span>`);
+    return token;
+  });
+
+  // Restore code spans before Markdown rendering.
+  masked = masked.replace(/@@CODE_SPAN_(\d+)@@/g, (_m, idxStr: string) => codeSpans[Number(idxStr)] ?? '');
+
+  return { text: masked, replacements };
+}
+
+function restoreMathPlaceholders(html: string, replacements: Map<string, string>): string {
+  if (replacements.size === 0) return html;
+  let out = html;
+  for (const [token, rendered] of replacements) {
+    // Unwrap <p> around block-level math divs so HTML stays valid.
+    out = out.replaceAll(`<p>${token}</p>`, rendered);
+    out = out.replaceAll(token, rendered);
+  }
+  return out;
 }
 
 function parseRankedCountries(europeIndexMd: string): Array<Omit<CountryEntry, 'indexMd' | 'regions'>> {
@@ -284,20 +599,136 @@ function shiftHeadingLevels(html: string, delta: number): string {
   });
 }
 
-function decorateTables(html: string): string {
-  return html.replace(/<table>([\s\S]*?)<\/table>/g, (full, inner: string) => {
+function stripHtmlToPlain(fragment: string): string {
+  return fragment
+    .replace(/<[^>]+>/g, '')
+    .replaceAll('&amp;', '&')
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&quot;', '"')
+    .replaceAll('&#39;', "'")
+    .replaceAll('&nbsp;', ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function computeSmartColWidths(tableInner: string, isWide: boolean): number[] | null {
+  const rowMatches = [...tableInner.matchAll(/<tr>([\s\S]*?)<\/tr>/g)];
+  if (rowMatches.length < 2) return null;
+  const rows = rowMatches.map((r) =>
+    [...r[1]!.matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/g)].map((c) => stripHtmlToPlain(c[1]!)),
+  );
+  const headers = rows[0] ?? [];
+  const colCount = headers.length;
+  if (colCount < 2) return null;
+  const dataRows = rows.slice(1);
+
+  const longestTokenLen = (s: string): number =>
+    s.split(/[\s/()–—-]+/).reduce((acc, w) => Math.max(acc, w.length), 0);
+
+  const minPcts: number[] = [];
+  const weights = headers.map((hdr, ci) => {
+    const colVals = dataRows.map((r) => r[ci] ?? '');
+    const lens = colVals.map((v) => v.length).sort((a, b) => a - b);
+    const p85 = lens[Math.min(lens.length - 1, Math.floor(lens.length * 0.85))] ?? 0;
+    const maxLen = lens[lens.length - 1] ?? 0;
+    const longestHdrTok = longestTokenLen(hdr);
+    const longestDataTok = colVals.reduce((acc, v) => Math.max(acc, longestTokenLen(v)), 0);
+    const tokenCap = Math.min(12, Math.max(longestHdrTok, maxLen <= 14 ? longestDataTok : 0));
+
+    // Guarantee short words (Rank, Weight, Q_envelope, ISO2) never split mid-word.
+    const floorPct = isWide
+      ? Math.max(3.6, Math.min(11.5, 1.7 + tokenCap * 0.54))
+      : Math.max(5.5, Math.min(16.0, 2.5 + tokenCap * 0.92));
+    minPcts.push(floorPct);
+
+    // Compact rank / ISO2 / Tier / Bloc columns
+    if (/^(rank|iso2?|tier|bloc)$/i.test(hdr) && maxLen <= 11) {
+      return Math.max(3.8, Math.min(7.2, 2.5 + Math.max(hdr.length, maxLen) * 0.36));
+    }
+    // Single-digit score columns (e.g. Q_vet (25%), Best Owner /100)
+    if (maxLen <= 3 && hdr.length <= 24) {
+      return Math.max(4.8, Math.min(8.2, 3.2 + longestHdrTok * 0.38));
+    }
+    const effectiveLen = Math.max(p85, Math.min(maxLen, p85 * 1.28 + 4), Math.min(hdr.length, 26) * 0.55);
+    const baseWeight = 3.8 + Math.pow(effectiveLen, 0.72) * 1.15;
+    const minHeaderWeight = Math.min(12, 2.6 + longestHdrTok * 0.38);
+    return Math.max(baseWeight, minHeaderWeight);
+  });
+
+  const total = weights.reduce((a, b) => a + b, 0);
+  if (total <= 0) return null;
+  const pcts = weights.map((w) => (w / total) * 100);
+
+  // Enforce per-column minimum floors if total floor budget fits within 95%
+  const totalMin = minPcts.reduce((a, b) => a + b, 0);
+  if (totalMin <= 95) {
+    let deficit = 0;
+    for (let i = 0; i < colCount; i++) {
+      if (pcts[i]! < minPcts[i]!) {
+        deficit += minPcts[i]! - pcts[i]!;
+        pcts[i] = minPcts[i]!;
+      }
+    }
+    if (deficit > 0) {
+      const totalSlack = pcts.reduce((acc, p, i) => acc + Math.max(0, p - minPcts[i]!), 0);
+      if (totalSlack > 0) {
+        for (let i = 0; i < colCount; i++) {
+          const slack = Math.max(0, pcts[i]! - minPcts[i]!);
+          if (slack > 0) {
+            pcts[i] = pcts[i]! - deficit * (slack / totalSlack);
+          }
+        }
+      }
+    }
+  }
+
+  const rounded = pcts.map((p) => Number(p.toFixed(1)));
+  const sum = Number(rounded.reduce((a, b) => a + b, 0).toFixed(1));
+  const widestIdx = rounded.reduce((best, val, idx) => (val > rounded[best]! ? idx : best), 0);
+  rounded[widestIdx] = Number((rounded[widestIdx]! + (100 - sum)).toFixed(1));
+  return rounded;
+}
+
+function decorateTables(html: string, options: { smartCols?: boolean; isWide?: boolean } = {}): string {
+  return html.replace(/<table>([\s\S]*?)<\/table>/g, (_full, inner: string) => {
     const firstRow = inner.match(/<tr>([\s\S]*?)<\/tr>/)?.[1] ?? '';
     const colCount = (firstRow.match(/<t[hd]\b/g) ?? []).length;
     let cls = 'md-table';
-    if (colCount === 18) cls += ' table-18';
-    else if (colCount === 16) cls += ' table-16';
-    else if (colCount === 11) cls += ' table-11';
-    else if (colCount >= 8) cls += ' table-8';
-    else if (colCount === 7) cls += ' table-7';
-    else if (colCount === 6) cls += ' table-6';
-    else if (colCount === 3 && /Criterion/i.test(firstRow) && /Score/i.test(firstRow)) cls += ' table-scorecard';
-    else if (colCount === 2 && /Field/i.test(firstRow) && /Details/i.test(firstRow)) cls += ' table-profile';
-    return `<table class="${cls}">${inner}</table>`;
+    let useSmartCols = Boolean(options.smartCols);
+
+    if (colCount === 18) {
+      cls += ' table-18';
+      useSmartCols = false;
+    } else if (colCount === 16) {
+      cls += ' table-16';
+      useSmartCols = false;
+    } else if (colCount === 11 && /ISO2/i.test(firstRow) && /Bloc/i.test(firstRow)) {
+      cls += ' table-11';
+      useSmartCols = false;
+    } else if (useSmartCols) {
+      cls += ` wf-table wf-cols-${Math.min(13, Math.max(3, colCount))}`;
+    } else if (colCount >= 8) {
+      cls += ' table-8';
+    } else if (colCount === 7) {
+      cls += ' table-7';
+    } else if (colCount === 6) {
+      cls += ' table-6';
+    } else if (colCount === 3 && /Criterion/i.test(firstRow) && /Score/i.test(firstRow)) {
+      cls += ' table-scorecard';
+    } else if (colCount === 2 && /Field/i.test(firstRow) && /Details/i.test(firstRow)) {
+      cls += ' table-profile';
+    }
+
+    let colgroup = '';
+    if (useSmartCols) {
+      const pcts = computeSmartColWidths(inner, Boolean(options.isWide));
+      if (pcts) {
+        colgroup = `<colgroup>${pcts.map((p) => `<col style="width:${p}%">`).join('')}</colgroup>`;
+      }
+    }
+
+    return `<table class="${cls}">${colgroup}${inner}</table>`;
   });
 }
 
@@ -318,9 +749,10 @@ function createMarkdownRenderer(fileIdMap: Map<string, string>) {
   return function renderMarkdown(
     md: string,
     currentRelFromMarkets: string,
-    options: { headingShift?: number; headingIds?: Record<string, string> } = {},
+    options: { headingShift?: number; headingIds?: Record<string, string>; smartCols?: boolean; isWide?: boolean } = {},
   ): string {
-    const rawHtml = Bun.markdown.html(md, { autolinks: true, tables: true, strikethrough: false });
+    const { text: mdWithPlaceholders, replacements } = extractMathPlaceholders(md);
+    const rawHtml = Bun.markdown.html(mdWithPlaceholders, { autolinks: true, tables: true, strikethrough: false });
     const currentFullDir = dirname(resolve(marketsDir, currentRelFromMarkets));
 
     let html = rawHtml.replace(/<a href="([^"]+)">([\s\S]*?)<\/a>/g, (_full, href: string, inner: string) => {
@@ -343,7 +775,7 @@ function createMarkdownRenderer(fileIdMap: Map<string, string>) {
         return `<a class="int-link" href="#${targetId}">${inner}</a>`;
       }
 
-      // Non-included repo files (archived 12-market study files or locales.json): render as clean styled repo reference instead of a broken link.
+      // Non-included repo files (archived 12-market study files, README.md, or locales.json): render as clean styled repo reference instead of a broken link.
       return `<span class="repo-ref">${inner}</span>`;
     });
 
@@ -357,11 +789,43 @@ function createMarkdownRenderer(fileIdMap: Map<string, string>) {
       }
     }
 
+    html = restoreMathPlaceholders(html, replacements);
     html = shiftHeadingLevels(html, options.headingShift ?? 0);
-    html = decorateTables(html);
+    html = decorateTables(html, { smartCols: options.smartCols, isWide: options.isWide });
     html = decorateCalloutsAndBadges(html);
     return html;
   };
+}
+
+function splitWorkforceDoc(doc: WorkforceDoc): Array<{
+  md: string;
+  layout: 'portrait' | 'wide' | 'wide-subpage';
+  id?: string;
+  kickerSuffix?: string;
+}> {
+  const cleanMd = stripLeadingBreadcrumb(doc.md);
+  const splitIndices: number[] = [0];
+
+  for (let i = 1; i < doc.segments.length; i++) {
+    const marker = doc.segments[i]!.splitBefore;
+    if (!marker) throw new Error(`Missing splitBefore marker for segment ${i} in ${doc.relPath}`);
+    const idx = cleanMd.indexOf(marker, splitIndices[i - 1]!);
+    if (idx === -1) {
+      throw new Error(`Could not find section marker ${JSON.stringify(marker)} in ${doc.relPath}`);
+    }
+    splitIndices.push(idx + 1);
+  }
+
+  return doc.segments.map((seg, i) => {
+    const start = splitIndices[i]!;
+    const end = i + 1 < splitIndices.length ? splitIndices[i + 1]! : cleanMd.length;
+    return {
+      md: cleanMd.slice(start, end).trim(),
+      layout: seg.layout,
+      id: seg.id,
+      kickerSuffix: seg.kickerSuffix,
+    };
+  });
 }
 
 function renderRegionHeader(region: RegionDoc, country: CountryEntry): string {
@@ -499,7 +963,7 @@ const css = `
     vertical-align: bottom;
   }
   @top-right {
-    content: "32 Countries · 251 Regions · December 2026";
+    content: "32 Countries · 251 Regions · 6 Workforce Reports · December 2026";
     font-family: Arial, Helvetica, sans-serif;
     font-size: 6.8pt;
     color: #4A635B;
@@ -765,8 +1229,8 @@ body {
 
 .toc-header {
   border-bottom: 1.5pt solid #0F5E45;
-  padding-bottom: 3mm;
-  margin-bottom: 4.5mm;
+  padding-bottom: 2.2mm;
+  margin-bottom: 3mm;
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
@@ -774,73 +1238,80 @@ body {
 
 .toc-header h1 {
   margin: 0;
-  font-size: 18pt;
+  font-size: 16.5pt;
   color: #091D17;
   border: none;
   padding: 0;
 }
 
 .toc-header .toc-badge {
-  font-size: 7.5pt;
+  font-size: 7.2pt;
   font-weight: 700;
   color: #0F5E45;
   background: #E7F3EE;
-  padding: 1.2mm 3mm;
+  padding: 1mm 2.8mm;
   border-radius: 999px;
 }
 
 .toc-group-title {
-  font-size: 8pt;
+  font-size: 7.5pt;
   font-weight: 800;
   letter-spacing: 0.09em;
   text-transform: uppercase;
   color: #0F5E45;
-  margin: 3.5mm 0 2mm 0;
+  margin: 2.6mm 0 1.4mm 0;
 }
 
 .toc-front-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 1.8mm 5mm;
-  margin-bottom: 4mm;
+  gap: 1.3mm 4.5mm;
+  margin-bottom: 2.6mm;
 }
 
 .toc-front-link {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 1.6mm 2.5mm;
+  gap: 2mm;
+  padding: 1.25mm 2.2mm;
   background: #F4F8F6;
   border: 0.5pt solid #D4E1DB;
-  border-radius: 1.8mm;
+  border-radius: 1.6mm;
   text-decoration: none;
   color: #132822;
-  font-size: 8.2pt;
+  font-size: 7.7pt;
   font-weight: 600;
+}
+
+.toc-front-link.toc-wf-link {
+  background: #EEF6F2;
+  border-color: #BDD8CC;
 }
 
 .toc-front-link small {
   font-weight: 500;
   color: #4A635B;
-  font-size: 7pt;
+  font-size: 6.6pt;
+  white-space: nowrap;
 }
 
 .toc-countries-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 1.3mm 5mm;
+  gap: 0.85mm 4.5mm;
 }
 
 .toc-country-row {
   display: grid;
-  grid-template-columns: 6.5mm 1fr auto auto;
+  grid-template-columns: 6mm 1fr auto auto;
   align-items: center;
-  gap: 2mm;
-  padding: 1.35mm 2mm;
+  gap: 1.8mm;
+  padding: 1.05mm 1.8mm;
   border-bottom: 0.4pt solid #DCE7E2;
   text-decoration: none;
   color: #132822;
-  font-size: 8pt;
+  font-size: 7.7pt;
 }
 
 .toc-rank {
@@ -1446,6 +1917,155 @@ table.table-18 th:nth-child(15), table.table-18 td:nth-child(15) { width: 5.1%; 
 table.table-18 th:nth-child(16), table.table-18 td:nth-child(16) { width: 5.7%; }
 table.table-18 th:nth-child(17), table.table-18 td:nth-child(17) { width: 10.2%; }
 table.table-18 th:nth-child(18), table.table-18 td:nth-child(18) { width: 16.0%; }
+
+/* ==================== WORKFORCE ECONOMICS TABLES & MATH ==================== */
+.wf-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 3mm;
+  font-size: 7.2pt;
+  color: #4A635B;
+  border-bottom: 0.5pt solid #D4E1DB;
+  padding-bottom: 1.4mm;
+  margin-bottom: 2.4mm;
+}
+
+.wf-topbar .section-kicker {
+  margin-bottom: 0;
+}
+
+.wf-topbar-nav {
+  white-space: nowrap;
+}
+
+table.wf-table th {
+  font-size: 0.92em;
+  line-height: 1.18;
+}
+
+table.wf-cols-3,
+table.wf-cols-4,
+table.wf-cols-5 {
+  font-size: 7.3pt;
+  line-height: 1.28;
+}
+table.wf-cols-3 th, table.wf-cols-3 td,
+table.wf-cols-4 th, table.wf-cols-4 td,
+table.wf-cols-5 th, table.wf-cols-5 td {
+  padding: 1.05mm 1.35mm;
+}
+
+table.wf-cols-6,
+table.wf-cols-7 {
+  font-size: 7.0pt;
+  line-height: 1.26;
+}
+table.wf-cols-6 th, table.wf-cols-6 td,
+table.wf-cols-7 th, table.wf-cols-7 td {
+  padding: 0.95mm 1.2mm;
+}
+
+table.wf-cols-8,
+table.wf-cols-9 {
+  font-size: 6.8pt;
+  line-height: 1.24;
+}
+table.wf-cols-8 th, table.wf-cols-8 td,
+table.wf-cols-9 th, table.wf-cols-9 td {
+  padding: 0.85mm 1.05mm;
+}
+
+table.wf-cols-10,
+table.wf-cols-11 {
+  font-size: 6.5pt;
+  line-height: 1.2;
+}
+table.wf-cols-10 th, table.wf-cols-10 td,
+table.wf-cols-11 th, table.wf-cols-11 td {
+  padding: 0.60mm 0.92mm;
+}
+
+table.wf-cols-12,
+table.wf-cols-13 {
+  font-size: 6.25pt;
+  line-height: 1.2;
+}
+table.wf-cols-12 th, table.wf-cols-12 td,
+table.wf-cols-13 th, table.wf-cols-13 td {
+  padding: 0.65mm 0.82mm;
+}
+
+.math-inline {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 0.98em;
+  color: #0D3529;
+  background: #F3F8F5;
+  padding: 0.2mm 1.1mm;
+  border-radius: 0.9mm;
+  white-space: nowrap;
+}
+
+.math-block {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 9.2pt;
+  color: #091D17;
+  background: #F4F9F6;
+  border: 0.6pt solid #CFE0D8;
+  border-left: 2.4pt solid #0F5E45;
+  border-radius: 1.4mm;
+  padding: 2.6mm 4mm;
+  margin: 2.2mm 0 2.6mm 0;
+  text-align: center;
+  break-inside: avoid;
+}
+
+.math-text,
+.math-op {
+  font-family: Arial, Helvetica, sans-serif;
+  font-style: normal;
+  font-weight: 600;
+  font-size: 0.92em;
+}
+
+.math-inline i,
+.math-block i {
+  font-style: italic;
+}
+
+.math-inline sub,
+.math-block sub,
+.math-inline sup,
+.math-block sup {
+  font-family: Arial, Helvetica, sans-serif;
+  font-style: normal;
+  font-size: 0.74em;
+  line-height: 0;
+}
+
+.math-frac {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  vertical-align: middle;
+  margin: 0 0.8mm;
+  line-height: 1.2;
+}
+
+.math-num {
+  padding: 0 1.4mm 0.6mm 1.4mm;
+  border-bottom: 0.7pt solid #132822;
+}
+
+.math-den {
+  padding: 0.6mm 1.4mm 0 1.4mm;
+}
+
+.math-paren {
+  font-size: 1.25em;
+  font-weight: 400;
+  vertical-align: middle;
+}
 `;
 
 try {
@@ -1473,13 +2093,37 @@ try {
     if (!diskCountrySlugs.has(slug)) throw new Error(`Country in europe/index.md missing on disk: ${slug}`);
   }
 
-  // 3. Load all 32 country indices and all 251 regional dossiers.
-  const countries: CountryEntry[] = [];
-  const allRegions: RegionDoc[] = [];
+  // 3. Load all 6 Workforce Economics & Workmanship Quality reports (with 1-to-1 disk parity check).
+  const diskWorkforceFiles = (await Array.fromAsync(new Bun.Glob('*.md').scan(workforceDir))).sort();
+  const expectedWorkforceFiles = new Set(WORKFORCE_REPORTS.map((r) => r.fileName));
+  for (const name of diskWorkforceFiles) {
+    if (!expectedWorkforceFiles.has(name)) {
+      throw new Error(`Workforce report on disk missing from exporter manifest: workforce-economics/${name}`);
+    }
+  }
+  for (const spec of WORKFORCE_REPORTS) {
+    if (!diskWorkforceFiles.includes(spec.fileName)) {
+      throw new Error(`Workforce report in exporter manifest missing on disk: ${spec.relPath}`);
+    }
+  }
+
   const fileIdMap = new Map<string, string>([
     ['index.md', 'doc-markets-index'],
     ['europe/index.md', 'doc-europe-index'],
   ]);
+
+  const workforceDocs: WorkforceDoc[] = [];
+  for (const spec of WORKFORCE_REPORTS) {
+    const md = await readSnapshot(spec.relPath);
+    fileIdMap.set(spec.relPath, spec.id);
+    const titleMatch = md.match(/^#\s+(.+)$/m);
+    const title = titleMatch?.[1]?.trim() ?? spec.tocTitle;
+    workforceDocs.push({ ...spec, title, md });
+  }
+
+  // 4. Load all 32 country indices and all 251 regional dossiers.
+  const countries: CountryEntry[] = [];
+  const allRegions: RegionDoc[] = [];
 
   for (const meta of rankedCountriesMeta) {
     const indexMd = await readSnapshot(meta.indexRelPath);
@@ -1517,10 +2161,13 @@ try {
   if (allRegions.length !== 251) {
     throw new Error(`Expected 251 regional dossiers, loaded ${allRegions.length}`);
   }
+  if (workforceDocs.length !== 6) {
+    throw new Error(`Expected 6 Workforce Economics & Quality reports, loaded ${workforceDocs.length}`);
+  }
 
   const totalSourceFiles = sources.size;
-  if (totalSourceFiles !== 285) {
-    throw new Error(`Expected 285 total source markdown files, loaded ${totalSourceFiles}`);
+  if (totalSourceFiles !== 291) {
+    throw new Error(`Expected 291 total source markdown files (285 Pan-European + 6 Workforce Economics), loaded ${totalSourceFiles}`);
   }
 
   // 4. Compute top-5 highlights dynamically from parsed dossiers for cover page.
@@ -1559,9 +2206,9 @@ try {
     <div class="cover-hero">
       <div class="cover-kicker">Complete Authoritative Edition · EU-27 · EFTA-4 · United Kingdom</div>
       <div class="cover-title">Plan Nearby —<br><span>Pan-European</span><br>Market Research</div>
-      <div class="cover-subtitle">32 Countries · 251 Regions · 27 App Locales · December 2026</div>
+      <div class="cover-subtitle">32 Countries · 251 Regions · 6 Workforce &amp; Quality Reports · 27 Locales · Dec 2026</div>
       <p class="cover-lead">
-        Complete NUTS-2 and statistical-region market evaluation across all 32 sovereign European markets aligned with Plan Nearby’s 27 enabled application locales. Combines 32 national statistical baselines, 251 dedicated regional dossiers with strict <code>[unverified]</code> evidence discipline, and four deterministic /100 strategic composite rankings.
+        Complete NUTS-2 and statistical-region market evaluation across all 32 sovereign European markets aligned with Plan Nearby’s 27 enabled application locales. Combines 32 national statistical baselines, 251 dedicated regional dossiers with strict <code>[unverified]</code> evidence discipline, four deterministic /100 strategic composite rankings, and the 6-report Pan-European Workforce Economics, Housing Costs &amp; Workmanship Quality suite (291 authoritative documents).
       </p>
 
       <div class="cover-stats">
@@ -1571,15 +2218,15 @@ try {
         </div>
         <div class="cover-stat">
           <div class="cover-stat-val">${allRegions.length}</div>
-          <div class="cover-stat-lbl">Dedicated NUTS-2 &amp; statistical regional dossiers</div>
+          <div class="cover-stat-lbl">NUTS-2 &amp; statistical regional dossiers (27 locales)</div>
         </div>
         <div class="cover-stat">
-          <div class="cover-stat-val">27</div>
-          <div class="cover-stat-lbl">Enabled app locales covered at 100% parity</div>
+          <div class="cover-stat-val">${workforceDocs.length}</div>
+          <div class="cover-stat-lbl">Workforce Economics, Housing &amp; Quality reports</div>
         </div>
         <div class="cover-stat">
           <div class="cover-stat-val">${totalSourceFiles}</div>
-          <div class="cover-stat-lbl">Source dossiers compiled with internal cross-links</div>
+          <div class="cover-stat-lbl">Total source documents compiled with internal links</div>
         </div>
       </div>
 
@@ -1622,7 +2269,7 @@ try {
   <section class="toc-page" id="toc">
     <div class="toc-header">
       <h1>Table of Contents</h1>
-      <span class="toc-badge">32 Countries · 251 Regions · Interactive Internal Links</span>
+      <span class="toc-badge">32 Countries · 251 Regions · 6 Workforce Reports · 291 Docs</span>
     </div>
 
     <div class="toc-group-title">Part I — Overview &amp; Pan-European Master Index</div>
@@ -1636,7 +2283,17 @@ try {
       <a class="toc-front-link" href="#europe-all-251"><span>Complete 251-Region Directory</span><small>Full Pan-European matrix</small></a>
     </div>
 
-    <div class="toc-group-title">Part II — Country Baselines &amp; Regional Dossiers (Ranked by Best Owner /100)</div>
+    <div class="toc-group-title">Part II — Workforce Economics, Housing Costs &amp; Workmanship Quality (6 Reports)</div>
+    <div class="toc-front-grid">
+      ${workforceDocs
+        .map(
+          (doc) => `
+      <a class="toc-front-link toc-wf-link" href="#${doc.id}"><span>${escapeHtml(doc.tocTitle)}</span><small>${escapeHtml(doc.tocSubtitle)}</small></a>`,
+        )
+        .join('')}
+    </div>
+
+    <div class="toc-group-title">Part III — Country Baselines &amp; Regional Dossiers (Ranked by Best Owner /100)</div>
     <div class="toc-countries-grid">
       ${countries
         .map(
@@ -1701,7 +2358,61 @@ try {
     ${renderMarkdown(europeParts.allRegionsDirectory, 'europe/index.md')}
   </section>`);
 
-  // 5e. All 32 Countries in exact ranked order + their regional dossiers sorted by owner_score_100 desc
+  // 5e. Part II — Workforce Economics, Housing Costs & Workmanship Quality (6 Reports in deterministic order)
+  for (const wfDoc of workforceDocs) {
+    const segs = splitWorkforceDoc(wfDoc);
+    const navLinks =
+      wfDoc.id === 'doc-workforce-index'
+        ? `<a class="int-link" href="#doc-markets-index">↑ Markets</a> · <a class="int-link" href="#doc-europe-index">↑ Europe</a> · <a class="int-link" href="#toc">↑ TOC</a>`
+        : `<a class="int-link" href="#doc-workforce-index">↑ Workforce Index</a> · <a class="int-link" href="#doc-europe-index">↑ Europe</a> · <a class="int-link" href="#toc">↑ TOC</a>`;
+
+    let wideBuffer: string[] = [];
+    const flushWideBuffer = () => {
+      if (wideBuffer.length === 0) return;
+      parts.push(`
+      <section class="wide-section">
+        ${wideBuffer.join('\n')}
+      </section>`);
+      wideBuffer = [];
+    };
+
+    segs.forEach((seg, idx) => {
+      const kicker = seg.kickerSuffix ? `${wfDoc.kickerLabel} · ${seg.kickerSuffix}` : wfDoc.kickerLabel;
+      const topbar = `
+        <div class="wf-topbar">
+          <div class="section-kicker">${escapeHtml(kicker)}</div>
+          <div class="wf-topbar-nav">${navLinks}</div>
+        </div>`;
+      const rendered = renderMarkdown(seg.md, wfDoc.relPath, { smartCols: true, isWide: seg.layout !== 'portrait' });
+      const anchorId = idx === 0 ? wfDoc.id : seg.id;
+      const idAttr = anchorId ? ` id="${anchorId}"` : '';
+
+      if (seg.layout === 'portrait') {
+        flushWideBuffer();
+        parts.push(`
+        <section class="doc-section"${idAttr}>
+          ${topbar}
+          ${rendered}
+        </section>`);
+      } else if (seg.layout === 'wide') {
+        flushWideBuffer();
+        wideBuffer.push(`
+        <div${idAttr}>
+          ${topbar}
+          ${rendered}
+        </div>`);
+      } else {
+        wideBuffer.push(`
+        <div class="wide-subpage"${idAttr}>
+          ${topbar}
+          ${rendered}
+        </div>`);
+      }
+    });
+    flushWideBuffer();
+  }
+
+  // 5f. Part III — All 32 Countries in exact ranked order + their regional dossiers sorted by owner_score_100 desc
   for (const country of countries) {
     const cleanCountryMd = stripLeadingBreadcrumb(country.indexMd);
     const { headerAndProfile, scorecardSection, synthesisSection } = splitCountryIndex(cleanCountryMd, country.indexRelPath);
@@ -1797,6 +2508,10 @@ ${parts.join('\n')}
   if (/\*\*[^*\n]+\*\*/.test(textOnly)) {
     throw new Error('Leaked raw **bold** markdown syntax detected in rendered HTML.');
   }
+  const latexLeak = textOnly.match(/\\(?:text|frac|operatorname|left|right|cdot)\b|_\{\\text|\$\$/);
+  if (latexLeak) {
+    throw new Error(`Leaked raw LaTeX syntax detected in rendered HTML: ${latexLeak[0]}`);
+  }
 
   // 7. Locate existing local Chromium and render PDF with document outline bookmarks.
   const candidates = [
@@ -1864,6 +2579,7 @@ ${parts.join('\n')}
         sourceFiles: totalSourceFiles,
         countries: countries.length,
         regions: allRegions.length,
+        workforceReports: workforceDocs.length,
         internalLinks: internalLinkCount,
         externalLinks: externalLinkCount,
         htmlBytes: Buffer.byteLength(fullHtml, 'utf8'),
