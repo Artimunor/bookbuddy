@@ -320,7 +320,7 @@ function createMarkdownRenderer(fileIdMap: Map<string, string>) {
     currentRelFromMarkets: string,
     options: { headingShift?: number; headingIds?: Record<string, string> } = {},
   ): string {
-    const rawHtml = Bun.markdown.html(md, { autolinks: true, tables: true });
+    const rawHtml = Bun.markdown.html(md, { autolinks: true, tables: true, strikethrough: false });
     const currentFullDir = dirname(resolve(marketsDir, currentRelFromMarkets));
 
     let html = rawHtml.replace(/<a href="([^"]+)">([\s\S]*?)<\/a>/g, (_full, href: string, inner: string) => {
@@ -1789,6 +1789,13 @@ ${parts.join('\n')}
   }
   if (unresolvedMdLinks.length > 0) {
     throw new Error(`Unresolved non-HTTP links (${unresolvedMdLinks.length}): ${unresolvedMdLinks.slice(0, 10).join(', ')}`);
+  }
+  if (/<del\b/i.test(fullHtml)) {
+    throw new Error('Unexpected <del> tag in rendered HTML (check strikethrough handling).');
+  }
+  const textOnly = fullHtml.replace(/<style[\s\S]*?<\/style>/gi, '').replace(/<[^>]+>/g, ' ');
+  if (/\*\*[^*\n]+\*\*/.test(textOnly)) {
+    throw new Error('Leaked raw **bold** markdown syntax detected in rendered HTML.');
   }
 
   // 7. Locate existing local Chromium and render PDF with document outline bookmarks.
