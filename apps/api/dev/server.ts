@@ -7,6 +7,7 @@ import type { MailDelivery } from "../src/providers/mail";
 import { TestD1 } from "../test/d1";
 import { fixtureBindings, hostname, localRequest, port } from "./config";
 import { openBunDatabase } from "./db";
+import { marketGeoAssets } from "./market-geo";
 
 const [path, ...extra] = Bun.argv.slice(2);
 if (!path || extra.length) throw new Error("Usage: bun apps/api/dev/server.ts <bun-demo-database.sqlite>");
@@ -53,6 +54,7 @@ const server = Bun.serve({
       ...config,
       [localMailDelivery]: fixtureMail,
       DB,
+      MARKET_GEO: marketGeoAssets,
       LIVE: live,
       EFFECTS: {
         async send(wake) {

@@ -5,7 +5,7 @@ import type { Translator } from "@plannearby/i18n";
 import { createWebTranslator } from "@plannearby/i18n/web";
 import { sharedEnumLabel } from "@plannearby/i18n/shared";
 import { useMemo, type ReactNode } from "react";
-import { BookingCard, Button, PortalShell, TwoClock, type JobLineProps } from "../../ui";
+import { BookingCard, Button, PortalShell, TwoClock, type JobLineProps, type PortalShellProps } from "../../ui";
 import { useSession } from "../session";
 import { formatPortalClock, formatPortalTime } from "../time";
 
@@ -124,12 +124,13 @@ export function SignOutControl() {
   </>;
 }
 
-export function Frame({ current, children }: { current?: "now" | "bookings" | "messages" | "places" | "settings"; children: ReactNode }) {
+export function Frame({ current, children }: { current?: PortalShellProps["current"]; children: ReactNode }) {
   const { account, t } = usePortal();
   const name = account?.displayName ?? account?.email ?? "";
   const nav = {
     now: { label: t("web.portal.work.now"), to: "/portal/now" },
     bookings: { label: t("web.portal.work.bookings"), to: "/portal/bookings" },
+    market: { label: t("shared.market.title"), to: "/portal/market" },
     messages: { label: t("web.portal.work.messages"), to: "/portal/messages" },
     places: { label: t("web.portal.work.places"), to: "/portal/places" },
     settings: { label: t("web.portal.work.settings"), to: "/portal/settings" },

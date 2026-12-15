@@ -11,6 +11,18 @@ test("matchPublicEntry matches all public paths including /deck with or without 
   expect(matchPublicEntry("/portal/sign-in")).toBeUndefined();
 });
 
+test("the public market negotiates language without intercepting localized or member routes", () => {
+  for (const pathname of ["/market", "/market/"]) {
+    const response = redirectPublicEntry("GET", new URL(`https://plannearby.com${pathname}`), undefined, "fr-FR");
+    expect(response?.headers.get("Location")).toBe("/fr/market");
+    expect(portalDocumentPath.test(pathname)).toBe(false);
+  }
+  expect(matchPublicEntry("/fr/market")).toBeUndefined();
+  expect(portalDocumentPath.test("/fr/market")).toBe(false);
+  expect(matchPublicEntry("/portal/market")).toBeUndefined();
+  expect(portalDocumentPath.test("/portal/market")).toBe(true);
+});
+
 test("redirectPublicEntry negotiates locale cookie before Accept-Language and preserves query", () => {
   const deckFromHeader = redirectPublicEntry(
     "GET",

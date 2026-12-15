@@ -8,6 +8,7 @@ import { Badge, Card, ListRow } from "../../ui/controls";
 import { Copy, Target } from "../../ui/controls/shared";
 import { LiveCapsule, type LiveCapsuleState } from "../../ui/live";
 import { useBeaconTheme } from "../../ui/theme";
+import { MarketEntry } from "../market/Entry";
 import { ProviderScreenView, ReadState, useProvider, useProviderFormat as useFormat, useProviderLabels } from "./shared";
 
 const liveStates: Record<NonNullable<BusinessOverview["liveJob"]>["step"], LiveCapsuleState> = {
@@ -22,11 +23,12 @@ export default function BusinessNowScreen() {
   const t = useT();
   const remote = useRemote(getBusinessOverviewRoute, { params: { b: businessId } }, { enabled: !!businessId });
   return <BusinessNowView overview={remote.data} status={remote.status} actor={actor} onProfile={() => router.push("/you" as Href)} onNotifications={() => router.push("/notifications" as Href)} onRetry={() => { void remote.refresh(); }}
+    onMarket={() => router.push("/market" as Href)}
     onJob={(id) => router.push(({ pathname: "/p/jobs", params: { jobId: id, segment: remote.data?.handoffs.stuck.some((job) => job.jobId === id) ? "needs_you" : "active" } }) as Href)} onJobs={() => router.push("/p/jobs" as Href)} onPeople={() => router.push("/p/people" as Href)} onEligibility={() => router.push("/p/eligibility" as Href)}
     laterEntry={sessionsAvailable ? <Card accessibilityLabel={t("mobile.sessionSetup.sessions")} onPress={() => router.push("/p/sessions" as Href)}><Copy>{t("mobile.sessionSetup.sessions")}</Copy></Card> : undefined} />;
 }
 
-export function BusinessNowView({ overview, status, actor, onProfile, onNotifications, onRetry, onJob, onJobs, onPeople, onEligibility, laterEntry }: { overview: BusinessOverview | null; status: string; actor: string; onProfile: () => void; onNotifications: () => void; onRetry: () => void; onJob: (id: string) => void; onJobs: () => void; onPeople: () => void; onEligibility: () => void; laterEntry?: React.ReactNode }) {
+export function BusinessNowView({ overview, status, actor, onProfile, onNotifications, onRetry, onJob, onJobs, onPeople, onEligibility, onMarket, laterEntry }: { overview: BusinessOverview | null; status: string; actor: string; onProfile: () => void; onNotifications: () => void; onRetry: () => void; onJob: (id: string) => void; onJobs: () => void; onPeople: () => void; onEligibility: () => void; onMarket?: () => void; laterEntry?: React.ReactNode }) {
   const t = useT(); const format = useFormat(); const clock = useClockFormat(); const labels = useProviderLabels(); const { color, radius, space, shadow, lighting, scheme } = useBeaconTheme();
   const live = overview?.liveJob;
   const pulse = live ? clock.siteTime(live.since, live.siteZone) : null;
@@ -41,6 +43,7 @@ export function BusinessNowView({ overview, status, actor, onProfile, onNotifica
     live.sharedBy && pulse?.kind === "available" ? t("mobile.customerHome.shared", { name: live.sharedBy, time: pulse.site.time }) : null].filter(Boolean).join(" · ") : "";
   return <ProviderScreenView title={t("mobile.provider.now")} subtitle={[siteDate, siteZone].filter(Boolean).join(" · ") || undefined} business={overview?.business.publicName} actor={actor} onProfile={onProfile} onNotifications={onNotifications}>
     <ReadState status={status} retry={onRetry} />
+    {status !== "offline" && onMarket && <MarketEntry onPress={onMarket} />}
     {overview && status === "ready" && <>
       {(overview.handoffs.stuck.length > 0 || overview.bills.openCount > 0) && <Copy variant="sectionTitle">{t("mobile.provider.needsYou")}</Copy>}
       {overview.handoffs.stuck.map((job) => <Target key={job.jobId} accessibilityRole="button" onPress={() => onJob(job.jobId)} accessibilityLabel={[t("mobile.provider.handoffStuck"), job.title, job.reference, t("mobile.provider.since", { time: format.siteTime(job.since, job.siteZone) }), t("mobile.provider.offeredTo", { name: job.offeredTo }), job.accountableForeman ? t("mobile.provider.foreman", { name: job.accountableForeman }) : t("mobile.provider.noForeman")].join(" · ")} style={[{ backgroundColor: color.criticalSoft, borderWidth: 1, borderColor: color.criticalInk, borderRadius: radius.card, padding: space.cardPadding, gap: space.grid[2] }, shadow.card]}>

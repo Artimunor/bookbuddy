@@ -88,6 +88,7 @@ export function PublicLayout() {
   const navItems: { path: PublicPath; label: string; highlight?: boolean }[] = [
     { path: "/", label: t("web.public.nav.home") },
     { path: "/services", label: t("web.public.nav.services") },
+    { path: "/market", label: t("shared.market.title") },
     { path: "/deck", label: t("web.public.nav.deck"), highlight: true },
     { path: "/book", label: t("web.public.nav.book") },
     { path: "/help", label: t("web.public.nav.help") },
@@ -206,6 +207,7 @@ export function PublicLayout() {
                 <li><Link to={localizedPath(locale.tag, "/")}>{t("web.public.nav.home")}</Link></li>
                 <li><Link to={localizedPath(locale.tag, "/services")}>{t("web.public.nav.services")}</Link></li>
                 <li><Link to={localizedPath(locale.tag, "/services/repairs")}>{t("web.public.footer.repairs")}</Link></li>
+                <li><Link to={localizedPath(locale.tag, "/market")}>{t("shared.market.title")}</Link></li>
                 <li><Link to={localizedPath(locale.tag, "/book")}>{t("web.public.nav.book")}</Link></li>
               </ul>
             </div>

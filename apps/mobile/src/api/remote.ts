@@ -6,13 +6,17 @@ import type { CachedRead, RemoteCacheKind } from "../repository/remote-cache";
 import type { ScopedRepository } from "../repository/repository";
 import { useApiAccess } from "./provider";
 import { idleRead, invalidRequest, offlineRead, remoteRequestKey, requestNotSent } from "./requests";
-import type { ReadFence, ReadSnapshot, RequestBook } from "./requests";
+import type { ReadFence, ReadIsolation, ReadSnapshot, RequestBook } from "./requests";
 
 export type RemoteAccess<Data, Cached = never> = (Exclude<ReadSnapshot<Data>, { status: "offline" }> | {
   status: "offline"; data: Cached | null; error: null; lastConfirmedAt: number | null;
 }) & { refresh: () => Promise<void>; seed: (data: Data, serverTime: number) => void };
 
 type ReadRoute<Input extends RequestSchema, Output extends ResponseSchema> = RouteDefinition<Input, Output> & { method: "GET" };
+type ReadOptions<Kind extends RemoteCacheKind> = { enabled?: boolean; loadOnMount?: boolean } & (
+  | { cache?: { kind: Kind }; isolatedFor?: never }
+  | { cache?: never; isolatedFor: ReadIsolation }
+);
 
 function publishSeed<Input extends RequestSchema, Output extends ResponseSchema>(
   requests: RequestBook, repo: ScopedRepository | null, fence: ReadFence,
@@ -45,19 +49,23 @@ export function useSeedRemote() {
 export function useRemote<Input extends RequestSchema, Output extends ResponseSchema, Kind extends RemoteCacheKind = never>(
   route: RouteDefinition<Input, Output> & { method: "GET" },
   input: NoInfer<RouteRequest<Input>>,
-  { enabled = true, cache, loadOnMount = true }: { enabled?: boolean; cache?: { kind: Kind }; loadOnMount?: boolean } = {},
+  { enabled = true, cache, loadOnMount = true, isolatedFor }: ReadOptions<Kind> = {},
 ): RemoteAccess<RouteResponse<Output>, CachedRead<Kind>> {
   const { client, requests, connection, getConnection } = useApiAccess();
-  const repo = useRepository();
-  const allowed = enabled && requests.allows(route.auth, repo);
+  const repository = useRepository();
+  const publicRead = isolatedFor === "public";
+  const repo = publicRead ? null : repository;
+  const identity = publicRead ? undefined : isolatedFor;
+  const allowed = enabled && requests.allows(route.auth, repo) &&
+    (publicRead ? route.auth === "public" : !identity || identity.contextId === repo?.scope.contextId);
   const key = allowed && client ? remoteRequestKey(route, input) : null;
   const kind = cache?.kind;
   const cacheKey = useMemo(() => kind && key !== null ? remoteReadKey(kind, route, input) : null, [kind, route, key]);
   const cached = useCachedRead(kind, allowed && connection.offline ? cacheKey : null);
   const visibility = useVisibilityGeneration(repo);
   const getFence = useCallback(() => ({ ...getConnection(), visibility: repo?.visibilityGeneration ?? 0 }), [getConnection, repo]);
-  const entry = useMemo(() => key !== null ? requests.read<RouteResponse<Output>>(repo ?? requests, route, key) : null,
-    [requests, repo, route, key, client]);
+  const entry = useMemo(() => key === null ? null : requests.read<RouteResponse<Output>>(repo ?? requests, route, key, isolatedFor),
+    [requests, repo, route, key, client, publicRead, identity?.sessionId, identity?.contextId]);
   const subscribe = useCallback((listener: () => void) => entry?.subscribe(listener) ?? (() => {}), [entry]);
   const snapshot = useCallback(() => entry?.getSnapshot({ ...connection, visibility }) ?? idleRead, [entry, connection, visibility]);
   const current = useSyncExternalStore(subscribe, snapshot, snapshot);
@@ -67,7 +75,7 @@ export function useRemote<Input extends RequestSchema, Output extends ResponseSc
     return entry.load(async (signal) => {
       if (!requests.allows(route.auth, repo)) return requestNotSent;
       const started = getFence();
-      const result = await client.request(route, input, { signal });
+      const result = await client.request(route, input, { signal, expectedCookieIdentity: identity });
       const now = getFence();
       if (repo && kind && cacheKey !== null && requests.allows(route.auth, repo) &&
         !signal.aborted && now.generation === started.generation && now.visibility === started.visibility) {
@@ -85,7 +93,11 @@ export function useRemote<Input extends RequestSchema, Output extends ResponseSc
   const seed = useCallback((data: RouteResponse<Output>, serverTime: number) => {
     const fence = getFence();
     if (entry && fence.generation === connection.generation && fence.visibility === visibility) {
-      publishSeed(requests, repo, fence, route, input, data, serverTime);
+      if (isolatedFor) {
+        if (!requests.allows(route.auth, repo) || !Number.isSafeInteger(serverTime)) return;
+        const parsed = route.output.safeParse(data);
+        if (parsed.success) entry.seed(parsed.data, serverTime, fence);
+      } else publishSeed(requests, repo, fence, route, input, data, serverTime);
     }
   }, [entry, requests, route, repo, getFence, connection.generation, visibility]);
   const offlineMode = allowed && connection.offline;

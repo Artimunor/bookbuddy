@@ -1,3 +1,4 @@
+import { createWebTranslator } from "@plannearby/i18n/web";
 import { expect, test } from "bun:test";
 import { publicPageMeta, readLocaleCookie, stripLocalePrefix, switchLocalePath } from "./locale";
 
@@ -14,6 +15,14 @@ test("switchLocalePath maps current page across locales", () => {
   expect(switchLocalePath("/en/", "pt-PT")).toBe("/pt-PT/");
   expect(switchLocalePath("/en/deck", "pt-PT")).toBe("/pt-PT/deck");
   expect(switchLocalePath("/pt-PT/services/repairs", "en")).toBe("/en/services/repairs");
+});
+
+test("switching languages keeps the public marketplace and its guest metadata", () => {
+  const { t } = createWebTranslator("pt-PT");
+  expect(switchLocalePath("/en/market/", "pt-PT")).toBe("/pt-PT/market");
+  const meta = publicPageMeta("pt-PT", "/market");
+  expect(meta.title).toContain(t("shared.market.title"));
+  expect(meta.description).toBe(t("shared.market.guestHint"));
 });
 
 test("readLocaleCookie reads valid enabled tags and ignores unknown values", () => {

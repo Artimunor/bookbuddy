@@ -7,7 +7,10 @@ import {
   fitMapViewport,
   formatDistance,
   haversineMeters,
+  metersForSquaredChord,
   projectToViewport,
+  squaredChordForMeters,
+  unitSpherePoint,
 } from "../src/geo";
 
 test("haversineMeters, formatDistance, bearingDegrees and estimateEtaMinutes match real-world Xàbia distances", () => {
@@ -25,6 +28,29 @@ test("haversineMeters, formatDistance, bearingDegrees and estimateEtaMinutes mat
   const bearing = bearingDegrees(foremanVan, villaMar);
   expect(bearing).toBeGreaterThan(300);
   expect(bearing).toBeLessThan(330);
+});
+
+test("spherical radius agrees with great-circle distances across borders and the dateline", () => {
+  for (const [from, to, radius] of [
+    [{ latitude: 50.77664, longitude: 6.08342 }, { latitude: 50.77083, longitude: 6.01806 }, 5_000],
+    [{ latitude: -18.06667, longitude: 179.31667 }, { latitude: -21.19292, longitude: -175.17678 }, 700_000],
+  ] as const) {
+    const a = unitSpherePoint(from);
+    const b = unitSpherePoint(to);
+    const squared = (a.x - b.x) ** 2 + (a.y - b.y) ** 2 + (a.z - b.z) ** 2;
+    expect(squared).toBeLessThan(squaredChordForMeters(radius));
+    expect(metersForSquaredChord(squared)).toBeCloseTo(haversineMeters(from, to), 5);
+  }
+});
+
+test("a one-kilometre search separates points on opposite sides of its boundary before rounding", () => {
+  const origin = unitSpherePoint({ latitude: 0, longitude: 0 });
+  const cutoff = squaredChordForMeters(1000);
+  for (const [longitude, included] of [[0.00899321, true], [0.00899322, false]] as const) {
+    const point = unitSpherePoint({ latitude: 0, longitude });
+    const squared = (point.x - origin.x) ** 2 + (point.y - origin.y) ** 2 + (point.z - origin.z) ** 2;
+    expect(squared <= cutoff).toBe(included);
+  }
 });
 
 test("fitMapViewport projects all points inside bounds and builds valid Web Mercator tiles", () => {

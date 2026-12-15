@@ -4,7 +4,7 @@ import { Navigate, type RouteObject } from "react-router";
 import { Deck } from "../public/deck";
 import { Home } from "../public/home";
 import { PublicLayout } from "../public/layout";
-import { Book, Privacy, PublicHelp, Repairs, Services, Terms } from "../public/pages";
+import { Book, Privacy, PublicHelp, PublicMarket, Repairs, Services, Terms } from "../public/pages";
 import { publicPaths, type PublicPath } from "./public-paths";
 
 type WebLocale = (typeof enabledLocales)[number];
@@ -18,6 +18,7 @@ const publicPageComponents: Record<PublicPath, ComponentType> = {
   "/deck": Deck,
   "/services": Services,
   "/services/repairs": Repairs,
+  "/market": PublicMarket,
   "/book": Book,
   "/help": PublicHelp,
   "/privacy": Privacy,
@@ -58,6 +59,8 @@ export const routes: RouteObject[] = [
         children: [
           { path: "invite/:opaque", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/invite")).Invitation }) },
           { path: "now", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/now")).Now }) },
+          // A static import would load the member marketplace in the public prerender bundle.
+          { path: "market", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/market")).Market }) },
           { path: "bookings", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/bookings")).Bookings }) },
           { path: "jobs/:id", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/jobs")).JobHome }) },
           { path: "jobs/:id/quote/:version", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/quote")).Quote }) },

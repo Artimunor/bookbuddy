@@ -2,9 +2,9 @@ import { useId, type ReactNode } from "react";
 import { Link, type To } from "react-router";
 import { Glyph, type GlyphName } from "./glyph";
 
-const destinations = ["now", "bookings", "messages", "places", "settings"] as const;
+const destinations = ["now", "bookings", "market", "messages", "places", "settings"] as const;
 type Destination = (typeof destinations)[number];
-const icons: Record<Destination, GlyphName> = { now: "home", bookings: "calendar", messages: "message", places: "pin", settings: "settings" };
+const icons: Record<Destination, GlyphName> = { now: "home", bookings: "calendar", market: "crew", messages: "message", places: "pin", settings: "settings" };
 
 type NavItem = { label: string; to: To; unread?: { value: string; label: string } };
 

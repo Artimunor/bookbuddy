@@ -17,3 +17,4 @@ export * from "./chat";
 export * from "./media";
 export * from "./live";
 export * from "./sessions";
+export * from "./market";

@@ -1,5 +1,5 @@
 import { enabledLocales } from "@plannearby/i18n/locales";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { useLocale, useT } from "../../i18n";
@@ -7,17 +7,24 @@ import { BeaconIcon, Card, Dock, ListRow, Screen, Sheet, StatusBanner } from "..
 import { Copy } from "../../ui/controls/shared";
 import { LiveCapsule } from "../../ui/live/LiveCapsule";
 import { useBeaconTheme } from "../../ui/theme";
+import { MarketEntry } from "../market/Entry";
 import { authFlow } from "../s-02/flow";
 
 export default function WelcomeScreen() {
   const router = useRouter();
   const { opaque, linkKind } = useLocalSearchParams<{ opaque?: string; linkKind?: string }>();
   useEffect(() => { if (opaque) authFlow.keepLink(opaque); }, [opaque]);
+  function open(path: Href) {
+    if (opaque) authFlow.keepLink(opaque);
+    router.push(path);
+  }
   return <WelcomeView link={opaque || authFlow.hasLink ? linkKind === "update" ? "update" : "invite" : undefined}
-    onStart={() => { if (opaque) authFlow.keepLink(opaque); router.push("/sign-in"); }} />;
+    onStart={() => open("/sign-in")} onMarket={() => open("/market" as Href)} />;
 }
 
-export function WelcomeView({ link, onStart }: { link?: "invite" | "update"; onStart: () => void }) {
+export function WelcomeView({ link, onStart, onMarket }: {
+  link?: "invite" | "update"; onStart: () => void; onMarket: () => void;
+}) {
   const { locale, deviceLanguageSupported, explicitChoice, chooseLocale, ready } = useLocale();
   const t = useT();
   const { color, scheme, space, radius, shadow, lighting } = useBeaconTheme();
@@ -44,6 +51,7 @@ export function WelcomeView({ link, onStart }: { link?: "invite" | "update"; onS
         <Copy variant="pageTitle" accessibilityRole="header">{t("mobile.auth.welcome.title")}</Copy>
         <Copy style={{ color: color.muted }}>{t("mobile.auth.welcome.intro")}</Copy>
       </View>
+      <MarketEntry guest onPress={onMarket} />
       <LiveCapsule state="onTheWay" pulse={false} source={t("mobile.auth.welcome.repair")}
         reference={t("mobile.auth.welcome.example")} stateLabel={stage} time={arrival}
         zoneLine={t("mobile.auth.welcome.arrival")} provenance={provenance} accessibilityLabel={label}

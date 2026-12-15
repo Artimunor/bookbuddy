@@ -5,6 +5,7 @@ import type { LiveTopic } from "./realtime/live-topic";
 
 export interface Bindings extends AuthBindings, TranslationBindings {
   DB: D1Database;
+  MARKET_GEO?: { fetch(url: string): Promise<Response> };
   EVIDENCE?: R2Bucket;
   // The deployed S3 bucket name must match EVIDENCE.
   R2_ACCOUNT_ID?: string;

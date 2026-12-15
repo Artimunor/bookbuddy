@@ -12,6 +12,7 @@ import "./showcase.css";
 const navigation: PortalShellProps["nav"] = {
   now: { label: "Now", to: "#now" },
   bookings: { label: "Bookings", to: "#bookings" },
+  market: { label: "Marketplace", to: "/portal/market" },
   messages: { label: "Messages", to: "#messages", unread: { value: "1", label: "1 unread" } },
   places: { label: "Places", to: "#places" },
   settings: { label: "Settings", to: "#settings" },

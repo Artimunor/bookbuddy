@@ -3,6 +3,7 @@ export const publicPaths = [
   "/deck",
   "/services",
   "/services/repairs",
+  "/market",
   "/book",
   "/help",
   "/privacy",

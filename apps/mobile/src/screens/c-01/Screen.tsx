@@ -14,6 +14,7 @@ import { Stamp } from "../../ui/live";
 import { useBeaconTheme } from "../../ui/theme";
 import { Bell, Booking, CachedBooking, CachedVisit, DecisionLabel, HeaderIdentity, Journey, Live, OfflineNotice, Section, decisionAction, type Decision } from "./common";
 import { browseHref } from "../l-01/common";
+import { MarketEntry } from "../market/Entry";
 import { requestDraftHref, savedRequestHref, type RequestDraft } from "../c-02/draft";
 
 type Home = Extract<HomeProjection, { audience: "customer" }>;
@@ -40,6 +41,7 @@ export default function CustomerNowScreen() {
   return <NowView home={remote.data?.audience === "customer" ? remote.data : null} status={remote.status} confirmed={null} name={bootstrap?.account.displayName ?? null} twoClock={preferences?.twoClock ?? false} draftCount={count} draftDescription={description}
     onAsk={ask}
     onResume={resume}
+    onMarket={() => router.push("/market" as Href)}
     onSessions={sessions && "areaIds" in sessions ? () => router.push(browseHref) : undefined}
     onIdentity={() => router.push("/you" as Href)} onBell={() => router.push("/notifications" as Href)} onRetry={() => { void remote.refresh(); }}
     onJob={(id) => router.push(`/c/jobs/${id}` as Href)} onDecision={(decision) => {
@@ -49,11 +51,12 @@ export default function CustomerNowScreen() {
     }} />;
 }
 
-export function NowView({ home, status, confirmed, name, twoClock = false, draftCount = 0, draftDescription, onAsk, onResume, onIdentity, onBell, onRetry, onJob, onDecision, onSessions }: {
+export function NowView({ home, status, confirmed, name, twoClock = false, draftCount = 0, draftDescription, onAsk, onResume, onIdentity, onBell, onRetry, onJob, onDecision, onSessions, onMarket }: {
   home: Home | null; status: Status; confirmed: number | null; name: string | null; twoClock?: boolean; draftCount?: number; draftDescription?: string;
   onAsk: (mode?: "voice" | "photo") => void; onResume: () => void; onIdentity: () => void; onBell: () => void; onRetry: () => void;
   onJob: (id: string) => void; onDecision: (decision: Decision) => void;
   onSessions?: () => void;
+  onMarket?: () => void;
 }) {
   const t = useT(); const format = useFormat(); const { color, space } = useBeaconTheme();
   const offline = status === "offline";
@@ -65,6 +68,7 @@ export function NowView({ home, status, confirmed, name, twoClock = false, draft
   return <Screen title={t("mobile.customerHome.now")} subtitle={subtitle} identity={<HeaderIdentity name={name} place={home?.place?.alias ?? null} onPress={onIdentity} />} bell={<Bell count={home?.unreadCount ?? 0} onPress={onBell} />}>
     {offline && <OfflineNotice confirmed={confirmed} />}
     {draftCount > 0 ? <><Card onPress={onResume} accessibilityLabel={draftCount === 1 ? t("mobile.customerHome.draft") : t("mobile.customerHome.drafts", { count: draftCount })}><Copy variant="sectionTitle">{draftCount === 1 ? t("mobile.customerHome.draft") : t("mobile.customerHome.drafts", { count: draftCount })}</Copy>{!!draftDescription && <Copy>{draftDescription}</Copy>}</Card><Copy variant="supporting">{t("mobile.customerHome.draftNotice")}</Copy><Button variant="quiet" label={t("mobile.customerHome.newRequest")} onPress={() => onAsk()} /></> : <AskBar onAsk={onAsk} />}
+    {onMarket && <MarketEntry onPress={onMarket} />}
     {(status === "loading" || status === "idle") && <Copy>{t("mobile.customerHome.loading")}</Copy>}
     {status === "error" && !home && <EmptyState title={t("mobile.customerHome.unavailable")} description={t("mobile.customerHome.offline")} action={{ label: t("mobile.customerHome.retry"), onPress: onRetry }} />}
     {!!live.length && <>

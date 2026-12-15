@@ -1,5 +1,5 @@
 import type { ApiResult } from "@plannearby/api-client";
-import { approveQuoteVersionRoute, declineQuoteVersionRoute, notificationsRoute } from "@plannearby/api-contract";
+import { approveQuoteVersionRoute, declineQuoteVersionRoute, listPublicMarketListingsRoute, notificationsRoute } from "@plannearby/api-contract";
 import { expect, test } from "bun:test";
 import { accountId, context, testRepository } from "../repository/sqlite.test-kit";
 import { RemoteRead, RequestBook, commandIntentForRequest, commandIntentKey, commandSnapshot, initialReadConnection, observeReadConnection, remoteRequestKey, requestKey, requestNotSent } from "./requests";
@@ -84,6 +84,25 @@ test("equivalent inputs share a root result only for the same route and active s
   expect(book.allows("context", context)).toBe(false);
   book.active = false;
   expect(book.allows("session", null)).toBe(false);
+});
+
+test("a guest revisit never reuses a withdrawn listing or an in-flight response from the previous visit", async () => {
+  const guest = new RequestBook(false);
+  const route = listPublicMarketListingsRoute;
+  const key = remoteRequestKey(route, { query: { market: "workers", kind: "team" } })!;
+  const visit = () => guest.read<string>(guest, route, key, "public");
+  const getConnection = () => initialReadConnection;
+  const old = visit();
+  await old.load(async () => success("withdrawn"), { getConnection });
+  const late = Promise.withResolvers<ApiResult<string>>();
+  const refreshing = old.load(() => late.promise, { getConnection, refresh: true });
+  const current = visit();
+  expect(current.getSnapshot(getConnection()).status).toBe("idle");
+  await current.load(async () => success("active"), { getConnection });
+  late.resolve(success("withdrawn"));
+  await refreshing;
+  expect(current.getSnapshot(getConnection()).data).toBe("active");
+  expect(visit().getSnapshot(getConnection()).data).toBeNull();
 });
 
 test("a typed seed warms the destination read only for the same live scope, without a GET", async () => {

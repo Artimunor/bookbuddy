@@ -11,9 +11,10 @@ export const authTokenPattern = /^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/;
 const authToken = z.string().regex(authTokenPattern);
 export const sessionRevocationProofSchema = z.string().refine((value) =>
   value.startsWith("r1.") && authTokenPattern.test(value.slice(3)));
-const email = z.string().trim().max(254).transform((value) => value.toLowerCase()).pipe(z.email());
+export const signInEmailMaxLength = 254;
+export const signInEmailSchema = z.string().trim().max(signInEmailMaxLength).transform((value) => value.toLowerCase()).pipe(z.email());
 const transport = z.enum(["web", "native"]);
-const device = z.object({ email, deviceId: idSchema, transport });
+const device = z.object({ email: signInEmailSchema, deviceId: idSchema, transport });
 const attemptParams = z.object({ attempt: authToken });
 const generation = revisionSchema.min(1);
 const triesLeft = z.int().min(0).max(5);
@@ -44,7 +45,7 @@ const sessionsCapabilitySchema = z.union([
 export const sessionBootstrapSchema = z.object({
   sessionId: idSchema,
   expiresAt: timestampSchema,
-  account: z.object({ id: accountIdSchema, email, displayName: z.string().nullable() }),
+  account: z.object({ id: accountIdSchema, email: signInEmailSchema, displayName: z.string().nullable() }),
   setup: z.enum(["required", "complete"]),
   preferences: accountSettingsSchema,
   activeContext: activeContextSchema.nullable(),

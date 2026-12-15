@@ -27,6 +27,7 @@ const maxReadKeys = 32;
 type Call<Data> = (signal: NonNullable<RequestOptions["signal"]>) => Promise<ApiResult<Data>>;
 
 export type ReadConnection = { readonly offline: boolean; readonly generation: number };
+export type ReadIsolation = "public" | { sessionId: string; contextId: string };
 export type ReadFence = ReadConnection & { readonly visibility?: number };
 export const initialReadConnection: ReadConnection = { offline: false, generation: 0 };
 
@@ -294,7 +295,9 @@ export class RequestBook {
     return bucket;
   }
 
-  read<Data>(owner: object, route: object, input: string): RemoteRead<Data> {
+  read<Data>(owner: object, route: object, input: string, isolatedFor?: ReadIsolation): RemoteRead<Data> {
+    // Reusing an earlier market page could bring back listings removed in the meantime.
+    if (isolatedFor) return new RemoteRead<Data>();
     let routeId = this.routes.get(route);
     if (routeId === undefined) this.routes.set(route, routeId = this.nextRoute++);
     const key = `${routeId}:${input}`;

@@ -225,6 +225,8 @@
 
   .pn-nav {
     display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
     align-items: center;
     gap: 0.125rem;
   }
@@ -441,6 +443,8 @@
 
   .pn-mobile-drawer {
     border-block-start: 1px solid var(--beacon-color-separator);
+    max-block-size: calc(100dvh - 4.5rem);
+    overflow-y: auto;
     background: var(--beacon-color-surface);
     padding: 1rem clamp(1rem, 4vw, 2rem) 1.5rem;
     display: grid;
@@ -478,6 +482,11 @@
   @media (width < 62rem) {
     .pn-nav, .pn-desktop-only { display: none; }
     .pn-mobile-only { display: inline-grid; }
+  }
+
+  @media (width < 23rem) {
+    .pn-header .pn-brand-mark { display: none; }
+    .pn-header-actions { gap: 0.25rem; }
   }
 
   /* ── Shared Typography & Section Rhythm ──────────────────────────────────── */

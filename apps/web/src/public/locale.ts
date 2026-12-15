@@ -75,6 +75,8 @@ export function publicPageMeta(tag: LocaleTag, path: PublicPath): { title: strin
       return { title: t("web.public.meta.servicesTitle"), description: homeDesc };
     case "/services/repairs":
       return { title: t("web.public.meta.repairsTitle"), description: homeDesc };
+    case "/market":
+      return { title: `${t("shared.app.name")}: ${t("shared.market.title")}`, description: t("shared.market.guestHint") };
     case "/book":
       return { title: t("web.public.meta.bookTitle"), description: homeDesc };
     case "/help":

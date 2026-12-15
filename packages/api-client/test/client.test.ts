@@ -49,7 +49,7 @@ test("sends locale, native bearer and the same operation ID in one command call"
   expect(calls).toBe(1);
 });
 
-test("uses same-origin browser credentials and leaves challenge requests free of native bearer", async () => {
+test("keeps same-origin credentials on member reads, challenge reads and public POSTs", async () => {
   let sessionReads = 0;
   let calls = 0;
   const api = createApiClient({
@@ -66,10 +66,12 @@ test("uses same-origin browser credentials and leaves challenge requests free of
     },
   });
   const challenge = defineRoute({ ...read, auth: "challenge" });
+  const publicPost = defineRoute({ ...read, method: "POST", auth: "public" });
   expect(await api.request(read, { cursor: "p.1" })).toEqual(success);
   expect(await api.request(challenge, { cursor: "p.1" })).toEqual(success);
+  expect(await api.request(publicPost, { cursor: "p.1" })).toEqual(success);
   expect(sessionReads).toBe(1);
-  expect(calls).toBe(2);
+  expect(calls).toBe(3);
 });
 
 test("preserves a typed server error rather than treating non-2xx as network failure", async () => {

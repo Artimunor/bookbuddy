@@ -118,7 +118,7 @@ export function createApiClient({ baseUrl, getSession, getExpectedCookieIdentity
       return { ok: false, error: { code: "INVALID_INPUT", delivery: "not_sent" } };
     }
 
-    let credentials: RequestInit["credentials"] = "same-origin";
+    let credentials: RequestInit["credentials"] = route.auth === "public" && route.method === "GET" ? "omit" : "same-origin";
     try {
       const locale = localeTagSchema.parse(getLocale());
       headers["Accept-Language"] = locale;

@@ -58,6 +58,28 @@ export function haversineMeters(a: GeoCoords, b: GeoCoords): number {
   return 2 * EARTH_RADIUS_METERS * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
+export interface UnitSpherePoint {
+  x: number;
+  y: number;
+  z: number;
+}
+
+// Unit vectors keep radius predicates continuous at the antimeridian and usable without SQL trig functions.
+export function unitSpherePoint({ latitude, longitude }: GeoCoords): UnitSpherePoint {
+  const lat = toRad(latitude);
+  const lon = toRad(longitude);
+  const parallel = Math.cos(lat);
+  return { x: parallel * Math.cos(lon), y: parallel * Math.sin(lon), z: Math.sin(lat) };
+}
+
+export function squaredChordForMeters(meters: number): number {
+  return 4 * Math.sin(meters / (2 * EARTH_RADIUS_METERS)) ** 2;
+}
+
+export function metersForSquaredChord(chordSquared: number): number {
+  return 2 * EARTH_RADIUS_METERS * Math.asin(Math.min(1, Math.sqrt(chordSquared) / 2));
+}
+
 /** Compass bearing in degrees [0, 360) from start toward destination. */
 export function bearingDegrees(from: GeoCoords, to: GeoCoords): number {
   const lat1 = toRad(from.latitude);

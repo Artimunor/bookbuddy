@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
-import { createAuthClient, createJobsClient } from "@plannearby/api-client";
+import { createAuthClient, createJobsClient, createMarketClient } from "@plannearby/api-client";
 import { expectedContextHeader, expectedSessionHeader, getOperationRoute, operationIdHeader, sessionEndRoute } from "@plannearby/api-contract";
+import { prepareContactReveal } from "../market/model";
 import { createPortalApi } from "./api";
 
 test("a stale response reloads identity once, and a receipt check is bound without a body", async () => {
@@ -29,6 +30,56 @@ test("a stale response reloads identity once, and a receipt check is bound witho
     expect(new Headers(init.headers).get(expectedSessionHeader)).toBe("session-a");
     expect(new Headers(init.headers).get(expectedContextHeader)).toBe("context-a");
   }
+});
+
+test("market data and contact are bound to the displayed member, but public city choices carry no identity headers", async () => {
+  const calls: RequestInit[] = [];
+  const identity = { sessionId: "session-a", contextId: "context-a" };
+  const market = createMarketClient(createPortalApi({
+    identity, getLocale: () => "en", isCurrent: () => true,
+    onSessionChanged: () => { throw new Error("No replacement session was reported"); },
+    fetch: async (_url, init) => { calls.push(init); return unauthenticated(); },
+  }));
+  await market.listMarketListings({ market: "mine" });
+  const body = { operationId: "contact-request", payload: { expectedContextId: identity.contextId } };
+  await market.revealMarketContact("ad", body);
+  await market.getMarketLocations("CH");
+  expect(calls[1]?.method).toBe("POST");
+  expect(JSON.parse(String(calls[1]?.body))).toEqual(body);
+  expect(new Headers(calls[1]?.headers).get(operationIdHeader)).toBe(body.operationId);
+  expect(calls.map(({ headers }) => {
+    const h = new Headers(headers);
+    return [h.get(expectedSessionHeader), h.get(expectedContextHeader)];
+  })).toEqual([
+    [identity.sessionId, identity.contextId], [identity.sessionId, identity.contextId], [null, null],
+  ]);
+});
+
+test("manual contact retry replays the uncertain operation; a later reveal rechecks visibility", async () => {
+  const requests: (string | null)[] = [];
+  const identity = { sessionId: "session-b", contextId: "context-b" };
+  const market = createMarketClient(createPortalApi({
+    identity, getLocale: () => "en", isCurrent: () => true,
+    onSessionChanged: () => { throw new Error("No replacement session was reported"); },
+    fetch: async (_url, init) => {
+      requests.push(new Headers(init.headers).get(operationIdHeader));
+      if (requests.length === 1) throw new TypeError("Connection lost after dispatch");
+      if (requests.length === 2) return Response.json({
+        ok: true, data: { replyEmail: "publisher@example.test" }, meta: { requestId: "reveal", serverTime: 123 },
+      });
+      return Response.json({ ok: false, error: { code: "NOT_FOUND" }, meta: { requestId: "gone" } }, { status: 404 });
+    },
+  }));
+  const reveal = prepareContactReveal(market, "ad", identity.contextId);
+  const first = await reveal(new AbortController().signal);
+  expect(!first.ok && first.error.code).toBe("NETWORK_ERROR");
+  const retry = await reveal(new AbortController().signal);
+  expect(retry.ok && retry.data.replyEmail).toBe("publisher@example.test");
+  const next = await prepareContactReveal(market, "ad", identity.contextId)(new AbortController().signal);
+  expect(!next.ok && next.error.code).toBe("NOT_FOUND");
+  expect(requests[0]).toBeTruthy();
+  expect(requests[1]).toBe(requests[0]);
+  expect(requests[2]).not.toBe(requests[0]);
 });
 
 const supportBody = { operationId: "support-request", payload: { kind: "access" as const, message: "Help signing in" } };

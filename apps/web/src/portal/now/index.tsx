@@ -29,6 +29,14 @@ export function Now() {
   }
   const visits = data ? splitUpcomingVisits(data, Date.now()) : null;
   return <Frame current="now"><h1 className="text-page-title">{t("web.portal.work.now")}</h1>
+    <ActionLink className="bb-ask" to="/portal/market" variant="secondary">
+      <Glyph name="crew" />
+      <span className="min-w-0 flex-1">
+        {t("shared.market.title")}
+        <span className="block text-supporting text-muted">{t("shared.market.intro")}</span>
+      </span>
+      <Glyph name="next" />
+    </ActionLink>
     {!data && !failed && <p role="status">{t("web.portal.work.loading")}</p>}
     {failed && <StatusBanner title={t("web.portal.work.failed")} tone="critical" action={<Button onClick={() => setGeneration((n) => n + 1)}>{t("web.portal.work.retry")}</Button>} />}
     {data && <>

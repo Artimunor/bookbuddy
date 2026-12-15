@@ -11,6 +11,7 @@ import { HoldBanner } from "../../ui/live/HoldBanner";
 import { LiveCapsule } from "../../ui/live/LiveCapsule";
 import { useBeaconTheme } from "../../ui/theme";
 import { siteWindow } from "../c-01/clock";
+import { MarketEntry } from "../market/Entry";
 import { readingLanguageLabel } from "../s-12/language";
 import { useSessionHostOffers } from "../w-03/SessionOffer";
 import { Deadline, useClock } from "../w-03/Screen";
@@ -114,6 +115,7 @@ export function NowView(p: { data: Home | CachedHome | null; status: Status; las
       {current?.assignment.safetyHold && <><HoldBanner state="briefingRequired" label={t("mobile.workerOffer.briefingHold")} blocked={t("mobile.workerOffer.holdEffect")} action={t("mobile.workerOffer.openBriefing")} /><Button label={t("mobile.workerOffer.openBriefing")} variant="quiet" onPress={() => p.onNavigate(`/w/shifts/${shiftId}/briefing${assignmentQuery}`)} /></>}
     </>}
     {shiftId && (next === "travel" || next === "depart") && <Button label={t("mobile.workerOffer.alreadyOnSite")} variant="quiet" onPress={() => p.onNavigate(`/w/shifts/${shiftId}/attendance${assignmentQuery}`)} />}
+    {p.status !== "offline" && <MarketEntry onPress={() => p.onNavigate("/market")} />}
     {!!hostOffers?.length && <View style={{ gap: space.grid[3] }}>
       <Copy variant="sectionTitle" accessibilityRole="header">{t("mobile.sessionHostOffer.section")}</Copy>
       {hostOffers.map(item => {

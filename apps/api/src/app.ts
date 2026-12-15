@@ -18,6 +18,7 @@ import { jobSyncProjections } from "./modules/jobs/projections";
 import { jobsCommandRoutes } from "./modules/jobs/routes.commands";
 import { jobsReadRoutes } from "./modules/jobs/routes.read";
 import { liveRoutes } from "./modules/live/routes";
+import { marketRoutes } from "./modules/market/routes";
 import { mediaRoutes } from "./modules/media/routes";
 import { placeSyncProjection } from "./modules/places/read";
 import { placesRoutes } from "./modules/places/routes";
@@ -73,11 +74,7 @@ export function createApp() {
   app.route(API_BASE_PATH, chatRoutes);
   app.route(API_BASE_PATH, liveRoutes);
   app.route(API_BASE_PATH, sessionsRoutes);
-
-  // Mount feature routers here via app.basePath(API_BASE_PATH).route("/", routes).
-  // Routers' paths are relative to /api/v1, not each module name (see plan §3).
-  // Auth, access, places, jobs, commercial, schedule, staffing, field, aftercare,
-  // chat, media, sync, notifications, realtime, ops, sessions (gated Later).
+  app.route(API_BASE_PATH, marketRoutes);
 
   app.notFound((c) => c.json(failure(c.var.requestId, "NOT_FOUND"), 404));
   app.onError((_error, c) => c.json(failure(c.var.requestId, "INTERNAL_ERROR"), 500));

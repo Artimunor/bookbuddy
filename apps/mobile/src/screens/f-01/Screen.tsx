@@ -9,6 +9,7 @@ import { BookingCard, Button, Card, Dock, EmptyState, IdentityChip, ListRow, Nee
 import { Copy } from "../../ui/controls/shared";
 import { LiveCapsule, type LiveCapsuleState } from "../../ui/live/LiveCapsule";
 import { siteWindow } from "../c-01/clock";
+import { MarketEntry } from "../market/Entry";
 
 type Home = Extract<HomeProjection, { audience: "foreman" }>;
 type CachedHome = Extract<CachedRead<"home">, { audience: "foreman" }>;
@@ -63,6 +64,7 @@ export function HomeView({ data, cached, lastConfirmedAt, status, name, sessions
     {(status === "idle" || status === "loading") && <Copy>{t("mobile.foremanHome.loading")}</Copy>}
     {status === "offline" && <StatusBanner state="offline" label={t("mobile.foremanHome.offline")} detail={cached && lastConfirmedAt != null ? t("shared.status.lastConfirmed", { time: format.lines(lastConfirmedAt, cached.siteZone)?.site ?? "" }) : undefined} />}
     {status === "error" && <><Copy>{t("mobile.foremanHome.unavailable")}</Copy><Button label={t("mobile.foremanHome.retry")} onPress={onRetry} /></>}
+    {status !== "offline" && <MarketEntry onPress={() => onNavigate("/market")} />}
     {cached && status === "offline" && <>
       {cached.gaps.map(gap => <Card key={gap.gapId}><Copy variant="label">{t("mobile.foremanHome.gap")}</Copy><Copy variant="sectionTitle">{gap.title ?? gap.reference}</Copy><Copy>{gap.reference} · {gap.skill}</Copy><Copy>{siteTime(format, gap.reportedAt, gap.siteZone)}</Copy></Card>)}
       {cached.liveVisits.map(job => {

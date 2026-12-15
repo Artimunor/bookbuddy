@@ -10,7 +10,7 @@ const regions: Record<string, string> = {
 
 const regionNames = new Map<LocaleTag, Intl.DisplayNames | null>();
 
-function getRegionNames(locale: LocaleTag): Intl.DisplayNames | null {
+export function getRegionNames(locale: LocaleTag): Intl.DisplayNames | null {
   let cached = regionNames.get(locale);
   if (cached !== undefined) return cached;
   cached = typeof Intl.DisplayNames === "function" ? new Intl.DisplayNames(locale, { type: "region" }) : null;
