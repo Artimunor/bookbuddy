@@ -70,7 +70,7 @@ export function manageActions(job: WholeJob) {
   const home = root(job.jobId);
   return {
     cancel: canManageVisit(job) ? `${home}/cancel?visit=${encodeURIComponent(job.nextVisit!.visitId)}` : null,
-    reportProblem: job.completion ? `${home}/cases/new` : null,
+    reportProblem: job.canReport ? `${home}/cases/new` : null,
     // Contact, note and media belong to the original visit and are never carried into a new request.
     requestAgain: job.requestText ? { requestAgain: { text: job.requestText.text, placeId: job.place.placeId } } satisfies RequestAgainState : null,
   };

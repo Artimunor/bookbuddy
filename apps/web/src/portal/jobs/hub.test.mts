@@ -33,7 +33,7 @@ test("closed and cancelled jobs keep every record", () => {
   }
 });
 
-test("cancelling needs an open, claimed job with a booked visit; reporting needs a completion", () => {
+test("cancelling needs an open, claimed job with a booked visit; reporting needs canReport", () => {
   const booked = { nextVisit: { visitId: "visit-1", window: { startsAt: 1, endsAt: 2 } } };
   expect(manageActions(withJob(booked)).cancel).toBe("/portal/jobs/job-1/cancel?visit=visit-1");
   expect(manageActions(withJob({ ...booked, journey: { step: "booked", cancelled: true, complete: false } })).cancel).toBeNull();
@@ -41,7 +41,8 @@ test("cancelling needs an open, claimed job with a booked visit; reporting needs
   expect(manageActions(withJob({ ...booked, state: "closed" })).cancel).toBeNull();
   expect(manageActions(withJob({ ...booked, state: "cancelled" })).cancel).toBeNull();
   expect(manageActions(withJob({ ...booked, providerName: null, siteZone: null })).cancel).toBeNull();
-  expect(manageActions(withJob(full)).reportProblem).toBe("/portal/jobs/job-1/cases/new");
+  expect(manageActions(withJob(full)).reportProblem).toBeNull();
+  expect(manageActions(withJob({ ...full, canReport: true })).reportProblem).toBe("/portal/jobs/job-1/cases/new");
 });
 
 test("request again carries only the words and the place", () => {

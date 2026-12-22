@@ -78,7 +78,7 @@ export type HubManage = { report: string | null; cancel: string | null; requestA
 export function hubManage(job: Job): HubManage {
   const root = jobRoot(job);
   return {
-    report: job.completion ? `${root}/case/new` : null,
+    report: job.canReport ? `${root}/case/new` : null,
     cancel: canManageVisit(job) ? `${root}/cancel?visitId=${job.nextVisit!.visitId}` : null,
     requestAgain: !!job.requestText,
   };

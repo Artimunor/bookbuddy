@@ -70,10 +70,11 @@ test("an open rating is not repeated when it is already the primary action", () 
   expect(hubRecords(job({ rating: "open" }), null).some(record => record.kind === "rating")).toBe(true);
 });
 
-test("report needs a completion, cancel needs an open claimed job with a booked visit, request again needs the request text", () => {
+test("report needs the server's canReport, cancel needs an open claimed job with a booked visit, request again needs the request text", () => {
   const booked = { nextVisit: visit };
   expect(hubManage(job(booked))).toEqual({ report: null, cancel: "/c/jobs/job-1/cancel?visitId=visit-1", requestAgain: false });
-  expect(hubManage(job({ ...booked, ...completion("signed_off"), requestText: { text: "Fix it", language: null } })))
+  expect(hubManage(job({ ...booked, ...completion("signed_off") })).report).toBeNull();
+  expect(hubManage(job({ ...booked, ...completion("signed_off"), canReport: true, requestText: { text: "Fix it", language: null } })))
     .toEqual({ report: "/c/jobs/job-1/case/new", cancel: "/c/jobs/job-1/cancel?visitId=visit-1", requestAgain: true });
   expect(hubManage(job({ ...booked, state: "closed", ...completion("signed_off") })).cancel).toBeNull();
   expect(hubManage(job({ ...booked, state: "cancelled", journey: { step: "booked", cancelled: true, complete: false } })).cancel).toBeNull();
