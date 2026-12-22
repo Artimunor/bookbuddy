@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { testRepository } from "../../repository/sqlite.test-kit";
-import { blankPost, isBlankStoredPost, postDraftKey, restoredPost, settlePublish, storedPost, type PostFields, type StoredPost } from "./draft";
+import { blankPost, hydrationStep, isBlankStoredPost, postDraftKey, restoredPost, settlePublish, storedPost, type Hydration, type PostFields, type StoredPost } from "./draft";
 import { recallView, rememberView } from "./view-memory";
 const anywhere = { scope: "anywhere" as const, place: {}, query: {} };
 
@@ -57,4 +57,21 @@ test("remembered tabs and filters stay with their own scope", () => {
   expect(recallView("public", defaults, false)).toEqual(defaults);
   expect(recallView("account-b:admin", defaults, true)).toEqual(defaults);
   expect(recallView("account-a:admin", defaults, false).market).toBe("work");
+});
+
+test("readiness is sticky: a re-read after a save neither locks the fields nor re-adopts older stored text", () => {
+  const scope = {};
+  let state: Hydration = { scope, ready: false };
+  const step = (loaded: boolean, at: unknown = scope) => {
+    const result = hydrationStep(state, at, loaded);
+    state = result.next;
+    return result;
+  };
+  expect(step(false)).toMatchObject({ adopt: false, next: { ready: false } });
+  expect(step(true)).toMatchObject({ adopt: true, next: { ready: true } });
+  expect(step(false)).toMatchObject({ adopt: false, next: { ready: true } });
+  expect(step(true)).toMatchObject({ adopt: false, next: { ready: true } });
+  const other = {};
+  expect(step(false, other)).toMatchObject({ adopt: false, next: { ready: false, scope: other } });
+  expect(step(true, other)).toMatchObject({ adopt: true, next: { ready: true } });
 });

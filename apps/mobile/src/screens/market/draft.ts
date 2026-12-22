@@ -55,6 +55,16 @@ export function restoredPost(value: DraftValue | undefined, { team }: { team: bo
   };
 }
 
+export type Hydration = { scope: unknown; ready: boolean };
+
+// `loaded` drops to false on every re-read after a save. Readiness and adoption of stored text happen once per scope,
+// so a re-read can neither lock the fields nor overwrite what was typed since.
+export function hydrationStep(prev: Hydration, scope: unknown, loaded: boolean): { next: Hydration; adopt: boolean } {
+  const current = prev.scope === scope ? prev : { scope, ready: false };
+  if (current.ready || !loaded) return { next: current, adopt: false };
+  return { next: { scope, ready: true }, adopt: true };
+}
+
 // Only a confirmed publication ends the draft. A failure or an unknown outcome leaves it, so the person can check My ads
 // and post again without retyping.
 export async function settlePublish(result: { ok: boolean }, remove: () => Promise<void>): Promise<void> {
