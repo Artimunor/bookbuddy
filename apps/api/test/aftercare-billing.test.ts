@@ -1,7 +1,7 @@
 import { expect, spyOn, test } from "bun:test";
 import {
-  businessOverviewSchema, createMediaReadGrantsRoute, getJobBillRoute, getJobCompletionRoute, getJobRoute, getProblemCaseRoute, listJobCasesRoute,
-  openLinkRoute, operationIdHeader,
+  businessOverviewSchema, createMediaGrantsRoute, createMediaReadGrantsRoute, getJobBillRoute, getJobCompletionRoute, getJobRoute, getProblemCaseRoute, listJobCasesRoute,
+  openLinkRoute, operationIdHeader, settleMediaRoute,
 } from "@plannearby/api-contract";
 import { createApp } from "../src/app";
 import type { Bindings } from "../src/bindings";
@@ -31,7 +31,7 @@ async function fixture() {
   const db = await createTestD1();
   const app = createApp();
   app.onError((error) => { throw error; });
-  const env = { DB: db, CASE_STEWARD_ACCOUNT_ID: "steward", EFFECTS: { async send() {} },
+  const env = { DB: db, EVIDENCE: {}, CASE_STEWARD_ACCOUNT_ID: "steward", EFFECTS: { async send() {} },
     R2_ACCOUNT_ID: "a".repeat(32), R2_EVIDENCE_BUCKET: "fixture-evidence", R2_ACCESS_KEY_ID: "FixtureKey", R2_SECRET_ACCESS_KEY: "fixture-signing-secret",
   } as unknown as Bindings;
   const execution = { waitUntil() {}, passThroughOnException() {} };
@@ -108,15 +108,15 @@ async function fixture() {
   async function request(path: string, viewer: Viewer, operationId?: string, payload: unknown = {}) {
     const { batch, query } = db.calls;
     const authorization = `Bearer ${identities.find(({ id }) => id === viewer)!.credential}`;
-    const mediaRead = path === createMediaReadGrantsRoute.path;
+    const media = path.startsWith("/media/");
     const response = await app.request(`https://plannearby.test/api/v1${path}`, {
-      method: operationId || mediaRead ? "POST" : "GET",
+      method: operationId || media ? "POST" : "GET",
       headers: { Authorization: authorization, ...(operationId && { [operationIdHeader]: operationId }),
-        ...((operationId || mediaRead) && { "Content-Type": "application/json" }) },
-      body: operationId ? JSON.stringify({ operationId, payload }) : mediaRead ? JSON.stringify(payload) : undefined,
+        ...((operationId || media) && { "Content-Type": "application/json" }) },
+      body: operationId ? JSON.stringify({ operationId, payload }) : media ? JSON.stringify(payload) : undefined,
     }, env, execution);
     expect(db.calls.batch - batch + db.calls.query - query).toBe(1);
-    if (operationId || mediaRead) expect(db.calls.batch - batch).toBe(1);
+    if (operationId || media) expect(db.calls.batch - batch).toBe(1);
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
     return { status: response.status, body: await response.json() as { ok: boolean; data?: unknown; error?: { code: string } } };
   }
@@ -375,7 +375,7 @@ test("foreman sees only returned until a packet about that completion is shared 
   } finally { clock.mockRestore(); }
 });
 
-test("the hub offers a report exactly when the server would accept one from that viewer", async () => {
+test("the hub offers a report, and evidence uploads, exactly when the server would accept the report", async () => {
   const now = spyOn(Date, "now").mockReturnValue(friday);
   try {
     const f = await fixture();
@@ -384,6 +384,12 @@ test("the hub offers a report exactly when the server would accept one from that
       const opened = projection(getJobRoute.output, await f.request("/jobs/job", viewer));
       expect(opened).toMatchObject({ audience: "customer", job: { canReport: status === 200 } });
       const id = `report-${++attempt}`;
+      const upload = await f.request(createMediaGrantsRoute.path, viewer, undefined, { stageId: `${id}-stage`, scope: { caller: "case", parentScopeId: "job" },
+        files: [{ attachmentId: `${id}-photo`, file: { kind: "photo", mime: "image/jpeg", bytes: 100 } }] });
+      expect(upload.status).toBe(status === 200 ? 200 : 404);
+      const [stageId, attachmentId] = viewer === "customer" ? ["draft", "report-photo"] : ["reader-draft", "reader-photo"];
+      const settled = await f.request(settleMediaRoute.path, viewer, undefined, { stageId, files: [{ attachmentId, uploadGeneration: 1, kind: "single" }] });
+      expect(settled.status).toBe(status === 200 ? 200 : 404);
       expect((await f.request(reportsPath, viewer, id, { id, reportEventId: `${id}-event`, category: "other",
         description: { language: "en", text: "The door sticks" }, evidence: [], expectedProviderAudience: null })).status).toBe(status);
     }
@@ -404,6 +410,10 @@ test("the hub offers a report exactly when the server would accept one from that
     await expectReport("reader", 200);
     await revoke("reader-approve").run();
     await expectReport("reader", 404);
+
+    await f.db.prepare("UPDATE jobs SET state = 'cancelled' WHERE id = 'job'").run();
+    await expectReport("customer", 200);
+    await expectReport("reader", 404); // View only.
     await f.db.prepare("UPDATE jobs SET requester_id = 'reader' WHERE id = 'job'").run();
     await expectReport("reader", 200);
 

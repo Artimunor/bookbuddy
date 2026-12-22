@@ -1,7 +1,7 @@
 import { mediaFileSchema, mediaLimits } from "@plannearby/api-contract";
 import type { MediaCaller } from "@plannearby/api-contract";
 import { accessClock, at, liveTerm } from "../access/policy";
-import { casePacketExists, caseProviderGrant, caseSteward } from "../aftercare/case-policy";
+import { casePacketExists, caseProviderGrant, caseSteward, mayReport, stewardAccepts } from "../aftercare/case-policy";
 import type { SessionAccess } from "../auth/session";
 import { chatScope, entryVisible } from "../chat/policy";
 import { customer, foreman as commercialForeman, models, versionVisible } from "../commercial/policy";
@@ -58,8 +58,6 @@ const liveVisit = `v.state IN ('booked', 'finished') AND booked.id IS NOT NULL A
 const caseGrant = caseProviderGrant("scope");
 const caseReporter = `pc.reporter_id = scope.account_id AND ${customer("scope")}`;
 const caseOwner = caseSteward("scope");
-const mayReport = `(${customer("scope")} AND (scope.account_id IN (j.owner_id, j.requester_id)
-  OR ${placeCapability("j.place_id", "scope.account_id", "book")} OR ${placeCapability("j.place_id", "scope.account_id", "approve")}))`;
 
 // Upload parents are currently writable records, not untrusted future IDs. New
 // request, completion, case and commercial drafts use a place/job and their own stage ID.
@@ -83,7 +81,7 @@ const writePolicy = {
     WHERE pc.id = ${id} AND pc.opened_at <= ${at} AND pc.state IN ('open', 'awaiting_plan')
       AND (${caseReporter} OR ${caseOwner} OR (${caseGrant} AND ${casePacketExists}))) OR (
       NOT EXISTS (SELECT 1 FROM problem_cases WHERE id = ${id}) AND EXISTS (SELECT 1 FROM ${job} j
-        WHERE j.id = ${id} AND j.state <> 'cancelled' AND ${mayReport})))`,
+        WHERE j.id = ${id} AND ${mayReport("scope")} AND ${stewardAccepts("scope")})))`,
   quote: commercialDraft,
   change: commercialDraft,
 } satisfies Record<MediaCaller, (id: string) => string>;
