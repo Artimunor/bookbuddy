@@ -127,7 +127,7 @@
     text-decoration: none;
     cursor: pointer;
     white-space: nowrap;
-    transition: transform 120ms ease, filter 140ms ease, background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+    transition: filter 140ms ease, background-color 140ms ease, border-color 140ms ease;
   }
 
   .pn-btn--lg {
@@ -156,8 +156,8 @@
     }
   }
 
-  .pn-btn--primary:hover { filter: brightness(1.06); transform: translateY(-1px); }
-  .pn-btn--primary:active { transform: translateY(0); }
+  .pn-btn--primary:hover { filter: brightness(1.06); }
+  .pn-btn--primary:active { filter: brightness(0.95); }
 
   .pn-btn--live {
     background: linear-gradient(180deg, #E4FF64 0%, #C5EC22 100%);
@@ -166,7 +166,8 @@
     box-shadow: 0 10px 24px -6px rgba(216, 250, 58, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.5);
   }
 
-  .pn-btn--live:hover { filter: brightness(1.04); transform: translateY(-1px); }
+  .pn-btn--live:hover { filter: brightness(1.04); }
+  .pn-btn--live:active { filter: brightness(0.95); }
 
   .pn-btn--secondary {
     background: var(--beacon-color-surface);

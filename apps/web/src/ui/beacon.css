@@ -48,7 +48,7 @@
     line-height: var(--text-label--line-height);
     font-weight: var(--text-label--font-weight);
     cursor: pointer;
-    transition: background-color 140ms ease, border-color 140ms ease, transform 120ms ease, box-shadow 140ms ease;
+    transition: background-color 140ms ease, border-color 140ms ease;
   }
 
   .bb-button--primary {
@@ -61,7 +61,7 @@
     box-shadow: 0 8px 22px -2px rgba(94, 228, 182, 0.28);
   }
   .bb-button--primary:hover:not(:disabled) { filter: brightness(1.06); }
-  .bb-button--primary:active { filter: brightness(0.95); transform: translateY(1px); }
+  .bb-button--primary:active { filter: brightness(0.95); }
   .bb-button--live {
     border: var(--beacon-dock-live-border-width) solid var(--beacon-color-dock-live-border);
     background: linear-gradient(180deg, #E4FF64 0%, #C5EC22 100%);
@@ -91,9 +91,10 @@
     color: var(--beacon-color-critical-ink);
   }
   .bb-button--destructive:hover:not(:disabled) {
-    box-shadow: 0 2px 10px -3px color-mix(in srgb, var(--beacon-color-critical-ink) 28%, transparent);
+    background: color-mix(in srgb, var(--beacon-color-critical-ink) 10%, var(--beacon-color-critical-soft));
   }
-  :is(.bb-button--secondary, .bb-button--text, .bb-button--destructive):active { background: var(--beacon-color-subtle); transform: translateY(1px); }
+  /* Matches the hover rules' specificity, so a press still shows while the pointer is over the button. */
+  :is(.bb-button--secondary, .bb-button--text, .bb-button--destructive):active:not(:disabled, [aria-disabled="true"]) { background: var(--beacon-color-separator); }
   .bb-button.bb-ask { inline-size: 100%; min-block-size: 4rem; justify-content: space-between; text-align: start; }
   .bb-button:is(:disabled, [aria-disabled="true"]:not([aria-busy="true"])) {
     border-color: var(--beacon-color-outline);
@@ -280,16 +281,14 @@
       linear-gradient(180deg, #102D24 0%, #081914 100%);
     color: var(--beacon-color-live-capsule-text);
     box-shadow: 0 14px 32px -8px rgba(9, 29, 23, 0.34), inset 0 1px 0 rgba(216, 250, 58, 0.14);
-    transition: transform 140ms ease, box-shadow 140ms ease;
+    transition: border-color 140ms ease;
   }
   [data-field-mode="true"] .bb-live-capsule[data-state="live"] {
     background: linear-gradient(180deg, #E2FF5E 0%, #C6EC22 100%);
     border: 2px solid var(--beacon-color-on-live);
   }
-  a.bb-live-capsule:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 14px 32px -10px rgb(12 16 24 / 0.34), 0 4px 10px -2px rgb(12 16 24 / 0.16);
-  }
+  a.bb-live-capsule:hover { border-color: var(--beacon-color-live); }
+  [data-field-mode="true"] a.bb-live-capsule[data-state="live"]:hover { border-color: var(--beacon-color-brand); }
   .bb-live-capsule:focus-visible {
     outline-color: var(--beacon-color-live-capsule-focus-ring);
     outline-offset: calc(-2 * var(--beacon-focus-ring-gap) - var(--beacon-focus-ring-width));
@@ -563,14 +562,12 @@
     font-weight: 700;
   }
   .bb-booking-card {
-    transition: border-color 140ms ease, transform 140ms ease, box-shadow 140ms ease;
+    transition: border-color 140ms ease;
   }
   .bb-booking-card:hover {
     border-color: var(--beacon-color-outline);
-    transform: translateY(-1px);
-    box-shadow: 0 6px 18px -6px rgb(18 21 26 / 0.12);
   }
-  .bb-booking-card:active { background: var(--beacon-color-subtle); transform: translateY(0); }
+  .bb-booking-card:active { background: var(--beacon-color-subtle); }
   .bb-banner {
     justify-content: start;
     flex-wrap: wrap;
