@@ -1,6 +1,7 @@
 import { PUSH_INSTALLATION_STATES, PUSH_PLATFORMS } from "@plannearby/domain";
 import { z } from "zod";
 import { commandInputSchema, contextIdSchema, idSchema, paginationInputSchema, paginationSchema, revisionSchema, timestampSchema } from "./common";
+import { jobIdSchema, jobReferenceSchema } from "./jobs";
 import { linkTokenSchema } from "./links";
 import { defineRoute } from "./route";
 import { notificationIdsSchema, operationOutcomeSchema } from "./sync";
@@ -12,14 +13,22 @@ export const notificationSchema = z.strictObject({
   createdAt: timestampSchema,
   readAt: timestampSchema.nullable(),
 });
-export type NotificationProjection = z.output<typeof notificationSchema>;
+// `notificationSchema` stays the exact legacy row: installed apps parse it strictly, so a subject is only
+// sent when the request opts in with `include=subject`.
+export const notificationSubjectSchema = z.strictObject({
+  jobId: jobIdSchema, reference: jobReferenceSchema, title: z.string().min(1).nullable(),
+}).nullable();
+export const notificationItemSchema = notificationSchema.extend({ subject: notificationSubjectSchema.optional() });
+export const notificationIncludeSchema = z.literal("subject");
+export type NotificationSubject = z.output<typeof notificationSubjectSchema>;
+export type NotificationProjection = z.output<typeof notificationItemSchema>;
 
 export const notificationsRoute = defineRoute({
   method: "GET",
   path: "/notifications",
   auth: "context",
-  input: z.object({ query: paginationInputSchema.extend({ contextId: contextIdSchema }) }),
-  output: z.object({ items: z.array(notificationSchema).max(50), page: paginationSchema }),
+  input: z.object({ query: paginationInputSchema.extend({ contextId: contextIdSchema, include: notificationIncludeSchema.optional() }) }),
+  output: z.object({ items: z.array(notificationItemSchema).max(50), page: paginationSchema }),
 });
 
 const readCutoff = z.strictObject({ createdAt: timestampSchema, id: idSchema });

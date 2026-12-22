@@ -1,6 +1,6 @@
 import {
   ARRIVAL_ARRANGEMENTS, ASSIGNMENT_STATES, CHANGE_VERSION_STATES, CURRENCIES, CUSTOMER_UPDATE_KINDS,
-  HANDOFF_POLICIES, HANDOFF_STATES, JOB_STATES, JOURNEY_STEPS, PROBLEM_CASE_STATES, QUOTE_VERSION_STATES, VISIT_STEPS,
+  COMPLETION_STATES, HANDOFF_POLICIES, HANDOFF_STATES, JOB_STATES, JOURNEY_STEPS, PROBLEM_CASE_STATES, QUOTE_VERSION_STATES, VISIT_STEPS,
   looksLikeAccessCode, projectJourney,
 } from "@plannearby/domain";
 import type { JourneyProjection } from "@plannearby/domain";
@@ -26,7 +26,11 @@ export const jobJourneySchema = z.strictObject({
 const displayText = z.string().min(1);
 const siteZone = displayText;
 const count = z.int().nonnegative();
-const reference = z.string().regex(/^BB-[A-Z0-9]+$/);
+// Distinct threads with an unexpired chat notice beyond the saved read position. Optional so a response from an
+// API that predates it, and clients that never read it, keep validating.
+export const unreadMessagesSchema = z.object({ jobs: count, sessions: count });
+export const jobReferenceSchema = z.string().regex(/^BB-[A-Z0-9]+$/);
+const reference = jobReferenceSchema;
 const jobState = z.enum(JOB_STATES);
 const handoffState = z.enum(HANDOFF_STATES);
 const handoffPolicy = z.enum(HANDOFF_POLICIES);
@@ -158,26 +162,28 @@ const unpaidBill = jobHeading.extend({
 
 export const homeProjectionSchema = z.discriminatedUnion("audience", [
   z.object({
-    audience: z.literal("customer"), unreadCount: count, place: place.nullable(),
+    audience: z.literal("customer"), unreadCount: count, unreadMessages: unreadMessagesSchema.optional(), place: place.nullable(),
     liveVisits: z.array(customerLive), decisions: z.array(customerDecision),
     upcoming: z.array(customerCard.extend({ nextVisit: booking })), recent: z.array(customerMoment),
   }),
   z.object({
-    audience: z.literal("foreman"), unreadCount: count, businessName: displayText, siteZone,
+    audience: z.literal("foreman"), unreadCount: count, unreadMessages: unreadMessagesSchema.optional(), businessName: displayText, siteZone,
     gaps: z.array(crewGap), liveVisits: z.array(foremanLive), laterVisits: z.array(foremanCard),
     needsYou: z.array(jobHeading.extend({ action: foremanNextStep })), needsYouCount: count,
   }),
   z.object({
-    audience: z.literal("worker"), unreadCount: count, businessName: displayText, siteZone,
+    audience: z.literal("worker"), unreadCount: count, unreadMessages: unreadMessagesSchema.optional(), businessName: displayText, siteZone,
     assignment: workerCard.nullable(), offers: z.array(workerOffer), openToCoverUntil: timestampSchema.nullable(),
   }),
-  z.object({ audience: z.literal("provider_admin"), unreadCount: count, overview: businessOverviewSchema }),
+  z.object({
+    audience: z.literal("provider_admin"), unreadCount: count, unreadMessages: unreadMessagesSchema.optional(), overview: businessOverviewSchema,
+  }),
 ]);
 
 const customerSegment = z.enum(["active", "past"]);
 const foremanSegment = z.enum(["incoming", "active", "past"]);
 const providerSegment = z.enum(["needs_you", "active", "past"]);
-const listPage = z.object({ unreadCount: count, page: paginationSchema });
+const listPage = z.object({ unreadCount: count, unreadMessages: unreadMessagesSchema.optional(), page: paginationSchema });
 export const jobsPageSchema = z.discriminatedUnion("audience", [
   listPage.extend({
     audience: z.literal("customer"), segment: customerSegment,
@@ -230,6 +236,17 @@ const foremanJobBill = z.discriminatedUnion("state", [
   z.object({ state: z.enum(["draft", "sent", "paid_recorded"]), total: money }),
 ]);
 
+// The hub's records beyond the job card. Each is optional because a response written before they existed omits them.
+export const jobCompletionSummarySchema = z.object({
+  completionId: idSchemaFor<"completion">(), state: z.enum(COMPLETION_STATES), canSignOff: z.boolean(),
+});
+export const jobCaseSummarySchema = z.object({
+  caseId: idSchemaFor<"case">(), reference, state: z.enum(PROBLEM_CASE_STATES),
+});
+export const jobRatingStateSchema = z.enum(["open", "submitted"]);
+// Only the requester sees their own words again; language is null when the request recorded none.
+export const jobRequestTextSchema = z.object({ text: displayText, language: localeTagSchema.nullable() });
+
 const customerLiveState = customerLiveVisitSchema.shape.live.shape;
 const customerJobVisit = z.strictObject({
   visitId: booking.shape.visitId,
@@ -252,6 +269,10 @@ export const jobDetailSchema = z.discriminatedUnion("audience", [
       bill: z.object({ billId: idSchemaFor<"bill">(), total: money, status: z.enum(["due", "checking", "paid"]) }).nullable(),
       crew: z.object({ leadName: displayText.nullable(), count: z.int().positive() }).nullable().optional(),
       cancellation: stamp.nullable().optional(),
+      completion: jobCompletionSummarySchema.nullable().optional(),
+      cases: z.array(jobCaseSummarySchema).max(20).optional(),
+      rating: jobRatingStateSchema.nullable().optional(),
+      requestText: jobRequestTextSchema.nullable().optional(),
       history: historyPage,
     }),
     customerLive.extend({ view: z.literal("today"), nextStep: customerNextStep.nullable(), crewNames: z.array(displayText) }),
@@ -413,6 +434,11 @@ export const getOperationRoute = defineRoute({
 export type HomeProjection = z.output<typeof homeProjectionSchema>;
 export type JobsPage = z.output<typeof jobsPageSchema>;
 export type JobDetail = z.output<typeof jobDetailSchema>;
+export type UnreadMessages = z.output<typeof unreadMessagesSchema>;
+export type JobCompletionSummary = z.output<typeof jobCompletionSummarySchema>;
+export type JobCaseSummary = z.output<typeof jobCaseSummarySchema>;
+export type JobRatingState = z.output<typeof jobRatingStateSchema>;
+export type JobRequestText = z.output<typeof jobRequestTextSchema>;
 export type SubmitRequest = z.output<typeof submitRequestRoute.input>["body"];
 export type RequestReceipt = z.output<typeof requestReceiptSchema>;
 export type HandoffReceipt = z.output<typeof handoffReceipt>;
