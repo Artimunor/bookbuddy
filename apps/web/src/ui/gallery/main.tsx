@@ -16,6 +16,7 @@ const navigation: PortalShellProps["nav"] = {
   messages: { label: "Messages", to: "#messages", unread: { value: "1", label: "1 unread" } },
   places: { label: "Places", to: "#places" },
   settings: { label: "Settings", to: "#settings" },
+  help: { label: "Help", to: "/portal/help" },
 };
 
 const day: JobLineProps = {
@@ -102,7 +103,7 @@ function Gallery() {
   }, [hash]);
 
   return <PortalShell identity={{ name: "Claire Martin", initials: "CM", detail: "Villa Mar · Customer", to: "#settings" }}
-      nav={navigation} current="now" navLabel="Customer portal" skipLabel="Skip to content">
+      nav={navigation} current="now" accountLabel="Account" closeLabel="Close" navLabel="Customer portal" skipLabel="Skip to content">
     <header className="gallery-intro" id="now">
       <div>
         <p className="gallery-kicker">Design system / portal</p>

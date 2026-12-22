@@ -6,7 +6,7 @@ import { createWebTranslator } from "@plannearby/i18n/web";
 import { sharedEnumLabel } from "@plannearby/i18n/shared";
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { useLocation, useNavigationType } from "react-router";
-import { BookingCard, Button, PortalShell, TwoClock, type JobLineProps, type PortalShellProps } from "../../ui";
+import { BookingCard, Button, PortalShell, TwoClock, type GlyphName, type JobLineProps, type PortalShellProps } from "../../ui";
 import { useSession } from "../session";
 import { useScrollMemory } from "../scroll";
 import { useUnread } from "../session/unread";
@@ -64,6 +64,25 @@ export function momentLabel(t: T, kind: Extract<HomeProjection, { audience: "cus
     case "no_crew_available": return t("web.portal.schedule.noCrew");
     case "crew_updated": return t("web.portal.work.eventCrewUpdated");
     case "finished": return t("web.portal.work.eventFinished");
+  }
+}
+type MomentKind = Parameters<typeof momentLabel>[1];
+export function momentGlyph(kind: MomentKind): GlyphName {
+  switch (kind) {
+    case "requested": return "next";
+    case "quote_issued": case "change_issued": case "completion_submitted": case "bill_issued": return "decision";
+    case "quote_approved": case "signed_off": case "paid": case "finished": return "check";
+    case "visit_booked": return "calendar";
+    case "visit_revised": return "replace";
+    case "cancelled": case "arrival_withdrawn": return "cancel";
+    case "case_opened": case "no_crew_available": return "alert";
+    case "crew_confirmed": case "cover_arranging": case "crew_updated": return "crew";
+    case "on_the_way": return "van";
+    case "arrival_revised": return "clock";
+    case "on_site": return "pin";
+    case "working": return "settings";
+    case "paused": return "pause";
+    case "photo": return "photo";
   }
 }
 export function line(t: T, journey: Journey): JobLineProps {
@@ -155,9 +174,10 @@ export function Frame({ current, title, children }: { current?: PortalShellProps
     messages: { label: t("web.portal.work.messages"), to: "/portal/messages", unread: badge(unread?.messages) },
     places: { label: t("web.portal.work.places"), to: "/portal/places" },
     settings: { label: t("web.portal.work.settings"), to: "/portal/settings" },
+    help: { label: t("web.public.nav.help"), to: "/portal/help" },
   };
   const notifications = { label: t("web.portal.ps.notifications"), to: "/portal/notifications", unread: badge(unread?.notices), current: pathname === "/portal/notifications" };
-  return <PortalShell identity={{ name, initials: name.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase(), to: "/portal/settings" }} accountActions={account ? <SignOutControl /> : undefined} nav={nav} current={current} notifications={notifications} mainRef={main} navLabel={t("web.portal.work.navigation")} skipLabel={t("web.portal.work.skip")}><div className="bb-portal-frame">{children}</div></PortalShell>;
+  return <PortalShell identity={{ name, initials: name.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase(), to: "/portal/settings" }} accountActions={account ? <SignOutControl /> : undefined} nav={nav} current={current} notifications={notifications} accountLabel={t("web.portal.work.account")} closeLabel={t("web.portal.work.close")} mainRef={main} navLabel={t("web.portal.work.navigation")} skipLabel={t("web.portal.work.skip")}><div className="bb-portal-frame">{children}</div></PortalShell>;
 }
 function unreadValue(locale: string, count: number) {
   const format = new Intl.NumberFormat(locale);

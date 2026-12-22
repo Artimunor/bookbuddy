@@ -14,7 +14,7 @@
     overflow-wrap: anywhere;
   }
 
-  :where(.bb-button, .bb-input, .bb-live-capsule, .bb-booking-card, .bb-identity, .bb-portal-bell, .bb-portal-nav a, .bb-portal-main a, .auth-panel a, .bb-skip, .bb-quote-scroll, .bb-portal-main):focus-visible,
+  :where(.bb-button, .bb-input, .bb-live-capsule, .bb-booking-card, .bb-identity, .bb-portal-bell, .bb-portal-nav a, .bb-portal-tabs :is(a, button), .bb-sheet-link, .bb-portal-main a, .auth-panel a, .bb-skip, .bb-quote-scroll, .bb-portal-main):focus-visible,
   :is(.bb-segment, .bb-switch-target, .bb-choice) input:focus-visible + span {
     outline: var(--beacon-focus-ring-width) solid var(--beacon-color-focus-ring);
     outline-offset: var(--beacon-focus-ring-gap);
@@ -630,6 +630,8 @@
   .bb-detail-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1rem; }
   .bb-moments { color: var(--beacon-color-ink); }
   .bb-moments .bb-stamp { border-block-start: 0; }
+  .bb-moment-link { display: block; color: inherit; text-decoration: none; }
+  .bb-moment-link:hover .bb-stamp .text-label, .bb-moment-link:active .bb-stamp .text-label { color: var(--beacon-color-brand-ink); }
   .bb-moments .bb-stamp:first-child { padding-block-start: 0; }
   .bb-moments > :not(:first-child) { border-block-start: 1px solid var(--beacon-color-separator); padding-block-start: 0.75rem; }
   .bb-moments > :last-child, .bb-moments > :last-child .bb-stamp { padding-block-end: 0; }
@@ -664,6 +666,15 @@
   .bb-portal-nav a .bb-glyph { inline-size: 1rem; block-size: 1rem; }
   .bb-portal-nav a[aria-current] { color: var(--beacon-color-brand-ink); background: var(--beacon-color-brand-soft); font-weight: 700; }
   .bb-portal-nav a:hover:not([aria-current]) { color: var(--beacon-color-ink); background: var(--beacon-color-subtle); }
+  .bb-portal { --bb-tabs-height: 3.5rem; }
+  .bb-portal-tabs { display: none; }
+  .bb-notice-row { display: flex; align-items: center; gap: 0.75rem; min-block-size: 2.75rem; color: var(--beacon-color-ink); }
+  a.bb-notice-row:hover, a.bb-notice-row:active { color: var(--beacon-color-brand-ink); }
+  .bb-notice-dot { flex: none; inline-size: 0.5rem; block-size: 0.5rem; border-radius: var(--radius-pill); }
+  .bb-notice-row[data-unread] .bb-notice-dot { background: var(--beacon-color-brand); }
+  .bb-sheet-link { display: flex; align-items: center; gap: 0.75rem; min-block-size: 2.75rem; color: var(--beacon-color-ink); }
+  .bb-sheet-link:hover:not([aria-current]), .bb-sheet-link:active:not([aria-current]) { color: var(--beacon-color-brand-ink); }
+  .bb-sheet-link[aria-current] { color: var(--beacon-color-brand-ink); font-weight: 700; }
   .bb-nav-count { padding-inline: 0.375rem; border-radius: var(--radius-pill); color: var(--beacon-color-on-brand); background: var(--beacon-color-brand); }
   .bb-skip {
     position: fixed;
@@ -680,19 +691,48 @@
   @media (width < 44rem) {
     .bb-quote :is(th, td) { padding: 0.625rem 0.75rem; }
     .bb-job-line[data-labels="all"] .bb-job-stage:nth-child(even) .bb-job-label { margin-block-start: var(--text-caption--line-height); }
-    .bb-portal-header-inner > .bb-portal-nav { inline-size: 100%; margin-inline-start: 0; }
     .bb-portal-bell { order: 0; margin-inline-start: auto; }
-    .bb-portal-header-inner { gap: 0.5rem; padding-block: 0.5rem; }
-    .bb-portal-nav ul { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
-    .bb-portal-nav a { position: relative; flex-direction: column; justify-content: center; gap: 0.25rem; padding: 0.375rem 0.125rem 0.625rem; text-align: center; font-size: var(--text-caption); }
-    .bb-portal-nav a .bb-glyph { inline-size: 1.25rem; block-size: 1.25rem; }
-    .bb-portal-nav a[aria-current] { background: transparent; color: var(--beacon-color-ink); }
-    .bb-portal-nav a[aria-current]::after { position: absolute; inset-block-end: 0.25rem; inline-size: 0.25rem; block-size: 0.25rem; border-radius: 50%; background: currentColor; content: ""; }
-  }
-  @media (width < 34rem) {
-    .bb-portal-nav ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .bb-portal-nav a { flex-direction: row; }
-    .bb-portal-nav a .bb-glyph { inline-size: 1rem; block-size: 1rem; }
+    .bb-portal-header-inner { flex-wrap: nowrap; gap: 0.5rem; padding-block: 0.25rem; }
+    .bb-portal-nav { display: none; }
+    /* A page with a Dock is a task with its own bar, so the tab bar steps aside instead of stacking under it. */
+    .bb-portal { --bb-tabs-space: calc(var(--bb-tabs-height) + env(safe-area-inset-bottom)); }
+    .bb-portal:has(.bb-portal-main .bb-dock:not(.bb-overlay .bb-dock)) { --bb-tabs-space: 0px; }
+    .bb-portal-main { padding-block-end: calc(var(--spacing-content-inset) + var(--bb-tabs-space)); }
+    .bb-portal-tabs {
+      position: fixed;
+      inset-inline: 0;
+      inset-block-end: 0;
+      z-index: 2;
+      display: block;
+      padding-block-end: env(safe-area-inset-bottom);
+      border-block-start: 1px solid var(--beacon-color-separator);
+      background: var(--beacon-color-surface);
+    }
+    .bb-portal:has(.bb-portal-main .bb-dock:not(.bb-overlay .bb-dock)) .bb-portal-tabs { display: none; }
+    .bb-portal-tabs ul { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); max-inline-size: 44rem; margin-inline: auto; }
+    .bb-portal-tabs :is(a, button) {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.125rem;
+      inline-size: 100%;
+      min-block-size: var(--bb-tabs-height);
+      padding: 0.25rem;
+      border: 0;
+      background: transparent;
+      color: var(--beacon-color-muted);
+      font: inherit;
+      font-size: var(--text-caption);
+      cursor: pointer;
+    }
+    .bb-portal-tabs :is(a, button):hover:not([aria-current]), .bb-portal-tabs :is(a, button):active:not([aria-current]) { color: var(--beacon-color-ink); background: var(--beacon-color-subtle); }
+    .bb-portal-tabs :is(a, button)[aria-current] { color: var(--beacon-color-brand-ink); font-weight: 700; }
+    .bb-portal-tabs :is(a, button)[aria-current]::before { position: absolute; inset-block-start: 0; inline-size: 2rem; block-size: 0.1875rem; border-radius: var(--radius-pill); background: currentColor; content: ""; }
+    .bb-tab-icon { position: relative; display: inline-flex; }
+    .bb-tab-icon .bb-glyph { inline-size: 1.375rem; block-size: 1.375rem; }
+    .bb-tab-icon .bb-nav-count { position: absolute; inset-block-start: -0.375rem; inset-inline-start: 55%; min-inline-size: 1rem; text-align: center; font-size: var(--text-caption); line-height: 1.25; }
   }
   @media (prefers-reduced-motion: reduce) {
     .bb-job-bead::after, .bb-spinner, .bb-live-pip::after, .bb-stamp { animation: none; }

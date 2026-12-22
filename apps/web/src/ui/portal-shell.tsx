@@ -1,10 +1,14 @@
-import { useId, type ReactNode, type Ref } from "react";
+import { useId, useState, type ReactNode, type Ref } from "react";
 import { Link, type To } from "react-router";
 import { Glyph, type GlyphName } from "./glyph";
+import { Sheet } from "./overlays";
 
-const destinations = ["now", "bookings", "market", "messages", "places", "settings"] as const;
+const destinations = ["now", "bookings", "market", "messages", "places", "settings", "help"] as const;
 type Destination = (typeof destinations)[number];
-const icons: Record<Destination, GlyphName> = { now: "home", bookings: "calendar", market: "crew", messages: "message", places: "pin", settings: "settings" };
+const icons: Record<Destination, GlyphName> = { now: "home", bookings: "calendar", market: "crew", messages: "message", places: "pin", settings: "settings", help: "info" };
+// The phone bar keeps the four destinations used daily; the rest sit behind the account entry.
+const tabs = ["now", "bookings", "messages", "market"] as const;
+const accountDestinations = ["places", "settings", "help"] as const;
 
 type Unread = { value: string; label: string };
 type NavItem = { label: string; to: To; unread?: Unread };
@@ -15,14 +19,25 @@ export type PortalShellProps = {
   nav: Record<Destination, NavItem>;
   current?: Destination;
   notifications?: NavItem & { current?: boolean };
+  accountLabel: string;
+  closeLabel: string;
   navLabel: string;
   skipLabel: string;
   mainRef?: Ref<HTMLElement>;
   children: ReactNode;
 };
 
-export function PortalShell({ identity, accountActions, nav, current, notifications, navLabel, skipLabel, mainRef, children }: PortalShellProps) {
+function NavCount({ unread }: { unread: Unread }) {
+  return <>
+    <bdi className="bb-nav-count tabular-nums" aria-hidden="true">{unread.value}</bdi>
+    <span className="sr-only">{unread.label}</span>
+  </>;
+}
+
+export function PortalShell({ identity, accountActions, nav, current, notifications, accountLabel, closeLabel, navLabel, skipLabel, mainRef, children }: PortalShellProps) {
   const mainId = useId();
+  const [accountOpen, setAccountOpen] = useState(false);
+  const accountCurrent = current !== undefined && (accountDestinations as readonly string[]).includes(current);
   const person = <>
     <span className="bb-avatar" data-tone="a" aria-hidden="true"><bdi>{identity.initials}</bdi></span>
     <span className="min-w-0">
@@ -59,10 +74,7 @@ export function PortalShell({ identity, accountActions, nav, current, notificati
                   <Link to={item.to} aria-current={current === destination ? "page" : undefined}>
                     <Glyph name={icons[destination]} />
                     <span>{item.label}</span>
-                    {item.unread && <>
-                      <bdi className="bb-nav-count tabular-nums" aria-hidden="true">{item.unread.value}</bdi>
-                      <span className="sr-only">{item.unread.label}</span>
-                    </>}
+                    {item.unread && <NavCount unread={item.unread} />}
                   </Link>
                 </li>;
               })}
@@ -71,6 +83,34 @@ export function PortalShell({ identity, accountActions, nav, current, notificati
         </div>
       </header>
       <main id={mainId} ref={mainRef} tabIndex={-1} className="bb-portal-main">{children}</main>
+      <nav className="bb-portal-tabs" aria-label={navLabel}>
+        <ul>
+          {tabs.map((destination) => {
+            const item = nav[destination];
+            return <li key={destination}>
+              <Link to={item.to} aria-current={current === destination ? "page" : undefined}>
+                <span className="bb-tab-icon"><Glyph name={icons[destination]} />{item.unread && <NavCount unread={item.unread} />}</span>
+                <span>{item.label}</span>
+              </Link>
+            </li>;
+          })}
+          <li>
+            <button type="button" aria-haspopup="dialog" aria-current={accountCurrent ? "page" : undefined} onClick={() => setAccountOpen(true)}>
+              <span className="bb-tab-icon"><Glyph name="settings" /></span>
+              <span>{accountLabel}</span>
+            </button>
+          </li>
+        </ul>
+      </nav>
+      <Sheet title={accountLabel} closeLabel={closeLabel} open={accountOpen} onOpenChange={setAccountOpen}>
+        <ul className="bb-inset-list">
+          {accountDestinations.map((destination) => <li key={destination}>
+            <Link to={nav[destination].to} className="bb-sheet-link" aria-current={current === destination ? "page" : undefined} onClick={() => setAccountOpen(false)}>
+              <Glyph name={icons[destination]} /><span className="text-label">{nav[destination].label}</span>
+            </Link>
+          </li>)}
+        </ul>
+      </Sheet>
     </div>
   );
 }
