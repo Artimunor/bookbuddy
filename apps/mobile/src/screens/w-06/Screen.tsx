@@ -12,6 +12,7 @@ import { HoldBanner } from "../../ui/live/HoldBanner";
 import { BeaconThemeProvider, useBeaconTheme } from "../../ui/theme";
 import { siteWindow } from "../c-01/clock";
 import { LiveShiftView, useFieldShift, type FieldShift } from "../w-04/Screen";
+import { arrivalAwaitsReview } from "../w-04/arrival";
 
 type Event = "arrival" | "departure";
 export default function AttendanceScreen() { return <BeaconThemeProvider field><AttendanceRoute /></BeaconThemeProvider>; }
@@ -19,7 +20,9 @@ function AttendanceRoute() {
   const f = useFieldShift(); const router = useRouter(); const { event: requested } = useLocalSearchParams<{ event?: string }>();
   const status = useAttendanceStatus(f.assignmentId); const outbox = useOutbox(); const sync = useSync(); const repository = useRepository();
   const [chosenEvent, setChosenEvent] = useState<Event | null>(null);
-  const event: Event = chosenEvent ?? (requested === "departure" ? "departure" : requested === "arrival" ? "arrival" : status.arrival || f.data?.attendance.arrival ? "departure" : "arrival");
+  const flaggedOnServer = arrivalAwaitsReview(f.data);
+  const arrivalOnServer = !!f.data?.attendance.arrival || flaggedOnServer;
+  const event: Event = chosenEvent ?? (requested === "departure" ? "departure" : requested === "arrival" ? "arrival" : status.arrival || arrivalOnServer ? "departure" : "arrival");
   const [saving, setSaving] = useState(false); const [failure, setFailure] = useState(false); const [saved, setSaved] = useState<AttendanceProgress | null>(null); const guard = useRef(false);
   const t = useT();
   const { preferences, active, start, stop, changePreferences } = useStatusCards();
@@ -34,8 +37,12 @@ function AttendanceRoute() {
   }, []));
   const back = () => router.canGoBack() ? router.back() : router.replace(`/w/shifts/${f.shiftId}?assignmentId=${encodeURIComponent(f.assignmentId)}` as Href);
   const progress = status[event] ?? (f.data?.attendance[event] ? { status: "recorded" as const, operationId: null, eventId: f.data.attendance[event]!.id, actualAt: f.data.attendance[event]!.actualAt, capturedAt: f.data.attendance[event]!.capturedAt, receivedAt: f.data.attendance[event]!.receivedAt, error: null } : null) ?? saved;
-  const hasArrival = !!(status.arrival || f.data?.attendance.arrival); const hasDeparture = !!(status.departure || f.data?.attendance.departure);
-  const eligible = !!f.data && f.data.state === "confirmed" && !progress && (event === "arrival" ? !hasArrival && !hasDeparture : hasArrival && !hasDeparture && status.arrival?.status !== "failed" && status.arrival?.status !== "conflict" && status.arrival?.status !== "needs_review");
+  const hasArrival = !!status.arrival || arrivalOnServer; const hasDeparture = !!(status.departure || f.data?.attendance.departure);
+  const eligible = !!f.data && f.data.state === "confirmed" && !progress && (event === "arrival" ? !hasArrival && !hasDeparture : hasArrival && !hasDeparture && status.arrival?.status !== "failed" && status.arrival?.status !== "conflict");
+  // Without an accepted arrival, a flagged departure also means its arrival was flagged, even if another phone recorded it.
+  const arrivalInReview = !f.data?.attendance.arrival && status.arrival?.status !== "recorded" &&
+    (flaggedOnServer || status.arrival?.status === "needs_review" || status.departure?.status === "needs_review");
+  const bothInReview = event === "departure" && arrivalInReview && (progress ? !["recorded", "failed", "conflict"].includes(progress.status) : eligible);
   const mayShowCard = preferences.statusCardsEnabled && !f.offline && !f.loading && !f.error && !hasDeparture && f.data?.state === "confirmed" &&
     (status.arrival?.status === "recorded" || !!f.data.attendance.arrival);
   useEffect(() => {
@@ -64,7 +71,7 @@ function AttendanceRoute() {
     let enqueued = false;
     try {
       const latest = await repository.getAttendanceStatus(f.assignmentId);
-      if (latest[event] || (event === "arrival" && latest.departure) || (event === "departure" && (!(latest.arrival || f.data?.attendance.arrival) || (latest.arrival && ["failed", "conflict", "needs_review"].includes(latest.arrival.status))))) return;
+      if (latest[event] || (event === "arrival" && latest.departure) || (event === "departure" && (!(latest.arrival || arrivalOnServer) || (latest.arrival && ["failed", "conflict"].includes(latest.arrival.status))))) return;
       const id = await outbox.enqueueOperation({ kind: "attendance", assignmentId: f.assignmentId, event, actualAt: at, capturedAt: at });
       enqueued = true;
       if (startAfterReceipt && epoch === foregroundEpoch.current && AppState.currentState === "active") automatic.current = id;
@@ -78,9 +85,9 @@ function AttendanceRoute() {
     {!card && preferences.workerOptIn === null && <Button variant="quiet" label={t("mobile.statusCards.notNow")} disabled={cardBusy} onPress={() => { void changeCard(false); }} />}
     {cardFailed && <Copy accessibilityRole="alert">{t("mobile.statusCards.unavailable")}</Copy>}
   </Card> : undefined;
-  return <><LiveShiftView {...f} attendance={status} onBack={back} onNavigate={path => router.push(path as Href)} onRetry={() => void f.refresh()} /><AttendanceSheet data={f.data} event={event} progress={progress} offline={f.offline} lastConfirmedAt={f.lastConfirmedAt} eligible={eligible} busy={saving} failed={failure} cardControls={cardControls} now={Date.now()} onRecord={() => void record()} onClose={back} /></>;
+  return <><LiveShiftView {...f} attendance={status} onBack={back} onNavigate={path => router.push(path as Href)} onRetry={() => void f.refresh()} /><AttendanceSheet data={f.data} event={event} progress={progress} offline={f.offline} lastConfirmedAt={f.lastConfirmedAt} eligible={eligible} bothInReview={bothInReview} busy={saving} failed={failure} cardControls={cardControls} now={Date.now()} onRecord={() => void record()} onClose={back} /></>;
 }
-export function AttendanceSheet(p: { data: FieldShift | null; event: Event; progress: AttendanceProgress | null; offline: boolean; lastConfirmedAt: number | null; eligible: boolean; busy: boolean; failed: boolean; cardControls?: ReactNode; now: number; onRecord: () => void; onClose: () => void }) {
+export function AttendanceSheet(p: { data: FieldShift | null; event: Event; progress: AttendanceProgress | null; offline: boolean; lastConfirmedAt: number | null; eligible: boolean; bothInReview: boolean; busy: boolean; failed: boolean; cardControls?: ReactNode; now: number; onRecord: () => void; onClose: () => void }) {
   const t = useT(); const format = useFormat(); const { color, radius, space } = useBeaconTheme();
   const d = p.data; const zone = d?.siteZone; const at = p.progress?.actualAt ?? p.now; const hold = d?.holds.some(h => h.state === "active") ?? false;
   const clock = format.siteTime(at, zone);
@@ -104,6 +111,7 @@ export function AttendanceSheet(p: { data: FieldShift | null; event: Event; prog
         </View>}
         {(place || window) && <Copy variant="supporting" style={{ color: color.muted }}>{[place, window ? t("mobile.jobControl.windowTime", { time: window.time }) : null].filter(Boolean).join(" · ")}</Copy>}
       </View>
+      {p.bothInReview && <Copy>{t("mobile.liveShift.bothTimesReviewed")}</Copy>}
       {p.progress?.status === "saved_on_device" && (!p.busy || p.offline) && <Copy>{t("mobile.liveShift.notSentYet", { name: d.foremanName })}</Copy>}
       {p.progress?.status === "recorded" && p.progress.receivedAt && <Copy>{t("mobile.liveShift.receivedAt", { time: format.lines(p.progress.receivedAt, zone)?.site ?? "" })}</Copy>}
       <View style={{ flexDirection: "row", alignItems: "flex-start", padding: space.grid[3], gap: space.grid[3], borderRadius: radius.card, backgroundColor: color.successSoft }}>

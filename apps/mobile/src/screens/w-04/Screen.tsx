@@ -13,6 +13,7 @@ import { LiveCapsule } from "../../ui/live/LiveCapsule";
 import { BeaconThemeProvider } from "../../ui/theme";
 import { siteWindow } from "../c-01/clock";
 import { useOffline } from "../s-02/flow";
+import { arrivalAwaitsReview } from "./arrival";
 
 export type FieldShift = WorkerFieldShift | CachedWorkerFieldShift;
 export function useFieldShift() {
@@ -40,7 +41,7 @@ function LiveShiftRoute() {
 }
 export function LiveShiftView(p: { data: FieldShift | null; shiftId: string; assignmentId: string; offline: boolean; lastConfirmedAt: number | null; loading: boolean; error: boolean; attendance: AttendanceStatus; now?: number; onBack: () => void; onNavigate: (path: string) => void; onRetry: () => void }) {
   const t = useT(); const format = useFormat(); const d = p.data; const active = d?.state === "confirmed"; const hold = d?.holds.some(h => h.state === "active") ?? false;
-  const arrival = p.attendance.arrival ?? (d?.attendance.arrival ? { status: "recorded" as const, actualAt: d.attendance.arrival.actualAt } : null);
+  const arrival = p.attendance.arrival ?? (d?.attendance.arrival ? { status: "recorded" as const, actualAt: d.attendance.arrival.actualAt } : arrivalAwaitsReview(d) ? { status: "needs_review" as const } : null);
   const departure = p.attendance.departure ?? (d?.attendance.departure ? { status: "recorded" as const, actualAt: d.attendance.departure.actualAt } : null);
   const confirmedArrival = arrival?.status === "recorded"; const confirmedDeparture = departure?.status === "recorded";
   const current: 0 | 1 | 2 | 3 | 4 = confirmedDeparture ? 4 : d?.work?.kind === "work_started" ? 3 : confirmedArrival ? 2 : d?.estimate ? 1 : 0;
