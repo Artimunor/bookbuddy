@@ -1120,7 +1120,7 @@
   "mobile.jobHome.more": "Više",
   "mobile.jobHome.nextVisit": "Sljedeće: posjet {time}",
   "mobile.jobHome.noHistory": "Još nema povijesti",
-  "mobile.jobHome.noQuote": "Ponuda još nije dostupna",
+  "mobile.jobHome.noQuote": "Za ovaj posao nema ponude za prikaz",
   "mobile.jobHome.noWindows": "Nijedan termin posjeta nije potvrđen",
   "mobile.jobHome.noWithdrawals": "Nema zabilježenih obavijesti o odustajanju.",
   "mobile.jobHome.nothingNeeded": "Do tada nije potrebno ništa s vaše strane.",

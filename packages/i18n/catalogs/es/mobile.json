@@ -1120,7 +1120,7 @@
   "mobile.jobHome.more": "Más",
   "mobile.jobHome.nextVisit": "Siguiente: visita {time}",
   "mobile.jobHome.noHistory": "Aún no hay historial",
-  "mobile.jobHome.noQuote": "Presupuesto aún no disponible",
+  "mobile.jobHome.noQuote": "No hay ningún presupuesto que mostrar para este trabajo",
   "mobile.jobHome.noWindows": "Sin franja de visita confirmada",
   "mobile.jobHome.noWithdrawals": "No hay avisos de desistimiento registrados.",
   "mobile.jobHome.nothingNeeded": "No hace falta nada de tu parte hasta entonces.",

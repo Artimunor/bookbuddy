@@ -1120,7 +1120,7 @@
   "mobile.jobHome.more": "Mais",
   "mobile.jobHome.nextVisit": "Próximo passo: visita {time}",
   "mobile.jobHome.noHistory": "Ainda sem histórico",
-  "mobile.jobHome.noQuote": "Orçamento ainda não disponível",
+  "mobile.jobHome.noQuote": "Não há orçamento para mostrar neste trabalho",
   "mobile.jobHome.noWindows": "Nenhum horário de visita confirmado",
   "mobile.jobHome.noWithdrawals": "Não há comunicações de livre resolução registadas.",
   "mobile.jobHome.nothingNeeded": "Não precisa de fazer nada até lá.",

@@ -1120,7 +1120,7 @@
   "mobile.jobHome.more": "Job actions menu.",
   "mobile.jobHome.nextVisit": "Next booked visit with site time.",
   "mobile.jobHome.noHistory": "Empty job history.",
-  "mobile.jobHome.noQuote": "No issued quote.",
+  "mobile.jobHome.noQuote": "Quote row when the viewer has no quote version to open; customers and foremen both see it.",
   "mobile.jobHome.noWindows": "No confirmed visit.",
   "mobile.jobHome.noWithdrawals": "Empty state when the job has no withdrawal notices visible to the viewer.",
   "mobile.jobHome.nothingNeeded": "Booked stage explanation.",

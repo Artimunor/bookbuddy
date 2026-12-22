@@ -1120,7 +1120,7 @@
   "mobile.jobHome.more": "Mai multe",
   "mobile.jobHome.nextVisit": "Urmează: vizită la {time}",
   "mobile.jobHome.noHistory": "Niciun istoric încă",
-  "mobile.jobHome.noQuote": "Devizul nu este încă disponibil",
+  "mobile.jobHome.noQuote": "Nu există niciun deviz de afișat pentru această lucrare",
   "mobile.jobHome.noWindows": "Niciun interval de vizită confirmat",
   "mobile.jobHome.noWithdrawals": "Nicio notificare de retragere înregistrată.",
   "mobile.jobHome.nothingNeeded": "Nu este necesar nimic din partea ta până atunci.",

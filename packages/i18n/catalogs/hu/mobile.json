@@ -1120,7 +1120,7 @@
   "mobile.jobHome.more": "Továbbiak",
   "mobile.jobHome.nextVisit": "Következő: látogatás ({time})",
   "mobile.jobHome.noHistory": "Még nincsenek előzmények",
-  "mobile.jobHome.noQuote": "Az árajánlat még nem érhető el",
+  "mobile.jobHome.noQuote": "Ehhez a munkához nincs megjeleníthető árajánlat",
   "mobile.jobHome.noWindows": "Nincs megerősített látogatási időablak",
   "mobile.jobHome.noWithdrawals": "Nincsenek rögzített elállási nyilatkozatok.",
   "mobile.jobHome.nothingNeeded": "Addig nincs teendőd.",

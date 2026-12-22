@@ -1120,7 +1120,7 @@
   "mobile.jobHome.more": "Mehr",
   "mobile.jobHome.nextVisit": "Als Nächstes: Termin {time}",
   "mobile.jobHome.noHistory": "Noch kein Verlauf",
-  "mobile.jobHome.noQuote": "Angebot noch nicht verfügbar",
+  "mobile.jobHome.noQuote": "Für diesen Auftrag gibt es kein Angebot zum Anzeigen",
   "mobile.jobHome.noWindows": "Kein Terminfenster bestätigt",
   "mobile.jobHome.noWithdrawals": "Keine Rücknahmebelege erfasst.",
   "mobile.jobHome.nothingNeeded": "Bis dahin ist nichts von dir erforderlich.",

@@ -1120,7 +1120,7 @@
   "mobile.jobHome.more": "Plus",
   "mobile.jobHome.nextVisit": "Suivant : intervention {time}",
   "mobile.jobHome.noHistory": "Aucun historique pour le moment",
-  "mobile.jobHome.noQuote": "Devis pas encore disponible",
+  "mobile.jobHome.noQuote": "Aucun devis à afficher pour cette intervention",
   "mobile.jobHome.noWindows": "Aucun créneau d’intervention confirmé",
   "mobile.jobHome.noWithdrawals": "Aucun avis de rétractation enregistré.",
   "mobile.jobHome.nothingNeeded": "Rien n’est attendu de votre part d’ici là.",

@@ -1120,7 +1120,7 @@
   "mobile.jobHome.more": "Περισσότερα",
   "mobile.jobHome.nextVisit": "Επόμενο: επίσκεψη {time}",
   "mobile.jobHome.noHistory": "Δεν υπάρχει ιστορικό ακόμη",
-  "mobile.jobHome.noQuote": "Η προσφορά δεν είναι διαθέσιμη ακόμη",
+  "mobile.jobHome.noQuote": "Δεν υπάρχει προσφορά προς εμφάνιση για αυτήν την εργασία",
   "mobile.jobHome.noWindows": "Δεν επιβεβαιώθηκε παράθυρο επίσκεψης",
   "mobile.jobHome.noWithdrawals": "Δεν έχουν καταγραφεί ειδοποιήσεις υπαναχώρησης.",
   "mobile.jobHome.nothingNeeded": "Δεν απαιτείται τίποτα από εσάς μέχρι τότε.",

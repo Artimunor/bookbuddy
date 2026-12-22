@@ -1120,7 +1120,7 @@
   "mobile.jobHome.more": "Lisää",
   "mobile.jobHome.nextVisit": "Seuraavaksi: käynti {time}",
   "mobile.jobHome.noHistory": "Ei vielä historiaa",
-  "mobile.jobHome.noQuote": "Tarjous ei ole vielä saatavilla",
+  "mobile.jobHome.noQuote": "Tälle työlle ei ole näytettävää tarjousta",
   "mobile.jobHome.noWindows": "Käyntiaikaikkunaa ei ole vahvistettu",
   "mobile.jobHome.noWithdrawals": "Peruutusilmoituksia ei ole kirjattu.",
   "mobile.jobHome.nothingNeeded": "Sinulta ei tarvita toimia siihen mennessä.",

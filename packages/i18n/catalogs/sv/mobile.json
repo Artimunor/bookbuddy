@@ -1120,7 +1120,7 @@
   "mobile.jobHome.more": "Mer",
   "mobile.jobHome.nextVisit": "Nästa: besök {time}",
   "mobile.jobHome.noHistory": "Ingen historik ännu",
-  "mobile.jobHome.noQuote": "Offert inte tillgänglig ännu",
+  "mobile.jobHome.noQuote": "Det finns ingen offert att visa för det här jobbet",
   "mobile.jobHome.noWindows": "Inget besöksfönster bekräftat",
   "mobile.jobHome.noWithdrawals": "Inga återkallelser registrerade.",
   "mobile.jobHome.nothingNeeded": "Inget behövs från dig förrän då.",

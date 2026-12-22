@@ -1120,7 +1120,7 @@
   "mobile.jobHome.more": "Mere",
   "mobile.jobHome.nextVisit": "Næste: besøg {time}",
   "mobile.jobHome.noHistory": "Ingen historik endnu",
-  "mobile.jobHome.noQuote": "Tilbud endnu ikke tilgængeligt",
+  "mobile.jobHome.noQuote": "Der er intet tilbud at vise for denne opgave",
   "mobile.jobHome.noWindows": "Intet besøgstidsrum bekræftet",
   "mobile.jobHome.noWithdrawals": "Ingen tilbagetrækninger registreret.",
   "mobile.jobHome.nothingNeeded": "Du behøver ikke foretage dig noget indtil da.",

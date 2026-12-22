@@ -1120,7 +1120,7 @@
   "mobile.jobHome.more": "Altro",
   "mobile.jobHome.nextVisit": "Prossimo passo: visita {time}",
   "mobile.jobHome.noHistory": "Nessuna cronologia ancora",
-  "mobile.jobHome.noQuote": "Preventivo non ancora disponibile",
+  "mobile.jobHome.noQuote": "Nessun preventivo da mostrare per questo lavoro",
   "mobile.jobHome.noWindows": "Nessuna fascia per la visita confermata",
   "mobile.jobHome.noWithdrawals": "Nessuna comunicazione di ritiro registrata.",
   "mobile.jobHome.nothingNeeded": "Non è richiesto nulla da parte tua fino ad allora.",

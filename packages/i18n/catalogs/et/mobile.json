@@ -1120,7 +1120,7 @@
   "mobile.jobHome.more": "Rohkem",
   "mobile.jobHome.nextVisit": "Järgmiseks: külastus {time}",
   "mobile.jobHome.noHistory": "Ajalugu puudub",
-  "mobile.jobHome.noQuote": "Hinnapakkumine pole veel saadaval",
+  "mobile.jobHome.noQuote": "Selle töö kohta pole näidatavat hinnapakkumist",
   "mobile.jobHome.noWindows": "Külastuse ajavahemikku pole kinnitatud",
   "mobile.jobHome.noWithdrawals": "Taganemisteateid pole registreeritud.",
   "mobile.jobHome.nothingNeeded": "Seni pole sinult midagi vaja.",

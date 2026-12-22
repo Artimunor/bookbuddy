@@ -1120,7 +1120,7 @@
   "mobile.jobHome.more": "Mer",
   "mobile.jobHome.nextVisit": "Neste: besøk {time}",
   "mobile.jobHome.noHistory": "Ingen historikk ennå",
-  "mobile.jobHome.noQuote": "Tilbud ikke tilgjengelig ennå",
+  "mobile.jobHome.noQuote": "Det er ingen tilbud å vise for denne jobben",
   "mobile.jobHome.noWindows": "Ingen besøksvindu bekreftet",
   "mobile.jobHome.noWithdrawals": "Ingen meldinger om tilbaketrekking registrert.",
   "mobile.jobHome.nothingNeeded": "Ingenting kreves av deg før da.",

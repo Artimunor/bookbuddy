@@ -1120,7 +1120,7 @@
   "mobile.jobHome.more": "More",
   "mobile.jobHome.nextVisit": "Next: visit {time}",
   "mobile.jobHome.noHistory": "No history yet",
-  "mobile.jobHome.noQuote": "Quote not yet available",
+  "mobile.jobHome.noQuote": "No quote to show for this job",
   "mobile.jobHome.noWindows": "No visit window confirmed",
   "mobile.jobHome.noWithdrawals": "No withdrawal notices recorded.",
   "mobile.jobHome.nothingNeeded": "Nothing is needed from you until then.",

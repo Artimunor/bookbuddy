@@ -1120,7 +1120,7 @@
   "mobile.jobHome.more": "Więcej",
   "mobile.jobHome.nextVisit": "Następnie: wizyta {time}",
   "mobile.jobHome.noHistory": "Brak historii",
-  "mobile.jobHome.noQuote": "Wycena jeszcze niedostępna",
+  "mobile.jobHome.noQuote": "Brak wyceny do wyświetlenia dla tego zlecenia",
   "mobile.jobHome.noWindows": "Nie potwierdzono przedziału wizyty",
   "mobile.jobHome.noWithdrawals": "Brak zarejestrowanych oświadczeń o odstąpieniu.",
   "mobile.jobHome.nothingNeeded": "Do tego czasu nic nie wymaga Twojego działania.",
