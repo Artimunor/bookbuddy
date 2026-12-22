@@ -351,7 +351,7 @@ test("feedback unlocks at scheduled end without attendance, is recorded once, an
   expect(JSON.stringify(changed)).not.toContain("Clear instructions.");
   status(await f.call("booker", providerPath), 404, "NOT_FOUND");
   expect(data(getSessionBookingFeedbackRoute, await f.call("coordinator", providerPath)).feedback)
-    .toEqual([{ bookingId: "booking", stars: 5, comment: "Clear instructions.", submittedAt: clock.now }]);
+    .toEqual([{ stars: 5, comment: "Clear instructions.", submittedAt: clock.now }]);
 }));
 
 test("recorded attendance unlocks feedback before scheduled end; omitting a comment is allowed", () => withSessions(async (f, clock) => {
@@ -368,7 +368,7 @@ test("recorded attendance unlocks feedback before scheduled end; omitting a comm
   const result = data(submitSessionBookingFeedbackRoute, await f.call("booker", "/session-bookings/booking/feedback", command("vote", { stars: 1 })));
   expect(result.canGiveFeedback).toBe(false);
   expect(data(getSessionBookingFeedbackRoute, await f.call("coordinator", "/sessions/listing/feedback?slotId=morning")).feedback)
-    .toEqual([{ bookingId: "booking", stars: 1, comment: null, submittedAt: clock.now }]);
+    .toEqual([{ stars: 1, comment: null, submittedAt: clock.now }]);
 }));
 
 test("disabled or missing flags hide every route, including stored holds and booking projections", () => withSessions(async (f) => {

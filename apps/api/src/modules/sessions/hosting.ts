@@ -254,19 +254,32 @@ export function readProviderSessionRoster(session: SessionAccess, now: number,
   return scopedValue(hostingSlotAccess(session, now, params.id, query.slotId), rosterProjection(query.cursor ?? null));
 }
 
+// The cursor is `submittedAt~position`, where position is the feedback row's own SQLite rowid. Neither part is a
+// booking identifier, so paging never reveals which booking an entry belongs to.
+function feedbackCursor(cursor: string | undefined): [number | null, number | null] | null {
+  if (!cursor) return [null, null];
+  const [at, position, extra] = cursor.split("~");
+  if (extra !== undefined || !/^\d{1,16}$/.test(at ?? "") || !/^\d{1,16}$/.test(position ?? "")) return null;
+  return [Number(at), Number(position)];
+}
+
+// Ordered by submission time, not by booking, so the order cannot be matched to the attendee list. Equal times fall
+// back to insertion order, which is stable and says nothing about who the author is.
 export function readSessionBookingFeedback(session: SessionAccess, now: number,
   { params, query }: RouteResponse<typeof getSessionBookingFeedbackRoute.input>): CommandStatement | null {
-  if (query.cursor && !idSchema.safeParse(query.cursor).success) return null;
+  const after = feedbackCursor(query.cursor);
+  if (!after) return null;
   const access = hostingSlotAccess(session, now, params.id, query.slotId);
-  return scopedValue(access, { sql: `WITH page_input(after_id) AS (VALUES (?)), permitted AS MATERIALIZED (
+  return scopedValue(access, { sql: `WITH page_input(after_at, after_position) AS (VALUES (?, ?)), permitted AS MATERIALIZED (
     SELECT sl.id FROM live_scope scope CROSS JOIN hosting_slot sl WHERE ${managesSlot("scope", "sl")}
   ), feedback_page AS MATERIALIZED (
-    SELECT f.* FROM permitted p JOIN session_bookings b ON b.slot_id = p.id
+    SELECT f.stars, f.comment, f.submitted_at, f.rowid AS position FROM permitted p JOIN session_bookings b ON b.slot_id = p.id
     JOIN session_booking_feedback f ON f.booking_id = b.id CROSS JOIN page_input i
-    WHERE i.after_id IS NULL OR b.id > i.after_id ORDER BY b.id LIMIT ${pageSize + 1}
-  ) SELECT json_object('feedback', json((SELECT json_group_array(json_object('bookingId', booking_id, 'stars', stars,
-    'comment', comment, 'submittedAt', submitted_at)) FROM (SELECT * FROM feedback_page ORDER BY booking_id LIMIT ${pageSize}))),
-    'page', json(${pageValue("feedback_page", "booking_id", "booking_id")})) FROM permitted`, params: [query.cursor ?? null] });
+    WHERE i.after_at IS NULL OR (f.submitted_at, f.rowid) > (i.after_at, i.after_position)
+    ORDER BY f.submitted_at, f.rowid LIMIT ${pageSize + 1}
+  ) SELECT json_object('feedback', json((SELECT json_group_array(json_object('stars', stars,
+    'comment', comment, 'submittedAt', submitted_at)) FROM (SELECT * FROM feedback_page ORDER BY submitted_at, position LIMIT ${pageSize}))),
+    'page', json(${pageValue("feedback_page", "submitted_at || '~' || position", "submitted_at, position")})) FROM permitted`, params: after });
 }
 
 const offerOwner = (scope: string, sl: string, h: string) => `${scope}.role = 'worker' AND ${scope}.business_id = ${sl}.business_id

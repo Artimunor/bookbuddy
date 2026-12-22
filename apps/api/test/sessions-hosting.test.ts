@@ -392,7 +392,37 @@ test("attendance verifies once, appends a correction, and gates completed bookin
     const query = { slotId: slot.id };
     expect(data(await f.call("coordinator", getSessionRosterRoute, { query })).attendees).toMatchObject([{ attendance: { id: "correction" } }]);
     await f.db.prepare("INSERT INTO session_booking_feedback VALUES ('first', 5, 'Clear instructions.', ?)").bind(start + duration + 1).run();
-    expect(data(await f.call("coordinator", getSessionBookingFeedbackRoute, { query })).feedback).toMatchObject([{ bookingId: "first", stars: 5 }]);
+    expect(data(await f.call("coordinator", getSessionBookingFeedbackRoute, { query })).feedback).toMatchObject([{ stars: 5 }]);
     expect(await f.call("otherCoordinator", getSessionBookingFeedbackRoute, { query })).toMatchObject(notFound);
+  } finally { f.close(); }
+});
+
+test("session feedback pages by submission time without exposing which booking wrote it", async () => {
+  const f = await fixture();
+  try {
+    const draft = data(await f.call("admin", publishSessionRoute, { payload: listing }));
+    const slot = await f.publish("morning", start, 60);
+    const count = 52;
+    const submittedAt = start + duration + 1;
+    for (let i = 0; i < count; i++) {
+      const id = `b${String(i).padStart(2, "0")}`;
+      await f.book(slot.id, id, "customer", draft.version!.terms.hash);
+    }
+    // Every row shares one timestamp, and insertion runs against booking order, so only a stable tie-break can page it.
+    for (let i = count - 1; i >= 0; i--) {
+      await f.db.prepare("INSERT INTO session_booking_feedback VALUES (?, ?, ?, ?)")
+        .bind(`b${String(i).padStart(2, "0")}`, 1 + (i % 5), `comment ${count - 1 - i}`, submittedAt).run();
+    }
+    const query = { slotId: slot.id };
+    const first = data(await f.call("coordinator", getSessionBookingFeedbackRoute, { query }));
+    expect(first.feedback).toHaveLength(50);
+    expect(first.page.hasMore).toBe(true);
+    expect(JSON.stringify(first)).not.toMatch(/bookingId|"b\d\d"/);
+    expect(first.page.cursor).toMatch(/^\d+~\d+$/);
+    const second = data(await f.call("coordinator", getSessionBookingFeedbackRoute, { query: { ...query, cursor: first.page.cursor! } }));
+    expect(second.feedback).toHaveLength(count - 50);
+    expect(second.page).toEqual({ cursor: null, hasMore: false });
+    expect([...first.feedback, ...second.feedback].map((entry) => entry.comment))
+      .toEqual(Array.from({ length: count }, (_, i) => `comment ${i}`));
   } finally { f.close(); }
 });

@@ -263,7 +263,7 @@ export const getSessionBookingFeedbackRoute = defineSessionRoute({
   input: z.strictObject({ params: listingParams, query: rosterQuery }),
   output: z.strictObject({
     feedback: z.array(z.strictObject({
-      bookingId: sessionBookingIdSchema, stars: feedbackStars, comment: text.nullable(), submittedAt: timestampSchema,
+      stars: feedbackStars, comment: text.nullable(), submittedAt: timestampSchema,
     })).max(100),
     page: paginationSchema,
   }),
