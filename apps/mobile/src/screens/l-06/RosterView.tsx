@@ -10,6 +10,7 @@ import { LiveCapsule } from "../../ui/live/LiveCapsule";
 import { OfferClock } from "../../ui/live/OfferClock";
 import { useBeaconTheme } from "../../ui/theme";
 import { Separator, SessionFact } from "../l-01/common";
+import { SessionFeedback, type FeedbackState } from "./Feedback";
 
 type Slot = ProviderSessionRoster["slot"];
 type Assignment = ProviderSessionRoster["assignments"][number];
@@ -27,11 +28,11 @@ const minute = 60_000;
 const stageStep = { today: 1, doors_open: 2, in_session: 3, done: 4 } as const;
 const nextStage = { today: "doors_open", doors_open: "in_session", in_session: "done", done: null } as const;
 
-export function RosterView({ detail, roster, slot, role, status, busy, checking, directory, directoryStatus, slotsPaged, attendeesPaged,
+export function RosterView({ detail, roster, slot, role, status, busy, checking, directory, directoryStatus, slotsPaged, attendeesPaged, feedback,
   now: fixedNow, onOpenDirectory, onPeoplePage, onAction, onBack, onRetry, onSlotsPage, onAttendeesPage, onChooseSlot, onEdit, onHelp }: {
   detail: ProviderSessionDetail | null; roster: ProviderSessionRoster | null; slot?: Slot; role: string; status: RemoteStatus;
   busy: boolean; checking?: boolean; directory?: BusinessPeople | null; directoryStatus?: RemoteStatus;
-  slotsPaged?: boolean; attendeesPaged?: boolean; now?: number;
+  slotsPaged?: boolean; attendeesPaged?: boolean; now?: number; feedback?: FeedbackState;
   onBack: () => void; onRetry: () => void; onEdit: (mode: "new" | "edit") => void; onHelp: () => void;
   onAction: (action: RosterAction) => void; onOpenDirectory: () => void; onChooseSlot: (id: string) => void;
   onPeoplePage: (cursor: string) => void; onSlotsPage: (cursor?: string) => void; onAttendeesPage: (cursor?: string) => void;
@@ -216,6 +217,7 @@ export function RosterView({ detail, roster, slot, role, status, busy, checking,
           {attendeesPaged && <Button variant="quiet" label={t("mobile.sessionSetup.firstPage")} onPress={() => onAttendeesPage()} />}
         </>}
       </Card>}
+      {feedback && <SessionFeedback feedback={feedback} date={at => { const value = stamp(at); return value.kind === "available" ? value.site.date : zone; }} />}
     </>}
     {detail && (detail.slots.length > 1 || detail.page.hasMore || slotsPaged || admin && !!slot) && <Card>
       <Copy variant="sectionTitle">{t("mobile.sessionSetup.sessionTimes")}</Copy>

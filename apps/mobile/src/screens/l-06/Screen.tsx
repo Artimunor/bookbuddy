@@ -1,5 +1,5 @@
 import {
-  changeSessionHostRoute, getBusinessPeopleRoute, getSessionRosterRoute, getSessionRoute, listBusinessSessionsRoute,
+  changeSessionHostRoute, getBusinessPeopleRoute, getSessionBookingFeedbackRoute, getSessionRosterRoute, getSessionRoute, listBusinessSessionsRoute,
   publishSessionRoute, sessionListingIdSchema, sessionSlotIdSchema, updateSessionRosterRoute,
   type ProviderSessionDetail, type ProviderSessionRoster,
 } from "@plannearby/api-contract";
@@ -12,6 +12,7 @@ import { useSession } from "../../session";
 import { Button, Card, Screen } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
 import { confirmAction, type PlainMobileKey } from "../s-17/confirmAction";
+import { canReadFeedback } from "./feedback-access";
 import { RosterView, type RosterAction } from "./RosterView";
 import { SlotEditor } from "./SlotEditor";
 
@@ -27,6 +28,7 @@ function useManagedSessions() {
   return {
     businessId: role && context && "businessId" in context && scope && "businessId" in scope && scope.businessId === context.businessId ? scope.businessId : null,
     role, loading: status === "loading", actor: bootstrap?.account.displayName ?? bootstrap?.account.email ?? "",
+    membershipId: context && "membershipId" in context && typeof context.membershipId === "string" ? context.membershipId : "",
   };
 }
 
@@ -96,6 +98,11 @@ function SessionWorkspace({ editor = false }: { editor?: boolean }) {
   const roster = attendeeCursor ? rosterRead.data : detail?.roster ?? rosterRead.data;
   const currentSlot = roster?.slot ?? slot;
   const people = useRemote(getBusinessPeopleRoute, { params: { b: access.businessId ?? "" }, query: { view: "active", cursor: peopleCursor } }, { enabled: !!detail && directory });
+  // One slot's feedback is open at a time and is read only after the tap, page by page; changing slot closes it.
+  const [feedbackView, setFeedbackView] = useState<{ slotId: string; cursor?: string }>();
+  const feedbackAllowed = !editor && !!currentSlot && canReadFeedback(access.role, access.membershipId, currentSlot);
+  const feedbackOpen = feedbackAllowed && feedbackView?.slotId === currentSlot?.id;
+  const feedbackRead = useRemote(getSessionBookingFeedbackRoute, { params, query: { slotId: currentSlot?.id ?? "", cursor: feedbackView?.cursor } }, { enabled: feedbackOpen });
   const publish = useCommand(publishSessionRoute, { resourceId: params.id });
   const update = useCommand(updateSessionRosterRoute, { resourceId: params.id });
   const change = useCommand(changeSessionHostRoute, { resourceId: params.id });
@@ -198,6 +205,9 @@ function SessionWorkspace({ editor = false }: { editor?: boolean }) {
       }} />;
   }
   return <RosterView key={currentSlot?.id ?? params.id} detail={detail} slot={currentSlot} roster={roster} role={role}
+    feedback={feedbackAllowed && currentSlot ? { open: feedbackOpen, status: feedbackRead.status, data: feedbackRead.data, paged: !!feedbackView?.cursor,
+      onToggle: () => setFeedbackView(feedbackOpen ? undefined : { slotId: currentSlot.id }),
+      onPage: cursor => setFeedbackView({ slotId: currentSlot.id, cursor }), onRetry: () => { void feedbackRead.refresh(); } } : undefined}
     status={detail && slot && !roster ? rosterRead.status : detailRead.status} busy={busy} checking={checking}
     directory={directory ? people.data : undefined} directoryStatus={directory ? people.status : undefined}
     onOpenDirectory={() => directory ? void people.refresh() : setDirectory(true)}
