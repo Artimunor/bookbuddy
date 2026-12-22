@@ -273,6 +273,7 @@ export const jobDetailSchema = z.discriminatedUnion("audience", [
       cases: z.array(jobCaseSummarySchema).max(20).optional(),
       rating: jobRatingStateSchema.nullable().optional(),
       requestText: jobRequestTextSchema.nullable().optional(),
+      canReport: z.boolean().optional(),
       history: historyPage,
     }),
     customerLive.extend({ view: z.literal("today"), nextStep: customerNextStep.nullable(), crewNames: z.array(displayText) }),

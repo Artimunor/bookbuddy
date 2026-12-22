@@ -14,7 +14,7 @@ import { createLinkTarget, linkTokenFor, registerLinkResolver } from "../links";
 import type { LinkResolver } from "../links";
 import { createLinkedNotifications } from "../links/notifications";
 import { placeCapability } from "../places/policy";
-import { casePacketExists, caseProviderGrant, caseSteward, configuredSteward, stewardGrant, withCaseSteward } from "./case-policy";
+import { casePacketExists, caseProviderGrant, caseSteward, configuredSteward, mayReport, stewardAccepts, stewardGrant, withCaseSteward } from "./case-policy";
 import { aftercareAccess, aftercareJobValue, aftercareReceipt, authored, dayMs, jobSource, nameOf, withAftercareSiteClock } from "./completion";
 
 type ReadCase = RouteResponse<typeof getProblemCaseRoute.input>;
@@ -28,8 +28,6 @@ const revisionMatches = "((SELECT revision FROM case_input) IS NULL OR j.revisio
 const activeCase = "pc.state IN ('open', 'awaiting_plan')";
 const reporter = (s: string) => `(${customer(s)} AND pc.reporter_id = ${s}.account_id)`;
 export const mayReadCase = (s: string) => `(${reporter(s)} OR ${caseSteward(s)} OR ${caseProviderGrant(s)})`;
-const mayReport = (s: string) => `(${customer(s)} AND (${s}.account_id IN (j.owner_id, j.requester_id)
-  OR ${placeCapability("j.place_id", `${s}.account_id`, "book")} OR ${placeCapability("j.place_id", `${s}.account_id`, "approve")}) )`;
 export const mayUseCasePacket = (s: string) => `(${caseProviderGrant(s)} AND ${casePacketExists})`;
 const flag = (condition: string) => `json(CASE WHEN ${condition} THEN 'true' ELSE 'false' END)`;
 const rows = (sql: string) => `(SELECT json_group_array(json(value)) FROM (${sql}))`;
@@ -247,10 +245,8 @@ export function submitProblemCase(ctx: RequestScope, session: SessionAccess, { p
     authorize: { sql: `EXISTS (SELECT 1 FROM aftercare_job j WHERE ${mayReport("scope")}
       ${category === "bill" ? `AND ${placeCapability("j.place_id", "scope.account_id", "bill_view")}` : ""})` },
     eligible: { sql: `EXISTS (SELECT 1 FROM aftercare_job j CROSS JOIN opening o
-      JOIN accounts steward ON steward.id = ${configuredSteward} AND steward.state = 'active' AND steward.verified_at <= ${at}
-      WHERE ${revisionMatches} AND steward.id <> scope.account_id AND ${stewardGrant("steward.id")}
+      WHERE ${revisionMatches} AND ${stewardAccepts("scope")}
       AND ${firstDeadline} IS NOT NULL AND ${ackDeadline} IS NOT NULL
-      AND EXISTS (SELECT 1 FROM account_contexts c WHERE c.account_id = steward.id AND c.role = 'customer')
       AND (o.disclosed_audience IS NULL OR o.disclosed_audience IS (SELECT audience FROM case_route))
       AND (o.bill_id IS NULL OR EXISTS (SELECT 1 FROM bills b WHERE b.id = o.bill_id AND b.job_id = j.id AND b.issued_at <= ${at}))
       AND (o.quote_id IS NULL OR EXISTS (SELECT 1 FROM quote_versions q JOIN quote_items i ON i.version_id = q.id

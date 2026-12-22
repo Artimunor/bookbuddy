@@ -5,6 +5,7 @@ import type { CommandStatement } from "../../db/commit";
 import { scalar } from "../../db/subquery";
 import { at, currentCheck, displayName, eligibilityStatus, liveTerm, scopedStatement } from "../access/policy";
 import type { SessionAccess } from "../auth/session";
+import { mayReport, stewardAccepts } from "../aftercare/case-policy";
 import { isSignOffRecipient } from "../aftercare/completion";
 import { approvedInvoice, customerBillReader, invoiceLines, paymentHead } from "../aftercare/invoice";
 import { visibleThreadFor } from "../chat/links";
@@ -198,7 +199,8 @@ const customerRecords = `'chatThreadId', CASE WHEN s.role = 'customer' THEN ${cu
   'openCase', json(CASE WHEN s.role = 'customer' THEN (SELECT json_object('caseId', pc.id, 'state', pc.state)
     ${reportedCases} AND pc.state IN ('open', 'awaiting_plan') ${newestCase} 1) END),
   'requestText', json(CASE WHEN s.role = 'customer' AND j.requester_id = s.account_id AND r.original_text IS NOT NULL
-    THEN json_object('text', r.original_text, 'language', r.original_language) END)`;
+    THEN json_object('text', r.original_text, 'language', r.original_language) END),
+  'canReport', s.role = 'customer' AND j.business_id IS NOT NULL AND ${mayReport("s")} AND ${stewardAccepts("s")}`;
 const readyBillCompletion = `SELECT c.id FROM completions c JOIN sign_offs signed ON signed.completion_id = c.id
   WHERE c.job_id = j.id AND c.state = 'signed_off' AND c.bill_reference_hint IS NOT NULL AND signed.at <= ${at}
     AND NOT EXISTS (SELECT 1 FROM bills bill WHERE ${effectiveBill})`;
@@ -650,7 +652,7 @@ interface Job extends Heading, JourneyRow {
   crew?: { leadName: string | null; count: number } | null; cancellation?: Stamp | null;
   signOff?: { completionId: string; submittedAt: number; by: string | null } | null;
   customerBill?: { billId: string; minor: number; issuedAt: number; dueAt: number; status: BillPaymentStatus } | null;
-  rating?: JobRatingState | null; requestText?: JobRequestText | null; chatThreadId?: string | null;
+  rating?: JobRatingState | null; requestText?: JobRequestText | null; canReport?: number | null; chatThreadId?: string | null;
   completion?: Omit<JobCompletionSummary, "canSignOff"> | null; cases?: JobCaseSummary[] | null;
   openCase?: Pick<JobCaseSummary, "caseId" | "state"> | null;
   visits?: (VisitStaffing & { visitId: string })[];
@@ -912,7 +914,8 @@ export function projectJob(rows: ReadRows, view: View, now: number, exactVisit =
         chatThreadId: job.chatThreadId,
         completion: completion && { ...completion, canSignOff: job.signOff?.completionId === completion.completionId },
         bill: customerBill && { billId: customerBill.billId, total: { minor: customerBill.minor, currency: "EUR" }, status: customerBill.status },
-        openCase: job.openCase, cases: job.cases, rating: job.rating, requestText: job.requestText, history: projectHistory(rows.history),
+        openCase: job.openCase, cases: job.cases, rating: job.rating, requestText: job.requestText, canReport: Boolean(job.canReport),
+        history: projectHistory(rows.history),
       } };
     }
     case "foreman": {

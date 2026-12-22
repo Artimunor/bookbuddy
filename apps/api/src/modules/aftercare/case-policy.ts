@@ -1,5 +1,8 @@
+import { exists } from "../../db/subquery";
 import { at, liveTerm } from "../access/policy";
 import type { SessionAccess } from "../auth/session";
+import { customer } from "../commercial/policy";
+import { placeCapability } from "../places/policy";
 
 export const configuredSteward = "(SELECT account_id FROM case_steward_config)";
 
@@ -9,6 +12,13 @@ export function withCaseSteward(access: SessionAccess, accountId: string | undef
 
 export const stewardGrant = (account: string) => `EXISTS (SELECT 1 FROM steward_grants g
   WHERE g.account_id = ${account} AND g.revoked_at IS NULL AND g.granted_at <= ${at})`;
+
+export const mayReport = (s: string) => `(${customer(s)} AND (${s}.account_id IN (j.owner_id, j.requester_id)
+  OR ${placeCapability("j.place_id", `${s}.account_id`, "book")} OR ${placeCapability("j.place_id", `${s}.account_id`, "approve")}) )`;
+// Without a live configured steward nobody would own the case, and a steward cannot own their own report.
+export const stewardAccepts = (s: string) => exists(`SELECT 1 FROM accounts steward JOIN account_contexts c ON c.account_id = steward.id AND c.role = 'customer'
+  WHERE steward.id = ${configuredSteward} AND steward.id <> ${s}.account_id AND steward.state = 'active' AND steward.verified_at <= ${at}
+    AND ${stewardGrant("steward.id")}`);
 
 export const caseSteward = (s: string) => `(${s}.role = 'customer' AND pc.case_owner_id = ${s}.account_id
   AND pc.case_owner_id = ${configuredSteward} AND ${stewardGrant(`${s}.account_id`)})`;

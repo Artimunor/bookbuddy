@@ -7,6 +7,7 @@ import { commitCommand, prepareCommand } from "../../db/commit";
 import type { CommandStatement } from "../../db/commit";
 import { openRequestScope } from "../../db/scope";
 import { accessClock } from "../access/policy";
+import { withCaseSteward } from "../aftercare/case-policy";
 import { resolveSession } from "../auth/session";
 import type { SessionAccess } from "../auth/session";
 import { transportFailure, transportSuccess } from "../sync/http";
@@ -61,7 +62,7 @@ jobsReadRoutes.get(getJobRoute.path, (c) => {
   const { params: { j }, query: { view, cursor } } = input.data;
   const position = jobPosition(cursor);
   if (!position) return transportFailure(c, "VALIDATION_FAILED");
-  return readResponse(c, (access, now) => readJob(access, now, j, view, position),
+  return readResponse(c, (access, now) => readJob(withCaseSteward(access, c.env.CASE_STEWARD_ACCOUNT_ID), now, j, view, position),
     (value, now) => projectJob(decodeJobRows(value), view, now), getJobRoute.output);
 });
 

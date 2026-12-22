@@ -1,6 +1,6 @@
 import { expect, spyOn, test } from "bun:test";
 import {
-  businessOverviewSchema, createMediaReadGrantsRoute, getJobBillRoute, getJobCompletionRoute, getProblemCaseRoute, listJobCasesRoute,
+  businessOverviewSchema, createMediaReadGrantsRoute, getJobBillRoute, getJobCompletionRoute, getJobRoute, getProblemCaseRoute, listJobCasesRoute,
   openLinkRoute, operationIdHeader,
 } from "@plannearby/api-contract";
 import { createApp } from "../src/app";
@@ -373,4 +373,50 @@ test("foreman sees only returned until a packet about that completion is shared 
       } finally { f.db.close(); }
     }
   } finally { clock.mockRestore(); }
+});
+
+test("the hub offers a report exactly when the server would accept one from that viewer", async () => {
+  const now = spyOn(Date, "now").mockReturnValue(friday);
+  try {
+    const f = await fixture();
+    let attempt = 0;
+    async function expectReport(viewer: Viewer, status: 200 | 404 | 409) {
+      const opened = projection(getJobRoute.output, await f.request("/jobs/job", viewer));
+      expect(opened).toMatchObject({ audience: "customer", job: { canReport: status === 200 } });
+      const id = `report-${++attempt}`;
+      expect((await f.request(reportsPath, viewer, id, { id, reportEventId: `${id}-event`, category: "other",
+        description: { language: "en", text: "The door sticks" }, evidence: [], expectedProviderAudience: null })).status).toBe(status);
+    }
+    const grant = (capability: string) => f.db.prepare(`INSERT INTO place_grants (id, place_id, account_id, capability, issuer_id, valid_from)
+      VALUES ('reader-' || ?1, 'place', 'reader', ?1, 'customer', 1)`).bind(capability);
+    const revoke = (id: string) => f.db.prepare("UPDATE place_grants SET revoked_at = ? WHERE id = ?").bind(friday, id);
+
+    await expectReport("customer", 200); // Owner and requester.
+    await f.db.prepare(`INSERT INTO open_requests (id, reference, place_id, requester_id, request_operation_id, original_text, original_language,
+      arrival_arrangement, submitted_at) VALUES ('waiting', 'BB-WAIT', 'place', 'customer', 'waiting', 'Shelf', 'en', 'requester', 2)`).run();
+    expect(projection(getJobRoute.output, await f.request("/jobs/waiting", "customer"))).toMatchObject({ job: { canReport: false } });
+    await expectReport("reader", 404); // View only.
+    await grant("book").run();
+    await expectReport("reader", 200);
+    await f.db.batch([revoke("reader-book"), revoke("approve")]);
+    await expectReport("reader", 404);
+    await grant("approve").run();
+    await expectReport("reader", 200);
+    await revoke("reader-approve").run();
+    await expectReport("reader", 404);
+    await f.db.prepare("UPDATE jobs SET requester_id = 'reader' WHERE id = 'job'").run();
+    await expectReport("reader", 200);
+
+    // The steward cannot own their own report, and without a live steward nobody can report.
+    await f.db.prepare("INSERT INTO steward_grants (account_id, granted_by, granted_at) VALUES ('reader', 'admin', 1)").run();
+    f.env.CASE_STEWARD_ACCOUNT_ID = "reader";
+    await expectReport("reader", 409);
+    await expectReport("customer", 200);
+    delete f.env.CASE_STEWARD_ACCOUNT_ID;
+    await expectReport("customer", 409);
+    f.env.CASE_STEWARD_ACCOUNT_ID = "steward";
+    await f.db.prepare("UPDATE steward_grants SET revoked_at = ? WHERE account_id = 'steward'").bind(friday).run();
+    await expectReport("reader", 409);
+    expect(JSON.stringify((await f.request("/jobs/job", "foreman")).body)).not.toContain("canReport");
+  } finally { now.mockRestore(); }
 });
