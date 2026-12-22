@@ -1,0 +1,82 @@
+import type { JobDetail } from "@plannearby/api-contract";
+import { jobHomeVisitLinks } from "../live/navigation";
+import { claimed } from "../now/common";
+
+export type WholeJob = Extract<Extract<JobDetail, { audience: "customer" }>["job"], { view: "whole" }>;
+type Case = NonNullable<WholeJob["cases"]>[number];
+
+export type NextActionId = "reviewQuote" | "chooseTime" | "reviewChange" | "reviewCompletion" | "seeBill" | "openCase" | "rate";
+export type NextAction = { id: NextActionId; to: string };
+
+export type RecordRow =
+  | { kind: "messages"; to: string }
+  | { kind: "quote"; to: string; quote: NonNullable<WholeJob["quote"]> }
+  | { kind: "change"; to: string; change: NonNullable<WholeJob["change"]> }
+  | { kind: "completion"; to: string; completion: NonNullable<WholeJob["completion"]> }
+  | { kind: "bill"; to: string; bill: NonNullable<WholeJob["bill"]> }
+  | { kind: "case"; to: string; item: Case }
+  | { kind: "rating"; to: string; rating: NonNullable<WholeJob["rating"]> };
+
+const root = (jobId: string) => `/portal/jobs/${encodeURIComponent(jobId)}`;
+
+// Every optional field is absent from a response written before the hub existed; each branch then simply has no record.
+export function nextAction(job: WholeJob): NextAction | null {
+  if (job.journey.cancelled) return null;
+  const home = root(job.jobId);
+  switch (job.nextStep?.kind) {
+    case "review_quote": case "read_quote":
+      return job.quote ? { id: "reviewQuote", to: `${home}/quote/${encodeURIComponent(job.quote.versionId)}` } : null;
+    case "pick_window": case "review_revised_visit": {
+      const to = jobHomeVisitLinks(job).windows;
+      return to ? { id: "chooseTime", to } : null;
+    }
+    case "review_change":
+      return job.change ? { id: "reviewChange", to: `${home}/change/${encodeURIComponent(job.change.versionId)}` } : null;
+    case "review_completion": case "sign_off":
+      return { id: "reviewCompletion", to: `${home}/completion` };
+    case "see_bill":
+      return { id: "seeBill", to: `${home}/bill` };
+    case "open_case": {
+      const caseId = job.openCase?.caseId ?? job.cases?.find((item) => item.state === "open" || item.state === "awaiting_plan")?.caseId;
+      return caseId ? { id: "openCase", to: `${home}/cases/${encodeURIComponent(caseId)}` } : null;
+    }
+    case "rate_job":
+      return job.rating === "submitted" ? null : { id: "rate", to: `${home}/rating` };
+    default:
+      return null;
+  }
+}
+
+// A row exists only for a record that does. State never hides one: closed and cancelled jobs keep their paperwork.
+export function records(job: WholeJob): RecordRow[] {
+  const home = root(job.jobId);
+  const rows: RecordRow[] = [];
+  // A claimed job without a thread id still has a conversation; the inbox creates the legacy thread on open.
+  if (job.chatThreadId) rows.push({ kind: "messages", to: `/portal/messages/${encodeURIComponent(job.chatThreadId)}` });
+  else if (claimed(job)) rows.push({ kind: "messages", to: "/portal/messages" });
+  if (job.quote) rows.push({ kind: "quote", to: `${home}/quote/${encodeURIComponent(job.quote.versionId)}`, quote: job.quote });
+  if (job.change) rows.push({ kind: "change", to: `${home}/change/${encodeURIComponent(job.change.versionId)}`, change: job.change });
+  if (job.completion) rows.push({ kind: "completion", to: `${home}/completion`, completion: job.completion });
+  if (job.bill) rows.push({ kind: "bill", to: `${home}/bill`, bill: job.bill });
+  for (const item of job.cases ?? []) rows.push({ kind: "case", to: `${home}/cases/${encodeURIComponent(item.caseId)}`, item });
+  if (job.rating) rows.push({ kind: "rating", to: `${home}/rating`, rating: job.rating });
+  return rows;
+}
+
+export type RequestAgainState = { requestAgain: { text: string; placeId: string } };
+
+export function manageActions(job: WholeJob) {
+  const home = root(job.jobId);
+  return {
+    cancel: claimed(job) && job.state === "open" ? `${home}/cancel` : null,
+    reportProblem: job.completion ? `${home}/cases/new` : null,
+    // Contact, note and media belong to the original visit and are never carried into a new request.
+    requestAgain: job.requestText ? { requestAgain: { text: job.requestText.text, placeId: job.place.placeId } } satisfies RequestAgainState : null,
+  };
+}
+
+export function calendarVisit(job: WholeJob, now: number) {
+  const visit = job.nextVisit;
+  if (!visit || job.journey.cancelled || job.state !== "open" || visit.window.startsAt <= now) return null;
+  return { visitId: visit.visitId, startsAt: visit.window.startsAt, endsAt: visit.window.endsAt };
+}

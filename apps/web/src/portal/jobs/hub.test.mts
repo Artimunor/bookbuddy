@@ -1,0 +1,72 @@
+import { expect, test } from "bun:test";
+import { calendarVisit, manageActions, nextAction, records, type WholeJob } from "./hub";
+
+const base = {
+  jobId: "job-1", reference: "BB-1", title: "plumbing", siteZone: "Europe/Madrid", providerName: "Acme", state: "open",
+  journey: { step: "booked", cancelled: false, complete: false }, place: { placeId: "place-1", alias: "Home" },
+  nextVisit: null, finalAt: null, live: false, nextStep: null, quote: null, change: null, openCase: null, bill: null,
+  chatThreadId: null, foremanName: "Sam", hasTodayView: false, attachmentIds: [], revision: 1,
+  history: { items: [], page: { cursor: null, hasMore: false } },
+} as unknown as WholeJob;
+const withJob = (patch: Record<string, unknown>) => ({ ...base, ...patch }) as WholeJob;
+const full = {
+  chatThreadId: "thread-1",
+  quote: { versionId: "quote-1", version: 1, total: { minor: 100, currency: "EUR" }, state: "approved" },
+  change: { versionId: "change-1", state: "issued", delta: { minor: 5, currency: "EUR" } },
+  completion: { completionId: "completion-1", state: "signed_off", canSignOff: false },
+  bill: { billId: "bill-1", total: { minor: 100, currency: "EUR" }, status: "paid" },
+  cases: [{ caseId: "case-1", reference: "BB-C1", state: "closed" }],
+  rating: "submitted",
+};
+
+test("a response without any optional field shows only what the job card proves", () => {
+  expect(records(withJob({ providerName: null, siteZone: null }))).toEqual([]);
+  expect(records(base).map((row) => row.kind)).toEqual(["messages"]);
+  expect(manageActions(base)).toEqual({ cancel: "/portal/jobs/job-1/cancel", reportProblem: null, requestAgain: null });
+  expect(nextAction(base)).toBeNull();
+});
+
+test("closed and cancelled jobs keep every record", () => {
+  const kinds = ["messages", "quote", "change", "completion", "bill", "case", "rating"];
+  for (const patch of [{ state: "closed" }, { state: "cancelled", journey: { step: "booked", cancelled: true, complete: false } }]) {
+    expect(records(withJob({ ...full, ...patch })).map((row) => row.kind)).toEqual(kinds);
+  }
+});
+
+test("cancelling needs an open, claimed job; reporting needs a completion", () => {
+  expect(manageActions(withJob({ state: "closed" })).cancel).toBeNull();
+  expect(manageActions(withJob({ state: "cancelled" })).cancel).toBeNull();
+  expect(manageActions(withJob({ providerName: null, siteZone: null })).cancel).toBeNull();
+  expect(manageActions(withJob(full)).reportProblem).toBe("/portal/jobs/job-1/cases/new");
+});
+
+test("request again carries only the words and the place", () => {
+  const job = withJob({ requestText: { text: "Leaking tap", language: null }, attachmentIds: ["media-1"] });
+  expect(manageActions(job).requestAgain).toEqual({ requestAgain: { text: "Leaking tap", placeId: "place-1" } });
+});
+
+test("a legacy claimed job without a thread id opens the inbox", () => {
+  expect(records(base)[0]).toEqual({ kind: "messages", to: "/portal/messages" });
+  expect(records(withJob({ chatThreadId: "thread-9" }))[0]).toEqual({ kind: "messages", to: "/portal/messages/thread-9" });
+});
+
+test("the next action follows the server's step and needs its record where the link does", () => {
+  const step = (kind: string) => withJob({ ...full, nextStep: { kind, recordId: null, at: null, waitingOn: null } });
+  expect(nextAction(step("sign_off"))).toEqual({ id: "reviewCompletion", to: "/portal/jobs/job-1/completion" });
+  expect(nextAction(step("see_bill"))?.to).toBe("/portal/jobs/job-1/bill");
+  expect(nextAction(step("review_change"))?.to).toBe("/portal/jobs/job-1/change/change-1");
+  expect(nextAction(withJob({ rating: "open", nextStep: { kind: "rate_job", recordId: null, at: null, waitingOn: null } }))?.to).toBe("/portal/jobs/job-1/rating");
+  expect(nextAction(withJob({ ...full, rating: "submitted", nextStep: { kind: "rate_job", recordId: null, at: null, waitingOn: null } }))).toBeNull();
+  expect(nextAction(withJob({ nextStep: { kind: "review_change", recordId: null, at: null, waitingOn: null } }))).toBeNull();
+  expect(nextAction(withJob({ ...full, journey: { step: "booked", cancelled: true, complete: false }, nextStep: { kind: "sign_off", recordId: null, at: null, waitingOn: null } }))).toBeNull();
+  expect(nextAction(withJob({ cases: [{ caseId: "case-2", reference: "BB-C2", state: "awaiting_plan" }], nextStep: { kind: "open_case", recordId: null, at: null, waitingOn: null } }))?.to)
+    .toBe("/portal/jobs/job-1/cases/case-2");
+});
+
+test("the calendar offers only a future visit on an open job", () => {
+  const visit = { visitId: "visit-1", window: { startsAt: 2_000, endsAt: 3_000 } };
+  expect(calendarVisit(withJob({ nextVisit: visit }), 1_000)).toEqual({ visitId: "visit-1", startsAt: 2_000, endsAt: 3_000 });
+  expect(calendarVisit(withJob({ nextVisit: visit }), 2_000)).toBeNull();
+  expect(calendarVisit(withJob({ nextVisit: visit, state: "cancelled" }), 1_000)).toBeNull();
+  expect(calendarVisit(base, 1_000)).toBeNull();
+});

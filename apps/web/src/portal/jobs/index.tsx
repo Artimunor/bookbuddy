@@ -1,21 +1,95 @@
-import type { JobDetail } from "@plannearby/api-contract";
-import { useEffect, useState } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router";
-import { Button, Card, Dialog, Dock, JobLine, Stamp, StatusBanner } from "../../ui";
-import { claimed, jobTitle, Frame, line, momentLabel, money, PortalClock, stageLabel, usePortal, usePortalViewerZone } from "../now/common";
+import { useEffect, useState, type ReactNode } from "react";
+import { Link, useLocation, useNavigate, useParams, type To } from "react-router";
+import { ActionLink, Button, Card, Dialog, Glyph, JobLine, Stamp, StatusBanner } from "../../ui";
+import { ErrorState, LoadingState } from "../../ui/states";
+import { claimed, jobTitle, Frame, line, momentLabel, money, PortalClock, stageLabel, usePortal, usePortalViewerZone, type T } from "../now/common";
 import { jobHomeVisitLinks, visitOnSiteDay } from "../live/navigation";
 import { VisitSummaryCard } from "../live/summary";
 import { takeCheckedOpening } from "../notifications/handoff";
 import { usePendingOperation } from "../session/pending-operation";
 import { PendingReceiptNotice } from "../session/pending-receipt";
+import { visitCalendar } from "./calendar";
+import { calendarVisit, manageActions, nextAction, records, type NextActionId, type RecordRow, type WholeJob } from "./hub";
 
-type Job = Extract<Extract<JobDetail, { audience: "customer" }>["job"], { view: "whole" }>;
+function nextActionLabel(t: T, id: NextActionId) {
+  switch (id) {
+    case "reviewQuote": return t("web.portal.work.reviewQuote");
+    case "chooseTime": return t("web.portal.schedule.chooseTime");
+    case "reviewChange": return t("web.portal.schedule.change");
+    case "reviewCompletion": return t("web.portal.closeout.review");
+    case "seeBill": return t("web.portal.closeout.seeBill");
+    case "openCase": return t("web.portal.hub.openCase");
+    case "rate": return t("web.portal.closeout.rating");
+  }
+}
+
+function Row({ to, label, detail }: { to: To; label: string; detail?: ReactNode }) {
+  return <li><Link to={to} className="flex min-h-11 items-center justify-between gap-3">
+    <span className="min-w-0"><span className="block text-label" dir="auto">{label}</span>{detail && <span className="block text-supporting text-muted" dir="auto">{detail}</span>}</span>
+    <Glyph name="chevron" />
+  </Link></li>;
+}
+
+function quoteState(t: T, state: NonNullable<WholeJob["quote"]>["state"]) {
+  switch (state) {
+    case "approved": return t("web.portal.work.approved");
+    case "declined": return t("web.portal.work.declined");
+    case "superseded": return t("web.portal.work.replaced");
+    case "withdrawn": return t("web.portal.work.withdrawn");
+    case "issued": return t("web.portal.work.current");
+  }
+}
+
+function RecordLine({ row, locale, t }: { row: RecordRow; locale: string; t: T }) {
+  switch (row.kind) {
+    case "messages": return <Row to={row.to} label={t("web.portal.work.messages")} />;
+    case "quote": return <Row to={row.to} label={t("web.portal.work.quote")}
+      detail={[t("web.portal.work.version", { version: row.quote.version }), money(locale, row.quote.total.minor, row.quote.total.currency), quoteState(t, row.quote.state)].join(" · ")} />;
+    case "change": {
+      const { delta, state } = row.change;
+      const amount = `${delta.minor > 0 ? "+" : ""}${money(locale, delta.minor, delta.currency)}`;
+      const status = state === "issued" ? t("web.portal.work.needsYou") : state === "approved" ? t("web.portal.work.approved") : t("web.portal.work.declined");
+      return <Row to={row.to} label={t("web.portal.hub.change")} detail={`${amount} · ${status}`} />;
+    }
+    case "completion": return <Row to={row.to} label={t("web.portal.hub.completion")} detail={t("web.portal.hub.completionState", { state: row.completion.state })} />;
+    case "bill": {
+      const { status, total } = row.bill;
+      const label = status === "due" ? t("web.portal.closeout.billDueDate") : status === "checking" ? t("shared.notice.billChecking") : t("web.portal.work.paid");
+      return <Row to={row.to} label={t("web.portal.closeout.bill")} detail={`${money(locale, total.minor, total.currency)} · ${label}`} />;
+    }
+    case "case": return <Row to={row.to} label={t("web.portal.hub.case", { reference: row.item.reference })} detail={t("web.portal.hub.caseState", { state: row.item.state })} />;
+    case "rating": return row.rating === "open"
+      ? <Row to={row.to} label={t("web.portal.closeout.rating")} />
+      : <Row to={row.to} label={t("web.portal.hub.rating")} detail={t("web.portal.closeout.sent")} />;
+  }
+}
+
+function waitingDetail(t: T, step: WholeJob["nextStep"]) {
+  switch (step?.kind) {
+    case "wait_for_provider": return t("web.portal.work.waitingForProviderDetail");
+    case "wait_for_quote": return t("web.portal.work.noQuote");
+    case "wait_for_approver": return step.waitingOn ? t("web.portal.work.approver", { name: step.waitingOn }) : t("web.portal.work.notApprover");
+    case "wait_for_windows": return t("web.portal.schedule.none");
+    default: return null;
+  }
+}
+
+function saveCalendar(name: string, body: string) {
+  const url = URL.createObjectURL(new Blob([body], { type: "text/calendar;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  // Safari starts the download after the click returns, so the object URL outlives it.
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
 export function JobHome() {
   const { id = "" } = useParams();
   const location = useLocation(); const navigate = useNavigate();
   const { jobs, locale, t, bootstrap, activeContext } = usePortal();
   const viewerZone = usePortalViewerZone();
-  const [job, setJob] = useState<Job | null>(null);
+  const [job, setJob] = useState<WholeJob | null>(null);
   const [failed, setFailed] = useState(false);
   const [generation, setGeneration] = useState(0);
   const [confirmWithdraw, setConfirmWithdraw] = useState(false);
@@ -39,23 +113,38 @@ export function JobHome() {
   const todayWindow = job && !job.visit && visitLinks?.live && nextVisit && nextVisit.visitId === job.todayVisitId &&
     (job.live || visitOnSiteDay(nextVisit.window, job.siteZone, Date.now())) ? nextVisit.window : undefined;
   const waiting = job?.nextStep?.kind === "wait_for_provider";
-  const primary = visitLinks?.windows
-    ? { to: visitLinks.windows, label: t("web.portal.schedule.chooseTime") }
-    : job?.quote && (job.nextStep?.kind === "review_quote" || job.nextStep?.kind === "read_quote")
-      ? { to: `/portal/jobs/${encodeURIComponent(id)}/quote/${encodeURIComponent(job.quote.versionId)}`, label: t("web.portal.work.reviewQuote") }
-      : null;
   const withdrawing = withdraw.state === "sending" || withdraw.state === "checking";
-  return <Frame><Link to="/portal/bookings">{t("web.portal.work.bookings")}</Link>
-    {!job && !failed && <p role="status">{t("web.portal.work.loading")}</p>}
-    {failed && <StatusBanner title={t("web.portal.work.failed")} tone="critical" action={<Button onClick={() => setGeneration((n) => n + 1)}>{t("web.portal.work.retry")}</Button>} />}
-    {job && <><header className="space-y-1"><h1 className="text-page-title" dir="auto">{jobTitle(t,job.title,job.reference)}</h1><p className="text-supporting text-muted"><bdi>{job.reference}</bdi> · <bdi>{job.place.alias}</bdi></p></header>
+  const action = job ? nextAction(job) : null;
+  const rows = job ? records(job) : [];
+  const manage = job ? manageActions(job) : null;
+  const canWithdraw = waiting && job?.state === "open";
+  const showManage = !!manage && !!(manage.cancel || manage.reportProblem || manage.requestAgain || canWithdraw);
+  const calendar = job ? calendarVisit(job, Date.now()) : null;
+  const detail = job ? waitingDetail(t, job.nextStep) : null;
+  const addToCalendar = () => {
+    if (!job) return;
+    const now = Date.now();
+    const visit = calendarVisit(job, now);
+    if (!visit) return;
+    saveCalendar(`${job.reference}.ics`, visitCalendar({
+      ...visit, summary: [jobTitle(t, job.title, job.reference), job.providerName].filter(Boolean).join(" · "),
+      location: job.place.alias, description: job.reference,
+    }, now));
+  };
+  const actionButton = action && <ActionLink to={action.to}>{nextActionLabel(t, action.id)}</ActionLink>;
+  return <Frame title={job ? jobTitle(t, job.title, job.reference) : t("web.portal.work.untitled")}><Link to="/portal/bookings">{t("web.portal.work.bookings")}</Link>
+    {!job && !failed && <LoadingState label={t("web.portal.work.loading")} />}
+    {failed && <ErrorState title={t("web.portal.work.failed")} retryLabel={t("web.portal.work.retry")} onRetry={() => setGeneration((n) => n + 1)} />}
+    {job && <><header className="space-y-1"><h1 className="text-page-title" dir="auto">{jobTitle(t, job.title, job.reference)}</h1><p className="text-supporting text-muted"><bdi>{job.reference}</bdi> · <bdi>{job.place.alias}</bdi></p></header>
       {visitLinks?.live && claimed(job)
-        ? <VisitSummaryCard item={job} to={visitLinks.live} t={t} locale={locale} viewerZone={viewerZone} bookedWindow={todayWindow} live={job.live} />
-        : <Card footer={waiting && <Button variant="secondary" disabled={withdrawing} pending={withdraw.state === "sending"} onClick={() => setConfirmWithdraw(true)}>{t("web.portal.work.withdrawRequest")}</Button>}><div className="space-y-3">
+        ? <><VisitSummaryCard item={job} to={visitLinks.live} t={t} locale={locale} viewerZone={viewerZone} bookedWindow={todayWindow} live={job.live} />{actionButton}</>
+        : <Card><div className="space-y-3">
           <p className="text-supporting text-muted" dir="auto">{job.providerName ?? t("web.portal.work.waitingForProvider")}</p>
           <h2 className="text-page-title">{job.journey.cancelled ? t("web.portal.work.cancelled") : stageLabel(t, job.journey.step)}</h2>
+          {job.journey.cancelled && job.cancellation && <PortalClock at={job.cancellation.at} zone={job.siteZone} locale={locale} viewerZone={viewerZone} />}
+          {detail && <p>{detail}</p>}
+          {actionButton}
           <JobLine {...line(t, job.journey)} labelAll />
-          {waiting && <p>{t("web.portal.work.waitingForProviderDetail")}</p>}
         </div></Card>}
       {withdraw.state === "failed" && <p role="alert">{t("web.portal.work.notRecorded")}</p>}
       {withdraw.state === "checking" && <StatusBanner title={t("web.portal.work.checking")} action={<Button onClick={withdraw.check}>{t("web.portal.work.checkAgain")}</Button>} />}
@@ -63,15 +152,27 @@ export function JobHome() {
       <Dialog open={confirmWithdraw} onOpenChange={setConfirmWithdraw} title={t("web.portal.work.withdrawRequest")} description={t("web.portal.work.withdrawRequestEffect")} closeLabel={t("web.portal.work.close")}>
         <Button disabled={withdrawing} onClick={() => { setConfirmWithdraw(false); withdraw.start({ operationId: crypto.randomUUID() }); }}>{t("web.portal.work.withdrawRequest")}</Button>
       </Dialog>
-      <Card><div className="bb-inset-list">
-        <div><h2 className="text-label">{t("web.portal.work.quote")}</h2>{job.quote ? <Link to={`/portal/jobs/${encodeURIComponent(id)}/quote/${encodeURIComponent(job.quote.versionId)}`}>{t("web.portal.work.version", { version: job.quote.version })} · {money(locale, job.quote.total.minor, job.quote.total.currency)} · {job.quote.state === "approved" ? t("web.portal.work.approved") : job.quote.state === "declined" ? t("web.portal.work.declined") : job.quote.state === "superseded" ? t("web.portal.work.replaced") : job.quote.state === "withdrawn" ? t("web.portal.work.withdrawn") : t("web.portal.work.current")}</Link> : <p className="text-supporting text-muted">{t("web.portal.work.noQuote")}</p>}</div>
-        <div><h2 className="text-label">{t("web.portal.work.visit")}</h2>{job.nextVisit ? <Link to={`/portal/jobs/${encodeURIComponent(id)}/windows`}><PortalClock at={job.nextVisit.window.startsAt} end={job.nextVisit.window.endsAt} zone={job.siteZone} locale={locale} viewerZone={viewerZone} /></Link> : <p>{t("web.portal.work.noVisit")}</p>}</div>
-        <div><h2 className="text-label">{t("web.portal.work.crew")}</h2><p>{job.foremanName ?? t("web.portal.work.noCrew")}</p></div>
+      <Card title={t("web.portal.hub.details")}><div className="bb-inset-list">
+        {(job.nextVisit || job.state === "open") && <div><h3 className="text-label">{t("web.portal.work.visit")}</h3>
+          {job.nextVisit
+            ? <Link to={`/portal/jobs/${encodeURIComponent(id)}/windows`}><PortalClock at={job.nextVisit.window.startsAt} end={job.nextVisit.window.endsAt} zone={job.siteZone} locale={locale} viewerZone={viewerZone} /></Link>
+            : <p>{t("web.portal.work.noVisit")}</p>}
+          {calendar && <Button variant="text" onClick={addToCalendar}>{t("web.portal.hub.addToCalendar")}</Button>}
+        </div>}
+        {(job.foremanName || job.state === "open") && <div><h3 className="text-label">{t("web.portal.work.crew")}</h3><p dir="auto">{job.foremanName ?? t("web.portal.work.noCrew")}</p></div>}
       </div></Card>
+      {rows.length > 0 && <Card title={t("web.portal.hub.records")}><ul className="bb-inset-list">
+        {rows.map((row) => <RecordLine key={row.kind === "case" ? row.item.caseId : row.kind} row={row} locale={locale} t={t} />)}
+      </ul></Card>}
+      {manage && showManage && <Card title={t("web.portal.hub.manage")}><ul className="bb-inset-list">
+        {manage.reportProblem && <Row to={manage.reportProblem} label={t("web.portal.closeout.problem")} />}
+        {manage.cancel && <Row to={manage.cancel} label={t("web.portal.schedule.manage")} />}
+        {manage.requestAgain && <li><Button variant="text" onClick={() => navigate("/portal/new/describe", { state: manage.requestAgain })}>{t("web.portal.hub.requestAgain")}</Button></li>}
+        {canWithdraw && <li><Button variant="text" disabled={withdrawing} pending={withdraw.state === "sending"} onClick={() => setConfirmWithdraw(true)}>{t("web.portal.work.withdrawRequest")}</Button></li>}
+      </ul></Card>}
       {job.history.items.length > 0 && <Card title={t("web.portal.work.history")}><div className="bb-moments">
         {job.history.items.map((moment) => <Stamp key={`${moment.recordId}-${moment.at}`} kind="system" title={momentLabel(t, moment.kind)} time={<PortalClock at={moment.at} zone={job.siteZone} locale={locale} viewerZone={viewerZone} />} actor={moment.by ? { name: moment.by, role: "" } : undefined} />)}
       </div></Card>}
-      {primary && <Dock primary={primary} />}
     </>}
   </Frame>;
 }
