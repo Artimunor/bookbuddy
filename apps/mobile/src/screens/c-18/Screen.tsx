@@ -14,6 +14,7 @@ import { Copy } from "../../ui/controls/shared";
 import { useBeaconTheme } from "../../ui/theme";
 import { Bell, CachedBooking, HeaderIdentity, Journey, Live, OfflineNotice, Section, journeyLabels } from "../c-01/common";
 import { savedRequestHref } from "../c-02/draft";
+import { useRefreshable } from "../c-01/refreshable";
 
 type CustomerPage = Extract<JobsPage, { audience: "customer" }>;
 type Segment = "active" | "past";
@@ -31,7 +32,7 @@ export default function BookingsScreen() {
   const [cursors, setCursors] = useState<string[]>([]);
   const [placeCursors, setPlaceCursors] = useState<string[]>([]);
   const cursor = cursors.at(-1), placeCursor = placeCursors.at(-1);
-  const remote = useRemote(getJobsRoute, { query: { segment, ...(place ? { placeId: place.id } : {}), ...(cursor ? { cursor } : {}) } }, { cache: { kind: "jobs_list" } });
+  const remote = useRefreshable(useRemote(getJobsRoute, { query: { segment, ...(place ? { placeId: place.id } : {}), ...(cursor ? { cursor } : {}) } }, { cache: { kind: "jobs_list" } }), `${segment}:${place?.id ?? ""}:${cursor ?? ""}`);
   const places = useRemote(listPlacesRoute, { query: { ...(placeCursor ? { cursor: placeCursor } : {}) } }, { enabled: filterOpen });
   const draftList = segment === "active" && drafts.length > 0
     ? <Section title={drafts.length === 1 ? t("mobile.customerHome.draft") : t("mobile.customerHome.drafts", { count: drafts.length })}>
@@ -46,7 +47,7 @@ export default function BookingsScreen() {
   return <BookingsView page={page} status={remote.status} confirmed={null} name={bootstrap?.account.displayName ?? null} twoClock={preferences?.twoClock ?? false} segment={segment} draftList={draftList} place={place} filterOpen={filterOpen} places={places.data?.places ?? []} placesStatus={places.status}
     onSegment={(next) => { setSegment(next); setCursors([]); }} onToggleFilter={() => setFilterOpen((open) => !open)}
     onPlace={(next) => { setPlace(next); setFilterOpen(false); setCursors([]); }} onIdentity={() => router.push("/you" as Href)} onBell={() => router.push("/notifications" as Href)}
-    onRetry={() => { void remote.refresh(); }} onRetryPlaces={() => { void places.refresh(); }}
+    onRetry={() => { void remote.refresh(); }} onRefresh={remote.refresh} onRetryPlaces={() => { void places.refresh(); }}
     onJob={(id, live) => router.push(`/c/jobs/${id}?view=${live ? "today" : "whole"}` as Href)} onNow={() => router.push("/c/(tabs)/now" as Href)}
     onPrevious={cursors.length ? () => setCursors((current) => current.slice(0, -1)) : undefined}
     onNext={page?.page.hasMore && page.page.cursor ? () => setCursors((current) => [...current, page.page.cursor!]) : undefined}
@@ -54,12 +55,12 @@ export default function BookingsScreen() {
     onNextPlaces={places.data?.hasMore && places.data.cursor ? () => setPlaceCursors((current) => [...current, places.data!.cursor!]) : undefined} />;
 }
 
-export function BookingsView({ page, status, confirmed, name, twoClock = false, segment, draftList, place, filterOpen, places, placesStatus, onSegment, onToggleFilter, onPlace, onIdentity, onBell, onRetry, onRetryPlaces, onJob, onNow, onPrevious, onNext, onPreviousPlaces, onNextPlaces }: {
+export function BookingsView({ page, status, confirmed, name, twoClock = false, segment, draftList, place, filterOpen, places, placesStatus, onSegment, onToggleFilter, onPlace, onIdentity, onBell, onRetry, onRefresh, onRetryPlaces, onJob, onNow, onPrevious, onNext, onPreviousPlaces, onNextPlaces }: {
   page: CustomerPage | null; status: Status; confirmed: number | null; name: string | null; twoClock?: boolean; segment: Segment; place: Pick<PlaceSummary, "id" | "alias"> | null;
   draftList?: ReactNode;
   filterOpen: boolean; places: PlaceSummary[]; placesStatus: Status; onSegment: (value: Segment) => void; onToggleFilter: () => void; onPlace: (place: Pick<PlaceSummary, "id" | "alias"> | null) => void;
   onIdentity: () => void; onBell: () => void; onRetry: () => void; onRetryPlaces: () => void; onJob: (id: string, live: boolean) => void; onNow: () => void;
-  onPrevious?: () => void; onNext?: () => void; onPreviousPlaces?: () => void; onNextPlaces?: () => void;
+  onPrevious?: () => void; onNext?: () => void; onPreviousPlaces?: () => void; onNextPlaces?: () => void; onRefresh?: () => Promise<unknown>;
 }) {
   const t = useT();
   const format = useFormat();
@@ -79,7 +80,8 @@ export function BookingsView({ page, status, confirmed, name, twoClock = false, 
     identity={<HeaderIdentity name={name} place={filter} onPress={onIdentity} />} bell={<Bell count={currentPage?.unreadCount ?? 0} onPress={onBell} />}
     dock={live ? <View style={{ paddingHorizontal: space.contentInset, paddingVertical: space.grid[2] }}>
       <Live item={live} quiet={offline} twoClock={twoClock} pill onPress={() => onJob(live.jobId, true)} />
-    </View> : undefined}>
+    </View> : undefined}
+    loading={(status === "loading" || status === "idle") && !currentPage} onRefresh={onRefresh}>
     {offline && <OfflineNotice confirmed={confirmed} />}
     <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.grid[field ? 4 : 3] }}>
       <View style={{ flexGrow: 1 }}>
@@ -91,7 +93,6 @@ export function BookingsView({ page, status, confirmed, name, twoClock = false, 
       {(placesStatus === "loading" || placesStatus === "idle") && <Copy>{t("mobile.customerHome.loading")}</Copy>}
       {(placesStatus === "error" || placesStatus === "offline") && <><Copy>{t("mobile.customerHome.unavailable")}</Copy><Button label={t("mobile.customerHome.retry")} onPress={onRetryPlaces} /></>}
       {onPreviousPlaces && <Button variant="quiet" label={t("mobile.customerHome.previousPage")} onPress={onPreviousPlaces} />}{onNextPlaces && <Button variant="quiet" label={t("mobile.customerHome.nextPage")} onPress={onNextPlaces} />}</Card>}
-    {(status === "loading" || status === "idle") && <Copy>{t("mobile.customerHome.loading")}</Copy>}
     {status === "error" && !currentPage && <EmptyState title={t("mobile.customerHome.unavailable")} description={t("mobile.customerHome.offline")} action={{ label: t("mobile.customerHome.retry"), onPress: onRetry }} />}
     {items.map((item) => <BookingListCard key={item.jobId} item={item} quiet={offline || segment === "past"}
       onPress={() => onJob(item.jobId, item.live && segment === "active")} />)}

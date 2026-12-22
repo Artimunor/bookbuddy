@@ -6,12 +6,14 @@ import { ScrollView, View } from "react-native";
 import { useRemote, type CachedRead } from "../../api";
 import { useFormat, useT } from "../../i18n";
 import { useSession } from "../../session";
-import { Badge, BookingCard, Button, Card, IdentityChip, Screen, SegmentedControl } from "../../ui/controls";
+import { Badge, BookingCard, Button, Card, IdentityChip, Screen, ScreenSkeleton, SegmentedControl } from "../../ui/controls";
+import { usePullRefresh } from "../../ui/controls/pull-refresh";
 import { controlMetrics, Copy } from "../../ui/controls/shared";
 import { JobLine, LiveCapsule, type LiveCapsuleState } from "../../ui/live";
 import { useBeaconTheme } from "../../ui/theme";
 import { siteWindow } from "../c-01/clock";
 import { journeyLabels } from "../c-01/common";
+import { useRefreshable } from "../c-01/refreshable";
 import { siteTime, stageLabel, visitLabel } from "../f-01/Screen";
 
 const liveCapsuleStates: Record<NonNullable<Extract<JobsPage, { audience: "foreman" }>["live"]>["visit"]["status"], LiveCapsuleState> = {
@@ -34,7 +36,7 @@ function JobsRoute() {
   const [segment, setSegment] = useState<Segment>("active");
   const [pagination, setPagination] = useState<Partial<Record<Segment, Pagination>>>({});
   const current = pagination[segment];
-  const remote = useRemote(getJobsRoute, { query: { segment } }, { cache: { kind: "jobs_list" } });
+  const remote = useRefreshable(useRemote(getJobsRoute, { query: { segment } }, { cache: { kind: "jobs_list" } }), segment);
   const next = useRemote(getJobsRoute, { query: { segment, cursor: current?.cursor } }, { enabled: !!current });
   const router = useRouter(); const { bootstrap } = useSession();
   const data = remote.status === "ready" && remote.data?.audience === "foreman" ? remote.data : null;
@@ -48,15 +50,17 @@ function JobsRoute() {
     data={data} items={items} cached={cached} lastConfirmedAt={remote.status === "offline" ? remote.lastConfirmedAt : null}
     segment={segment} onSegment={setSegment} status={remote.status} name={bootstrap?.account.displayName ?? ""}
     onRetry={() => { void remote.refresh(); }}
+    // Later pages were cut from the old first page, so a pull starts again from the first one.
+    onRefresh={() => { setPagination(state => ({ ...state, [segment]: undefined })); return remote.refresh(); }}
     pageStatus={pageStatus}
     onMore={cursor && items ? () => setPagination(state => ({ ...state, [segment]: { cursor, previous: items } })) : undefined}
     onRetryMore={() => { void next.refresh(); }}
     onNavigate={path => router.push(path as Href)}
   />;
 }
-export function JobsView({ data, items = data?.list.items ?? [], cached, lastConfirmedAt, segment, onSegment, status, name, onRetry, pageStatus, onMore, onRetryMore, onNavigate }: {
+export function JobsView({ data, items = data?.list.items ?? [], cached, lastConfirmedAt, segment, onSegment, status, name, onRetry, onRefresh, pageStatus, onMore, onRetryMore, onNavigate }: {
   data: Jobs | null; items?: JobRow[]; cached?: CachedJobs | null; lastConfirmedAt?: number | null; segment: Segment;
-  onSegment: (value: Segment) => void; status: Status; name: string; onRetry: () => void;
+  onSegment: (value: Segment) => void; status: Status; name: string; onRetry: () => void; onRefresh?: () => Promise<unknown>;
   pageStatus?: Status; onMore?: () => void; onRetryMore?: () => void; onNavigate: (path: string) => void;
 }) {
   const t = useT(); const format = useFormat();
@@ -64,6 +68,7 @@ export function JobsView({ data, items = data?.list.items ?? [], cached, lastCon
   const gap = controlMetrics(field).controlGap;
   const scrollOffsets = useRef<Partial<Record<Segment, number>>>({});
   const list = useRef<ComponentRef<typeof ScrollView>>(null);
+  const refreshControl = usePullRefresh(onRefresh);
   const restored = useRef<Segment | null>(null);
   const labels = { incoming: t("mobile.foremanHome.incoming"), active: t("mobile.foremanHome.active"), past: t("mobile.foremanHome.past") };
   const counts = { incoming: data?.incomingCount, active: data?.activeCount, past: data?.pastCount };
@@ -96,7 +101,7 @@ export function JobsView({ data, items = data?.list.items ?? [], cached, lastCon
       <SegmentedControl hideLabel label={t("mobile.foremanHome.stages")} options={options} value={segment}
         onChange={next => { if (next !== segment) { restored.current = null; onSegment(next); } }} />
     </View>
-    <ScrollView key={segment} ref={list} contentContainerStyle={{ padding: space.contentInset, gap }} scrollEventThrottle={64}
+    <ScrollView key={segment} ref={list} refreshControl={refreshControl} contentContainerStyle={{ padding: space.contentInset, gap }} scrollEventThrottle={64}
       onContentSizeChange={() => {
         if ((!data && !cached) || restored.current === segment) return;
         restored.current = segment;
@@ -106,7 +111,7 @@ export function JobsView({ data, items = data?.list.items ?? [], cached, lastCon
       onScroll={event => {
         if (restored.current === segment) scrollOffsets.current[segment] = Math.max(0, event.nativeEvent.contentOffset.y);
       }}>
-    {(status === "loading" || status === "idle") && <Copy>{t("mobile.foremanHome.loading")}</Copy>}
+    {(status === "loading" || status === "idle") && !data && <ScreenSkeleton />}
     {status === "offline" && <><Copy>{t("mobile.foremanHome.offline")}</Copy>{cached && lastConfirmedAt != null && <Copy>{t("shared.status.lastConfirmed", { time: siteTime(format, lastConfirmedAt, cached.siteZone) })}</Copy>}</>}
     {status === "error" && <><Copy>{t("mobile.foremanHome.unavailable")}</Copy><Button label={t("mobile.foremanHome.retry")} onPress={onRetry} /></>}
     {cached && status === "offline" && cached.list.segment === segment && cached.list.items.map(job => {

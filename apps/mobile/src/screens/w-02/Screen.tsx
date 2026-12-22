@@ -6,6 +6,7 @@ import { useFormat, useT } from "../../i18n";
 import { Button, Card, Screen, SegmentedControl } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
 import { siteWindow } from "../c-01/clock";
+import { useRefreshable } from "../c-01/refreshable";
 
 type Segment = ShiftAgenda["segment"];
 type Status = "idle" | "loading" | "ready" | "error" | "offline";
@@ -14,19 +15,22 @@ export default function ShiftsScreen() {
   const [segment, setSegment] = useState<Segment>("upcoming");
   const [cursor, setCursor] = useState<string | undefined>();
   const [previous, setPrevious] = useState<Array<Agenda["rows"][number]>>([]);
-  const remote = useRemote(listShiftsRoute, { query: { segment, cursor } }, { cache: { kind: "shift_agenda" } });
+  const remote = useRefreshable(useRemote(listShiftsRoute, { query: { segment, cursor } }, { cache: { kind: "shift_agenda" } }), `${segment}:${cursor ?? ""}`);
   const router = useRouter();
-  return <ShiftsView data={remote.data} previous={previous} status={remote.status} lastConfirmedAt={remote.lastConfirmedAt} segment={segment} onSegment={next => { setPrevious([]); setCursor(undefined); setSegment(next); }} onRetry={() => void remote.refresh()} onMore={() => { if (remote.status !== "ready" || !remote.data.hasMore || !remote.data.cursor) return; const page = remote.data; setPrevious(rows => [...rows, ...page.rows]); setCursor(page.cursor!); }} onNavigate={path => router.push(path as Href)} />;
+  return <ShiftsView data={remote.data} previous={previous} status={remote.status} lastConfirmedAt={remote.lastConfirmedAt} segment={segment} onSegment={next => { setPrevious([]); setCursor(undefined); setSegment(next); }} onRetry={() => void remote.refresh()}
+    // Pages after the first were appended to older ones; a pull goes back to the first page, which the read refreshes once it is stale.
+    onRefresh={() => { if (!cursor) return remote.refresh(); setPrevious([]); setCursor(undefined); return Promise.resolve(); }} onMore={() => { if (remote.status !== "ready" || !remote.data.hasMore || !remote.data.cursor) return; const page = remote.data; setPrevious(rows => [...rows, ...page.rows]); setCursor(page.cursor!); }} onNavigate={path => router.push(path as Href)} />;
 }
-export function ShiftsView({ data, previous = [], status, lastConfirmedAt, segment, onSegment, onRetry, onMore, onNavigate }: { data: Agenda | null; previous?: Array<Agenda["rows"][number]>; status: Status; lastConfirmedAt: number | null; segment: Segment; onSegment: (s: Segment) => void; onRetry: () => void; onMore?: () => void; onNavigate: (path: string) => void }) {
+export function ShiftsView({ data, previous = [], status, lastConfirmedAt, segment, onSegment, onRetry, onRefresh, onMore, onNavigate }: { data: Agenda | null; previous?: Array<Agenda["rows"][number]>; status: Status; lastConfirmedAt: number | null; segment: Segment; onSegment: (s: Segment) => void; onRetry: () => void; onRefresh?: () => Promise<unknown>; onMore?: () => void; onNavigate: (path: string) => void }) {
   const t = useT(); const format = useFormat();
   const labels = { upcoming: t("mobile.crewSchedule.upcoming"), offers: t("mobile.crewSchedule.offers"), past: t("mobile.crewSchedule.past") };
   const outcomes = { completed: t("mobile.foremanHome.finished"), cancelled: t("mobile.customerHome.cancelled"), dropped: t("mobile.foremanHome.dropped"), released: t("mobile.crewSchedule.assignmentReleased") };
   const rows = [...(status === "offline" ? [] : previous), ...(data?.segment === segment ? data.rows : [])];
-  return <Screen title={t("mobile.crewSchedule.shifts")}>
+  const loading = status === "idle" || status === "loading";
+  return <Screen title={t("mobile.crewSchedule.shifts")} loading={loading && !rows.length} onRefresh={onRefresh}>
     <Button label={t("mobile.crewSchedule.availability")} variant="quiet" onPress={() => onNavigate("/w/availability")} />
     <SegmentedControl label={t("mobile.crewSchedule.shifts")} hideLabel value={segment} onChange={onSegment} options={(["upcoming", "offers", "past"] as const).map(value => ({ value, label: value === "upcoming" && data?.segment === "upcoming" && status === "ready" ? `${labels[value]} · ${data.total}` : labels[value] }))} />
-    {(status === "idle" || status === "loading") && <Copy>{t("mobile.crewSchedule.loading")}</Copy>}
+    {loading && rows.length > 0 && <Copy>{t("mobile.crewSchedule.loading")}</Copy>}
     {status === "offline" && <><Copy>{t("mobile.crewSchedule.offline")}</Copy>{lastConfirmedAt !== null && rows[0] && <Copy>{t("shared.status.lastConfirmed", { time: format.lines(lastConfirmedAt, rows[0].kind === "shift" ? rows[0].shift.siteZone : rows[0].siteZone)?.site ?? "" })}</Copy>}</>}
     {data && data.segment === segment && rows.length === 0 && status === "ready" && <Copy>{segment === "upcoming" ? t("mobile.crewSchedule.emptyUpcoming") : segment === "offers" ? t("mobile.crewSchedule.emptyOffers") : t("mobile.crewSchedule.emptyPast")}</Copy>}
     {rows.map(row => {

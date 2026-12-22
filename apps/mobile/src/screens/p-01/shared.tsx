@@ -12,15 +12,17 @@ export function useProvider() {
     actor: bootstrap?.account.displayName ?? offlineBootstrap?.account.displayName ?? bootstrap?.account.email ?? "" };
 }
 
-export function ProviderScreen({ title, business, children, dock }: { title: string; business?: string; children: ReactNode; dock?: ReactNode }) {
+type ProviderRead = { loading?: boolean; onRefresh?: () => Promise<unknown> };
+
+export function ProviderScreen({ title, business, children, dock, loading, onRefresh }: { title: string; business?: string; children: ReactNode; dock?: ReactNode } & ProviderRead) {
   const router = useRouter(); const { actor } = useProvider();
-  return <ProviderScreenView title={title} business={business} actor={actor} dock={dock} onProfile={() => router.push("/you" as Href)} onNotifications={() => router.push("/notifications" as Href)}>{children}</ProviderScreenView>;
+  return <ProviderScreenView title={title} business={business} actor={actor} dock={dock} loading={loading} onRefresh={onRefresh} onProfile={() => router.push("/you" as Href)} onNotifications={() => router.push("/notifications" as Href)}>{children}</ProviderScreenView>;
 }
 
-export function ProviderScreenView({ title, subtitle, business, actor, children, dock, onProfile, onNotifications }: { title: string; subtitle?: string; business?: string; actor: string; children: ReactNode; dock?: ReactNode; onProfile: () => void; onNotifications: () => void }) {
+export function ProviderScreenView({ title, subtitle, business, actor, children, dock, loading, onRefresh, onProfile, onNotifications }: { title: string; subtitle?: string; business?: string; actor: string; children: ReactNode; dock?: ReactNode; onProfile: () => void; onNotifications: () => void } & ProviderRead) {
   const t = useT();
   return <Screen title={title} subtitle={subtitle} identity={<IdentityChip initials={actor.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase()} name={actor} person="personB" context={[t("mobile.provider.admin"), business].filter(Boolean).join(" · ")} onPress={onProfile} />}
-    bell={<Button label={t("mobile.provider.notifications")} glyph="bell" iconOnly variant="neutral" onPress={onNotifications} />} dock={dock}>{children}</Screen>;
+    bell={<Button label={t("mobile.provider.notifications")} glyph="bell" iconOnly variant="neutral" onPress={onNotifications} />} dock={dock} loading={loading} onRefresh={onRefresh}>{children}</Screen>;
 }
 
 export function useProviderFormat() {
@@ -31,10 +33,11 @@ export function useProviderFormat() {
   } };
 }
 
-export function ReadState({ status, retry }: { status: string; retry: () => void }) {
+/** `skeleton`: the screen passes `loading` to its Screen, so a first load shows no text here. */
+export function ReadState({ status, retry, skeleton = false }: { status: string; retry: () => void; skeleton?: boolean }) {
   const t = useT();
   if (status === "ready") return null;
-  if (status === "loading" || status === "idle") return <Copy>{t("mobile.provider.loading")}</Copy>;
+  if (status === "loading" || status === "idle") return skeleton ? null : <Copy>{t("mobile.provider.loading")}</Copy>;
   return <><Copy>{t("mobile.provider.unavailable")}</Copy><Button label={t("mobile.provider.retry")} onPress={retry} /></>;
 }
 

@@ -63,7 +63,8 @@ export type ScreenProps = ScreenHeaderProps & {
   scroll?: boolean;
   /**
    * First load with nothing to show: a still skeleton follows the children. Callers pass this only
-   * while they hold no data, so a refresh never replaces content with placeholders.
+   * while they hold no data, so a refresh never replaces content with placeholders. A `scroll={false}`
+   * child owns its scroller and renders `ScreenSkeleton` inside it.
    */
   loading?: boolean;
   /**
@@ -84,7 +85,7 @@ export function Screen({ children, dock, scroll = true, loading = false, onRefre
     gap: controlMetrics(field).controlGap,
   };
   const refreshControl = usePullRefresh(scroll ? onRefresh : undefined);
-  const skeleton = loading && <ScreenSkeleton />;
+  const skeleton = scroll && loading && <ScreenSkeleton />;
   const scrollDock = scroll && (height < 520 || fontScale >= 1.5);
   const footer = (
     <SafeAreaView edges={["bottom"]} style={{ backgroundColor: dock ? color.surface : "transparent" }}>
@@ -103,7 +104,7 @@ export function Screen({ children, dock, scroll = true, loading = false, onRefre
         ) : (
           <>
             <ScreenHeader {...header} />
-            <View style={styles.fill}>{children}{skeleton}</View>
+            <View style={styles.fill}>{children}</View>
           </>
         )}
         {!scrollDock && footer}

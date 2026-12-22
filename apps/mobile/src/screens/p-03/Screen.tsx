@@ -8,6 +8,7 @@ import { Badge, Button, Card, Dock, SegmentedControl } from "../../ui/controls";
 import { Copy, Target, controlMetrics } from "../../ui/controls/shared";
 import { useBeaconTheme } from "../../ui/theme";
 import { initials } from "../s-06/account";
+import { useRefreshable } from "../c-01/refreshable";
 import { ProviderScreen, ReadState, useProvider, useProviderLabels } from "../p-01/shared";
 
 type PeopleSegment = "active" | "invited" | "past";
@@ -42,16 +43,16 @@ export function PeopleMembers({ members, onSelect }: { members: readonly Member[
 export default function ProviderPeopleScreen() {
   const { businessId } = useProvider(); const router = useRouter(); const t = useT(); const format = useFormat(); const labels = useProviderLabels();
   const [view, setView] = useState<PeopleSegment>("active"); const [cursors, setCursors] = useState<string[]>([]); const cursor = cursors.at(-1);
-  const remote = useRemote(getBusinessPeopleRoute, { params: { b: businessId }, query: { view, ...(cursor ? { cursor } : {}) } }, { enabled: !!businessId });
+  const remote = useRefreshable(useRemote(getBusinessPeopleRoute, { params: { b: businessId }, query: { view, ...(cursor ? { cursor } : {}) } }, { enabled: !!businessId }), `${businessId}:${view}:${cursor ?? ""}`);
   const data = remote.data?.audience === "provider_admin" ? remote.data : null;
   const edit = (kind: string, id?: string) => router.push({ pathname: "/p/people/edit", params: { kind, ...(id ? { id } : {}), ...(cursor ? { cursor } : {}) } } as Href);
-  return <ProviderScreen title={t("mobile.provider.people")} business={data?.business.publicName} dock={data?.canInvite ? <Dock context={t("mobile.provider.inviteContext")} primary={{ label: t("mobile.provider.invite"), glyph: "+", onPress: () => edit("new") }} /> : undefined}>
+  return <ProviderScreen title={t("mobile.provider.people")} business={data?.business.publicName} loading={!data && (remote.status === "loading" || remote.status === "idle")} onRefresh={remote.refresh} dock={data?.canInvite ? <Dock context={t("mobile.provider.inviteContext")} primary={{ label: t("mobile.provider.invite"), glyph: "+", onPress: () => edit("new") }} /> : undefined}>
     <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
       {data && <Copy variant="supporting" style={{ flexShrink: 1 }}>{t("mobile.provider.peopleContext", { business: data.business.publicName })}</Copy>}
       <Button variant="quiet" label={t("mobile.provider.eligibilityLink")} onPress={() => router.push("/p/eligibility" as Href)} />
     </View>
     <SegmentedControl label={t("mobile.provider.segment")} value={view} onChange={(v) => { setView(v); setCursors([]); }} options={[{ value: "active", label: `${t("mobile.provider.active")} ${data?.counts.active ?? ""}` }, { value: "invited", label: `${t("mobile.provider.invited")} ${data?.counts.invited ?? ""}` }, { value: "past", label: `${t("mobile.provider.past")} ${data?.counts.past ?? ""}` }]} />
-    <ReadState status={remote.status} retry={() => { void remote.refresh(); }} />
+    <ReadState status={remote.status} retry={() => { void remote.refresh(); }} skeleton />
     {data?.view === "active" && <PeopleMembers members={data.members} onSelect={id => edit("member", id)} />}
     {data?.view === "invited" && data.invitations.map(invite => <Card dense key={invite.id} onPress={() => edit("invitation", invite.id)} accessibilityLabel={`${invite.email} · ${labels.role(invite.role)}`}>
       <Copy variant="label">{invite.email}</Copy><Copy variant="supporting">{labels.role(invite.role)}</Copy>

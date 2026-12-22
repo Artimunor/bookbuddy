@@ -9,6 +9,7 @@ import { BookingCard, Button, Card, Dock, EmptyState, IdentityChip, ListRow, Nee
 import { Copy } from "../../ui/controls/shared";
 import { LiveCapsule, type LiveCapsuleState } from "../../ui/live/LiveCapsule";
 import { siteWindow } from "../c-01/clock";
+import { useRefreshable } from "../c-01/refreshable";
 import { MarketEntry } from "../market/Entry";
 
 type Home = Extract<HomeProjection, { audience: "foreman" }>;
@@ -27,16 +28,16 @@ export function visitLabel(t: T, status: Home["liveVisits"][number]["visit"]["st
 }
 const capsuleState: Record<Home["liveVisits"][number]["visit"]["status"], LiveCapsuleState> = { confirmed: "crewConfirmed", on_the_way: "onTheWay", on_site: "onSite", working: "working", finished: "finished", cover_arranging: "coverBeingArranged", paused: "paused" };
 export default function ForemanHome() {
-  const remote = useRemote(getHomeRoute, { query: {} }, { cache: { kind: "home" } });
+  const remote = useRefreshable(useRemote(getHomeRoute, { query: {} }, { cache: { kind: "home" } }));
   const router = useRouter(); const { session, bootstrap } = useSession();
   const scope = bootstrap?.capabilities?.sessions;
   const context = session?.activeContext;
   const sessionsAvailable = context?.role === "foreman" && !!scope && "businessId" in scope && scope.businessId === context.businessId;
   const data = remote.status === "ready" && remote.data?.audience === "foreman" ? remote.data : null;
   const cached = remote.status === "offline" && remote.data?.audience === "foreman" ? remote.data : null;
-  return <HomeView data={data} cached={cached} lastConfirmedAt={remote.status === "offline" ? remote.lastConfirmedAt : null} status={remote.status} name={bootstrap?.account.displayName ?? ""} sessionsAvailable={sessionsAvailable} onRetry={() => { void remote.refresh(); }} onNavigate={(path) => router.push(path as Href)} />;
+  return <HomeView data={data} cached={cached} lastConfirmedAt={remote.status === "offline" ? remote.lastConfirmedAt : null} status={remote.status} name={bootstrap?.account.displayName ?? ""} sessionsAvailable={sessionsAvailable} onRetry={() => { void remote.refresh(); }} onRefresh={remote.refresh} onNavigate={(path) => router.push(path as Href)} />;
 }
-export function HomeView({ data, cached, lastConfirmedAt, status, name, sessionsAvailable, onRetry, onNavigate }: { data: Home | null; cached?: CachedHome | null; lastConfirmedAt?: number | null; status: Status; name: string; sessionsAvailable?: boolean; onRetry: () => void; onNavigate: (path: string) => void }) {
+export function HomeView({ data, cached, lastConfirmedAt, status, name, sessionsAvailable, onRetry, onRefresh, onNavigate }: { data: Home | null; cached?: CachedHome | null; lastConfirmedAt?: number | null; status: Status; name: string; sessionsAvailable?: boolean; onRetry: () => void; onRefresh?: () => Promise<unknown>; onNavigate: (path: string) => void }) {
   const t = useT(); const format = useFormat();
   const actionPath = (item: Home["needsYou"][number]) => {
     const id = item.action.recordId;
@@ -60,8 +61,8 @@ export function HomeView({ data, cached, lastConfirmedAt, status, name, sessions
   const dock = status === "ready" && firstGap ? <Dock primary={{ label: t("mobile.foremanHome.cover"), onPress: () => onNavigate(`/f/cover/${firstGap.gapId}`) }} /> : status === "ready" && firstLive ? <Dock primary={{ label: t("mobile.foremanHome.share"), live: true, glyph: "radio", onPress: () => onNavigate(`/f/jobs/${firstLive.jobId}/share`) }} /> : undefined;
   return <Screen title={t("mobile.foremanHome.now")} subtitle={subtitle} dock={dock}
     identity={<IdentityChip name={name || t("mobile.foremanHome.foreman")} initials={name.split(/\s+/).map(x => x[0]).join("").slice(0, 2)} person="personB" context={[t("mobile.foremanHome.foreman"), (data ?? cached)?.businessName].filter(Boolean).join(" · ")} accessibilityLabel={t("mobile.foremanHome.profile")} onPress={() => onNavigate("/you")} />}
-    bell={<Button variant="neutral" iconOnly glyph="bell" badgeCount={data?.unreadCount} label={t("mobile.foremanHome.bell", { count: data?.unreadCount ?? 0 })} onPress={() => onNavigate("/notifications")} />}>
-    {(status === "idle" || status === "loading") && <Copy>{t("mobile.foremanHome.loading")}</Copy>}
+    bell={<Button variant="neutral" iconOnly glyph="bell" badgeCount={data?.unreadCount} label={t("mobile.foremanHome.bell", { count: data?.unreadCount ?? 0 })} onPress={() => onNavigate("/notifications")} />}
+    loading={(status === "idle" || status === "loading") && !data} onRefresh={onRefresh}>
     {status === "offline" && <StatusBanner state="offline" label={t("mobile.foremanHome.offline")} detail={cached && lastConfirmedAt != null ? t("shared.status.lastConfirmed", { time: format.lines(lastConfirmedAt, cached.siteZone)?.site ?? "" }) : undefined} />}
     {status === "error" && <><Copy>{t("mobile.foremanHome.unavailable")}</Copy><Button label={t("mobile.foremanHome.retry")} onPress={onRetry} /></>}
     {status !== "offline" && <MarketEntry onPress={() => onNavigate("/market")} />}

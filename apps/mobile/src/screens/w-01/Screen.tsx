@@ -11,6 +11,7 @@ import { HoldBanner } from "../../ui/live/HoldBanner";
 import { LiveCapsule } from "../../ui/live/LiveCapsule";
 import { useBeaconTheme } from "../../ui/theme";
 import { siteWindow } from "../c-01/clock";
+import { useRefreshable } from "../c-01/refreshable";
 import { MarketEntry } from "../market/Entry";
 import { readingLanguageLabel } from "../s-12/language";
 import { useSessionHostOffers } from "../w-03/SessionOffer";
@@ -33,16 +34,17 @@ function sameDay(a: number, b: number, zone: string) {
   }
 }
 export default function NowScreen() {
-  const home = useRemote(getHomeRoute, { query: {} }, { cache: { kind: "home" } });
-  const agenda = useRemote(listShiftsRoute, { query: { segment: "upcoming" } }, { cache: { kind: "shift_agenda" } });
-  const { remote: hostOffers } = useSessionHostOffers();
+  const home = useRefreshable(useRemote(getHomeRoute, { query: {} }, { cache: { kind: "home" } }));
+  const agenda = useRefreshable(useRemote(listShiftsRoute, { query: { segment: "upcoming" } }, { cache: { kind: "shift_agenda" } }));
+  const { remote: hostOffersRead } = useSessionHostOffers();
+  const hostOffers = useRefreshable(hostOffersRead);
   const router = useRouter(); const { bootstrap } = useSession(); const { entries } = useOutbox(); const data = home.data?.audience === "worker" ? home.data : null;
   return <NowView data={data} status={home.status} lastConfirmedAt={home.lastConfirmedAt} agenda={agenda.data}
     hostOffers={hostOffers.status === "ready" ? hostOffers.data.offers : undefined}
     pendingCount={entries.filter(entry => entry.status === "queued").length} name={bootstrap?.account.displayName ?? ""} now={useClock()}
-    onRetry={() => void home.refresh()} onNavigate={path => router.push(path as Href)} />;
+    onRetry={() => void home.refresh()} onRefresh={() => Promise.all([home.refresh(), agenda.refresh(), hostOffers.refresh()])} onNavigate={path => router.push(path as Href)} />;
 }
-export function NowView(p: { data: Home | CachedHome | null; status: Status; lastConfirmedAt: number | null; agenda: ShiftAgenda | CachedRead<"shift_agenda"> | null; hostOffers?: readonly WorkerSessionHostOffer[]; pendingCount?: number; name: string; now: number; onRetry: () => void; onNavigate: (path: string) => void }) {
+export function NowView(p: { data: Home | CachedHome | null; status: Status; lastConfirmedAt: number | null; agenda: ShiftAgenda | CachedRead<"shift_agenda"> | null; hostOffers?: readonly WorkerSessionHostOffer[]; pendingCount?: number; name: string; now: number; onRetry: () => void; onRefresh?: () => Promise<unknown>; onNavigate: (path: string) => void }) {
   const t = useT(); const format = useFormat(); const { color, field, radius, space } = useBeaconTheme(); const d = p.data; const zone = d?.siteZone;
   const current = d?.assignment && d.assignment.assignment.state === "confirmed" && sameDay(d.assignment.assignment.window.startsAt, p.now, d.assignment.siteZone) ? d.assignment : null;
   const upcoming = !current && p.agenda?.segment === "upcoming" ? p.agenda.rows.filter(row => sameDay(row.shift.startsAt, p.now, row.shift.siteZone)) : [];
@@ -82,8 +84,9 @@ export function NowView(p: { data: Home | CachedHome | null; status: Status; las
     : shiftId ? <Dock primary={{ label: p.status === "offline" && shiftAction.path === "depart" ? t("mobile.workerOffer.openShift") : shiftAction.label, live: p.status === "ready" && (shiftAction.path === "depart" || shiftAction.path === "attendance"), onPress: showShiftAction }} /> : undefined;
   return <Screen title={t("mobile.workerOffer.now")} subtitle={subtitle} dock={dock}
     identity={<IdentityChip name={p.name || t("mobile.workerOffer.worker")} initials={p.name.split(/\s+/).map(part => part[0]).join("").slice(0, 2)} person="personD" context={[t("mobile.workerOffer.worker"), d?.businessName].filter(Boolean).join(" · ")} accessibilityLabel={t("mobile.foremanHome.profile")} onPress={() => p.onNavigate("/you")} />}
-    bell={<Button variant="neutral" iconOnly glyph="bell" badgeCount={d?.unreadCount} label={t("mobile.workerOffer.notifications")} onPress={() => p.onNavigate("/notifications")} />}>
-    {(p.status === "idle" || p.status === "loading") && <Copy>{t("mobile.workerOffer.loading")}</Copy>}{p.status === "error" && <><Copy>{t("mobile.workerOffer.error")}</Copy><Button label={t("mobile.workerOffer.retry")} onPress={p.onRetry} /></>}
+    bell={<Button variant="neutral" iconOnly glyph="bell" badgeCount={d?.unreadCount} label={t("mobile.workerOffer.notifications")} onPress={() => p.onNavigate("/notifications")} />}
+    loading={(p.status === "idle" || p.status === "loading") && !d} onRefresh={p.onRefresh}>
+    {p.status === "error" && <><Copy>{t("mobile.workerOffer.error")}</Copy><Button label={t("mobile.workerOffer.retry")} onPress={p.onRetry} /></>}
     {p.status === "offline" && <>
       <StatusBanner state="offline" label={t("mobile.workerOffer.offline")} detail={p.lastConfirmedAt !== null && zone ? t("shared.status.lastConfirmed", { time: format.lines(p.lastConfirmedAt, zone)?.site ?? "" }) : undefined} />
       {!!p.pendingCount && <Copy>{t("mobile.workerOffer.pendingEvents", { count: p.pendingCount })}</Copy>}

@@ -16,13 +16,14 @@ import { Bell, Booking, CachedBooking, CachedVisit, DecisionLabel, HeaderIdentit
 import { browseHref } from "../l-01/common";
 import { MarketEntry } from "../market/Entry";
 import { requestDraftHref, savedRequestHref, type RequestDraft } from "../c-02/draft";
+import { useRefreshable } from "./refreshable";
 
 type Home = Extract<HomeProjection, { audience: "customer" }>;
 type Status = "idle" | "loading" | "ready" | "error" | "offline";
 
 export default function CustomerNowScreen() {
   const router = useRouter();
-  const remote = useRemote(getHomeRoute, { query: {} }, { cache: { kind: "home" } });
+  const remote = useRefreshable(useRemote(getHomeRoute, { query: {} }, { cache: { kind: "home" } }));
   const { bootstrap, preferences } = useSession();
   const repo = useRepository();
   const drafts = usePendingDrafts("request");
@@ -43,7 +44,7 @@ export default function CustomerNowScreen() {
     onResume={resume}
     onMarket={() => router.push("/market" as Href)}
     onSessions={sessions && "areaIds" in sessions ? () => router.push(browseHref) : undefined}
-    onIdentity={() => router.push("/you" as Href)} onBell={() => router.push("/notifications" as Href)} onRetry={() => { void remote.refresh(); }}
+    onIdentity={() => router.push("/you" as Href)} onBell={() => router.push("/notifications" as Href)} onRetry={() => { void remote.refresh(); }} onRefresh={remote.refresh}
     onJob={(id) => router.push(`/c/jobs/${id}` as Href)} onDecision={(decision) => {
       const root = `/c/jobs/${decision.jobId}`;
       const suffix = decision.kind === "review_quote" ? `/quote/${decision.recordId}` : decision.kind === "pick_window" || decision.kind === "review_revised_visit" ? "/windows" : decision.kind === "review_change" ? `/change/${decision.recordId}` : decision.kind === "see_bill" ? "/bill" : "/completion";
@@ -51,12 +52,13 @@ export default function CustomerNowScreen() {
     }} />;
 }
 
-export function NowView({ home, status, confirmed, name, twoClock = false, draftCount = 0, draftDescription, onAsk, onResume, onIdentity, onBell, onRetry, onJob, onDecision, onSessions, onMarket }: {
+export function NowView({ home, status, confirmed, name, twoClock = false, draftCount = 0, draftDescription, onAsk, onResume, onIdentity, onBell, onRetry, onJob, onDecision, onSessions, onMarket, onRefresh }: {
   home: Home | null; status: Status; confirmed: number | null; name: string | null; twoClock?: boolean; draftCount?: number; draftDescription?: string;
   onAsk: (mode?: "voice" | "photo") => void; onResume: () => void; onIdentity: () => void; onBell: () => void; onRetry: () => void;
   onJob: (id: string) => void; onDecision: (decision: Decision) => void;
   onSessions?: () => void;
   onMarket?: () => void;
+  onRefresh?: () => Promise<unknown>;
 }) {
   const t = useT(); const format = useFormat(); const { color, space } = useBeaconTheme();
   const offline = status === "offline";
@@ -65,11 +67,11 @@ export function NowView({ home, status, confirmed, name, twoClock = false, draft
   const leadVisit = live[0];
   const date = leadVisit ? format.siteTime((leadVisit.visit.arrival ?? leadVisit.visit.window).startsAt, leadVisit.siteZone) : null;
   const subtitle = date?.kind === "available" ? [date.site.date, summary].filter(Boolean).join(" · ") : summary;
-  return <Screen title={t("mobile.customerHome.now")} subtitle={subtitle} identity={<HeaderIdentity name={name} place={home?.place?.alias ?? null} onPress={onIdentity} />} bell={<Bell count={home?.unreadCount ?? 0} onPress={onBell} />}>
+  return <Screen title={t("mobile.customerHome.now")} subtitle={subtitle} identity={<HeaderIdentity name={name} place={home?.place?.alias ?? null} onPress={onIdentity} />} bell={<Bell count={home?.unreadCount ?? 0} onPress={onBell} />}
+    loading={(status === "loading" || status === "idle") && !home} onRefresh={onRefresh}>
     {offline && <OfflineNotice confirmed={confirmed} />}
     {draftCount > 0 ? <><Card onPress={onResume} accessibilityLabel={draftCount === 1 ? t("mobile.customerHome.draft") : t("mobile.customerHome.drafts", { count: draftCount })}><Copy variant="sectionTitle">{draftCount === 1 ? t("mobile.customerHome.draft") : t("mobile.customerHome.drafts", { count: draftCount })}</Copy>{!!draftDescription && <Copy>{draftDescription}</Copy>}</Card><Copy variant="supporting">{t("mobile.customerHome.draftNotice")}</Copy><Button variant="quiet" label={t("mobile.customerHome.newRequest")} onPress={() => onAsk()} /></> : <AskBar onAsk={onAsk} />}
     {onMarket && <MarketEntry onPress={onMarket} />}
-    {(status === "loading" || status === "idle") && <Copy>{t("mobile.customerHome.loading")}</Copy>}
     {status === "error" && !home && <EmptyState title={t("mobile.customerHome.unavailable")} description={t("mobile.customerHome.offline")} action={{ label: t("mobile.customerHome.retry"), onPress: onRetry }} />}
     {!!live.length && <>
       <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "baseline", columnGap: space.grid[3] }}>

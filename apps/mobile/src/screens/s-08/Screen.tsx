@@ -11,11 +11,12 @@ import { Badge, Button, Card, Screen } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
 import { DirectedText } from "../../ui/live/parts";
 import { useBeaconTheme } from "../../ui/theme";
+import { useRefreshable } from "../c-01/refreshable";
 import { readingLanguageLabel } from "../s-12/language";
 
 export default function MessagesScreen() {
   const router = useRouter(); const repo = useRepository(); const { client } = useApiAccess();
-  const remote = useRemote(listThreadsRoute, {});
+  const remote = useRefreshable(useRemote(listThreadsRoute, {}));
   const memory = useRef<{ repo: typeof repo; threads: ThreadSummary[] }>({ repo, threads: [] });
   const [extra, setExtra] = useState<{ repo: typeof repo; threads: ThreadSummary[]; cursor: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -32,15 +33,14 @@ export default function MessagesScreen() {
       if (result.ok && repo.isActive && memory.current.repo === repo) setExtra(previous => ({ repo, threads: [...(previous?.repo === repo ? previous.threads : []), ...result.data.threads], cursor: result.data.page.cursor }));
     } finally { setBusy(false); }
   }
-  return <MessagesView threads={[...first, ...rest]} status={remote.status} onOpen={id => router.push(`/threads/${id}` as Href)} onRetry={() => { void remote.refresh(); }} onMore={cursor && remote.status === "ready" ? () => { void more(); } : undefined} moreBusy={busy} />;
+  return <MessagesView threads={[...first, ...rest]} status={remote.status} onOpen={id => router.push(`/threads/${id}` as Href)} onRetry={() => { void remote.refresh(); }} onRefresh={remote.refresh} onMore={cursor && remote.status === "ready" ? () => { void more(); } : undefined} moreBusy={busy} />;
 }
 
-export function MessagesView({ threads, status, onOpen, onRetry, onMore, moreBusy }: { threads: ThreadSummary[]; status: RemoteStatus; onOpen: (id: string) => void; onRetry: () => void; onMore?: () => void; moreBusy?: boolean }) {
+export function MessagesView({ threads, status, onOpen, onRetry, onRefresh, onMore, moreBusy }: { threads: ThreadSummary[]; status: RemoteStatus; onOpen: (id: string) => void; onRetry: () => void; onRefresh?: () => Promise<unknown>; onMore?: () => void; moreBusy?: boolean }) {
   const t = useT();
   const format = useFormat();
   const { color, radius, space } = useBeaconTheme();
-  return <Screen title={t("mobile.chat.messages")}>
-    {(status === "loading" || status === "idle") && <Copy>{t("mobile.chat.loading")}</Copy>}
+  return <Screen title={t("mobile.chat.messages")} loading={(status === "loading" || status === "idle") && !threads.length} onRefresh={onRefresh}>
     {status === "offline" && <Copy>{t("mobile.chat.offline")}</Copy>}
     {status === "error" && <><Copy>{t("mobile.chat.unavailable")}</Copy><Button label={t("mobile.chat.retry")} onPress={onRetry} variant="neutral" /></>}
     {status === "ready" && threads.length === 0 && <Card dense><Copy variant="supporting">{t("mobile.chat.empty")}</Copy></Card>}

@@ -6,5 +6,6 @@ export * from "./MapPicker";
 export * from "./overlays";
 export * from "./rows";
 export * from "./screen";
+export * from "./skeleton";
 export * from "./thumb";
 export type { Tone } from "./shared";

@@ -8,6 +8,7 @@ import { Badge, Card, ListRow } from "../../ui/controls";
 import { Copy, Target } from "../../ui/controls/shared";
 import { LiveCapsule, type LiveCapsuleState } from "../../ui/live";
 import { useBeaconTheme } from "../../ui/theme";
+import { useRefreshable } from "../c-01/refreshable";
 import { MarketEntry } from "../market/Entry";
 import { ProviderScreenView, ReadState, useProvider, useProviderFormat as useFormat, useProviderLabels } from "./shared";
 
@@ -21,14 +22,14 @@ export default function BusinessNowScreen() {
   const scope = useSession().bootstrap?.capabilities?.sessions;
   const sessionsAvailable = !!businessId && !!scope && "businessId" in scope && scope.businessId === businessId;
   const t = useT();
-  const remote = useRemote(getBusinessOverviewRoute, { params: { b: businessId } }, { enabled: !!businessId });
-  return <BusinessNowView overview={remote.data} status={remote.status} actor={actor} onProfile={() => router.push("/you" as Href)} onNotifications={() => router.push("/notifications" as Href)} onRetry={() => { void remote.refresh(); }}
+  const remote = useRefreshable(useRemote(getBusinessOverviewRoute, { params: { b: businessId } }, { enabled: !!businessId }), businessId);
+  return <BusinessNowView overview={remote.data} status={remote.status} actor={actor} onProfile={() => router.push("/you" as Href)} onNotifications={() => router.push("/notifications" as Href)} onRetry={() => { void remote.refresh(); }} onRefresh={remote.refresh}
     onMarket={() => router.push("/market" as Href)}
     onJob={(id) => router.push(({ pathname: "/p/jobs", params: { jobId: id, segment: remote.data?.handoffs.stuck.some((job) => job.jobId === id) ? "needs_you" : "active" } }) as Href)} onJobs={() => router.push("/p/jobs" as Href)} onPeople={() => router.push("/p/people" as Href)} onEligibility={() => router.push("/p/eligibility" as Href)}
     laterEntry={sessionsAvailable ? <Card accessibilityLabel={t("mobile.sessionSetup.sessions")} onPress={() => router.push("/p/sessions" as Href)}><Copy>{t("mobile.sessionSetup.sessions")}</Copy></Card> : undefined} />;
 }
 
-export function BusinessNowView({ overview, status, actor, onProfile, onNotifications, onRetry, onJob, onJobs, onPeople, onEligibility, onMarket, laterEntry }: { overview: BusinessOverview | null; status: string; actor: string; onProfile: () => void; onNotifications: () => void; onRetry: () => void; onJob: (id: string) => void; onJobs: () => void; onPeople: () => void; onEligibility: () => void; onMarket?: () => void; laterEntry?: React.ReactNode }) {
+export function BusinessNowView({ overview, status, actor, onProfile, onNotifications, onRetry, onRefresh, onJob, onJobs, onPeople, onEligibility, onMarket, laterEntry }: { overview: BusinessOverview | null; status: string; actor: string; onProfile: () => void; onNotifications: () => void; onRetry: () => void; onRefresh?: () => Promise<unknown>; onJob: (id: string) => void; onJobs: () => void; onPeople: () => void; onEligibility: () => void; onMarket?: () => void; laterEntry?: React.ReactNode }) {
   const t = useT(); const format = useFormat(); const clock = useClockFormat(); const labels = useProviderLabels(); const { color, radius, space, shadow, lighting, scheme } = useBeaconTheme();
   const live = overview?.liveJob;
   const pulse = live ? clock.siteTime(live.since, live.siteZone) : null;
@@ -41,8 +42,8 @@ export function BusinessNowView({ overview, status, actor, onProfile, onNotifica
   const provenance = live ? [live.accountableForeman ? t("mobile.provider.foreman", { name: live.accountableForeman }) : t("mobile.provider.noForeman"),
     t("mobile.provider.crewCount", { count: live.crewSize }),
     live.sharedBy && pulse?.kind === "available" ? t("mobile.customerHome.shared", { name: live.sharedBy, time: pulse.site.time }) : null].filter(Boolean).join(" · ") : "";
-  return <ProviderScreenView title={t("mobile.provider.now")} subtitle={[siteDate, siteZone].filter(Boolean).join(" · ") || undefined} business={overview?.business.publicName} actor={actor} onProfile={onProfile} onNotifications={onNotifications}>
-    <ReadState status={status} retry={onRetry} />
+  return <ProviderScreenView title={t("mobile.provider.now")} subtitle={[siteDate, siteZone].filter(Boolean).join(" · ") || undefined} business={overview?.business.publicName} actor={actor} loading={!overview && (status === "loading" || status === "idle")} onRefresh={onRefresh} onProfile={onProfile} onNotifications={onNotifications}>
+    <ReadState status={status} retry={onRetry} skeleton />
     {status !== "offline" && onMarket && <MarketEntry onPress={onMarket} />}
     {overview && status === "ready" && <>
       {(overview.handoffs.stuck.length > 0 || overview.bills.openCount > 0) && <Copy variant="sectionTitle">{t("mobile.provider.needsYou")}</Copy>}
