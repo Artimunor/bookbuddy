@@ -9,6 +9,7 @@ import { authDraft } from "../auth/flow";
 import { clearCheckedOpenings } from "../notifications/handoff";
 import { placeSearch } from "../places/search";
 import { createPortalApi, type PortalIdentity } from "./api";
+import { activateRequestDraft, clearRequestDraftForSession, suspendRequestDraft } from "./draft-storage";
 import { activatePendingOperations, anonymousSupportScope, clearPendingOperationsForSession, migrateLegacyPendingOperations, suspendPendingOperations } from "./pending-storage";
 import { connectSessionSignals, type SessionSignals } from "./signals";
 
@@ -88,11 +89,13 @@ export function PortalSessionProvider({ children }: { children: ReactNode }) {
   const markUnauthenticated = useCallback(() => {
     resetView();
     activatePendingOperations(anonymousSupportScope);
+    activateRequestDraft(null);
     setStatus("unauthenticated");
   }, [resetView]);
   const reload = useCallback(() => {
     resetView();
     suspendPendingOperations();
+    suspendRequestDraft();
     setStatus("loading");
     setGeneration(n => n + 1);
   }, [resetView]);
@@ -102,7 +105,9 @@ export function PortalSessionProvider({ children }: { children: ReactNode }) {
     const next: PortalIdentity = { sessionId: session.sessionId, contextId: session.activeContext?.contextId ?? null };
     if (identity.current?.sessionId !== next.sessionId || identity.current.contextId !== next.contextId) {
       resetView();
-      activatePendingOperations(`${next.sessionId}:${next.contextId ?? ""}`);
+      const scope = `${next.sessionId}:${next.contextId ?? ""}`;
+      activatePendingOperations(scope);
+      activateRequestDraft(scope);
       identity.current = next;
       if (notify) signals.current?.publish({ kind: "changed", ...next });
     }
@@ -116,7 +121,7 @@ export function PortalSessionProvider({ children }: { children: ReactNode }) {
       if (signal.kind === "signed_out") {
         endedSession.current = signal.sessionId;
         if (identity.current?.sessionId === signal.sessionId) markUnauthenticated();
-        else clearPendingOperationsForSession(signal.sessionId);
+        else { clearPendingOperationsForSession(signal.sessionId); clearRequestDraftForSession(signal.sessionId); }
       } else if (identity.current?.sessionId !== signal.sessionId || identity.current.contextId !== signal.contextId) reload();
     });
     signals.current = bus;
@@ -154,7 +159,7 @@ export function PortalSessionProvider({ children }: { children: ReactNode }) {
     if (result.ok || result.error.code === "UNAUTHENTICATED") {
       endedSession.current = sessionId;
       if (identity.current?.sessionId === sessionId) markUnauthenticated();
-      else clearPendingOperationsForSession(sessionId);
+      else { clearPendingOperationsForSession(sessionId); clearRequestDraftForSession(sessionId); }
       signals.current?.publish({ kind: "signed_out", sessionId });
     } else if (epoch.current === renderEpoch) setSignOutStatus("failed");
   }, [api, markUnauthenticated, renderEpoch, sessionId]);
