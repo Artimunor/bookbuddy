@@ -1,4 +1,4 @@
-import { appendThreadEntriesRoute, getThreadEntriesRoute, getThreadRoute, markThreadReadRoute, reportTranslationRoute, requestTranslationRoute, type ChatEntryProjection, type ThreadDetails, type ThreadEntriesPage } from "@plannearby/api-contract";
+import { appendThreadEntriesRoute, getHomeRoute, getThreadEntriesRoute, getThreadRoute, markThreadReadRoute, reportTranslationRoute, requestTranslationRoute, type ChatEntryProjection, type ThreadDetails, type ThreadEntriesPage } from "@plannearby/api-contract";
 import { uuid } from "expo";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -13,10 +13,12 @@ import { useMediaReadBatch } from "../../media/read-batch";
 import type { MediaScope } from "../../media/types";
 import { useDraft, useOutbox, useRepository } from "../../repository/hooks";
 import type { OutboxEntry } from "../../repository/repository";
-import { BeaconIcon, Button, Screen, Thumb } from "../../ui/controls";
+import { BeaconIcon, Button, Screen, ScreenSkeleton, Thumb } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
 import { Stamp } from "../../ui/live/Stamp";
 import { TwinBubble } from "../../ui/live/TwinBubble";
+import { useRefreshable } from "../c-01/refreshable";
+import { afterThreadRead } from "../s-08/unread";
 import { readingLanguageLabel } from "../s-12/language";
 import { roleLabel } from "../s-06/account";
 import { useBeaconTheme } from "../../ui/theme";
@@ -37,6 +39,10 @@ export default function ChatScreen() {
   const fallbackRoute: Href = role === "foreman" ? "/f/messages" : role === "worker" ? "/w/messages" : role === "provider_admin" ? "/p/now" : "/c/messages";
   const page = useRemote(getThreadEntriesRoute, { params: { id } }, { enabled: !!id, loadOnMount: false });
   const seed = useSeedRemote();
+  // The Messages badge reads the home read; this only reseeds it, so opening a thread adds no request.
+  const home = useRefreshable(useRemote(getHomeRoute, { query: {} }, { cache: { kind: "home" }, loadOnMount: false }));
+  const homeRead = useRef(home);
+  homeRead.current = home;
   const { client, offline } = useApiAccess(); const outbox = useOutbox(); const repo = useRepository();
   const mediaDraft = useDraft<string>(id ? `chat-media:${id}` : null);
   const stageId = mediaDraft.draft?.value;
@@ -80,7 +86,18 @@ export default function ChatScreen() {
   const lastMarked = useRef(0);
   useEffect(() => { attempt.current = null; lastMarked.current = 0; }, [id, repo]);
   const position = entries?.entries.reduce((max, entry) => Math.max(max, entry.position), 0) ?? 0;
-  useEffect(() => { if (!offline && data && position > Math.max(data.readPosition, lastMarked.current)) { lastMarked.current = position; void read.run({ params: { id }, body: { payload: { position } } }); } }, [id, data, position, offline]);
+  useEffect(() => {
+    if (offline || !data || position <= Math.max(data.readPosition, lastMarked.current)) return;
+    lastMarked.current = position;
+    // Home counts a thread while it holds a message from someone else beyond the saved position; the viewer's own sends never did.
+    const counted = !!entries?.entries.some(entry => !entry.author.isViewer && entry.position > data.readPosition);
+    void read.run({ params: { id }, body: { payload: { position } } }).then(result => {
+      const current = homeRead.current;
+      if (!result.ok || !counted || current.status !== "ready") return;
+      const next = afterThreadRead(current.data, data.audience);
+      if (next) current.seed(next, current.lastConfirmedAt);
+    });
+  }, [id, data, position, offline]);
   const pending: PendingMessage[] = outbox.entries.flatMap(({ operation, status, createdAt }) =>
     operation.kind === "chat_append" && operation.payload.threadId === id
       ? [{ id: operation.operationId, text: operation.payload.originalText, sourceLanguage: operation.payload.sourceLanguage, at: createdAt, status }]
@@ -133,7 +150,7 @@ export default function ChatScreen() {
       if (result.ok && result.data.threadId === id && previous.current.id === id && previous.current.repo === repo && repo?.isActive) setHistory(previous => ({ id, repo, entries: [...(previous.id === id && previous.repo === repo ? previous.entries : []), ...result.data.entries], cursor: result.data.page.cursor }));
     } finally { setBusy(false); }
   }
-  return <ChatView data={data} page={entries} pending={pending} offline={offline} draft={draft} busy={busy} failed={failed} reported={reported} onDraft={setDraft} onSend={() => { void send(); }} onMore={() => { void loadMore(); }} onBack={() => router.canGoBack() ? router.back() : router.replace(fallbackRoute)} onDetails={() => {
+  return <ChatView data={data} page={entries} pending={pending} offline={offline} loadFailed={denied} draft={draft} busy={busy} failed={failed} reported={reported} onDraft={setDraft} onSend={() => { void send(); }} onMore={() => { void loadMore(); }} onBack={() => router.canGoBack() ? router.back() : router.replace(fallbackRoute)} onDetails={() => {
     if (data && page.status === "ready") seed(getThreadRoute, { params: { id } }, data, page.lastConfirmedAt);
     router.push(`/threads/${id}/details` as Href);
   }}
@@ -175,8 +192,8 @@ function EntryAttachments({ entry, offline, loadThumbnails, onOpen }: {
     : render();
 }
 
-type ChatViewProps = { data: ThreadDetails | null; page: ThreadEntriesPage | null; pending: PendingMessage[]; offline: boolean; draft: string; busy: boolean; failed: boolean; reported: boolean; attachmentDraft?: DraftAttachments; loadAttachmentThumbnails?: boolean; onDraft: (value: string) => void; onSend: () => void; onMore: () => void; onBack: () => void; onDetails: () => void; onRetry: () => void; onRemovePending: (id: string) => void; onRetryPending: (id: string) => void; onOpenAttachment: OpenAttachment; onReport: (entry: ChatEntryProjection) => void; onTranslate: (entry: ChatEntryProjection) => void };
-export function ChatView({ data, page, pending, offline, draft, busy, failed, reported, attachmentDraft, loadAttachmentThumbnails = false, onDraft, onSend, onMore, onBack, onDetails, onRetry, onRemovePending, onRetryPending, onOpenAttachment, onReport, onTranslate }: ChatViewProps) {
+type ChatViewProps = { data: ThreadDetails | null; page: ThreadEntriesPage | null; pending: PendingMessage[]; offline: boolean; loadFailed?: boolean; draft: string; busy: boolean; failed: boolean; reported: boolean; attachmentDraft?: DraftAttachments; loadAttachmentThumbnails?: boolean; onDraft: (value: string) => void; onSend: () => void; onMore: () => void; onBack: () => void; onDetails: () => void; onRetry: () => void; onRemovePending: (id: string) => void; onRetryPending: (id: string) => void; onOpenAttachment: OpenAttachment; onReport: (entry: ChatEntryProjection) => void; onTranslate: (entry: ChatEntryProjection) => void };
+export function ChatView({ data, page, pending, offline, loadFailed = false, draft, busy, failed, reported, attachmentDraft, loadAttachmentThumbnails = false, onDraft, onSend, onMore, onBack, onDetails, onRetry, onRemovePending, onRetryPending, onOpenAttachment, onReport, onTranslate }: ChatViewProps) {
   const t = useT(); const format = useFormat(); const { color, space, radius, type } = useBeaconTheme();
   const [selected, setSelected] = useState<string | null>(null);
   const heading = data?.audience === "session" ? data.session : data?.job;
@@ -240,7 +257,8 @@ export function ChatView({ data, page, pending, offline, draft, busy, failed, re
       <Copy variant="sectionTitle" style={{ color: color.attentionInk }}>{t("mobile.liveShift.hold")}</Copy>
     </View>}
     {offline && <Copy>{t("mobile.chat.offline")}</Copy>}
-    {!data && <><Copy>{offline ? t("mobile.chat.offline") : t("mobile.chat.loading")}</Copy><Button variant="neutral" label={t("mobile.chat.retry")} onPress={onRetry} /></>}
+    {!data && !offline && !loadFailed && <ScreenSkeleton />}
+    {!data && (offline || loadFailed) && <><Copy>{offline ? t("mobile.chat.offline") : t("mobile.chat.unavailable")}</Copy><Button variant="neutral" label={t("mobile.chat.retry")} onPress={onRetry} /></>}
     {page?.page.hasMore && <Button variant="quiet" label={t("mobile.chat.more")} disabled={busy || offline} onPress={onMore} />}
     {page && items.length === 0 && pending.length === 0 && <Copy>{t("mobile.chat.emptyThread")}</Copy>}
     {!!threadDate && <Copy variant="caption" style={{ textAlign: "center", color: color.muted }}>{threadDate}</Copy>}

@@ -59,10 +59,12 @@ export function BeaconTabLabel({ label, focused }: { label: string; focused: boo
   );
 }
 
-export function beaconTab(kind: TabKind, label: string) {
+/** badge.label is the spoken form of the count, since the badge itself is only a number. */
+export function beaconTab(kind: TabKind, label: string, badge?: { count: number; label: string }) {
   return {
     title: label,
-    tabBarAccessibilityLabel: label,
+    tabBarAccessibilityLabel: badge ? `${label}, ${badge.label}` : label,
+    tabBarBadge: badge && badge.count > 0 ? (badge.count > 9 ? "9+" : badge.count) : undefined,
     tabBarIcon: ({ focused }: { focused: boolean }) => <BeaconTabIcon kind={kind} focused={focused} />,
     tabBarLabel: ({ focused }: { focused: boolean }) => <BeaconTabLabel label={label} focused={focused} />,
   };
@@ -83,5 +85,6 @@ export function useBeaconTabOptions() {
       height: height + bottom,
       paddingTop: 6,
     },
+    tabBarBadgeStyle: { backgroundColor: color.live, color: color.onLive, fontWeight: "800" as const },
   };
 }
