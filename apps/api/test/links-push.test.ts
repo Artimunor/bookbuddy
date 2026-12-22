@@ -140,8 +140,13 @@ test("opaque open keeps invitation, recipient, role and live job checks in one D
     const prepare = spyOn(db, "prepare");
     expect(await open(inviteToken)).toMatchObject({ kind: "invitation", invitation: { status: "pending", id: "invite" } });
     expect(prepare.mock.calls.length).toBeGreaterThan(0);
-    for (const [sql] of prepare.mock.calls) expect(Buffer.byteLength(sql)).toBeLessThanOrEqual(100_000);
+    const statements = prepare.mock.calls.map(([sql]) => sql);
     prepare.mockRestore();
+    for (const sql of statements) {
+      expect(Buffer.byteLength(sql)).toBeLessThanOrEqual(100_000);
+      // Local workerd refused a 264,000-instruction link statement with SQLITE_NOMEM; this suite's SQLite runs it.
+      expect((await db.prepare(`EXPLAIN ${sql}`).all()).results.length).toBeLessThan(50_000);
+    }
     expect(await open(inviteToken, other)).toEqual(unavailable("unavailable"));
     expect(await open("place-link")).toEqual(unavailable("unavailable"));
     expect(await open("place-link", other)).toMatchObject({ kind: "invitation", invitation: {

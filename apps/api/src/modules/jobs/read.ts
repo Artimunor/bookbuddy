@@ -426,7 +426,7 @@ const readScope = (implicitHome: boolean) => `reader AS MATERIALIZED (
 
 function read(access: SessionAccess, mode: ReadMode, options: {
   placeId?: string; id?: string; businessId?: string; segment?: Segment; position?: Position;
-  link?: { job: string; visit: string };
+  link?: { job: string; visit: string; scope: string };
 } = {}): CommandStatement {
   const { placeId = null, id = null, businessId = null, segment = "active", position: cursor = { rank: -1, time: 0, id: "" }, link } = options;
   const detail = mode === "whole" || mode === "today" || mode === "intake";
@@ -453,7 +453,7 @@ function read(access: SessionAccess, mode: ReadMode, options: {
       UNION SELECT id FROM (SELECT id FROM sorted_jobs WHERE state = 'open' AND write_quote ORDER BY submitted_at, id LIMIT ${pageSize})` : ""}
     ) ORDER BY ${ordered}`;
   const input = link
-    ? `SELECT NULL, ${link.job}, NULL, -1, 0, '', ${link.visit}`
+    ? `SELECT NULL, ${link.job}, NULL, -1, 0, '', ${link.visit} FROM link_scope ${link.scope}`
     : "VALUES (?, ?, ?, ?, ?, ?, NULL)";
 
   return scopedStatement(access, `,
@@ -568,12 +568,14 @@ export const readJob = (access: SessionAccess, now: number, id: string, view: Vi
 
 // Compose the regular authorized record read into the opaque-token statement.
 // Only trusted SQL expressions reach here; user-supplied tokens remain bound.
+// Read the one link_scope row through FROM under the caller's alias. Correlating to the caller's own row instead makes
+// SQLite compile every CTE again at each reference, and workerd refuses the resulting program with SQLITE_NOMEM.
 export function projectJobLinkSql(job: string, scope: string, visit: string): string {
   return `(SELECT value FROM (${read({
     sql: `WITH live_scope AS (SELECT ${scope}.account_id AS account_id, ${scope}.context_id AS context_id,
-      ${scope}.role AS role, ${scope}.business_id AS business_id), acting_session AS (SELECT 1)`,
+      ${scope}.role AS role, ${scope}.business_id AS business_id FROM link_scope ${scope}), acting_session AS (SELECT 1)`,
     params: [],
-  }, "whole", { link: { job, visit } }).sql}))`;
+  }, "whole", { link: { job, visit, scope } }).sql}))`;
 }
 
 // Notification tokens open only the still-live offer. The authenticated
