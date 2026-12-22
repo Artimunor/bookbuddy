@@ -539,3 +539,107 @@ test("bill grant expiry suppresses queued push, online inbox and cached notice; 
     expect(reset.data.upserts.some(({ kind }) => kind === "notification")).toBe(false);
   } finally { clock.mockRestore(); db.close(); }
 });
+
+test("an inbox subject is opt-in, names only the job behind a notice the reader may still see, and costs no extra D1 call", async () => {
+  const { db, env } = await fixture();
+  const clock = spyOn(Date, "now").mockReturnValue(now);
+  const expiry = now + 60 * minute;
+  const app = createApp().onError((error) => { throw error; });
+  const people = ["recipient", "other", "sender"] as const;
+  const credentials = new Map(people.map((person) => [person, randomToken()]));
+  try {
+    await seedBillRecipient(db);
+    await db.batch([
+      db.prepare("UPDATE jobs SET trade = 'Door repair' WHERE id = 'private-job-id'"),
+      db.prepare("INSERT INTO memberships VALUES ('sender-member', 'business', 'sender', 'active')"),
+      db.prepare(`INSERT INTO membership_roles (id, membership_id, business_id, account_id, role, granted_at)
+        VALUES ('sender-role', 'sender-member', 'business', 'sender', 'provider_admin', 1)`),
+      db.prepare("INSERT INTO account_contexts VALUES ('sender-staff', 'sender', 'provider_admin', 'business', 'sender-role')"),
+      ...await Promise.all(people.map(async (person) => db.prepare(`INSERT INTO sessions
+        (id, account_id, secret_hash, active_context_id, device_id, issued_at, expires_at) VALUES (?, ?, ?, ?, 'device', 1, ?)`)
+        .bind(`${person}-session`, person, await hashSessionCredential(credentials.get(person)!),
+          person === "sender" ? "sender-staff" : `${person}-customer`, expiry))),
+      db.prepare(`INSERT INTO place_grants (id, place_id, account_id, capability, issuer_id, valid_from)
+        VALUES ('recipient-approve', 'property', 'recipient', 'approve', 'recipient', 1)`),
+      db.prepare("INSERT INTO terms_versions VALUES ('terms', 'business', 1, 'Book Service LLC', 'Terms', 'en', 'Consent', 'hash')"),
+      db.prepare("INSERT INTO quotes VALUES ('quote', 'private-job-id')"),
+      db.prepare(`INSERT INTO quote_versions (id, quote_id, job_id, business_id, no, author_id, terms_id, original_locale,
+        scope, exclusions, net_minor, tax_minor, total_minor, currency, state)
+        VALUES ('issued', 'quote', 'private-job-id', 'business', 1, 'sender', 'terms', 'en', 'Private scope', '', 100, 20, 120, 'EUR', 'draft')`),
+      db.prepare("UPDATE quote_versions SET publisher_id = 'sender', issued_at = ?, expires_at = ?, state = 'issued'").bind(now - 1, expiry),
+      db.prepare("INSERT INTO visits (id, job_id, kind, state) VALUES ('visit', 'private-job-id', 'work', 'booked')"),
+      db.prepare(`INSERT INTO visit_windows (id, visit_id, starts_at, ends_at, expires_at, provider_authorized, proposed_at, proposed_by,
+        confirmed_at, confirmed_by, state) VALUES ('window', 'visit', ?, ?, ?, 1, 1, 'sender', 2, 'recipient', 'confirmed')`)
+        .bind(now + minute, now + 2 * minute, now),
+      db.prepare("INSERT INTO shifts VALUES ('shift', 'visit', ?, ?, 'carpentry', 'en', 'planned')").bind(now + minute, now + 2 * minute),
+      db.prepare("INSERT INTO steward_grants (account_id, granted_by, granted_at) VALUES ('other', 'sender', 1)"),
+      db.prepare(`INSERT INTO problem_cases (id, job_id, reference, reporter_id, case_owner_id, category, provider_audience, state,
+        opened_at, acknowledge_by, first_update_by, next_update_at)
+        VALUES ('case', 'private-job-id', 'BB-CASE', 'recipient', 'other', 'quality', 'provider_rectification', 'open', 3, ?1, ?1, ?1)`).bind(expiry),
+      db.prepare(`INSERT INTO case_grants (case_id, context_id, capability, valid_from, valid_until)
+        VALUES ('case', 'sender-staff', 'provider_rectification', 1, ?)`).bind(expiry),
+      db.prepare(`INSERT INTO case_events (id, case_id, job_id, actor_id, kind, audience, original_text, original_language, at)
+        VALUES ('packet', 'case', 'private-job-id', 'other', 'provider_packet', 'provider_rectification', 'Check the hinge', 'en', 4)`),
+      db.prepare(`INSERT INTO invitations (id, token_hash, recipient_key, recipient_email_ciphertext, place_id, address_revision,
+        inviter_id, grant_snapshot, issued_at, expires_at, recipient_id, pending_slot, state)
+        VALUES ('invite', 'invite-hash', 'other-mailbox', 'sealed', 'property', 0, 'recipient', '{"kind":"place_view"}',
+          ?, ? + 172800000, 'other', 1, 'pending')`).bind(now - 1, now - 1),
+      ...([
+        ["claimed", "recipient-customer", "job_request_claimed", "job_update", "private-job-id"],
+        ["bill", "recipient-customer", "bill_issued", "bill_issued", "bill"],
+        ["quote", "recipient-customer", "quote_ready", "quote_ready", "issued"],
+        ["live", "recipient-customer", "visit_live", "visit_live", "visit"],
+        ["case", "recipient-customer", "case_updated", "case_updated", "case"],
+        ["other-bill", "other-customer", "bill_issued", "bill_issued", "bill"],
+        ["other-invite", "other-customer", "place_invite", "place_invite", "invite"],
+        ["packet", "sender-staff", "case_provider_packet", "case_provider_packet", "case"],
+        ["shift", "sender-staff", "assignment_confirmed", "shift", "shift"],
+      ] as const).flatMap(([id, context, kind, link, resource], index) => [
+        db.prepare("INSERT INTO link_targets VALUES (?, ?, ?, ?, ?)").bind(`${id}-link`, link, resource, context, expiry),
+        db.prepare("INSERT INTO notifications VALUES (?, ?, ?, ?, ?, ?, NULL)").bind(id, context, `${id}-event`, kind, `${id}-link`, now - index),
+      ]),
+    ]);
+    async function inbox(person: typeof people[number], query = "") {
+      const { batch, query: single } = db.calls;
+      const context = person === "sender" ? "sender-staff" : `${person}-customer`;
+      const response = await app.request(`${origin}/api/v1/notifications?contextId=${context}${query}`, {
+        headers: { Authorization: `Bearer ${credentials.get(person)}` },
+      }, env);
+      expect([db.calls.batch - batch, db.calls.query - single]).toEqual([1, 0]);
+      const body = await response.json();
+      const parsed = resultSchema(notificationsRoute.output).parse(body);
+      if (!parsed.ok) throw new Error(parsed.error.code);
+      return { items: parsed.data.items, text: JSON.stringify(body) };
+    }
+    const subjects = async (person: typeof people[number]) =>
+      Object.fromEntries((await inbox(person, "&include=subject")).items.map(({ id, subject }) => [id, subject]));
+
+    // Installed apps parse each row strictly, so an unasked field would empty their inbox.
+    const legacy = await inbox("recipient");
+    for (const item of legacy.items) expect(Object.keys(item).sort()).toEqual(["createdAt", "id", "kind", "linkToken", "readAt"]);
+    expect(legacy.items.map(({ id }) => id)).toEqual(["claimed", "bill", "quote", "live", "case"]);
+    expect(legacy.text).not.toMatch(/subject|BB-1|Door repair/);
+
+    const subject = { jobId: "private-job-id", reference: "BB-1", title: "Door repair" };
+    expect(await subjects("recipient")).toEqual({ claimed: subject, bill: subject, quote: subject, live: subject, case: subject });
+    expect(await subjects("other")).toEqual({ "other-bill": subject, "other-invite": null });
+    expect(await subjects("sender")).toEqual({ packet: { ...subject, title: null }, shift: subject });
+    expect((await inbox("recipient", "&include=subject")).items.map(({ id }) => id)).toEqual(legacy.items.map(({ id }) => id));
+
+    await db.batch([
+      db.prepare("UPDATE place_grants SET revoked_at = ? WHERE id = 'other-bill'").bind(now),
+      db.prepare("UPDATE case_grants SET revoked_at = ? WHERE case_id = 'case'").bind(now),
+    ]);
+    const revoked = await inbox("other", "&include=subject");
+    expect(revoked.items).toMatchObject([{ id: "other-invite", subject: null }]);
+    expect(revoked.text).not.toMatch(/private-job-id|BB-1|Door repair/);
+    expect(await subjects("sender")).toEqual({ shift: subject });
+
+    const calls = { ...db.calls };
+    const invalid = await app.request(`${origin}/api/v1/notifications?contextId=recipient-customer&include=body`, {
+      headers: { Authorization: `Bearer ${credentials.get("recipient")}` },
+    }, env);
+    expect(await invalid.json()).toMatchObject({ ok: false, error: { code: "VALIDATION_FAILED" } });
+    expect(db.calls).toEqual(calls);
+  } finally { clock.mockRestore(); db.close(); }
+});

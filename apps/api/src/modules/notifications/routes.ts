@@ -15,14 +15,14 @@ export const notificationRoutes = new Hono<ApiEnv>();
 notificationRoutes.get(notificationsRoute.path, async (c) => {
   const parsed = notificationsRoute.input.safeParse({ query: c.req.query() });
   if (!parsed.success) return transportFailure(c, "VALIDATION_FAILED");
-  const { contextId, cursor } = parsed.data.query;
+  const { contextId, cursor, include } = parsed.data.query;
   const position = cursor === undefined ? null : notificationCursor(cursor);
   if (cursor !== undefined && !position) return transportFailure(c, "VALIDATION_FAILED");
   const ctx = openRequestScope(c.env.DB, c.var.requestId);
   const access = await resolveSession(c.req.raw, contextId, ctx.now);
   if (!access) return transportFailure(c, "UNAUTHENTICATED");
   const page = await commitCommand(ctx, prepareCommand(ctx, {
-    statements: [readNotifications(withCaseSteward(access, c.env.CASE_STEWARD_ACCOUNT_ID), ctx.now, position)],
+    statements: [readNotifications(withCaseSteward(access, c.env.CASE_STEWARD_ACCOUNT_ID), ctx.now, position, include === "subject")],
     decode: (results) => decodeNotifications(results[0]?.results ?? []),
   }));
   return typeof page === "string" ? transportFailure(c, page) : transportSuccess(c, page, ctx.now);
