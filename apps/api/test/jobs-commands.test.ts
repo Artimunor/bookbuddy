@@ -282,7 +282,8 @@ test("before a claim the customer's list, home and detail show the request waiti
     const waiting = { jobId, reference, providerName: null, siteZone: null, nextStep: { kind: "wait_for_provider" } };
     expect((await f.call("/jobs", "customer")).body).toMatchObject({ data: { items: [waiting] } });
     expect((await f.call(`/jobs/${jobId}`, "customer")).body)
-      .toMatchObject({ data: { audience: "customer", job: { ...waiting, view: "whole", journey: { step: "requested" } } } });
+      .toMatchObject({ data: { audience: "customer", job: { ...waiting, view: "whole", journey: { step: "requested" },
+        requestText: { text: requestPayload.originalText, language: null }, chatThreadId: null, completion: null, bill: null, cases: [], rating: null } } });
     expect((await f.call("/home", "customer")).body).toMatchObject({ data: {
       place: { placeId: "place", alias: "Home" }, recent: [{ jobId, kind: "requested", at: friday }],
     } });
@@ -296,6 +297,9 @@ test("before a claim the customer's list, home and detail show the request waiti
     expect((await f.call(`/jobs/${jobId}`, "other")).status).toBe(404);
     await f.db.prepare("UPDATE place_people SET history_from = ? WHERE account_id = 'other'").bind(friday).run();
     expect((await f.call("/jobs", "other")).body).toMatchObject({ data: { items: [waiting] } });
+    const shared = await f.call(`/jobs/${jobId}`, "other");
+    expect(shared.body).toMatchObject({ data: { job: { ...waiting, requestText: null } } });
+    expect(JSON.stringify(shared.body)).not.toContain(requestPayload.originalText.trim());
 
     expect((await f.call(`/requests/${jobId}/claim`, "rival", command("claim"))).status).toBe(200);
     expect((await f.call(`/jobs/${jobId}`, "customer")).body).toMatchObject({ data: { job: {
@@ -344,6 +348,13 @@ test("of two seats claiming at once exactly one takes the job; the other writes 
     expect(f.notices).toHaveLength(2);
     expect((await f.call(`/requests/${jobId}`, loser)).status).toBe(404);
     expect((await f.call("/jobs?segment=incoming", loser)).body).toMatchObject({ data: { incomingCount: 0, list: { items: [] } } });
+    const { results: threads } = await f.db.prepare("SELECT id, audience FROM chat_threads WHERE job_id = ? ORDER BY audience").bind(jobId)
+      .all<{ id: string; audience: string }>();
+    expect(threads.map(({ audience }) => audience)).toEqual(["crew", "job"]);
+    expect((await f.call(`/jobs/${jobId}`, "customer")).body).toMatchObject({ data: { job: { chatThreadId: null } } });
+    await f.db.prepare(`INSERT INTO place_grants (id, place_id, account_id, capability, issuer_id, valid_from)
+      VALUES ('message-grant', 'place', 'customer', 'message', 'customer', 1)`).run();
+    expect((await f.call(`/jobs/${jobId}`, "customer")).body).toMatchObject({ data: { job: { chatThreadId: threads[1]!.id } } });
     expect((await f.call(`/jobs/${jobId}`, winner)).body)
       .toMatchObject({ data: { audience: "foreman", job: { view: "whole", address: "Private address" } } });
     expect((await f.call("/jobs", "customer")).body).toMatchObject({ data: { items: [{

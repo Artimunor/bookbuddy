@@ -10,6 +10,7 @@ import type { RequestScope } from "../../db/scope";
 import { accessClock, at, liveTerm, scopedStatement } from "../access/policy";
 import { loadDeliveryKey, mac, sealDelivery } from "../auth/crypto";
 import type { SessionAccess } from "../auth/session";
+import { createJobThreads } from "../chat/policy";
 import { createLinkedNotifications } from "../links/notifications";
 import { stagedAttachmentSql } from "../media/policy";
 import { placeReadable } from "../places/policy";
@@ -252,6 +253,7 @@ export function planClaim(ctx: RequestScope, access: SessionAccess, request: str
             SELECT request_id, attachment_id FROM open_request_attachments WHERE request_id = ? AND ${guard.sql}`, params: [request, ...fence] },
           { sql: `DELETE FROM open_request_attachments WHERE request_id = ? AND ${guard.sql}`, params: [request, ...fence] },
           { sql: `DELETE FROM open_requests WHERE id = ? AND ${guard.sql}`, params: [request, ...fence] },
+          createJobThreads(request, guard),
           // Reading the losers' offers clears their badge and stops their pending pushes.
           { sql: `UPDATE notifications SET read_at = ? WHERE event_key = ? AND read_at IS NULL AND ${guard.sql}`,
             params: [ctx.now, offered, ...fence] },
