@@ -45,7 +45,7 @@ function InvitationPage({ opaque, loading }: { opaque: string; loading: boolean 
   const viewerZone = bootstrap?.preferences.twoClock ? bootstrap.preferences.displayZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone : undefined;
   const expires = opening?.status === "pending" ? formatPortalTime(opening.expiresAt,opening.siteZone,locale,viewerZone) : null;
   const expiryLabel = opening?.status === "pending" ? expires?.site ?? t("web.portal.auth.yourTime",{time:new Intl.DateTimeFormat(locale,{dateStyle:"medium",timeStyle:"short",timeZone:viewerZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone}).format(opening.expiresAt)}) : "";
-  return <Frame><h1 className="text-page-title">{t("web.portal.ps.invitationTitle")}</h1>
+  return <Frame title={t("web.portal.ps.invitationTitle")}><h1 className="text-page-title">{t("web.portal.ps.invitationTitle")}</h1>
     {!opening && !failed && <p role="status">{t("web.portal.work.loading")}</p>}
     {(failed || command.state === "failed") && <p role="alert">{t("web.portal.work.failed")}</p>}
     <PendingReceiptNotice state={command.state} />

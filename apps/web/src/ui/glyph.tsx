@@ -17,6 +17,7 @@ const paths = {
   home: "m3 10 9-7 9 7v11H3Zm6 11v-7h6v7",
   calendar: "M3 6h18v15H3Zm0 5h18M7 3v6m10-6v6",
   message: "M3 4h18v13H8l-5 4Z",
+  bell: "M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9ZM10 21h4",
   settings: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm0-5v2m0 14v2m6.4-15.4L17 7m-10 10-1.4 1.4M21 12h-2M5 12H3m15.4 6.4L17 17M7 7 5.6 5.6",
 } as const;
 

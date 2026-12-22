@@ -65,7 +65,7 @@ function QuoteView({ id, version }: { id: string; version: string }) {
   const sentClock = quote ? formatPortalTime(quote.issuedAt, quote.job.siteZone, locale, viewerZone) : null;
   const expiryClock = quote ? formatPortalTime(quote.expiresAt, quote.job.siteZone, locale, viewerZone) : null;
   const decisionClock = quote?.decision ? formatPortalTime(quote.decision.at, quote.job.siteZone, locale, viewerZone) : null;
-  return <Frame><Link to={`/portal/jobs/${encodeURIComponent(id)}`}>{t("web.portal.closeout.back")}</Link>
+  return <Frame title={t("web.portal.work.quote")}><Link to={`/portal/jobs/${encodeURIComponent(id)}`}>{t("web.portal.closeout.back")}</Link>
     {!quote && !loadFailed && <p role="status">{t("web.portal.work.loading")}</p>}
     {loadFailed && <StatusBanner title={t("web.portal.work.failed")} tone="critical" action={<Button onClick={() => setGeneration((n) => n + 1)}>{t("web.portal.work.retry")}</Button>} />}
       {outcome === "processing" && <StatusBanner title={t("web.portal.work.processing")} announce="polite" />}

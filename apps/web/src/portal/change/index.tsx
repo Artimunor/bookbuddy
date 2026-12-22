@@ -21,7 +21,7 @@ function ChangeView({ id, version }: { id: string; version: string }) {
   useEffect(() => { if (command.state === "checking" || command.state === "failed") setDialog(null); }, [command.state]);
   const busy=command.state==="checking" || command.state==="sending"; const amount=change ? money(locale,change.totalMinor,change.currency):""; const base=change?.approvedBase; const baseReading=base?.readingAid; const reading=change?.readingAid;
   function decide(action:Decision["action"]) {if(!change || !change.actions[action] || busy)return;command.start({action,operationId:crypto.randomUUID(),termsHash:change.terms.hash,...(change.readingAid.status==="ready"?{readingArtifactRef:change.readingAid.ref}:{})});}
-  return <Frame><Link to={`/portal/jobs/${encodeURIComponent(id)}`}>{t("web.portal.closeout.back")}</Link><h1 className="text-page-title">{t("web.portal.schedule.change")}</h1>
+  return <Frame title={t("web.portal.schedule.change")}><Link to={`/portal/jobs/${encodeURIComponent(id)}`}>{t("web.portal.closeout.back")}</Link><h1 className="text-page-title">{t("web.portal.schedule.change")}</h1>
     {failed && <StatusBanner title={t("web.portal.work.failed")} action={<Button onClick={()=>setGeneration(n=>n+1)}>{t("web.portal.work.retry")}</Button>}/>} {!change && !failed && <p role="status">{t("web.portal.work.loading")}</p>}
     {command.state === "checking" && <StatusBanner title={t("web.portal.work.checking")} action={<Button onClick={command.check}>{t("web.portal.work.checkAgain")}</Button>}/>} {command.state === "failed" && <p role="alert">{t("web.portal.work.notRecorded")}</p>}
     <PendingReceiptNotice state={command.state} />

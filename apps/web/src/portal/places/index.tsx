@@ -41,7 +41,7 @@ export function Places() {
       setLoadingMore(false);
     }
   }
-  return <Frame current="places"><h1 className="text-page-title">{t("web.portal.work.places")}</h1><TextField label={t("web.portal.ps.search")} value={query} onChange={e => { placeSearch.query = e.target.value; setQuery(placeSearch.query); }}/>
+  return <Frame current="places" title={t("web.portal.work.places")}><h1 className="text-page-title">{t("web.portal.work.places")}</h1><TextField label={t("web.portal.ps.search")} value={query} onChange={e => { placeSearch.query = e.target.value; setQuery(placeSearch.query); }}/>
     {failed && <p role="alert">{t("web.portal.work.failed")}</p>}{!page && !failed && <p role="status">{t("web.portal.work.loading")}</p>}
     {page && <>
       <p className="text-supporting text-muted">{t("web.portal.ps.placeCount", { count: page.total })}</p>
@@ -188,7 +188,7 @@ function PlaceDetailPage({ id }: { id: string }) {
   const title = place?.alias ?? t("web.portal.ps.addPlace");
   const back = location.pathname.startsWith("/portal/new/") ? "/portal/new/place" : "/portal/places";
   const viewerZone = bootstrap?.preferences.twoClock ? bootstrap.preferences.displayZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone : undefined;
-  return <Frame current="places"><Link to={back}>{t("web.portal.ps.backPlaces")}</Link>
+  return <Frame current="places" title={title}><Link to={back}>{t("web.portal.ps.backPlaces")}</Link>
     <header className="space-y-1"><h1 className="text-page-title" dir="auto">{title}</h1>{place?.state === "pending_location" && <p className="text-supporting text-muted">{t("web.portal.ps.needsLocation")}</p>}</header>
     {command.state === "failed" && refusal ? <p role="alert">{refusal.kind === "address" ? t("web.portal.ps.addressInUse")
       : t("web.portal.ps.inviteDailyLimit", { time: viewerTime(t, locale, refusal.retryAt, viewerZone) })}</p>

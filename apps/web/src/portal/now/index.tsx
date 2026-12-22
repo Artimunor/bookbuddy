@@ -28,7 +28,7 @@ export function Now() {
     }
   }
   const visits = data ? splitUpcomingVisits(data, Date.now()) : null;
-  return <Frame current="now"><h1 className="text-page-title">{t("web.portal.work.now")}</h1>
+  return <Frame current="now" title={t("web.portal.work.now")}><h1 className="text-page-title">{t("web.portal.work.now")}</h1>
     <ActionLink className="bb-ask" to="/portal/market" variant="secondary">
       <Glyph name="crew" />
       <span className="min-w-0 flex-1">

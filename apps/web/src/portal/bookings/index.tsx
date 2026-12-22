@@ -33,7 +33,7 @@ export function Bookings() {
     } else setFailed(true);
     setLoadingMore(false);
   }
-  return <Frame current="bookings"><h1 className="text-page-title">{t("web.portal.work.bookings")}</h1>
+  return <Frame current="bookings" title={t("web.portal.work.bookings")}><h1 className="text-page-title">{t("web.portal.work.bookings")}</h1>
     <SegmentedControl label={t("web.portal.work.segment")} value={segment} options={[{ value: "active", label: t("web.portal.work.active") }, { value: "past", label: t("web.portal.work.past") }]} onValueChange={(value) => setParams({ segment: value })} />
     {!page && !failed && <p role="status">{t("web.portal.work.loading")}</p>}
     {failed && <StatusBanner title={t("web.portal.work.failed")} tone="critical" action={<Button onClick={() => setGeneration((n) => n + 1)}>{t("web.portal.work.retry")}</Button>} />}

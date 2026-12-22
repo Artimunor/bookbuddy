@@ -16,7 +16,7 @@ function RatingPage({ id }: { id: string }) {
   });
   const sent = receipt ?? (data?.status === "submitted" ? data.rating : null); const busy = command.state === "sending" || command.state === "checking";
   function send() { if (data?.status !== "eligible" || !stars || busy) return; command.start({ operationId: crypto.randomUUID(), payload: { id: crypto.randomUUID(), stars, ...(comment.trim() ? { comment: { language: locale, text: comment } } : {}) } }); }
-  return <Frame><Link to={`/portal/jobs/${encodeURIComponent(id)}`}>{t("web.portal.closeout.back")}</Link>
+  return <Frame title={t("web.portal.closeout.rating")}><Link to={`/portal/jobs/${encodeURIComponent(id)}`}>{t("web.portal.closeout.back")}</Link>
     <h1 className="text-page-title">{t("web.portal.closeout.rating")}</h1>
     <CommandState status={command.state} check={command.check} />
     {!data && (error ? <><p role="alert">{t("web.portal.closeout.unavailable")}</p><Button onClick={() => setGeneration(n => n + 1)}>{t("web.portal.closeout.retry")}</Button></> : <p role="status">{t("web.portal.closeout.loading")}</p>)}

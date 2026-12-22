@@ -15,7 +15,7 @@ function MessagesPage() {
   useEffect(() => { const controller = new AbortController(); setThreads(null); setError(false); void api.request(listThreadsRoute, {}, { signal: controller.signal }).then(result => { if (controller.signal.aborted) return; if (result.ok) { setThreads(result.data.threads.filter(thread => thread.audience === "job")); setCursor(result.data.page.cursor); } else setError(true); }); return () => controller.abort(); }, [api, generation]);
   async function more() { if (!cursor || loading) return; setLoading(true); const result = await api.request(listThreadsRoute, { query: { cursor } }); if (result.ok) { setThreads(items => [...(items ?? []), ...result.data.threads.filter(thread => thread.audience === "job")]); setCursor(result.data.page.cursor); } else setError(true); setLoading(false); }
   const shown = threads?.filter(item => `${item.contact?.displayName ?? ""} ${item.job.reference} ${item.job.title ?? ""}`.toLocaleLowerCase().includes(search.toLocaleLowerCase()));
-  return <Frame current="messages"><h1 className="text-page-title">{t("web.portal.closeout.messages")}</h1>
+  return <Frame current="messages" title={t("web.portal.closeout.messages")}><h1 className="text-page-title">{t("web.portal.closeout.messages")}</h1>
     <TextField label={t("web.portal.closeout.search")} value={search} onChange={event => setSearch(event.target.value)} />
     {!threads && (error ? <><p role="alert">{t("web.portal.closeout.unavailable")}</p><Button onClick={() => setGeneration(n => n + 1)}>{t("web.portal.closeout.retry")}</Button></> : <p role="status">{t("web.portal.closeout.loading")}</p>)}
     {threads && !shown?.length && <Card>{t("web.portal.closeout.emptyMessages")}</Card>}
@@ -71,7 +71,7 @@ function ThreadPage({ id }: { id: string }) {
   function send() { if (!draft.trim() || !details?.canSend || busy || !navigator.onLine) return; const messageId = crypto.randomUUID(); command.start({ operationId: crypto.randomUUID(), payload: { id: messageId, originalText: draft, sourceLanguage: details.members.find(member => member.isViewer)?.writingLanguage ?? locale } }); }
   async function more() { const cursor = page?.page.cursor; if (!cursor || loading) return; setLoading(true); const result = await api.request(getThreadEntriesRoute, { params: { id }, query: { cursor } }); if (result.ok && result.data.audience === "job") { const next = result.data; setPage(previous => previous?.audience === "job" ? { ...previous, page: next.page, entries: [...previous.entries, ...next.entries], stamps: [...previous.stamps, ...next.stamps] } : previous); } else setError(true); setLoading(false); }
   const rows = page?.audience === "job" ? [...page.entries.map(entry => ({ at: entry.receivedAt, entry })), ...page.stamps.map(stamp => ({ at: stamp.update.recordedAt, stamp }))].sort((a, b) => a.at - b.at) : [];
-  return <Frame current="messages"><Link to="/portal/messages">{t("web.portal.closeout.messages")}</Link>
+  return <Frame current="messages" title={t("web.portal.closeout.jobChat")}><Link to="/portal/messages">{t("web.portal.closeout.messages")}</Link>
     <header className="space-y-1">
       <h1 className="text-page-title">{t("web.portal.closeout.jobChat")}</h1>
       {details && <p className="text-supporting text-muted" dir="auto">{[details.job.reference,jobTitle(t,details.job.title,details.job.reference)].filter(Boolean).join(" · ")}</p>}

@@ -12,7 +12,7 @@ export function Market() {
   const { t, api, activeContext, locale, reload } = usePortal();
   const client = useMemo(() => createMarketClient(api), [api]);
   const view = useMarketView(locale, t, client);
-  return <Frame current="market">
+  return <Frame current="market" title={t("shared.market.title")}>
     {activeContext ? <Board view={{ ...view, context: activeContext }} /> : <>
       <h1 className="text-page-title">{t("shared.market.title")}</h1>
       <StatusBanner title={t("shared.market.loadError")} tone="critical" announce="assertive" action={

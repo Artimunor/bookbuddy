@@ -26,7 +26,7 @@ export function Withdrawal() {
   const viewerZone=bootstrap?.preferences.twoClock ? bootstrap.preferences.displayZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone : undefined;
   const withdrawalNotices=notices?.filter(n=>n.kind==="withdrawal") ?? [];
   const receipts: ContractNoticeReceipt[] = receipt && !withdrawalNotices.some(n=>n.id===receipt.id) ? [receipt,...withdrawalNotices] : withdrawalNotices;
-  return <Frame><Link to={`/portal/jobs/${encodeURIComponent(id)}/cancel`}>{t("web.portal.schedule.manage")}</Link><h1 className="text-page-title">{t("web.portal.schedule.withdrawal")}</h1><p>{t("web.portal.schedule.withdrawalExplain")}</p>
+  return <Frame title={t("web.portal.schedule.withdrawal")}><Link to={`/portal/jobs/${encodeURIComponent(id)}/cancel`}>{t("web.portal.schedule.manage")}</Link><h1 className="text-page-title">{t("web.portal.schedule.withdrawal")}</h1><p>{t("web.portal.schedule.withdrawalExplain")}</p>
     {failed && <StatusBanner title={t("web.portal.work.failed")} action={<Button onClick={()=>void refresh()}>{t("web.portal.work.retry")}</Button>}/>} {!data && !failed && <p role="status">{t("web.portal.work.loading")}</p>}
       {command.state === "checking" && <StatusBanner title={t("web.portal.work.checking")} action={<Button onClick={command.check}>{t("web.portal.work.checkAgain")}</Button>}/>} {command.state === "failed" && <p role="alert">{t("web.portal.work.notRecorded")}</p>}
     <PendingReceiptNotice state={command.state} />

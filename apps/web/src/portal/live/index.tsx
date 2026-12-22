@@ -35,7 +35,7 @@ function LiveVisit({ id, visitId }: { id: string; visitId: string | null }) {
   const message = visit?.jobThreadId ? `/portal/messages/${encodeURIComponent(visit.jobThreadId)}` : null;
   const completion = status === "finished" ? `${jobPath}/completion` : null;
   const windows = status === "no_crew_available" && visit ? `${jobPath}/windows?visit=${encodeURIComponent(visit.visitId)}` : null;
-  return <Frame><Link to={jobPath}>{t("web.portal.closeout.back")}</Link>
+  return <Frame title={t("web.portal.schedule.live")}><Link to={jobPath}>{t("web.portal.closeout.back")}</Link>
     <header className="space-y-1">
       <h1 className="text-page-title">{t("web.portal.schedule.live")}</h1>
       {visit && <p className="text-supporting text-muted" dir="auto">{[jobTitle(t,visit.job.title,visit.job.reference), visit.job.reference, visit.job.placeAlias].filter(Boolean).join(" · ")}</p>}

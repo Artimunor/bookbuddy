@@ -26,7 +26,7 @@ function NewCase({ id }: { id: string }) {
   });
   const busy = command.state === "sending" || command.state === "checking" || command.state === "committed";
   function send() { if (!category || !description.trim() || !previewReady || busy || mediaBusy) return; const selected = affected ? scope?.approvedScope.lines[Number(affected) - 1]?.ref : undefined; const billId = category === "bill" ? search.get("billId") : null; const audience = share && preview ? category === "bill" ? "provider_billing" : category === "quality" || category === "damage" ? "provider_rectification" : null : null; command.start({ operationId: crypto.randomUUID(), payload: { id: crypto.randomUUID(), reportEventId: crypto.randomUUID(), category, description: { language: locale, text: description }, evidence: media.map(item => item.id), expectedProviderAudience: audience, ...(selected ? { affectedItem: selected } : {}), ...(billId ? { billId } : {}) } }); }
-  return <Frame><Link to={`/portal/jobs/${encodeURIComponent(id)}`}>{t("web.portal.closeout.back")}</Link>
+  return <Frame title={t("web.portal.closeout.problem")}><Link to={`/portal/jobs/${encodeURIComponent(id)}`}>{t("web.portal.closeout.back")}</Link>
     <h1 className="text-page-title">{t("web.portal.closeout.problem")}</h1>
     <Card><fieldset className="space-y-4" disabled={busy}>
       <SegmentedControl label={t("web.portal.closeout.category")} value={category} onValueChange={setCategory}
@@ -66,7 +66,7 @@ function CasePage({ id, caseId }: { id: string; caseId: string }) {
   const busy = command.state === "sending" || command.state === "checking";
   function send() { if (!data?.actions.appendReport || !description.trim() || busy || mediaBusy) return; command.start({ operationId: crypto.randomUUID(), payload: { id: crypto.randomUUID(), kind: "reporter_update", content: { language: locale, text: description }, evidence: media.map(item => item.id) } }); }
   async function more() { if (!data?.page.cursor || loading) return; setLoading(true); const result = await api.request(getProblemCaseRoute, { params: { id: caseId }, query: { cursor: data.page.cursor } }); if (result.ok && (result.data.audience === "reporter" || result.data.audience === "case_owner") && result.data.job.jobId === id) setData(previous => previous ? { ...result.data as Participant, history: [...previous.history, ...(result.data as Participant).history] } : previous); else setError(true); setLoading(false); }
-  return <Frame>
+  return <Frame title={t("web.portal.closeout.problem")}>
     <Link to={`/portal/jobs/${encodeURIComponent(id)}`}>{t("web.portal.closeout.back")}</Link>
     <h1 className="text-page-title">{t("web.portal.closeout.problem")}</h1>
     <CommandState status={command.state} check={command.check} />

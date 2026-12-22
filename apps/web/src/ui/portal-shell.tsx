@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from "react";
+import { useId, type ReactNode, type Ref } from "react";
 import { Link, type To } from "react-router";
 import { Glyph, type GlyphName } from "./glyph";
 
@@ -6,19 +6,22 @@ const destinations = ["now", "bookings", "market", "messages", "places", "settin
 type Destination = (typeof destinations)[number];
 const icons: Record<Destination, GlyphName> = { now: "home", bookings: "calendar", market: "crew", messages: "message", places: "pin", settings: "settings" };
 
-type NavItem = { label: string; to: To; unread?: { value: string; label: string } };
+type Unread = { value: string; label: string };
+type NavItem = { label: string; to: To; unread?: Unread };
 
 export type PortalShellProps = {
   identity: { name: string; initials: string; detail?: string; to?: To };
   accountActions?: ReactNode;
   nav: Record<Destination, NavItem>;
   current?: Destination;
+  notifications?: NavItem & { current?: boolean };
   navLabel: string;
   skipLabel: string;
+  mainRef?: Ref<HTMLElement>;
   children: ReactNode;
 };
 
-export function PortalShell({ identity, accountActions, nav, current, navLabel, skipLabel, children }: PortalShellProps) {
+export function PortalShell({ identity, accountActions, nav, current, notifications, navLabel, skipLabel, mainRef, children }: PortalShellProps) {
   const mainId = useId();
   const person = <>
     <span className="bb-avatar" data-tone="a" aria-hidden="true"><bdi>{identity.initials}</bdi></span>
@@ -40,6 +43,14 @@ export function PortalShell({ identity, accountActions, nav, current, navLabel, 
               {accountActions}
             </div>
           </details> : identity.to ? <Link to={identity.to} className="bb-identity">{person}</Link> : <div className="bb-identity">{person}</div>}
+          {notifications && <Link className="bb-portal-bell" to={notifications.to} aria-current={notifications.current ? "page" : undefined}>
+            <Glyph name="bell" />
+            <span className="sr-only">{notifications.label}</span>
+            {notifications.unread && <>
+              <bdi className="bb-nav-count tabular-nums" aria-hidden="true">{notifications.unread.value}</bdi>
+              <span className="sr-only">{notifications.unread.label}</span>
+            </>}
+          </Link>}
           <nav className="bb-portal-nav" aria-label={navLabel}>
             <ul>
               {destinations.map((destination) => {
@@ -59,7 +70,7 @@ export function PortalShell({ identity, accountActions, nav, current, navLabel, 
           </nav>
         </div>
       </header>
-      <main id={mainId} tabIndex={-1} className="bb-portal-main">{children}</main>
+      <main id={mainId} ref={mainRef} tabIndex={-1} className="bb-portal-main">{children}</main>
     </div>
   );
 }

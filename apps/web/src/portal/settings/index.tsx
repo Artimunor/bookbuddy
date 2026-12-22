@@ -19,7 +19,7 @@ export function Settings() {
     command.start({ operationId: crypto.randomUUID(), expectedRevision: bootstrap.preferences.revision, payload });
   }
   const names = new Intl.DisplayNames([locale], { type: "language" });
-  return <Frame current="settings"><h1 className="text-page-title">{t("web.portal.ps.languageDisplay")}</h1>
+  return <Frame current="settings" title={t("web.portal.ps.languageDisplay")}><h1 className="text-page-title">{t("web.portal.ps.languageDisplay")}</h1>
     <Card><Select label={t("web.portal.ps.appLanguage")} value={locale} disabled={disabled} onChange={e => {
       const next = e.target.value as LocaleTag;
       if (next !== locale) {

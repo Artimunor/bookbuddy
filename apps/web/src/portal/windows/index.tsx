@@ -18,7 +18,7 @@ export function Windows() {
   const windows = visit?.offeredWindows ?? []; const selected = windows.find(w => w.id === selection); const booked = visit?.bookedWindow; const busy = command.state === "sending" || command.state === "checking";
   const action = booked ? t("web.portal.schedule.acceptWindow") : t("web.portal.schedule.confirmWindow");
   const manage = { to: `/portal/jobs/${encodeURIComponent(id)}/cancel${visit ? `?visit=${encodeURIComponent(visit.id)}` : ""}`, label: t("web.portal.schedule.manage") };
-  return <Frame><Link to={`/portal/jobs/${encodeURIComponent(id)}`}>{t("web.portal.closeout.back")}</Link><h1 className="text-page-title">{t("web.portal.schedule.windows")}</h1>
+  return <Frame title={t("web.portal.schedule.windows")}><Link to={`/portal/jobs/${encodeURIComponent(id)}`}>{t("web.portal.closeout.back")}</Link><h1 className="text-page-title">{t("web.portal.schedule.windows")}</h1>
     {failed && <StatusBanner title={t("web.portal.work.failed")} action={<Button onClick={() => void refresh()}>{t("web.portal.work.retry")}</Button>} />}{!data && !failed && <p role="status">{t("web.portal.work.loading")}</p>}
     {taken && <p role="alert">{t("web.portal.schedule.taken")}</p>}{command.state === "checking" && <StatusBanner title={t("web.portal.work.checking")} action={<Button onClick={command.check}>{t("web.portal.work.checkAgain")}</Button>} />}{command.state === "failed" && !taken && <p role="alert">{t("web.portal.work.notRecorded")}</p>}
     <PendingReceiptNotice state={command.state} />

@@ -99,18 +99,6 @@ export function StatusBanner({ title, detail, tone = "info", announce, action }:
   );
 }
 
-export type EmptyStateProps = { title: string; detail: string; glyph?: GlyphName; action?: ReactNode };
-
-export function EmptyState({ title, detail, glyph = "info", action }: EmptyStateProps) {
-  return (
-    <div className="bb-empty">
-      <span className="bb-empty-icon"><Glyph name={glyph} /></span>
-      <div><h3 className="text-section-title">{title}</h3><p className="mt-1 text-muted">{detail}</p></div>
-      {action && <div>{action}</div>}
-    </div>
-  );
-}
-
 export type AuthoredPassage = { text: string; lang?: string };
 
 export type TwinContent = {

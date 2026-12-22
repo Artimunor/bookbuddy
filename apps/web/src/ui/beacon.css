@@ -14,7 +14,7 @@
     overflow-wrap: anywhere;
   }
 
-  :where(.bb-button, .bb-input, .bb-live-capsule, .bb-booking-card, .bb-identity, .bb-portal-nav a, .bb-portal-main a, .auth-panel a, .bb-skip, .bb-quote-scroll, .bb-portal-main):focus-visible,
+  :where(.bb-button, .bb-input, .bb-live-capsule, .bb-booking-card, .bb-identity, .bb-portal-bell, .bb-portal-nav a, .bb-portal-main a, .auth-panel a, .bb-skip, .bb-quote-scroll, .bb-portal-main):focus-visible,
   :is(.bb-segment, .bb-switch-target, .bb-choice) input:focus-visible + span {
     outline: var(--beacon-focus-ring-width) solid var(--beacon-color-focus-ring);
     outline-offset: var(--beacon-focus-ring-gap);
@@ -577,6 +577,7 @@
   .bb-banner > div:first-of-type { flex: 1 1 12rem; }
   .bb-empty { display: grid; justify-items: start; gap: 0.75rem; }
   .bb-empty-icon { inline-size: 2.75rem; block-size: 2.75rem; }
+  .bb-loading { display: flex; align-items: center; gap: 0.75rem; min-block-size: var(--beacon-row-min-height); }
 
   .bb-passage { text-align: start; white-space: pre-wrap; }
   .bb-twin-bubble { display: grid; gap: 0.375rem; inline-size: fit-content; max-inline-size: min(100%, 38rem); }
@@ -634,7 +635,21 @@
   .bb-moments > :last-child, .bb-moments > :last-child .bb-stamp { padding-block-end: 0; }
   .bb-portal-header-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--beacon-control-gap); }
   .bb-portal-header-inner > :first-child { min-inline-size: 0; max-inline-size: 100%; }
+  .bb-portal-header-inner > .bb-portal-nav { margin-inline-start: auto; }
   .bb-identity { display: flex; align-items: center; gap: 0.75rem; min-block-size: var(--beacon-row-min-height); border-radius: var(--radius-pill); }
+  .bb-portal-bell {
+    order: 3;
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-block-size: var(--beacon-row-min-height);
+    padding-inline: 0.75rem;
+    border-radius: var(--radius-input);
+    color: var(--beacon-color-muted);
+  }
+  .bb-portal-bell:hover:not([aria-current]) { color: var(--beacon-color-ink); background: var(--beacon-color-subtle); }
+  .bb-portal-bell[aria-current] { color: var(--beacon-color-brand-ink); background: var(--beacon-color-brand-soft); }
+  .bb-portal-bell .bb-glyph { inline-size: 1.25rem; block-size: 1.25rem; }
   .bb-portal-nav ul { display: flex; flex-wrap: wrap; gap: 0.25rem; }
   .bb-portal-nav a {
     display: flex;
@@ -665,7 +680,8 @@
   @media (width < 44rem) {
     .bb-quote :is(th, td) { padding: 0.625rem 0.75rem; }
     .bb-job-line[data-labels="all"] .bb-job-stage:nth-child(even) .bb-job-label { margin-block-start: var(--text-caption--line-height); }
-    .bb-portal-nav { inline-size: 100%; }
+    .bb-portal-header-inner > .bb-portal-nav { inline-size: 100%; margin-inline-start: 0; }
+    .bb-portal-bell { order: 0; margin-inline-start: auto; }
     .bb-portal-header-inner { gap: 0.5rem; padding-block: 0.5rem; }
     .bb-portal-nav ul { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
     .bb-portal-nav a { position: relative; flex-direction: column; justify-content: center; gap: 0.25rem; padding: 0.375rem 0.125rem 0.625rem; text-align: center; font-size: var(--text-caption); }
