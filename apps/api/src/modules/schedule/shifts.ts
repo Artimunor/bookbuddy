@@ -125,9 +125,12 @@ export function projectShiftLinkSql(resource: string, scope: string): string {
 }
 
 function nextAction(clock: string) {
-  return `CASE WHEN EXISTS (SELECT 1 FROM attendance_events e WHERE e.assignment_id = a.id AND e.kind = 'departure'
-    AND e.review_state = 'accepted') THEN 'view_shift'
-    WHEN EXISTS (SELECT 1 FROM attendance_events e WHERE e.assignment_id = a.id AND e.kind = 'arrival' AND e.review_state = 'accepted') THEN 'check_out'
+  const attended = (kind: "arrival" | "departure", state: "accepted" | "needs_review") => `EXISTS (SELECT 1 FROM attendance_events e
+    WHERE e.assignment_id = a.id AND e.kind = '${kind}' AND e.review_state = '${state}')`;
+  return `CASE WHEN ${attended("departure", "accepted")} THEN 'view_shift'
+    WHEN ${attended("arrival", "accepted")} THEN 'check_out'
+    WHEN ${attended("arrival", "needs_review")} THEN CASE WHEN ${attended("departure", "needs_review")} THEN 'view_shift'
+      WHEN EXISTS (SELECT 1 ${activeHold("a.id")}) THEN 'check_briefing' ELSE 'check_out' END
     WHEN EXISTS (SELECT 1 FROM visit_activity_events e WHERE e.visit_id = v.id AND e.assignment_id = a.id AND e.kind = 'setting_off') THEN 'check_in'
     WHEN EXISTS (SELECT 1 ${activeHold("a.id")}) THEN 'check_briefing'
     WHEN a.starts_at <= ${clock} THEN 'check_in' ELSE 'view_shift' END`;

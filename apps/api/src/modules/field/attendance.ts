@@ -31,6 +31,10 @@ const currentAccepted = (event: string) => `${event}.review_state = 'accepted' A
   SELECT 1 FROM attendance_events successor WHERE successor.corrects_id = ${event}.id AND successor.review_state = 'accepted')`;
 const acceptedEvent = (assignment: string, kind: Capture["kind"]) => `FROM attendance_events e WHERE e.assignment_id = ${assignment}
   AND e.kind = '${kind}' AND ${currentAccepted("e")}`;
+const awaitingReview = (event: string) => `${event}.review_state = 'needs_review' AND NOT EXISTS (
+  SELECT 1 FROM attendance_events successor WHERE successor.corrects_id = ${event}.id AND successor.review_state = 'accepted')`;
+const flaggedEvent = (assignment: string, kind: Capture["kind"]) => `FROM attendance_events e WHERE e.assignment_id = ${assignment}
+  AND e.kind = '${kind}' AND ${awaitingReview("e")}`;
 
 // A named foreman relationship alone is not authority to attest for someone else.
 const verifiedAssistant = (scope: string) => `(${foreman(scope)} AND owner.account_id <> ${scope}.account_id AND EXISTS (
@@ -110,12 +114,19 @@ const attendanceClockSkewMs = 2 * 60_000;
 
 const reviewReason = `CASE WHEN EXISTS (SELECT 1 FROM attendance_events e WHERE e.assignment_id = x.id
   AND e.kind = x.kind AND ${currentAccepted("e")}) THEN 'duplicate_event'
+  WHEN x.kind = 'departure' AND x.arrival_at IS NULL THEN 'missing_arrival'
   WHEN max(x.actual_at, x.captured_at) > ${at} + ${attendanceClockSkewMs} THEN 'out_of_window'
   WHEN x.kind = 'arrival' AND x.actual_at NOT BETWEEN
     x.starts_at - ${ATTENDANCE_REVIEW_POLICY.arrivalBeforeStartMs} AND x.starts_at + ${ATTENDANCE_REVIEW_POLICY.arrivalAfterStartMs}
     THEN 'out_of_window'
   WHEN x.kind = 'departure' AND x.actual_at > x.ends_at + ${ATTENDANCE_REVIEW_POLICY.departureAfterEndMs}
     THEN 'out_of_window' END`;
+
+// An accepted arrival alone decides the order of the pair. Without one, a flagged arrival
+// lets the worker leave once: that departure can only be recorded for review.
+const departureInOrder = `(x.actual_at >= x.arrival_at OR (x.arrival_at IS NULL
+  AND EXISTS (SELECT 1 ${flaggedEvent("x.id", "arrival")} AND e.actual_at <= x.actual_at)
+  AND NOT EXISTS (SELECT 1 ${flaggedEvent("x.id", "departure")})))`;
 
 function captureAccess(access: SessionAccess, capture: Capture): SessionAccess {
   return { sql: `${access.sql}, tap(event_id, kind, source, actual_at, captured_at) AS (VALUES (?, ?, ?, ?, ?)),
@@ -151,7 +162,7 @@ async function planAttendance(ctx: Clock, session: SessionAccess, assignmentId: 
     unchanged: { sql: "EXISTS (SELECT 1 FROM capture_scope WHERE existing_id IS NOT NULL)" },
     eligible: { sql: `EXISTS (SELECT 1 FROM capture_scope x WHERE x.existing_id IS NULL
       AND NOT EXISTS (SELECT 1 FROM attendance_events e WHERE e.id = x.event_id)
-      AND (x.kind = 'arrival' OR x.actual_at >= x.arrival_at))` },
+      AND (x.kind = 'arrival' OR ${departureInOrder}))` },
     writes: (guard) => ({
       statements: [scopedStatement(access, `, classified AS MATERIALIZED (SELECT x.*, ${reviewReason} AS reason FROM capture_scope x)
         INSERT INTO attendance_events (id, assignment_id, actor_id, kind, source, actual_at, captured_at, received_at, review_state, reason_code)
@@ -350,12 +361,13 @@ const canViewShift = (scope: string) => `${namedWorker(scope)} AND a.state = 'co
   AND sh.state <> 'cancelled' AND v.state IN ('booked', 'finished') AND j.state <> 'cancelled' AND p.state = 'active'`;
 const bookedWindow = `JOIN visit_windows booked ON booked.visit_id = v.id AND booked.state = 'confirmed'
   AND booked.confirmed_at <= ${at} AND booked.starts_at <= a.starts_at AND booked.ends_at >= a.ends_at`;
-const pendingReview = `SELECT e.id FROM attendance_events e WHERE e.assignment_id = a.id AND e.review_state = 'needs_review'
-  AND NOT EXISTS (SELECT 1 FROM attendance_events successor WHERE successor.corrects_id = e.id AND successor.review_state = 'accepted')`;
+const pendingReview = `SELECT e.id FROM attendance_events e WHERE e.assignment_id = a.id AND ${awaitingReview("e")}`;
 const hasPendingReview = `EXISTS (${pendingReview})
   OR EXISTS (SELECT 1 FROM attendance_correction_requests r WHERE r.assignment_id = a.id AND r.state = 'requested')`;
 
 function shiftRows(scope: string, filter: string, cached: boolean, from = "assignments a"): string {
+  const afterArrival = `CASE WHEN EXISTS (SELECT 1 FROM safety_holds h WHERE ${applicableHolds("a.id")} AND h.state = 'active')
+    THEN 'view_briefing' ELSE 'check_out' END`;
   const travel = `SELECT ${estimateValue("e")} FROM visit_activity_events e WHERE e.assignment_id = a.id
     AND e.kind = 'setting_off' AND e.at <= ${at} ORDER BY e.at DESC, e.rowid DESC LIMIT 1`;
   const title = "nullif(j.trade, '')";
@@ -377,9 +389,9 @@ function shiftRows(scope: string, filter: string, cached: boolean, from = "assig
       AND e.kind IN ('work_started', 'work_paused', 'work_finished') ORDER BY e.at DESC, e.rowid DESC LIMIT 1)),
     'nextAction', CASE WHEN j.state <> 'open' THEN NULL
       WHEN EXISTS (SELECT 1 ${acceptedEvent("a.id", "departure")}) THEN NULL
-      WHEN EXISTS (SELECT 1 ${acceptedEvent("a.id", "arrival")}) THEN CASE
-        WHEN EXISTS (SELECT 1 FROM safety_holds h WHERE ${applicableHolds("a.id")} AND h.state = 'active') THEN 'view_briefing'
-        ELSE 'check_out' END
+      WHEN EXISTS (SELECT 1 ${acceptedEvent("a.id", "arrival")}) THEN ${afterArrival}
+      WHEN EXISTS (SELECT 1 ${flaggedEvent("a.id", "arrival")}) THEN CASE
+        WHEN EXISTS (SELECT 1 ${flaggedEvent("a.id", "departure")}) THEN NULL ELSE ${afterArrival} END
       WHEN v.state <> 'booked' THEN NULL
       WHEN a.starts_at <= ${at} OR EXISTS (SELECT 1 FROM visit_activity_events e WHERE e.assignment_id = a.id AND e.kind = 'setting_off')
         OR (slot.is_lead = 1 AND EXISTS (SELECT 1 FROM customer_updates u WHERE u.visit_id = v.id AND u.kind = 'on_site')) THEN 'check_in'

@@ -1,7 +1,7 @@
 import { expect, spyOn, test } from "bun:test";
 import {
-  departAssignmentRoute, getVisitLiveRoute, getVisitLogRoute, getWorkerFieldShiftRoute, operationIdHeader, recordAssignmentProgressRoute, recordAttendanceRoute,
-  requestAttendanceCorrectionRoute, resultSchema, syncLimits, syncProgressPhotoLimit, syncRoute,
+  departAssignmentRoute, getVisitLiveRoute, getVisitLogRoute, getWorkerFieldShiftRoute, listShiftsRoute, operationIdHeader, recordAssignmentProgressRoute,
+  recordAttendanceRoute, requestAttendanceCorrectionRoute, resultSchema, syncLimits, syncProgressPhotoLimit, syncRoute,
 } from "@plannearby/api-contract";
 import type { ResponseSchema } from "@plannearby/api-contract";
 import { ATTENDANCE_REVIEW_POLICY } from "@plannearby/domain";
@@ -93,6 +93,12 @@ async function fieldFixture() {
       batchRequest(person, `/assignments/${assignment}/${path}`, { operationId, payload }, operationId),
     sync: (cursor: string | null, operations: readonly unknown[] = [], person: Person = "worker") =>
       batchRequest(person, "/sync", { contextId: `${person}-context`, cursor, operations }),
+    async actions(person: Person, assignment: string) {
+      const field = await data(await request(person, `/assignments/${assignment}/field`, "GET"), getWorkerFieldShiftRoute.output);
+      const agenda = await data(await request(person, "/shifts?segment=upcoming", "GET"), listShiftsRoute.output);
+      if (agenda.segment !== "upcoming") throw new Error("Expected upcoming shifts");
+      return { attendance: field.attendance, field: field.nextAction, agenda: agenda.rows.find((row) => row.assignment.id === assignment)?.nextAction };
+    },
   };
 }
 
@@ -154,7 +160,6 @@ test("attendance enforces order, named assignment, review bounds and a location-
     const early = capture("early-id", "arrival", f.startsAt - ATTENDANCE_REVIEW_POLICY.arrivalBeforeStartMs - 1);
     const reviewed = await data(await f.command("attendance", "review-op", early), recordAttendanceRoute.output);
     expect(reviewed.event).toMatchObject({ ...early, reviewState: "needs_review", reasonCode: "out_of_window" });
-    expect((await f.command("attendance", "arrival-not-accepted", before)).status).toBe(409);
     expect(f.hints).not.toContain("customer-visit:visit");
 
     const arrival = capture("accepted-id", "arrival", f.startsAt + minute);
@@ -183,6 +188,79 @@ test("attendance enforces order, named assignment, review bounds and a location-
     ] })).status).toBe(422);
     expect(f.db.calls).toEqual(calls);
     expect(await f.db.prepare("SELECT count(*) AS events FROM attendance_events").first()).toEqual({ events: 3 });
+  } finally { f.db.close(); }
+});
+
+const flaggedArrival = (id: string, startsAt: number) => capture(id, "arrival", startsAt - ATTENDANCE_REVIEW_POLICY.arrivalBeforeStartMs - 1);
+
+test("a flagged arrival allows one departure, recorded for review, and never counts as accepted attendance", async () => {
+  const f = await fieldFixture();
+  try {
+    const command = (id: string, payload: unknown) => f.command("attendance", id, payload, "lead", "lead-assignment");
+    const actions = () => f.actions("lead", "lead-assignment");
+    const departure = capture("flagged-out", "departure", f.startsAt);
+    expect((await command("no-arrival", departure)).status).toBe(409);
+    const arrival = flaggedArrival("flagged-in", f.startsAt);
+    await data(await command("in-op", arrival), recordAttendanceRoute.output);
+    expect(await actions()).toMatchObject({ field: "check_out", agenda: "check_out" });
+
+    expect((await command("before-arrival", capture("too-early", "departure", arrival.actualAt - 1))).status).toBe(409);
+    expect((await data(await command("out-op", departure), recordAttendanceRoute.output)).event)
+      .toMatchObject({ ...departure, reviewState: "needs_review", reasonCode: "missing_arrival" });
+    expect(await actions()).toMatchObject({ field: null, agenda: "view_shift", attendance: {
+      arrival: null, departure: null, hasPendingReview: true, pendingReviewEventIds: ["flagged-in", "flagged-out"] } });
+    expect((await command("second-out", capture("second-out", "departure", f.startsAt + minute))).status).toBe(409);
+    expect(f.hints).not.toContain("customer-visit:visit");
+    expect(await f.db.prepare("SELECT count(*) AS updates FROM customer_updates").first("updates")).toBe(0);
+
+    // An accepted arrival puts the assignment back on the ordinary path, whatever was flagged before it.
+    await data(await command("accepted-in", capture("accepted-in", "arrival", f.startsAt + minute)), recordAttendanceRoute.output);
+    expect(await actions()).toMatchObject({ field: "check_out", agenda: "check_out" });
+    expect((await command("inverted-out", capture("inverted-out", "departure", f.startsAt + minute - 1))).status).toBe(409);
+    expect((await data(await command("accepted-out", capture("accepted-out", "departure", f.startsAt + 2 * minute)),
+      recordAttendanceRoute.output)).event).toMatchObject({ reviewState: "accepted", reasonCode: null });
+    expect(await actions()).toMatchObject({ field: null, agenda: "view_shift", attendance: {
+      arrival: { id: "accepted-in" }, departure: { id: "accepted-out" } } });
+  } finally { f.db.close(); }
+});
+
+test("a safety hold stays the next action after a flagged arrival but does not block the departure", async () => {
+  const f = await fieldFixture();
+  try {
+    await data(await f.command("attendance", "in-op", flaggedArrival("flagged-in", f.startsAt)), recordAttendanceRoute.output);
+    expect(await f.actions("worker", "assignment")).toMatchObject({ field: "view_briefing", agenda: "check_briefing" });
+    // The missing accepted arrival is the reason even when the departure is also outside its own window.
+    const late = capture("late-out", "departure", f.endsAt + ATTENDANCE_REVIEW_POLICY.departureAfterEndMs + 1);
+    const receipt = await data(await f.command("attendance", "out-op", late), recordAttendanceRoute.output);
+    expect(receipt).toMatchObject({ event: { reviewState: "needs_review", reasonCode: "missing_arrival" }, holds: [{ id: "hold", state: "active" }] });
+    expect(await f.actions("worker", "assignment")).toMatchObject({ field: null, agenda: "view_shift" });
+  } finally { f.db.close(); }
+});
+
+test("an offline flagged arrival and departure sync together and replay without writes", async () => {
+  const f = await fieldFixture();
+  try {
+    const arrival = { kind: "attendance", operationId: "in-op", payload: { ...flaggedArrival("flagged-in", f.startsAt), assignmentId: "assignment" } };
+    const departure = { kind: "attendance", operationId: "out-op",
+      payload: { ...capture("flagged-out", "departure", f.startsAt), assignmentId: "assignment" } };
+    const second = { ...departure, operationId: "second-op", payload: { ...departure.payload, id: "second-out" } };
+    const page = await data(await f.sync(null, [arrival, departure, departure, second]), syncRoute.output);
+    expect(page.outcomes).toMatchObject([
+      { operationId: "in-op", status: "committed", resultRef: "flagged-in" },
+      { operationId: "out-op", status: "committed", resultRef: "flagged-out" },
+      { operationId: "out-op", status: "replayed", resultRef: "flagged-out" },
+      { operationId: "second-op", status: "rejected", error: { code: "CONFLICT" } },
+    ]);
+    expect(page.upserts.find(({ kind }) => kind === "worker_field_shift")).toMatchObject({ value: {
+      nextAction: null, attendance: { arrival: null, departure: null, pendingReviewEventIds: ["flagged-in", "flagged-out"] },
+    } });
+    const replay = await data(await f.sync(page.cursor, [arrival, departure, { ...departure, operationId: "same-event" }]), syncRoute.output);
+    expect(replay.outcomes.map(({ status }) => status)).toEqual(["replayed", "replayed", "unchanged"]);
+    expect(replay.upserts).toEqual([]);
+    expect(await f.db.prepare("SELECT id, review_state, reason_code FROM attendance_events ORDER BY id").all()).toMatchObject({ results: [
+      { id: "flagged-in", review_state: "needs_review", reason_code: "out_of_window" },
+      { id: "flagged-out", review_state: "needs_review", reason_code: "missing_arrival" },
+    ] });
   } finally { f.db.close(); }
 });
 
