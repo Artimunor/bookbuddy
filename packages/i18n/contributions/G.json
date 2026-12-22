@@ -1,0 +1,36 @@
+[
+  {
+    "surface": "mobile",
+    "key": "mobile.screen.loading",
+    "messages": {
+      "en": "Loading…",
+      "bg": "Зареждане…",
+      "cs": "Načítání…",
+      "da": "Indlæser…",
+      "de": "Wird geladen…",
+      "de-CH": "Wird geladen…",
+      "et": "Laadimine…",
+      "el": "Φόρτωση…",
+      "es": "Cargando…",
+      "fr": "Chargement…",
+      "ga": "Á luchtú…",
+      "hr": "Učitavanje…",
+      "is": "Hleður…",
+      "it": "Caricamento…",
+      "lv": "Notiek ielāde…",
+      "lt": "Kraunama…",
+      "hu": "Betöltés…",
+      "mt": "Qed jitgħabba…",
+      "nl": "Laden…",
+      "nb": "Laster…",
+      "pl": "Wczytywanie…",
+      "pt-PT": "A carregar…",
+      "ro": "Se încarcă…",
+      "sk": "Načítava sa…",
+      "sl": "Nalaganje…",
+      "fi": "Ladataan…",
+      "sv": "Läser in…"
+    },
+    "context": "Read aloud by screen readers while a screen shows its placeholder blocks on first load. Not shown visually."
+  }
+]

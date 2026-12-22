@@ -4,7 +4,9 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, useWindow
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useBeaconTheme } from "../theme";
 import { Button, type ControlAction } from "./actions";
+import { usePullRefresh } from "./pull-refresh";
 import { Copy, Target, controlMetrics } from "./shared";
+import { ScreenSkeleton } from "./skeleton";
 
 export type ScreenHeaderProps = {
   title: string;
@@ -59,9 +61,20 @@ export type ScreenProps = ScreenHeaderProps & {
   dock?: ReactNode;
   /** Turn this off for a child that owns scrolling (e.g. a FlatList). */
   scroll?: boolean;
+  /**
+   * First load with nothing to show: a still skeleton follows the children. Callers pass this only
+   * while they hold no data, so a refresh never replaces content with placeholders.
+   */
+  loading?: boolean;
+  /**
+   * Pull-to-refresh on the built-in scroller; the screen owns the spinner and ignores a pull while one
+   * runs. It must repeat only reads the screen already has enabled. A `scroll={false}` child owns its
+   * scroller and attaches `usePullRefresh` itself.
+   */
+  onRefresh?: () => Promise<unknown>;
 };
 
-export function Screen({ children, dock, scroll = true, ...header }: ScreenProps) {
+export function Screen({ children, dock, scroll = true, loading = false, onRefresh, ...header }: ScreenProps) {
   const { color, field, space, lighting } = useBeaconTheme();
   const { height, fontScale } = useWindowDimensions();
   const body = {
@@ -70,6 +83,8 @@ export function Screen({ children, dock, scroll = true, ...header }: ScreenProps
     paddingBottom: dock ? space.grid[8] : space.grid[6],
     gap: controlMetrics(field).controlGap,
   };
+  const refreshControl = usePullRefresh(scroll ? onRefresh : undefined);
+  const skeleton = loading && <ScreenSkeleton />;
   const scrollDock = scroll && (height < 520 || fontScale >= 1.5);
   const footer = (
     <SafeAreaView edges={["bottom"]} style={{ backgroundColor: dock ? color.surface : "transparent" }}>
@@ -80,15 +95,15 @@ export function Screen({ children, dock, scroll = true, ...header }: ScreenProps
     <SafeAreaView edges={["top", "left", "right"]} style={[styles.fill, { backgroundColor: color.canvas }, lighting.canvas]}>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.fill}>
         {scroll ? (
-          <ScrollView style={styles.fill} keyboardShouldPersistTaps="handled">
+          <ScrollView style={styles.fill} keyboardShouldPersistTaps="handled" refreshControl={refreshControl}>
             <ScreenHeader {...header} />
-            <View style={body}>{children}</View>
+            <View style={body}>{children}{skeleton}</View>
             {scrollDock && footer}
           </ScrollView>
         ) : (
           <>
             <ScreenHeader {...header} />
-            <View style={styles.fill}>{children}</View>
+            <View style={styles.fill}>{children}{skeleton}</View>
           </>
         )}
         {!scrollDock && footer}
