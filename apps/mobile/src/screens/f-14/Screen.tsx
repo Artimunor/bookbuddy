@@ -1,9 +1,9 @@
-import { completionIdSchema, completionItemIdSchema, getJobCompletionRoute, submitCompletionRoute, type CompletionProjection, type CompletionSubmissionInput } from "@plannearby/api-contract";
+import { completionIdSchema, completionItemIdSchema, getJobCompletionRoute, getJobRoute, returnCompletionRoute, submitCompletionRoute, type CompletionProjection, type CompletionSubmissionInput } from "@plannearby/api-contract";
 import { uuid } from "expo";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
-import { useCommand, useRemote } from "../../api";
+import { useApiClient, useCommand, useRemote } from "../../api";
 import { useFormat, useT } from "../../i18n";
 import { useAttach, useOpenMediaPreview, type MediaTransfer } from "../../media";
 import { useSession } from "../../session";
@@ -16,6 +16,7 @@ import { time } from "../c-06/Screen";
 import { minorAmount, useLocalDraft } from "../f-04/draft";
 import { useOffline } from "../s-02/flow";
 import { confirmAction } from "../s-17/confirmAction";
+import { canTakeBack, takeBackRevision } from "./take-back";
 
 type ForemanCompletion = Extract<CompletionProjection, { audience: "foreman" }>;
 type Line = ForemanCompletion["approvedScope"]["lines"][number];
@@ -46,8 +47,12 @@ function WrapUpRoute() {
   const { jobId } = useLocalSearchParams<{ jobId: string }>(); const router = useRouter(); const t = useT(); const { bootstrap } = useSession(); const offline = useOffline();
   const format = useFormat();
   const remote = useRemote(getJobCompletionRoute, { params: { j: jobId ?? "" } }, { enabled: !!jobId }); const command = useCommand(submitCompletionRoute);
+  const takeBack = useCommand(returnCompletionRoute); const client = useApiClient();
   const local = useLocalDraft<Draft>(`wrapup:${jobId ?? "missing"}`, empty);
-  const data = (command.result ?? remote.data)?.audience === "foreman" ? (command.result ?? remote.data) as ForemanCompletion : null;
+  // A successful take-back outranks an earlier submit result held by this screen; the next submit replaces it again.
+  const [taken, setTaken] = useState<ForemanCompletion | null>(null);
+  const latest = taken ?? command.result ?? remote.data;
+  const data = latest?.audience === "foreman" ? latest as ForemanCompletion : null;
   const transfer = useAttach(jobId ? "completion" : undefined, jobId);
   const navigation = useAttachNavigation(); const preview = useOpenMediaPreview();
   const [photoError, setPhotoError] = useState(false);
@@ -57,7 +62,7 @@ function WrapUpRoute() {
   }
   const waitingPhotos = !transfer.loaded || Object.entries(photos).some(([key, items]) => local.value.items[key]?.outcome === "done" && items.some(item => item.state !== "ready"));
   const photoCount = Object.entries(photos).reduce((n, [key, items]) => n + (local.value.items[key]?.outcome === "done" ? items.length : 0), 0);
-  const busy = command.state === "sending" || command.state === "checking";
+  const busy = [command.state, takeBack.state].some(state => state === "sending" || state === "checking");
   function submit() {
     if (!jobId || !data || !data.actions.submit || offline || busy || waitingPhotos || photoCount > 8) return;
     const invoice = invoiceDraft(local.value, data.approvedScope.totalMinor);
@@ -87,7 +92,24 @@ function WrapUpRoute() {
       actor: bootstrap?.account.displayName ?? "", role: data.job.providerDisplayName, effects, onReview: () => { void remote.refresh(); },
       onConfirm: async () => {
         const result = await command.run({ params: { j: jobId }, body: { payload } });
-        if (result.ok) { void local.remove().catch(() => {}); return "confirmed"; }
+        if (result.ok) { setTaken(null); void local.remove().catch(() => {}); return "confirmed"; }
+        return "delivery" in result.error && result.error.delivery === "unknown" ? "uncertain" : "invalidated";
+      } });
+  }
+  function takeBackSubmission() {
+    const submission = data?.submission;
+    if (!jobId || !data || !submission || !canTakeBack(data) || !client || offline || busy) return;
+    const label = t("mobile.wrapUp.takeBack");
+    confirmAction(router, { title: label, actionLabel: label, actionLabelKey: "mobile.wrapUp.takeBack",
+      item: [data.job.reference, data.job.title].filter(Boolean).join(" · "), actor: bootstrap?.account.displayName ?? "", role: data.job.providerDisplayName,
+      effects: [t("mobile.wrapUp.takeBackEffect")], onReview: () => { void remote.refresh(); },
+      onConfirm: async () => {
+        // The revision is read at confirmation, not when the screen opened, so only a change in between is rejected as stale.
+        const read = await client.request(getJobRoute, { params: { j: jobId }, query: { view: "whole" } });
+        const revision = read.ok ? takeBackRevision(read.data) : null;
+        if (revision === null) return "invalidated";
+        const result = await takeBack.run({ params: { id: submission.id }, body: { expectedRevision: revision, payload: {} } });
+        if (result.ok) { setTaken(result.data); remote.seed(result.data, result.meta.serverTime); return "confirmed"; }
         return "delivery" in result.error && result.error.delivery === "unknown" ? "uncertain" : "invalidated";
       } });
   }
@@ -105,9 +127,9 @@ function WrapUpRoute() {
       }).catch(() => setPhotoError(true));
     }} onRetryPhoto={id => { void transfer.retry(id).catch(() => setPhotoError(true)); }} onOpenDraft={navigation.preview}
     onOpenPhoto={(item, photo) => preview(photo.attachmentId, { caller: "completion", parentScopeId: item.id }, { titleContext: data?.job.reference, ...(photo.caption && { caption: { original: photo.caption.original.text, originalLanguage: photo.caption.original.language } }) })}
-    onBack={() => router.back()} onRetry={() => { void remote.refresh(); }} onSubmit={submit} onJob={() => router.replace(`/f/jobs/${jobId}` as Href)} />;
+    onBack={() => router.back()} onRetry={() => { void remote.refresh(); }} onSubmit={submit} onTakeBack={canTakeBack(data) ? takeBackSubmission : undefined} onJob={() => router.replace(`/f/jobs/${jobId}` as Href)} />;
 }
-type Props = { data: ForemanCompletion | null; status: string; draft: Draft; change: (d: Draft) => void; saved: boolean; saveFailed: boolean; offline: boolean; busy: boolean; failed: boolean; photos?: PhotosByLine; photoCount?: number; waitingPhotos?: boolean; onAddPhoto?: (line: Line) => void; onRemovePhoto?: (line: Line, photo: MediaTransfer) => void; onRetryPhoto?: (id: string) => void; onOpenDraft?: (id: string) => void; onOpenPhoto?: (item: PublishedItem, photo: PublishedItem["photos"][number]) => void; onBack: () => void; onRetry: () => void; onSubmit: () => void; onJob: () => void };
+type Props = { data: ForemanCompletion | null; status: string; draft: Draft; change: (d: Draft) => void; saved: boolean; saveFailed: boolean; offline: boolean; busy: boolean; failed: boolean; photos?: PhotosByLine; photoCount?: number; waitingPhotos?: boolean; onAddPhoto?: (line: Line) => void; onRemovePhoto?: (line: Line, photo: MediaTransfer) => void; onRetryPhoto?: (id: string) => void; onOpenDraft?: (id: string) => void; onOpenPhoto?: (item: PublishedItem, photo: PublishedItem["photos"][number]) => void; onBack: () => void; onRetry: () => void; onSubmit: () => void; onTakeBack?: () => void; onJob: () => void };
 export function WrapUpView(p: Props) {
   const t = useT(); const format = useFormat(); const { color, radius, space } = useBeaconTheme(); const d = p.data; const editable = !!d?.actions.submit;
   const invoice = d ? invoiceDraft(p.draft, d.approvedScope.totalMinor) : null;
@@ -126,7 +148,8 @@ export function WrapUpView(p: Props) {
         ].filter(Boolean).join(" · ")}</Copy>
       </View>}
     {d.submission?.state === "returned" ? <Card><Copy variant="sectionTitle">{t("mobile.wrapUp.returned")}</Copy>{d.correction && <Copy>{d.correction.reason.original.text}</Copy>}</Card>
-      : d.submission && <Card><Copy variant="sectionTitle">{t("mobile.wrapUp.submitted")}</Copy><Copy>{d.submission.state === "submitted" && `${t("mobile.wrapUp.waiting", { name: d.namedApproverDisplayName })} · `}{time(format, d.submission.submitted.at, d.job.siteZone)}</Copy></Card>}
+      : d.submission && <Card><Copy variant="sectionTitle">{t("mobile.wrapUp.submitted")}</Copy><Copy>{d.submission.state === "submitted" && `${t("mobile.wrapUp.waiting", { name: d.namedApproverDisplayName })} · `}{time(format, d.submission.submitted.at, d.job.siteZone)}</Copy>
+        {d.submission.state === "submitted" && p.onTakeBack && <Button variant="neutral" label={t("mobile.wrapUp.takeBack")} onPress={p.onTakeBack} disabled={p.offline || p.busy || p.status !== "ready"} />}</Card>}
     <Card>
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", gap: space.grid[2] }}>
         <Copy variant="sectionTitle" accessibilityRole="header">{t("mobile.wrapUp.scope")}</Copy>
