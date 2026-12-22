@@ -1,7 +1,7 @@
 import type { ChangeVersion } from "@plannearby/api-contract";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
-import { Button, Card, Dialog, Dock, StatusBanner, TwinCard } from "../../ui";
+import { Button, Card, Dialog, Dock, ErrorState, LoadingState, StatusBanner, TwinCard } from "../../ui";
 import { jobTitle, date, Frame, money, usePortal } from "../now/common";
 import { usePendingOperation } from "../session/pending-operation";
 import { PendingReceiptNotice } from "../session/pending-receipt";
@@ -22,7 +22,7 @@ function ChangeView({ id, version }: { id: string; version: string }) {
   const busy=command.state==="checking" || command.state==="sending"; const amount=change ? money(locale,change.totalMinor,change.currency):""; const base=change?.approvedBase; const baseReading=base?.readingAid; const reading=change?.readingAid;
   function decide(action:Decision["action"]) {if(!change || !change.actions[action] || busy)return;command.start({action,operationId:crypto.randomUUID(),termsHash:change.terms.hash,...(change.readingAid.status==="ready"?{readingArtifactRef:change.readingAid.ref}:{})});}
   return <Frame title={t("web.portal.schedule.change")}><Link to={`/portal/jobs/${encodeURIComponent(id)}`}>{t("web.portal.closeout.back")}</Link><h1 className="text-page-title">{t("web.portal.schedule.change")}</h1>
-    {failed && <StatusBanner title={t("web.portal.work.failed")} action={<Button onClick={()=>setGeneration(n=>n+1)}>{t("web.portal.work.retry")}</Button>}/>} {!change && !failed && <p role="status">{t("web.portal.work.loading")}</p>}
+    {failed && <ErrorState title={t("web.portal.work.failed")} retryLabel={t("web.portal.work.retry")} onRetry={()=>setGeneration(n=>n+1)} />} {!change && !failed && <LoadingState label={t("web.portal.work.loading")} />}
     {command.state === "checking" && <StatusBanner title={t("web.portal.work.checking")} action={<Button onClick={command.check}>{t("web.portal.work.checkAgain")}</Button>}/>} {command.state === "failed" && <p role="alert">{t("web.portal.work.notRecorded")}</p>}
     <PendingReceiptNotice state={command.state} />
     {change && base && <><p className="text-supporting text-muted" dir="auto">{[jobTitle(t,change.job.jobTitle,change.job.reference),change.job.reference,change.job.placeAlias].filter(Boolean).join(" · ")}</p><p className="text-supporting text-muted">{t("web.portal.work.sent",{name:change.publisherDisplayName,date:date(locale,change.issuedAt,change.job.siteZone)})}</p>

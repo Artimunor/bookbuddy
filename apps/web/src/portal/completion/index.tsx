@@ -1,7 +1,7 @@
 import { getJobCompletionRoute, signOffCompletionRoute, type CompletionProjection, type LinkOpening } from "@plannearby/api-contract";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router";
-import { ActionLink, Badge, Button, Card, Dialog, Dock } from "../../ui";
+import { ActionLink, Badge, Button, Card, Dialog, Dock, ErrorState, LoadingState } from "../../ui";
 import { jobTitle, Frame, money } from "../now/common";
 import { takeCheckedOpening } from "../notifications/handoff";
 import { Authored, CommandState, useCloseout, useScopeKey } from "./common";
@@ -23,7 +23,7 @@ function CompletionPage({ id }: { id: string }) {
   useEffect(() => { if (command.state === "checking" || command.state === "failed") setOpen(false); }, [command.state]);
   const busy = command.state === "sending" || command.state === "checking";
   function sign() { if (!data?.submission || !data.actions.signOff || busy) return; command.start({ operationId: crypto.randomUUID(), completionId: data.submission.id, payload: { id: crypto.randomUUID(), termsHash: data.approvedScope.termsHash } }); }
-  return <Frame title={t("web.portal.closeout.review")}><Link to={`/portal/jobs/${encodeURIComponent(id)}`}>{t("web.portal.closeout.back")}</Link><h1 className="text-page-title">{t("web.portal.closeout.review")}</h1>{!data && (error ? <><p role="alert">{t("web.portal.closeout.unavailable")}</p><Button onClick={() => setGeneration(n => n + 1)}>{t("web.portal.closeout.retry")}</Button></> : <p role="status">{t("web.portal.closeout.loading")}</p>)}
+  return <Frame title={t("web.portal.closeout.review")}><Link to={`/portal/jobs/${encodeURIComponent(id)}`}>{t("web.portal.closeout.back")}</Link><h1 className="text-page-title">{t("web.portal.closeout.review")}</h1>{!data && (error ? <ErrorState title={t("web.portal.closeout.unavailable")} retryLabel={t("web.portal.closeout.retry")} onRetry={() => setGeneration(n => n + 1)} /> : <LoadingState label={t("web.portal.closeout.loading")} />)}
     <CommandState status={command.state} check={command.check} />
     {data && <><p className="text-supporting text-muted" dir="auto">{[data.job.reference,jobTitle(t,data.job.title,data.job.reference),data.job.placeAlias].filter(Boolean).join(" · ")}</p>
     {(data.signOff || data.submission) && <Card>{data.signOff

@@ -1,6 +1,6 @@
 import { idSchema } from "@plannearby/api-contract";
 import { Link, useParams, useSearchParams } from "react-router";
-import { ActionLink, Button, Card, Dock, LiveArrivalMap, Stamp, StatusBanner } from "../../ui";
+import { ActionLink, Button, Card, Dock, LiveArrivalMap, LoadingState, Stamp, StatusBanner } from "../../ui";
 import { jobTitle, Frame, momentLabel, usePortal, usePortalViewerZone } from "../now/common";
 import { useSession } from "../session";
 import { useLiveHints } from "../session/live";
@@ -42,7 +42,7 @@ function LiveVisit({ id, visitId }: { id: string; visitId: string | null }) {
     </header>
     {(failed || !visitId) && <StatusBanner title={t("web.portal.work.failed")} tone="critical"
       action={visitId && <Button disabled={loading} onClick={() => void read.load()}>{t("web.portal.work.retry")}</Button>} />}
-    {visitId && !visit && !failed && <p role="status">{t("web.portal.work.loading")}</p>}
+    {visitId && !visit && !failed && <LoadingState label={t("web.portal.work.loading")} />}
     {visit && <>
       <VisitStatus visit={visit} t={t} locale={locale} viewer={viewer} />
       {(visit.arrivalMap || status === "on_the_way" || status === "confirmed") && (

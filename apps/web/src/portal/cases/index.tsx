@@ -1,7 +1,7 @@
 import { appendCaseEventRoute, getJobCompletionRoute, getProblemCaseRoute, listJobCasesRoute, submitProblemCaseRoute, type CompletionProjection, type LinkOpening, type ProblemCaseProjection, type RouteRequest } from "@plannearby/api-contract";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
-import { ActionLink, Badge, Button, Card, Dock, SegmentedControl, Select, SwitchRow } from "../../ui";
+import { ActionLink, Badge, Button, Card, Dock, ErrorState, LoadingState, SegmentedControl, Select, SwitchRow } from "../../ui";
 import { jobTitle, Frame } from "../now/common";
 import { takeCheckedOpening } from "../notifications/handoff";
 import { Authored, CommandState, useCloseout, useScopeKey } from "../completion/common";
@@ -15,10 +15,10 @@ type Participant = Extract<ProblemCaseProjection, { audience: "reporter" | "case
 type Scope = Extract<CompletionProjection, { audience: "customer" }>;
 export function Cases() { const { id = "", caseId = "" } = useParams(); const scope = useScopeKey(); return caseId === "new" ? <NewCase key={`${scope}:${id}`} id={id} /> : <CasePage key={`${scope}:${id}:${caseId}`} id={id} caseId={caseId} />; }
 function NewCase({ id }: { id: string }) {
-  const { api, t, locale } = useCloseout(); const navigate = useNavigate(); const [search] = useSearchParams(); const [category, setCategory] = useState<Category | "">(search.get("category") === "bill" ? "bill" : ""); const [description, setDescription] = useState(""); const [preview, setPreview] = useState<{ businessId: string; providerName: string } | null>(null); const [previewReady, setPreviewReady] = useState(false); const [error, setError] = useState(false); const [share, setShare] = useState(false); const [scope, setScope] = useState<Scope | null>(null); const [affected, setAffected] = useState("");
+  const { api, t, locale } = useCloseout(); const navigate = useNavigate(); const [search] = useSearchParams(); const [category, setCategory] = useState<Category | "">(search.get("category") === "bill" ? "bill" : ""); const [description, setDescription] = useState(""); const [preview, setPreview] = useState<{ businessId: string; providerName: string } | null>(null); const [previewReady, setPreviewReady] = useState(false); const [error, setError] = useState(false); const [share, setShare] = useState(false); const [scope, setScope] = useState<Scope | null>(null); const [affected, setAffected] = useState(""); const [attempt, setAttempt] = useState(0);
   const [media, setMedia] = useState<SelectedMedia[]>([]); const [stageId] = useState(() => crypto.randomUUID()); const [mediaBusy, setMediaBusy] = useState(false);
   useEffect(() => { const controller = new AbortController(); void api.request(getJobCompletionRoute, { params: { j: id } }, { signal: controller.signal }).then(result => { if (!controller.signal.aborted && result.ok && result.data.audience === "customer") setScope(result.data); }); return () => controller.abort(); }, [api, id]);
-  useEffect(() => { const controller = new AbortController(); setPreview(null); setPreviewReady(false); setShare(false); setError(false); if (category) void api.request(listJobCasesRoute, { params: { j: id }, query: { category } }, { signal: controller.signal }).then(result => { if (controller.signal.aborted) return; if (result.ok) { setPreview(result.data.newCaseAudience); setShare(!!result.data.newCaseAudience); setPreviewReady(true); } else setError(true); }); return () => controller.abort(); }, [api, id, category]);
+  useEffect(() => { const controller = new AbortController(); setPreview(null); setPreviewReady(false); setShare(false); setError(false); if (category) void api.request(listJobCasesRoute, { params: { j: id }, query: { category } }, { signal: controller.signal }).then(result => { if (controller.signal.aborted) return; if (result.ok) { setPreview(result.data.newCaseAudience); setShare(!!result.data.newCaseAudience); setPreviewReady(true); } else setError(true); }); return () => controller.abort(); }, [api, id, category, attempt]);
   const open = (caseId: string) => navigate(`/portal/jobs/${encodeURIComponent(id)}/cases/${encodeURIComponent(caseId)}`, { replace: true });
   const command = usePendingOperation(`report-case:${id}`, (body: NewBody) => api.request(submitProblemCaseRoute, { params: { j: id }, body }), value => open(value.receipt.id), undefined, {
     includeResource: true,
@@ -45,7 +45,7 @@ function NewCase({ id }: { id: string }) {
       <p className="text-supporting text-muted">{t("web.portal.closeout.reportAudience")}</p>
     </fieldset></Card>
     <MediaPicker caller="case" parentScopeId={id} stageId={stageId} value={media} onChange={setMedia} onBusyChange={setMediaBusy} disabled={busy} />
-    {error && <p role="alert">{t("web.portal.closeout.unavailable")}</p>}
+    {error && <ErrorState title={t("web.portal.closeout.unavailable")} retryLabel={t("web.portal.closeout.retry")} onRetry={() => setAttempt(n => n + 1)} />}
     <CommandState status={command.state} check={command.check} />
     <Dock primary={{ label:t("web.portal.closeout.sendReport"), disabled:!category || !description.trim() || !previewReady || busy || mediaBusy, onClick:send }} />
   </Frame>;
@@ -65,12 +65,13 @@ function CasePage({ id, caseId }: { id: string; caseId: string }) {
   });
   const busy = command.state === "sending" || command.state === "checking";
   function send() { if (!data?.actions.appendReport || !description.trim() || busy || mediaBusy) return; command.start({ operationId: crypto.randomUUID(), payload: { id: crypto.randomUUID(), kind: "reporter_update", content: { language: locale, text: description }, evidence: media.map(item => item.id) } }); }
-  async function more() { if (!data?.page.cursor || loading) return; setLoading(true); const result = await api.request(getProblemCaseRoute, { params: { id: caseId }, query: { cursor: data.page.cursor } }); if (result.ok && (result.data.audience === "reporter" || result.data.audience === "case_owner") && result.data.job.jobId === id) setData(previous => previous ? { ...result.data as Participant, history: [...previous.history, ...(result.data as Participant).history] } : previous); else setError(true); setLoading(false); }
+  async function more() { if (!data?.page.cursor || loading) return; setError(false); setLoading(true); const result = await api.request(getProblemCaseRoute, { params: { id: caseId }, query: { cursor: data.page.cursor } }); if (result.ok && (result.data.audience === "reporter" || result.data.audience === "case_owner") && result.data.job.jobId === id) setData(previous => previous ? { ...result.data as Participant, history: [...previous.history, ...(result.data as Participant).history] } : previous); else setError(true); setLoading(false); }
   return <Frame title={t("web.portal.closeout.problem")}>
     <Link to={`/portal/jobs/${encodeURIComponent(id)}`}>{t("web.portal.closeout.back")}</Link>
     <h1 className="text-page-title">{t("web.portal.closeout.problem")}</h1>
     <CommandState status={command.state} check={command.check} />
-    {!data && (error ? <><p role="alert">{t("web.portal.closeout.unavailable")}</p><Button onClick={() => setGeneration(n => n + 1)}>{t("web.portal.closeout.retry")}</Button></> : <p role="status">{t("web.portal.closeout.loading")}</p>)}
+    {!data && (error ? <ErrorState title={t("web.portal.closeout.unavailable")} retryLabel={t("web.portal.closeout.retry")} onRetry={() => setGeneration(n => n + 1)} /> : <LoadingState label={t("web.portal.closeout.loading")} />)}
+    {data && error && <ErrorState title={t("web.portal.closeout.unavailable")} retryLabel={t("web.portal.closeout.retry")} onRetry={() => void more()} />}
     {data && <>
       <p className="text-supporting text-muted" dir="auto">{[data.job.reference,jobTitle(t,data.job.title,data.job.reference),data.job.placeAlias].filter(Boolean).join(" · ")}</p>
       <Card><Badge tone={data.receipt.state === "closed" || data.receipt.state === "resolved" ? "success" : "attention"} label={data.receipt.state === "closed" || data.receipt.state === "resolved" ? t("web.portal.closeout.caseClosed") : t("web.portal.closeout.caseOpen", { reference: data.receipt.reference })} /><p>{t("web.portal.closeout.targets", { ack: time(data.receipt.acknowledgeBy, data.job.siteZone), update: time(data.receipt.firstUpdateBy, data.job.siteZone) })}</p>{data.receipt.nextUpdateAt && <p>{t("web.portal.closeout.nextUpdate", { time: time(data.receipt.nextUpdateAt, data.job.siteZone) })}</p>}{data.signOff && <p>{t("web.portal.closeout.signedBy", { name: data.signOff.actorDisplayName, time: time(data.signOff.at, data.job.siteZone) })}</p>}</Card>

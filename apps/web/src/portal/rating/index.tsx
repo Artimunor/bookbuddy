@@ -1,7 +1,7 @@
 import { getJobRatingEligibilityRoute, submitRatingRoute, type RatingEligibility, type RatingReceipt } from "@plannearby/api-contract";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
-import { Button, Card, Dock, SegmentedControl } from "../../ui";
+import { Card, Dock, ErrorState, LoadingState, SegmentedControl } from "../../ui";
 import { jobTitle, Frame } from "../now/common";
 import { CommandState, useCloseout, useScopeKey } from "../completion/common";
 import { usePendingOperation } from "../session/pending-operation";
@@ -19,7 +19,7 @@ function RatingPage({ id }: { id: string }) {
   return <Frame title={t("web.portal.closeout.rating")}><Link to={`/portal/jobs/${encodeURIComponent(id)}`}>{t("web.portal.closeout.back")}</Link>
     <h1 className="text-page-title">{t("web.portal.closeout.rating")}</h1>
     <CommandState status={command.state} check={command.check} />
-    {!data && (error ? <><p role="alert">{t("web.portal.closeout.unavailable")}</p><Button onClick={() => setGeneration(n => n + 1)}>{t("web.portal.closeout.retry")}</Button></> : <p role="status">{t("web.portal.closeout.loading")}</p>)}
+    {!data && (error ? <ErrorState title={t("web.portal.closeout.unavailable")} retryLabel={t("web.portal.closeout.retry")} onRetry={() => setGeneration(n => n + 1)} /> : <LoadingState label={t("web.portal.closeout.loading")} />)}
     {data && <>
       <p className="text-supporting text-muted" dir="auto">{[data.job.reference, jobTitle(t,data.job.title,data.job.reference), data.job.providerDisplayName].filter(Boolean).join(" · ")}</p>
       {sent ? <Card><p className="text-label" role="status">{t("web.portal.closeout.sentRating", { count: sent.stars, time: time(sent.submittedAt, data.job.siteZone) })}</p><p className="mt-2 text-supporting text-muted">{t("web.portal.closeout.private")}</p></Card>

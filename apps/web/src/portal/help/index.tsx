@@ -2,7 +2,7 @@ import { createJobsClient } from "@plannearby/api-client";
 import { submitSupportRoute } from "@plannearby/api-contract";
 import { createWebTranslator } from "@plannearby/i18n/web";
 import { useMemo, useState, type FormEvent } from "react";
-import { ActionLink, Button, Card, Dialog, TextField } from "../../ui";
+import { ActionLink, Button, Card, Dialog, ErrorState, LoadingState, TextField } from "../../ui";
 import "../auth/styles.css";
 import { useSession } from "../session";
 import { usePendingOperation } from "../session/pending-operation";
@@ -20,10 +20,9 @@ export function Help() {
         <h2 id="help-options" className="text-section-title">{t("web.portal.help.options")}</h2>
         <Card title={t("web.portal.help.newLink")}><p>{t("web.portal.help.newLinkDetail")}</p></Card>
       </section>
-      {status === "loading" ? <p role="status">{t("web.portal.auth.loading")}</p> : status === "error" ? <>
-        <p role="alert">{t("web.portal.auth.unavailable")}</p>
-        <Button variant="secondary" onClick={reload}>{t("web.portal.auth.retry")}</Button>
-      </> : <SupportForm key={bootstrap ? `${bootstrap.sessionId}:${bootstrap.activeContext?.contextId ?? ""}` : "anonymous"} />}
+      {status === "loading" ? <LoadingState label={t("web.portal.auth.loading")} /> : status === "error"
+        ? <ErrorState title={t("web.portal.auth.unavailable")} retryLabel={t("web.portal.auth.retry")} onRetry={reload} />
+        : <SupportForm key={bootstrap ? `${bootstrap.sessionId}:${bootstrap.activeContext?.contextId ?? ""}` : "anonymous"} />}
       <ActionLink variant="text" to={bootstrap ? "/portal/now" : "/portal/sign-in"}>
         {bootstrap ? t("web.portal.help.backNow") : t("web.portal.help.backSignIn")}
       </ActionLink>

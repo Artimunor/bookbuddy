@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
-import { Button, Card, ChoiceGroup, Dialog, Dock, StatusBanner } from "../../ui";
+import { Button, Card, ChoiceGroup, Dialog, Dock, ErrorState, LoadingState, StatusBanner } from "../../ui";
 import { jobTitle, Frame, usePortal } from "../now/common";
 import { usePendingOperation } from "../session/pending-operation";
 import { PendingReceiptNotice } from "../session/pending-receipt";
@@ -17,7 +17,7 @@ export function Cancel() {
   const busy = command.state === "sending" || command.state === "checking"; const alternatives = !!visit?.offeredWindows.some(w=>w.confirmationMode); const requested = visit?.rescheduleRequest?.state === "requested"; const cancelled = visit?.state === "cancelled";
   function send(kind: Operation["kind"]) { if (!visit || busy || (kind === "cancel" && !visit.bookedWindow)) return; command.start({kind,visitId:visit.id,operationId:crypto.randomUUID(),expectedRevision:visit.revision,bookedWindowId:visit.bookedWindow?.id ?? null,requestId:crypto.randomUUID()}); }
   return <Frame title={t("web.portal.schedule.manage")}><Link to={`/portal/jobs/${encodeURIComponent(id)}`}>{t("web.portal.closeout.back")}</Link><h1 className="text-page-title">{t("web.portal.schedule.manage")}</h1>
-    {failed && <StatusBanner title={t("web.portal.work.failed")} action={<Button onClick={()=>void refresh()}>{t("web.portal.work.retry")}</Button>}/>} {!data && !failed && <p role="status">{t("web.portal.work.loading")}</p>}
+    {failed && <ErrorState title={t("web.portal.work.failed")} retryLabel={t("web.portal.work.retry")} onRetry={()=>void refresh()} />} {!data && !failed && <LoadingState label={t("web.portal.work.loading")} />}
     {command.state === "checking" && <StatusBanner title={t("web.portal.work.checking")} action={<Button onClick={command.check}>{t("web.portal.work.checkAgain")}</Button>}/>} {command.state === "failed" && <p role="alert">{t("web.portal.work.notRecorded")}</p>}
     <PendingReceiptNotice state={command.state} />
     {data && <><p>{jobTitle(t,data.job.title,data.job.reference)} · {data.job.reference}</p>{visit?.bookedWindow && <Card title={t("web.portal.schedule.current")}><WindowTime start={visit.bookedWindow.startsAt} end={visit.bookedWindow.endsAt} zone={data.siteZone}/></Card>}{visit?.actions.canCancelFeeFree && <p>{t("web.portal.schedule.noFee")}</p>}

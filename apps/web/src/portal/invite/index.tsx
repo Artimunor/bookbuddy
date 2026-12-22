@@ -2,7 +2,7 @@ import { createAccessClient } from "@plannearby/api-client";
 import type { InvitationOpening } from "@plannearby/api-contract";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useParams } from "react-router";
-import { Button, Card, Dialog, Dock, StatusBanner } from "../../ui";
+import { Button, Card, Dialog, Dock, ErrorState, LoadingState, StatusBanner } from "../../ui";
 import { Frame, usePortal } from "../now/common";
 import { takeCheckedOpening } from "../notifications/handoff";
 import { usePendingOperation } from "../session/pending-operation";
@@ -20,8 +20,8 @@ export function Invitation() {
 function InvitationPage({ opaque, loading }: { opaque: string; loading: boolean }) {
   const location = useLocation(); const { api: portalApi, locale, t, bootstrap, activeContext } = usePortal();
   const api = useMemo(() => createAccessClient(portalApi), [portalApi]);
-  const [opening,setOpening] = useState<InvitationOpening | null>(null); const [failed,setFailed] = useState(false); const [declined,setDeclined] = useState(false); const [dialog,setDialog] = useState<InvitationAction | null>(null);
-  useEffect(()=>{ if (loading) return; const checked = takeCheckedOpening(location.state,bootstrap?.sessionId,activeContext?.contextId ?? null); if(checked?.kind === "invitation" && checked.invitation.status !== "unavailable" && checked.invitation.id === opaque) {setOpening(checked.invitation); return;} const c = new AbortController(); void api.getInvitation(opaque,{signal:c.signal}).then(r=>{if(!c.signal.aborted) r.ok ? setOpening(r.data) : setFailed(true);}); return ()=>c.abort(); },[api,opaque,location.state,bootstrap?.sessionId,activeContext?.contextId,loading]);
+  const [opening,setOpening] = useState<InvitationOpening | null>(null); const [failed,setFailed] = useState(false); const [generation,setGeneration] = useState(0); const [declined,setDeclined] = useState(false); const [dialog,setDialog] = useState<InvitationAction | null>(null);
+  useEffect(()=>{ if (loading) return; const checked = takeCheckedOpening(location.state,bootstrap?.sessionId,activeContext?.contextId ?? null); if(checked?.kind === "invitation" && checked.invitation.status !== "unavailable" && checked.invitation.id === opaque) {setOpening(checked.invitation); return;} const c = new AbortController(); void api.getInvitation(opaque,{signal:c.signal}).then(r=>{if(!c.signal.aborted) r.ok ? setOpening(r.data) : setFailed(true);}); return ()=>c.abort(); },[api,opaque,location.state,bootstrap?.sessionId,activeContext?.contextId,loading,generation]);
   const [lastAction, setLastAction] = useState<InvitationAction | null>(null);
   const accept = usePendingOperation(`invitation:${opaque}`, (input: InvitationOperation) =>
     api.acceptInvitation(input.invitationId, { operationId: input.operationId, payload: {} }), setOpening, undefined, {
@@ -46,8 +46,9 @@ function InvitationPage({ opaque, loading }: { opaque: string; loading: boolean 
   const expires = opening?.status === "pending" ? formatPortalTime(opening.expiresAt,opening.siteZone,locale,viewerZone) : null;
   const expiryLabel = opening?.status === "pending" ? expires?.site ?? t("web.portal.auth.yourTime",{time:new Intl.DateTimeFormat(locale,{dateStyle:"medium",timeStyle:"short",timeZone:viewerZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone}).format(opening.expiresAt)}) : "";
   return <Frame title={t("web.portal.ps.invitationTitle")}><h1 className="text-page-title">{t("web.portal.ps.invitationTitle")}</h1>
-    {!opening && !failed && <p role="status">{t("web.portal.work.loading")}</p>}
-    {(failed || command.state === "failed") && <p role="alert">{t("web.portal.work.failed")}</p>}
+    {!opening && !failed && <LoadingState label={t("web.portal.work.loading")} />}
+    {failed && <ErrorState title={t("web.portal.work.failed")} retryLabel={t("web.portal.work.retry")} onRetry={() => { setFailed(false); setGeneration(n => n + 1); }} />}
+    {command.state === "failed" && <p role="alert">{t("web.portal.work.failed")}</p>}
     <PendingReceiptNotice state={command.state} />
     {command.state === "checking" && <><p role="status">{t("web.portal.auth.uncertain")}</p><Button onClick={command.check}>{t("web.portal.work.checkAgain")}</Button></>}
     {declined ? <StatusBanner tone="neutral" title={t("web.portal.ps.invitationDeclined")} />

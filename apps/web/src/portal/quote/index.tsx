@@ -1,7 +1,7 @@
 import type { QuoteVersion, QuoteVersionList } from "@plannearby/api-contract";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
-import { ActionLink, Badge, Button, Card, Dialog, Dock, QuoteTable, StatusBanner, TwinCard } from "../../ui";
+import { ActionLink, Badge, Button, Card, Dialog, Dock, ErrorState, LoadingState, QuoteTable, StatusBanner, TwinCard } from "../../ui";
 import { jobTitle, Frame, money, usePortal } from "../now/common";
 import { usePendingOperation } from "../session/pending-operation";
 import { PendingReceiptNotice } from "../session/pending-receipt";
@@ -66,8 +66,8 @@ function QuoteView({ id, version }: { id: string; version: string }) {
   const expiryClock = quote ? formatPortalTime(quote.expiresAt, quote.job.siteZone, locale, viewerZone) : null;
   const decisionClock = quote?.decision ? formatPortalTime(quote.decision.at, quote.job.siteZone, locale, viewerZone) : null;
   return <Frame title={t("web.portal.work.quote")}><Link to={`/portal/jobs/${encodeURIComponent(id)}`}>{t("web.portal.closeout.back")}</Link>
-    {!quote && !loadFailed && <p role="status">{t("web.portal.work.loading")}</p>}
-    {loadFailed && <StatusBanner title={t("web.portal.work.failed")} tone="critical" action={<Button onClick={() => setGeneration((n) => n + 1)}>{t("web.portal.work.retry")}</Button>} />}
+    {!quote && !loadFailed && <LoadingState label={t("web.portal.work.loading")} />}
+    {loadFailed && <ErrorState title={t("web.portal.work.failed")} retryLabel={t("web.portal.work.retry")} onRetry={() => setGeneration((n) => n + 1)} />}
       {outcome === "processing" && <StatusBanner title={t("web.portal.work.processing")} announce="polite" />}
       {outcome === "checking" && <StatusBanner title={t("web.portal.work.checking")} tone="attention" announce="polite" action={<Button onClick={command.check}>{t("web.portal.work.checkAgain")}</Button>} />}
       {outcome === "changed" && <StatusBanner title={t("web.portal.work.changed")} tone="attention" announce="polite" />}

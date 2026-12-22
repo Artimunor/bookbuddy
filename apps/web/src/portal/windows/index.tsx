@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
-import { Button, Card, ChoiceGroup, Dialog, Dock, StatusBanner } from "../../ui";
+import { Button, Card, ChoiceGroup, Dialog, Dock, ErrorState, LoadingState, StatusBanner } from "../../ui";
 import { jobTitle, Frame, money, usePortal } from "../now/common";
 import { usePendingOperation } from "../session/pending-operation";
 import { PendingReceiptNotice } from "../session/pending-receipt";
@@ -19,7 +19,7 @@ export function Windows() {
   const action = booked ? t("web.portal.schedule.acceptWindow") : t("web.portal.schedule.confirmWindow");
   const manage = { to: `/portal/jobs/${encodeURIComponent(id)}/cancel${visit ? `?visit=${encodeURIComponent(visit.id)}` : ""}`, label: t("web.portal.schedule.manage") };
   return <Frame title={t("web.portal.schedule.windows")}><Link to={`/portal/jobs/${encodeURIComponent(id)}`}>{t("web.portal.closeout.back")}</Link><h1 className="text-page-title">{t("web.portal.schedule.windows")}</h1>
-    {failed && <StatusBanner title={t("web.portal.work.failed")} action={<Button onClick={() => void refresh()}>{t("web.portal.work.retry")}</Button>} />}{!data && !failed && <p role="status">{t("web.portal.work.loading")}</p>}
+    {failed && <ErrorState title={t("web.portal.work.failed")} retryLabel={t("web.portal.work.retry")} onRetry={() => void refresh()} />}{!data && !failed && <LoadingState label={t("web.portal.work.loading")} />}
     {taken && <p role="alert">{t("web.portal.schedule.taken")}</p>}{command.state === "checking" && <StatusBanner title={t("web.portal.work.checking")} action={<Button onClick={command.check}>{t("web.portal.work.checkAgain")}</Button>} />}{command.state === "failed" && !taken && <p role="alert">{t("web.portal.work.notRecorded")}</p>}
     <PendingReceiptNotice state={command.state} />
     {data && <><p>{jobTitle(t,data.job.title,data.job.reference)} · {data.job.reference}</p>{data.approvedQuote && <p>{t("web.portal.work.approved")} · {t("web.portal.work.version", {version:data.approvedQuote.number})} · {money(locale,data.approvedQuote.totalMinor,data.approvedQuote.currency)}</p>}

@@ -1,7 +1,7 @@
 import type { MarketContact, MarketListing, MarketQuery } from "@plannearby/api-contract";
 import { useCallback, useEffect, useState } from "react";
 import { Feed, ListingCard } from "../../market/feed";
-import { Button, Dialog, Glyph, StatusBanner, TextField } from "../../ui";
+import { Button, Dialog, Glyph, LoadingState, StatusBanner, TextField } from "../../ui";
 import { useSession } from "../session";
 import { RemoveDialog } from "./commands";
 import { emailLink, prepareContactReveal, type MarketNotice, type MemberView } from "./model";
@@ -65,7 +65,7 @@ function ContactDialog({ view, listing, onClose, drop }: ContactProps) {
       </> : contact === "limited" ? <StatusBanner title={t("shared.market.contactLimited")} tone="attention" announce="assertive" />
       : contact === "failed" ? <StatusBanner title={t("shared.market.contactError")} tone="critical" announce="assertive" action={
         <Button onClick={() => setContact("loading")}>{t("shared.action.retry")}</Button>
-      } /> : <p role="status">{t("shared.market.loading")}</p>}
+      } /> : <LoadingState label={t("shared.market.loading")} />}
     </div>
   </Dialog>;
 }
