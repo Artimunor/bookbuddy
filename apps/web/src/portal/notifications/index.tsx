@@ -4,7 +4,7 @@ import { sharedNoticeLabel } from "@plannearby/i18n/shared";
 import type { LinkOpening, NotificationProjection } from "@plannearby/api-contract";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
-import { ActionLink, Badge, Button, Card, EmptyState, ErrorState, LoadingState } from "../../ui";
+import { ActionLink, Button, Card, EmptyState, ErrorState, Glyph, LoadingState } from "../../ui";
 import { Frame, jobTitle, usePortal } from "../now/common";
 import { usePortalAuth } from "../session";
 import { useUnreadFeed } from "../session/unread";
@@ -44,26 +44,39 @@ export function Notifications() {
     setBusy(false);
     if (result.ok && result.data.status !== "rejected") { setItems(items.map((item) => ({ ...item, readAt: item.readAt ?? Date.now() }))); unread.markAllRead(); } else setFailed(true);
   }
-  return <Frame title={t("web.portal.ps.notifications")}><h1 className="text-page-title">{t("web.portal.ps.notifications")}</h1>
+  return <Frame title={t("web.portal.ps.notifications")}><div className="flex items-center justify-between gap-3">
+      <h1 className="text-page-title">{t("web.portal.ps.notifications")}</h1>
+      {items?.some((item) => !item.readAt) && <Button variant="text" className="-me-3.5" disabled={busy} onClick={() => void markAll()}>{t("web.portal.ps.markAll")}</Button>}
+    </div>
     {failed && <ErrorState title={t("web.portal.work.failed")} retryLabel={t("web.portal.work.retry")} onRetry={contextId ? () => setGeneration((n) => n + 1) : reload} />}
     {!items && !failed && <LoadingState label={t("web.portal.work.loading")} />}
     {items && (items.length ? <>
-      <Button variant="secondary" disabled={busy || !items.some((item) => !item.readAt)} onClick={() => void markAll()}>{t("web.portal.ps.markAll")}</Button>
-      {items.map((item) => {
+      <Card><ul className="bb-inset-list">{items.map((item) => {
         const label = sharedNoticeLabel(t, noticeLabelKey(item.kind));
         const subject = item.subject ? [item.subject.title ? jobTitle(t, item.subject.title, item.subject.reference) : null, item.subject.reference].filter(Boolean).join(" · ") : null;
-        return <Card key={item.id}><div className="bb-card-heading">
-          <div className="min-w-0 space-y-1">
-            {item.linkToken ? <Link className="text-label" to={`/l/${encodeURIComponent(item.linkToken)}`} state={{ notificationId: item.id, contextId }}>{label}</Link> : <span className="text-label">{label}</span>}
-            {subject && <p dir="auto">{subject}</p>}
-            <p className="text-supporting text-muted"><time dateTime={new Date(item.createdAt).toISOString()}>{new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(item.createdAt)}</time></p>
-          </div>
-          {!item.readAt && <Badge tone="info" label={t("web.portal.ps.unread")} />}
-        </div></Card>;
-      })}
+        const row = <>
+          <span className="bb-notice-dot" aria-hidden="true" />
+          <span className="min-w-0 flex-1">
+            {!item.readAt && <span className="sr-only">{t("web.portal.ps.unread")}: </span>}
+            <span className={`block text-label ${item.readAt ? "font-medium" : "font-extrabold"}`}>{label}</span>
+            <span className="block text-supporting text-muted">
+              {subject && <><bdi>{subject}</bdi> · </>}
+              <time className="whitespace-nowrap" dateTime={new Date(item.createdAt).toISOString()}>{noticeTime(locale, item.createdAt)}</time>
+            </span>
+          </span>
+        </>;
+        return <li key={item.id}>{item.linkToken
+          ? <Link className="bb-notice-row" data-unread={!item.readAt || undefined} to={`/l/${encodeURIComponent(item.linkToken)}`} state={{ notificationId: item.id, contextId }}>{row}<Glyph name="chevron" /></Link>
+          : <div className="bb-notice-row" data-unread={!item.readAt || undefined}>{row}</div>}</li>;
+      })}</ul></Card>
     </> : <Card><EmptyState title={t("web.portal.ps.noNotifications")} glyph="bell" action={<ActionLink variant="secondary" to="/portal/now">{t("web.portal.work.now")}</ActionLink>} /></Card>)}
     {items && cursor && <Button variant="secondary" disabled={busy} onClick={() => void more()}>{t("web.portal.work.more")}</Button>}
   </Frame>;
+}
+// The year is left out for this year's notices so a row stays on one line.
+function noticeTime(locale: string, at: number) {
+  const thisYear = new Date(at).getFullYear() === new Date().getFullYear();
+  return new Intl.DateTimeFormat(locale, { ...(thisYear ? {} : { year: "numeric" }), month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(at);
 }
 export function LinkResolver() {
   const { opaque = "" } = useParams(); const { api, activeContext, acceptBootstrap, bootstrap, t } = usePortal(); const navigate = useNavigate(); const location = useLocation();
