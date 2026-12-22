@@ -1936,7 +1936,7 @@
   "mobile.sessionSetup.emptyListings": "Noch keine Einheiten für diesen Betrieb.",
   "mobile.sessionSetup.endsAt": "Endet um {time}",
   "mobile.sessionSetup.feedback": "Feedback",
-  "mobile.sessionSetup.feedbackDetail": "Bewertungen und Kommentare · ohne Namen",
+  "mobile.sessionSetup.feedbackDetail": "Sternebewertungen und Kommentare",
   "mobile.sessionSetup.findTeam": "Eigenes Team prüfen",
   "mobile.sessionSetup.firstPage": "Erste Seite",
   "mobile.sessionSetup.group": "Gruppe · {count, plural, one {# Platz} other {# Plätze}}",

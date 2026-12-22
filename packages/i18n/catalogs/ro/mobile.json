@@ -1936,7 +1936,7 @@
   "mobile.sessionSetup.emptyListings": "Încă nu există sesiuni pentru această firmă.",
   "mobile.sessionSetup.endsAt": "Se termină la {time}",
   "mobile.sessionSetup.feedback": "Feedback",
-  "mobile.sessionSetup.feedbackDetail": "Evaluări și comentarii · fără nume",
+  "mobile.sessionSetup.feedbackDetail": "Evaluări cu stele și comentarii",
   "mobile.sessionSetup.findTeam": "Verifică propria echipă",
   "mobile.sessionSetup.firstPage": "Prima pagină",
   "mobile.sessionSetup.group": "Grup · {count, plural, one {# loc} few {# locuri} other {# de locuri}}",

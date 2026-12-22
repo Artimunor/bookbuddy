@@ -1936,7 +1936,7 @@
   "mobile.sessionSetup.emptyListings": "Ingen økter for denne bedriften ennå.",
   "mobile.sessionSetup.endsAt": "Slutter kl. {time}",
   "mobile.sessionSetup.feedback": "Tilbakemeldinger",
-  "mobile.sessionSetup.feedbackDetail": "Vurderinger og kommentarer · uten navn",
+  "mobile.sessionSetup.feedbackDetail": "Stjernevurderinger og kommentarer",
   "mobile.sessionSetup.findTeam": "Sjekk eget team",
   "mobile.sessionSetup.firstPage": "Første side",
   "mobile.sessionSetup.group": "Gruppe · {count, plural, one {# plass} other {# plasser}}",

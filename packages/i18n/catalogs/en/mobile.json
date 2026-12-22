@@ -1936,7 +1936,7 @@
   "mobile.sessionSetup.emptyListings": "No sessions for this business yet.",
   "mobile.sessionSetup.endsAt": "Ends at {time}",
   "mobile.sessionSetup.feedback": "Feedback",
-  "mobile.sessionSetup.feedbackDetail": "Ratings and comments · no names",
+  "mobile.sessionSetup.feedbackDetail": "Star ratings and comments",
   "mobile.sessionSetup.findTeam": "Check own team",
   "mobile.sessionSetup.firstPage": "First page",
   "mobile.sessionSetup.group": "Group · {count, plural, one {# place} other {# places}}",

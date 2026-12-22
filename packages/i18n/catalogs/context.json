@@ -1936,7 +1936,7 @@
   "mobile.sessionSetup.emptyListings": "L-06 staff session setup and roster: No sessions for this business yet.",
   "mobile.sessionSetup.endsAt": "L-06 staff session setup and roster: Ends at {time}",
   "mobile.sessionSetup.feedback": "Row title on a finished session slot's roster screen, for admins and coordinators. Tapping it loads customers' ratings and comments for that slot. Keep it to one or two words.",
-  "mobile.sessionSetup.feedbackDetail": "Second line under the Feedback row on a finished session slot. It tells staff that the list shows star ratings and comments but never who wrote them. No placeholders.",
+  "mobile.sessionSetup.feedbackDetail": "Second line under the Feedback row on a finished session slot. Says what the list holds; it must not promise anonymity, since a session with one attendee identifies the author. No placeholders.",
   "mobile.sessionSetup.findTeam": "L-06 staff session setup and roster: Check own team",
   "mobile.sessionSetup.firstPage": "L-06 staff session setup and roster: First page",
   "mobile.sessionSetup.group": "L-06 staff session setup and roster: Group · {count, plural, one {# place} other {# places}}",

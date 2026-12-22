@@ -1936,7 +1936,7 @@
   "mobile.sessionSetup.emptyListings": "Engir tímar fyrir þetta fyrirtæki enn.",
   "mobile.sessionSetup.endsAt": "Lýkur {time}",
   "mobile.sessionSetup.feedback": "Umsagnir",
-  "mobile.sessionSetup.feedbackDetail": "Einkunnir og athugasemdir · án nafna",
+  "mobile.sessionSetup.feedbackDetail": "Stjörnugjöf og athugasemdir",
   "mobile.sessionSetup.findTeam": "Athuga eigið teymi",
   "mobile.sessionSetup.firstPage": "Fyrsta síða",
   "mobile.sessionSetup.group": "Hópur · {count, plural, one {# pláss} other {# pláss}}",

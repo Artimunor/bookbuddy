@@ -1936,7 +1936,7 @@
   "mobile.sessionSetup.emptyListings": "Все още няма сесии за тази фирма.",
   "mobile.sessionSetup.endsAt": "Приключва в {time}",
   "mobile.sessionSetup.feedback": "Обратна връзка",
-  "mobile.sessionSetup.feedbackDetail": "Оценки и коментари · без имена",
+  "mobile.sessionSetup.feedbackDetail": "Оценки със звезди и коментари",
   "mobile.sessionSetup.findTeam": "Провери собствения екип",
   "mobile.sessionSetup.firstPage": "Първа страница",
   "mobile.sessionSetup.group": "Група · {count, plural, one {# място} other {# места}}",

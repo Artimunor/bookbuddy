@@ -1936,7 +1936,7 @@
   "mobile.sessionSetup.emptyListings": "Za to podjetje še ni srečanj.",
   "mobile.sessionSetup.endsAt": "Konča se ob {time}",
   "mobile.sessionSetup.feedback": "Povratne informacije",
-  "mobile.sessionSetup.feedbackDetail": "Ocene in komentarji · brez imen",
+  "mobile.sessionSetup.feedbackDetail": "Ocene z zvezdicami in komentarji",
   "mobile.sessionSetup.findTeam": "Preveri lastno ekipo",
   "mobile.sessionSetup.firstPage": "Prva stran",
   "mobile.sessionSetup.group": "Skupina · {count, plural, one {# mesto} two {# mesti} few {# mesta} other {# mest}}",

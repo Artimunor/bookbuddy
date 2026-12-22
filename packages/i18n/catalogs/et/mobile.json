@@ -1936,7 +1936,7 @@
   "mobile.sessionSetup.emptyListings": "Sellel ettevõttel pole veel seansse.",
   "mobile.sessionSetup.endsAt": "Lõpeb kell {time}",
   "mobile.sessionSetup.feedback": "Tagasiside",
-  "mobile.sessionSetup.feedbackDetail": "Hinnangud ja kommentaarid · ilma nimedeta",
+  "mobile.sessionSetup.feedbackDetail": "Tärnihinnangud ja kommentaarid",
   "mobile.sessionSetup.findTeam": "Kontrolli oma tiimi",
   "mobile.sessionSetup.firstPage": "Esimene leht",
   "mobile.sessionSetup.group": "Grupp · {count, plural, one {# koht} other {# kohta}}",

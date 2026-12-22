@@ -1936,7 +1936,7 @@
   "mobile.sessionSetup.emptyListings": "Šiai įmonei užsiėmimų dar nėra.",
   "mobile.sessionSetup.endsAt": "Baigiasi {time}",
   "mobile.sessionSetup.feedback": "Atsiliepimai",
-  "mobile.sessionSetup.feedbackDetail": "Įvertinimai ir komentarai · be vardų",
+  "mobile.sessionSetup.feedbackDetail": "Įvertinimai žvaigždutėmis ir komentarai",
   "mobile.sessionSetup.findTeam": "Patikrinti savo komandą",
   "mobile.sessionSetup.firstPage": "Pirmas puslapis",
   "mobile.sessionSetup.group": "Grupė · {count, plural, one {# vieta} few {# vietos} other {# vietų}}",

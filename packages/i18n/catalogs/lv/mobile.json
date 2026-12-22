@@ -1936,7 +1936,7 @@
   "mobile.sessionSetup.emptyListings": "Šim uzņēmumam vēl nav nodarbību.",
   "mobile.sessionSetup.endsAt": "Beidzas plkst. {time}",
   "mobile.sessionSetup.feedback": "Atsauksmes",
-  "mobile.sessionSetup.feedbackDetail": "Vērtējumi un komentāri · bez vārdiem",
+  "mobile.sessionSetup.feedbackDetail": "Zvaigžņu vērtējumi un komentāri",
   "mobile.sessionSetup.findTeam": "Pārbaudīt savu komandu",
   "mobile.sessionSetup.firstPage": "Pirmā lapa",
   "mobile.sessionSetup.group": "Grupa · {count, plural, zero {# vietas} one {# vieta} other {# vietas}}",

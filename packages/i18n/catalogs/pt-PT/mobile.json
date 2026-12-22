@@ -1936,7 +1936,7 @@
   "mobile.sessionSetup.emptyListings": "Esta empresa ainda não tem sessões.",
   "mobile.sessionSetup.endsAt": "Termina às {time}",
   "mobile.sessionSetup.feedback": "Opiniões",
-  "mobile.sessionSetup.feedbackDetail": "Classificações e comentários · sem nomes",
+  "mobile.sessionSetup.feedbackDetail": "Classificações por estrelas e comentários",
   "mobile.sessionSetup.findTeam": "Consultar equipa da empresa",
   "mobile.sessionSetup.firstPage": "Primeira página",
   "mobile.sessionSetup.group": "Grupo · {count, plural, one {# lugar} other {# lugares}}",

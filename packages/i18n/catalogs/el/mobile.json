@@ -1936,7 +1936,7 @@
   "mobile.sessionSetup.emptyListings": "Δεν υπάρχουν συνεδρίες για αυτή την επιχείρηση ακόμα.",
   "mobile.sessionSetup.endsAt": "Λήγει στις {time}",
   "mobile.sessionSetup.feedback": "Σχόλια",
-  "mobile.sessionSetup.feedbackDetail": "Βαθμολογίες και σχόλια · χωρίς ονόματα",
+  "mobile.sessionSetup.feedbackDetail": "Βαθμολογίες με αστέρια και σχόλια",
   "mobile.sessionSetup.findTeam": "Έλεγχος δικής σας ομάδας",
   "mobile.sessionSetup.firstPage": "Πρώτη σελίδα",
   "mobile.sessionSetup.group": "Ομάδα · {count, plural, one {# θέση} other {# θέσεις}}",

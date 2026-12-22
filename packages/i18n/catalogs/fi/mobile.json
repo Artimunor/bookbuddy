@@ -1936,7 +1936,7 @@
   "mobile.sessionSetup.emptyListings": "Tälle yritykselle ei ole vielä sessioita.",
   "mobile.sessionSetup.endsAt": "Päättyy {time}",
   "mobile.sessionSetup.feedback": "Palaute",
-  "mobile.sessionSetup.feedbackDetail": "Arviot ja kommentit · ilman nimiä",
+  "mobile.sessionSetup.feedbackDetail": "Tähtiarviot ja kommentit",
   "mobile.sessionSetup.findTeam": "Tarkista oma tiimi",
   "mobile.sessionSetup.firstPage": "Ensimmäinen sivu",
   "mobile.sessionSetup.group": "Ryhmä · {count, plural, one {# paikka} other {# paikkaa}}",

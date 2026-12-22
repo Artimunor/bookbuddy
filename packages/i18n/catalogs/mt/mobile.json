@@ -1936,7 +1936,7 @@
   "mobile.sessionSetup.emptyListings": "Għad m’hemm ebda sessjoni għal dan in-negozju.",
   "mobile.sessionSetup.endsAt": "Jintemm fi {time}",
   "mobile.sessionSetup.feedback": "Feedback",
-  "mobile.sessionSetup.feedbackDetail": "Klassifikazzjonijiet u kummenti · mingħajr ismijiet",
+  "mobile.sessionSetup.feedbackDetail": "Klassifikazzjonijiet bil-kewkbiet u kummenti",
   "mobile.sessionSetup.findTeam": "Iċċekkja t-tim tiegħek stess",
   "mobile.sessionSetup.firstPage": "L-ewwel paġna",
   "mobile.sessionSetup.group": "Grupp · {count, plural, one {# post} two {# postijiet} few {# postijiet} many {#-il post} other {# post}}",

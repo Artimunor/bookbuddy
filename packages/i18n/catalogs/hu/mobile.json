@@ -1936,7 +1936,7 @@
   "mobile.sessionSetup.emptyListings": "Ennél a vállalkozásnál még nincsenek alkalmak.",
   "mobile.sessionSetup.endsAt": "Vége: {time}",
   "mobile.sessionSetup.feedback": "Visszajelzés",
-  "mobile.sessionSetup.feedbackDetail": "Értékelések és megjegyzések · nevek nélkül",
+  "mobile.sessionSetup.feedbackDetail": "Csillagos értékelések és megjegyzések",
   "mobile.sessionSetup.findTeam": "Saját csapat ellenőrzése",
   "mobile.sessionSetup.firstPage": "Első oldal",
   "mobile.sessionSetup.group": "Csoport · {count, plural, one {# hely} other {# hely}}",

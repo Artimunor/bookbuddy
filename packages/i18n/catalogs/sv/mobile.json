@@ -1936,7 +1936,7 @@
   "mobile.sessionSetup.emptyListings": "Inga tillfällen för det här företaget ännu.",
   "mobile.sessionSetup.endsAt": "Slutar {time}",
   "mobile.sessionSetup.feedback": "Omdömen",
-  "mobile.sessionSetup.feedbackDetail": "Betyg och kommentarer · utan namn",
+  "mobile.sessionSetup.feedbackDetail": "Stjärnbetyg och kommentarer",
   "mobile.sessionSetup.findTeam": "Kontrollera eget team",
   "mobile.sessionSetup.firstPage": "Första sidan",
   "mobile.sessionSetup.group": "Grupp · {count, plural, one {# plats} other {# platser}}",

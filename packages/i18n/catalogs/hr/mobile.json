@@ -1936,7 +1936,7 @@
   "mobile.sessionSetup.emptyListings": "Još nema termina za ovu tvrtku.",
   "mobile.sessionSetup.endsAt": "Završava u {time}",
   "mobile.sessionSetup.feedback": "Povratne informacije",
-  "mobile.sessionSetup.feedbackDetail": "Ocjene i komentari · bez imena",
+  "mobile.sessionSetup.feedbackDetail": "Ocjene zvjezdicama i komentari",
   "mobile.sessionSetup.findTeam": "Provjeri vlastiti tim",
   "mobile.sessionSetup.firstPage": "Prva stranica",
   "mobile.sessionSetup.group": "Grupa · {count, plural, one {# mjesto} few {# mjesta} other {# mjesta}}",

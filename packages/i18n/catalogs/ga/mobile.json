@@ -1936,7 +1936,7 @@
   "mobile.sessionSetup.emptyListings": "Níl aon seisiún don ghnó seo go fóill.",
   "mobile.sessionSetup.endsAt": "Críochnaíonn ag {time}",
   "mobile.sessionSetup.feedback": "Aiseolas",
-  "mobile.sessionSetup.feedbackDetail": "Rátálacha agus tuairimí · gan ainmneacha",
+  "mobile.sessionSetup.feedbackDetail": "Rátálacha réalta agus tuairimí",
   "mobile.sessionSetup.findTeam": "Seiceáil an fhoireann féin",
   "mobile.sessionSetup.firstPage": "An chéad leathanach",
   "mobile.sessionSetup.group": "Grúpa · {count, plural, one {# áit} two {# áit} few {# áit} many {# n-áit} other {# áit}}",

@@ -1936,7 +1936,7 @@
   "mobile.sessionSetup.emptyListings": "Nog geen sessies voor dit bedrijf.",
   "mobile.sessionSetup.endsAt": "Eindigt om {time}",
   "mobile.sessionSetup.feedback": "Feedback",
-  "mobile.sessionSetup.feedbackDetail": "Beoordelingen en opmerkingen · zonder namen",
+  "mobile.sessionSetup.feedbackDetail": "Sterrenbeoordelingen en opmerkingen",
   "mobile.sessionSetup.findTeam": "Eigen team controleren",
   "mobile.sessionSetup.firstPage": "Eerste pagina",
   "mobile.sessionSetup.group": "Groep · {count, plural, one {# plek} other {# plekken}}",

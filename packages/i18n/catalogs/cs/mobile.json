@@ -1936,7 +1936,7 @@
   "mobile.sessionSetup.emptyListings": "Pro tuto firmu zatím nejsou žádné lekce.",
   "mobile.sessionSetup.endsAt": "Konec: {time}",
   "mobile.sessionSetup.feedback": "Zpětná vazba",
-  "mobile.sessionSetup.feedbackDetail": "Hodnocení a komentáře · bez jmen",
+  "mobile.sessionSetup.feedbackDetail": "Hodnocení hvězdičkami a komentáře",
   "mobile.sessionSetup.findTeam": "Zkontrolovat vlastní tým",
   "mobile.sessionSetup.firstPage": "První stránka",
   "mobile.sessionSetup.group": "Skupina · {count, plural, one {# místo} few {# místa} many {# místa} other {# míst}}",
