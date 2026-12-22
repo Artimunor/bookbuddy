@@ -328,6 +328,7 @@
   "mobile.chat.messages": "Teachtaireachtaí",
   "mobile.chat.more": "Lódáil tuilleadh",
   "mobile.chat.new": "{count} nua",
+  "mobile.chat.newMessages": "Teachtaireachtaí nua",
   "mobile.chat.notReceived": "Gan fáil fós.",
   "mobile.chat.offline": "As líne · an t-eolas deireanach a deimhníodh á thaispeáint",
   "mobile.chat.original": "Buntéacs · {language}",

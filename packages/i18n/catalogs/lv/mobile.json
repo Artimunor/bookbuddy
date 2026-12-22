@@ -328,6 +328,7 @@
   "mobile.chat.messages": "Ziņas",
   "mobile.chat.more": "Ielādēt vairāk",
   "mobile.chat.new": "Jaunas: {count}",
+  "mobile.chat.newMessages": "Jauni ziņojumi",
   "mobile.chat.notReceived": "Vēl nav saņemts.",
   "mobile.chat.offline": "Bezsaistē · rāda pēdējo apstiprināto informāciju",
   "mobile.chat.original": "Oriģināls · {language}",

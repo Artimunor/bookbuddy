@@ -328,6 +328,7 @@
   "mobile.chat.messages": "Skilaboð",
   "mobile.chat.more": "Hlaða fleirum",
   "mobile.chat.new": "{count} ný",
+  "mobile.chat.newMessages": "Ný skilaboð",
   "mobile.chat.notReceived": "Ekki móttekið enn.",
   "mobile.chat.offline": "Ótengt · sýni síðustu staðfestu upplýsingar",
   "mobile.chat.original": "Frumtexti · {language}",

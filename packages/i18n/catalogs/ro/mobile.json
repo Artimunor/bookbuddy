@@ -328,6 +328,7 @@
   "mobile.chat.messages": "Mesaje",
   "mobile.chat.more": "Încarcă mai multe",
   "mobile.chat.new": "{count} noi",
+  "mobile.chat.newMessages": "Mesaje noi",
   "mobile.chat.notReceived": "Încă neprimit.",
   "mobile.chat.offline": "Offline · se afișează ultimele informații confirmate",
   "mobile.chat.original": "Original · {language}",

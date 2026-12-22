@@ -328,6 +328,7 @@
   "mobile.chat.messages": "Beskeder",
   "mobile.chat.more": "Indlæs flere",
   "mobile.chat.new": "{count} nye",
+  "mobile.chat.newMessages": "Nye beskeder",
   "mobile.chat.notReceived": "Ikke modtaget endnu.",
   "mobile.chat.offline": "Offline · viser senest bekræftede oplysninger",
   "mobile.chat.original": "Original · {language}",

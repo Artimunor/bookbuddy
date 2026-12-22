@@ -328,6 +328,7 @@
   "mobile.chat.messages": "Viestit",
   "mobile.chat.more": "Lataa lisää",
   "mobile.chat.new": "{count} uutta",
+  "mobile.chat.newMessages": "Uudet viestit",
   "mobile.chat.notReceived": "Ei vielä vastaanotettu.",
   "mobile.chat.offline": "Ei verkkoyhteyttä · näytetään viimeisimmät vahvistetut tiedot",
   "mobile.chat.original": "Alkuperäinen · {language}",

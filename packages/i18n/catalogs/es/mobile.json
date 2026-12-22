@@ -328,6 +328,7 @@
   "mobile.chat.messages": "Mensajes",
   "mobile.chat.more": "Cargar más",
   "mobile.chat.new": "{count} sin leer",
+  "mobile.chat.newMessages": "Mensajes nuevos",
   "mobile.chat.notReceived": "Aún no recibido.",
   "mobile.chat.offline": "Sin conexión · mostrando la última información confirmada",
   "mobile.chat.original": "Original · {language}",

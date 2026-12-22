@@ -21,6 +21,8 @@ import { readingLanguageLabel } from "../s-12/language";
 import { roleLabel } from "../s-06/account";
 import { useBeaconTheme } from "../../ui/theme";
 import { chatEntryMedia } from "./entry-media";
+import { ThreadScroll, type FeedEdges } from "./ThreadScroll";
+import { useChatText } from "./thread-draft";
 
 type OpenAttachment = (id: ChatEntryProjection["attachments"][number]["attachmentId"], scope: MediaScope) => void;
 type PendingMessage = { id: string; text?: string; sourceLanguage: string; at: number; status: OutboxEntry["status"] };
@@ -47,7 +49,8 @@ export default function ChatScreen() {
   const attachmentsReady = mediaDraft.loaded && (!stageActive || (media.loaded && selectedMedia.every(item => item.state === "ready")));
   const attachmentIds = selectedMedia.map(item => item.attachmentId);
   const read = useCommand(markThreadReadRoute); const report = useCommand(reportTranslationRoute); const translate = useCommand(requestTranslationRoute);
-  const [draft, setDraft] = useState(""); const [busy, setBusy] = useState(false); const [failed, setFailed] = useState(false); const [reported, setReported] = useState(false);
+  const { text: draft, setText: setDraft } = useChatText(id);
+  const [busy, setBusy] = useState(false); const [failed, setFailed] = useState(false); const [reported, setReported] = useState(false);
   const [history, setHistory] = useState<{ id: string; repo: typeof repo; entries: ChatEntryProjection[]; cursor: string | null }>({ id, repo, entries: [], cursor: null });
   const attempt = useRef<{ id: string; text: string; sourceLanguage: string; attachmentIds: readonly string[] } | null>(null);
   const previous = useRef<{ id: string; repo: typeof repo; page: ThreadEntriesPage | null }>({ id, repo, page: null });
@@ -75,7 +78,7 @@ export default function ChatScreen() {
   const cursor = history.id === id && history.repo === repo && history.entries.length ? history.cursor : undefined;
   const entries = currentPage && { ...currentPage, entries: [...currentPage.entries, ...older.filter(old => !currentPage.entries.some(entry => entry.id === old.id))], page: cursor === undefined ? currentPage.page : { cursor, hasMore: cursor !== null } } as ThreadEntriesPage;
   const lastMarked = useRef(0);
-  useEffect(() => { setDraft(""); attempt.current = null; lastMarked.current = 0; }, [id, repo]);
+  useEffect(() => { attempt.current = null; lastMarked.current = 0; }, [id, repo]);
   const position = entries?.entries.reduce((max, entry) => Math.max(max, entry.position), 0) ?? 0;
   useEffect(() => { if (!offline && data && position > Math.max(data.readPosition, lastMarked.current)) { lastMarked.current = position; void read.run({ params: { id }, body: { payload: { position } } }); } }, [id, data, position, offline]);
   const pending: PendingMessage[] = outbox.entries.flatMap(({ operation, status, createdAt }) =>
@@ -186,6 +189,14 @@ export function ChatView({ data, page, pending, offline, draft, busy, failed, re
   const items = useMemo(() => page
     ? [...page.entries.map(entry => ({ at: entry.receivedAt, entry })), ...page.stamps.map(stamp => ({ at: "update" in stamp ? stamp.update.recordedAt : stamp.at, stamp }))].sort((a, b) => a.at - b.at)
     : [], [page]);
+  const feedKey = (item: (typeof items)[number]) => "entry" in item ? item.entry.id : "update" in item.stamp ? item.stamp.update.id : "id" in item.stamp ? item.stamp.id : String(item.at);
+  const newest = items[items.length - 1]; const newestPending = pending[pending.length - 1];
+  // A queued message of the viewer's own is always the newest row, so it outranks the confirmed feed.
+  const edges: FeedEdges = {
+    first: items[0] ? feedKey(items[0]) : pending[0]?.id ?? null,
+    last: newestPending ? newestPending.id : newest ? feedKey(newest) : null,
+    ownLast: !!newestPending || (!!newest && "entry" in newest && newest.entry.author.isViewer),
+  };
   const first = items[0] && format.siteTime(items[0].at, siteZone);
   const last = items.length > 1 ? format.siteTime(items[items.length - 1]!.at, siteZone) : first;
   const threadDate = first?.kind === "available" && last?.kind === "available" && first.site.date === last.site.date
@@ -218,7 +229,8 @@ export function ChatView({ data, page, pending, offline, draft, busy, failed, re
   return <Screen title={data?.audience === "session" ? data.session.title : data?.audience === "crew" ? t("mobile.chat.crew") : t("mobile.chat.job")}
     subtitle={heading && [data?.audience !== "session" ? heading.title : undefined, heading.reference].filter(Boolean).join(" · ")}
     navigation={{ kind: "back", label: t("mobile.chat.back"), onPress: onBack }} dock={composer}
-    trailing={<Button variant="navigation" label={t("mobile.chat.details")} glyph="info" iconOnly onPress={onDetails} />}>
+    trailing={<Button variant="navigation" label={t("mobile.chat.details")} glyph="info" iconOnly onPress={onDetails} />} scroll={false}>
+    <ThreadScroll key={page?.threadId ?? ""} edges={edges} docked={!!composer} newLabel={t("mobile.chat.newMessages")}>
     {data && heading && <Pressable accessibilityRole="button" onPress={onDetails}
       style={{ flexDirection: "row", alignItems: "center", gap: space.grid[2], backgroundColor: color.brandSoft, paddingHorizontal: space.grid[3], paddingVertical: space.grid[2], borderRadius: radius.pill }}>
       <BeaconIcon name="globe" size={15} color={color.brandInk} />
@@ -266,5 +278,6 @@ export function ChatView({ data, page, pending, offline, draft, busy, failed, re
       </View>;
     })}
     {reported && <Copy>{t("mobile.chat.reported")}</Copy>}
+    </ThreadScroll>
   </Screen>;
 }

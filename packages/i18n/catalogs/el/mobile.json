@@ -328,6 +328,7 @@
   "mobile.chat.messages": "Μηνύματα",
   "mobile.chat.more": "Φόρτωση περισσότερων",
   "mobile.chat.new": "{count} νέα",
+  "mobile.chat.newMessages": "Νέα μηνύματα",
   "mobile.chat.notReceived": "Δεν ελήφθη ακόμη.",
   "mobile.chat.offline": "Εκτός σύνδεσης · εμφάνιση τελευταίων επιβεβαιωμένων πληροφοριών",
   "mobile.chat.original": "Πρωτότυπο · {language}",

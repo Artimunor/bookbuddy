@@ -328,6 +328,7 @@
   "mobile.chat.messages": "Съобщения",
   "mobile.chat.more": "Зареди още",
   "mobile.chat.new": "{count} нови",
+  "mobile.chat.newMessages": "Нови съобщения",
   "mobile.chat.notReceived": "Все още не е получено.",
   "mobile.chat.offline": "Без връзка · показва се последната потвърдена информация",
   "mobile.chat.original": "Оригинал · {language}",

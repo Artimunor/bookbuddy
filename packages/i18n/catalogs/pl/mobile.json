@@ -328,6 +328,7 @@
   "mobile.chat.messages": "Wiadomości",
   "mobile.chat.more": "Wczytaj więcej",
   "mobile.chat.new": "{count} nowe",
+  "mobile.chat.newMessages": "Nowe wiadomości",
   "mobile.chat.notReceived": "Jeszcze nie dotarło.",
   "mobile.chat.offline": "Offline · pokazujemy ostatnie potwierdzone informacje",
   "mobile.chat.original": "Oryginał · {language}",

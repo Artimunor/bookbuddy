@@ -328,6 +328,7 @@
   "mobile.chat.messages": "Správy",
   "mobile.chat.more": "Načítať ďalšie",
   "mobile.chat.new": "{count} nové",
+  "mobile.chat.newMessages": "Nové správy",
   "mobile.chat.notReceived": "Zatiaľ neprijaté.",
   "mobile.chat.offline": "Offline · zobrazujú sa naposledy potvrdené informácie",
   "mobile.chat.original": "Originál · {language}",

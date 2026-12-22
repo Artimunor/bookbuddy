@@ -328,6 +328,7 @@
   "mobile.chat.messages": "Žinutės",
   "mobile.chat.more": "Įkelti daugiau",
   "mobile.chat.new": "{count} nauj.",
+  "mobile.chat.newMessages": "Nauji pranešimai",
   "mobile.chat.notReceived": "Dar negauta.",
   "mobile.chat.offline": "Neprisijungę · rodoma paskutinė patvirtinta informacija",
   "mobile.chat.original": "Originalas · {language}",

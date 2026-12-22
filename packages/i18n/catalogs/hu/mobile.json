@@ -328,6 +328,7 @@
   "mobile.chat.messages": "Üzenetek",
   "mobile.chat.more": "Továbbiak betöltése",
   "mobile.chat.new": "{count} új",
+  "mobile.chat.newMessages": "Új üzenetek",
   "mobile.chat.notReceived": "Még nem érkezett meg.",
   "mobile.chat.offline": "Offline · az utolsó megerősített adatok láthatók",
   "mobile.chat.original": "Eredeti · {language}",

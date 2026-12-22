@@ -328,6 +328,7 @@
   "mobile.chat.messages": "Nachrichten",
   "mobile.chat.more": "Mehr laden",
   "mobile.chat.new": "{count} neu",
+  "mobile.chat.newMessages": "Neui Nachrichte",
   "mobile.chat.notReceived": "Noch nicht eingegangen.",
   "mobile.chat.offline": "Offline · letzte bestätigte Angaben werden angezeigt",
   "mobile.chat.original": "Original · {language}",

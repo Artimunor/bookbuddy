@@ -328,6 +328,7 @@
   "mobile.chat.messages": "Poruke",
   "mobile.chat.more": "Učitaj više",
   "mobile.chat.new": "{count} novo",
+  "mobile.chat.newMessages": "Nove poruke",
   "mobile.chat.notReceived": "Još nije zaprimljeno.",
   "mobile.chat.offline": "Izvan mreže · prikazuju se zadnje potvrđene informacije",
   "mobile.chat.original": "Izvornik · {language}",

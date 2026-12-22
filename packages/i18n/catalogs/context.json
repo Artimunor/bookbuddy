@@ -328,6 +328,7 @@
   "mobile.chat.messages": "Messages inbox title.",
   "mobile.chat.more": "Load next page.",
   "mobile.chat.new": "Unread message count.",
+  "mobile.chat.newMessages": "Floating button in an open chat that scrolls down to the newest message after messages arrived while the reader was further up.",
   "mobile.chat.notReceived": "Queued message not yet delivered.",
   "mobile.chat.offline": "Offline chat banner.",
   "mobile.chat.original": "Original message label; language is a language name.",

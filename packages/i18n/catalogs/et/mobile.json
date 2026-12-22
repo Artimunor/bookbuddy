@@ -328,6 +328,7 @@
   "mobile.chat.messages": "Sõnumid",
   "mobile.chat.more": "Laadi juurde",
   "mobile.chat.new": "{count} uut",
+  "mobile.chat.newMessages": "Uued sõnumid",
   "mobile.chat.notReceived": "Pole veel kätte saadud.",
   "mobile.chat.offline": "Võrguühendus puudub · kuvatakse viimane kinnitatud teave",
   "mobile.chat.original": "Originaal · {language}",

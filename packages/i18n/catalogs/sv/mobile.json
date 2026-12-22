@@ -328,6 +328,7 @@
   "mobile.chat.messages": "Meddelanden",
   "mobile.chat.more": "Läs in fler",
   "mobile.chat.new": "{count} nya",
+  "mobile.chat.newMessages": "Nya meddelanden",
   "mobile.chat.notReceived": "Inte mottaget ännu.",
   "mobile.chat.offline": "Offline · visar senast bekräftade information",
   "mobile.chat.original": "Original · {language}",

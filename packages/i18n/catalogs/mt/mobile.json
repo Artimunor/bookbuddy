@@ -328,6 +328,7 @@
   "mobile.chat.messages": "Messaġġi",
   "mobile.chat.more": "Tella’ aktar",
   "mobile.chat.new": "{count} ġodda",
+  "mobile.chat.newMessages": "Messaġġi ġodda",
   "mobile.chat.notReceived": "Għadu ma ġiex irċevut.",
   "mobile.chat.offline": "Mhux konness · qed tintwera l-aħħar informazzjoni kkonfermata",
   "mobile.chat.original": "Oriġinali · {language}",
