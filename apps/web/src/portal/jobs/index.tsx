@@ -119,6 +119,9 @@ export function JobHome() {
   const manage = job ? manageActions(job) : null;
   const canWithdraw = waiting && job?.state === "open";
   const showManage = !!manage && !!(manage.cancel || manage.reportProblem || manage.requestAgain || canWithdraw);
+  // A closed job has neither a visit to show nor a crew to wait for, so its Details card would be a bare heading.
+  const showVisit = !!job && (!!job.nextVisit || job.state === "open");
+  const showCrew = !!job && (!!job.foremanName || job.state === "open");
   const calendar = job ? calendarVisit(job, Date.now()) : null;
   const detail = job ? waitingDetail(t, job.nextStep) : null;
   const addToCalendar = () => {
@@ -152,23 +155,23 @@ export function JobHome() {
       <Dialog open={confirmWithdraw} onOpenChange={setConfirmWithdraw} title={t("web.portal.work.withdrawRequest")} description={t("web.portal.work.withdrawRequestEffect")} closeLabel={t("web.portal.work.close")}>
         <Button disabled={withdrawing} onClick={() => { setConfirmWithdraw(false); withdraw.start({ operationId: crypto.randomUUID() }); }}>{t("web.portal.work.withdrawRequest")}</Button>
       </Dialog>
-      <Card title={t("web.portal.hub.details")}><div className="bb-inset-list">
-        {(job.nextVisit || job.state === "open") && <div><h3 className="text-label">{t("web.portal.work.visit")}</h3>
+      {(showVisit || showCrew) && <Card title={t("web.portal.hub.details")}><div className="bb-inset-list">
+        {showVisit && <div><h3 className="text-label">{t("web.portal.work.visit")}</h3>
           {job.nextVisit
             ? <Link to={`/portal/jobs/${encodeURIComponent(id)}/windows`}><PortalClock at={job.nextVisit.window.startsAt} end={job.nextVisit.window.endsAt} zone={job.siteZone} locale={locale} viewerZone={viewerZone} /></Link>
             : <p>{t("web.portal.work.noVisit")}</p>}
           {calendar && <Button variant="text" onClick={addToCalendar}>{t("web.portal.hub.addToCalendar")}</Button>}
         </div>}
-        {(job.foremanName || job.state === "open") && <div><h3 className="text-label">{t("web.portal.work.crew")}</h3><p dir="auto">{job.foremanName ?? t("web.portal.work.noCrew")}</p></div>}
-      </div></Card>
+        {showCrew && <div><h3 className="text-label">{t("web.portal.work.crew")}</h3><p dir="auto">{job.foremanName ?? t("web.portal.work.noCrew")}</p></div>}
+      </div></Card>}
       {rows.length > 0 && <Card title={t("web.portal.hub.records")}><ul className="bb-inset-list">
         {rows.map((row) => <RecordLine key={row.kind === "case" ? row.item.caseId : row.kind} row={row} locale={locale} t={t} />)}
       </ul></Card>}
       {manage && showManage && <Card title={t("web.portal.hub.manage")}><ul className="bb-inset-list">
         {manage.reportProblem && <Row to={manage.reportProblem} label={t("web.portal.closeout.problem")} />}
         {manage.cancel && <Row to={manage.cancel} label={t("web.portal.schedule.manage")} />}
-        {manage.requestAgain && <li><Button variant="text" onClick={() => navigate("/portal/new/describe", { state: manage.requestAgain })}>{t("web.portal.hub.requestAgain")}</Button></li>}
-        {canWithdraw && <li><Button variant="text" disabled={withdrawing} pending={withdraw.state === "sending"} onClick={() => setConfirmWithdraw(true)}>{t("web.portal.work.withdrawRequest")}</Button></li>}
+        {manage.requestAgain && <li><Button variant="text" className="-ms-3.5" onClick={() => navigate("/portal/new/describe", { state: manage.requestAgain })}>{t("web.portal.hub.requestAgain")}</Button></li>}
+        {canWithdraw && <li><Button variant="text" className="-ms-3.5" disabled={withdrawing} pending={withdraw.state === "sending"} onClick={() => setConfirmWithdraw(true)}>{t("web.portal.work.withdrawRequest")}</Button></li>}
       </ul></Card>}
       {job.history.items.length > 0 && <Card title={t("web.portal.work.history")}><div className="bb-moments">
         {job.history.items.map((moment) => <Stamp key={`${moment.recordId}-${moment.at}`} kind="system" title={momentLabel(t, moment.kind)} time={<PortalClock at={moment.at} zone={job.siteZone} locale={locale} viewerZone={viewerZone} />} actor={moment.by ? { name: moment.by, role: "" } : undefined} />)}
