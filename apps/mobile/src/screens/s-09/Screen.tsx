@@ -1,4 +1,5 @@
 import { notificationReadRoute, notificationsRoute, type NotificationProjection } from "@plannearby/api-contract";
+import { noticeLabelKey } from "@plannearby/domain";
 import { useRouter, type Href } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
@@ -8,12 +9,13 @@ import { useSession } from "../../session";
 import { Badge, BeaconIcon, Button, Card, Screen, SegmentedControl, StatusBanner } from "../../ui/controls";
 import { Copy, Target, controlMetrics } from "../../ui/controls/shared";
 import { useBeaconTheme } from "../../ui/theme";
+import { useRefreshable } from "../c-01/refreshable";
 
 type Row = Omit<NotificationProjection, "linkToken"> & { linkToken?: NotificationProjection["linkToken"] };
 export default function NotificationsScreen() {
   const router = useRouter(); const { session } = useSession(); const contextId = session?.activeContext?.contextId;
   const [cursor, setCursor] = useState<string>(); const [stack, setStack] = useState<(string | undefined)[]>([]);
-  const remote = useRemote(notificationsRoute, { query: { contextId: contextId!, ...(cursor ? { cursor } : {}) } }, { enabled: !!contextId, cache: { kind: "notification" } });
+  const remote = useRefreshable(useRemote(notificationsRoute, { query: { contextId: contextId!, include: "subject", ...(cursor ? { cursor } : {}) } }, { enabled: !!contextId, cache: { kind: "notification" } }), cursor ?? "");
   const read = useCommand(notificationReadRoute);
   const items = remote.data?.items ?? [];
   return <NotificationsView items={items} status={remote.status} confirmed={remote.lastConfirmedAt} hasNext={remote.data?.page.hasMore ?? false} hasPrevious={stack.length > 0}
@@ -22,12 +24,12 @@ export default function NotificationsScreen() {
     onOpen={(item) => { if (item.linkToken && remote.status !== "offline") router.push({ pathname: "/l/[opaque]", params: { opaque: item.linkToken, notificationId: item.id } } as Href); else router.push("/help" as Href); }}
     onMarkAll={() => { const first = items[0]; if (!contextId || !first || remote.status === "offline") return; void read.run({ body: { contextId, payload: { mode: "all", through: { id: first.id, createdAt: first.createdAt } } } }).then((result) => { if (result.ok && result.data.status !== "rejected") void remote.refresh(); }); }}
     onNext={() => { const next = remote.data?.page.cursor; if (next) { setStack([...stack, cursor]); setCursor(next); } }}
-    onPrevious={() => { setCursor(stack.at(-1)); setStack(stack.slice(0, -1)); }} onRetry={() => { void remote.refresh(); }} />;
+    onPrevious={() => { setCursor(stack.at(-1)); setStack(stack.slice(0, -1)); }} onRetry={() => { void remote.refresh(); }} onRefresh={remote.refresh} />;
 }
 
-export function NotificationsView({ items, status, confirmed, hasNext = false, hasPrevious = false, busy = false, onBack, onOpen, onMarkAll, onNext, onPrevious, onRetry }: {
+export function NotificationsView({ items, status, confirmed, hasNext = false, hasPrevious = false, busy = false, onBack, onOpen, onMarkAll, onNext, onPrevious, onRetry, onRefresh }: {
   items: Row[]; status: string; confirmed: number | null; hasNext?: boolean; hasPrevious?: boolean; busy?: boolean;
-  onBack: () => void; onOpen: (item: Row) => void; onMarkAll: () => void; onNext: () => void; onPrevious: () => void; onRetry: () => void;
+  onBack: () => void; onOpen: (item: Row) => void; onMarkAll: () => void; onNext: () => void; onPrevious: () => void; onRetry: () => void; onRefresh?: () => Promise<unknown>;
 }) {
   const t = useT(); const format = useFormat(); const { color, radius, space, field } = useBeaconTheme();
   const [filter, setFilter] = useState<"all" | "unread">("all");
@@ -46,29 +48,29 @@ export function NotificationsView({ items, status, confirmed, hasNext = false, h
   const confirmedTime = confirmed == null ? null : format.twoClock(confirmed, zone, zone);
   const mark = t("mobile.notifications.markAll");
   return <Screen title={t("mobile.notifications.title")} navigation={{ kind: "back", label: t("mobile.notifications.back"), onPress: onBack }}
-    trailing={<Button variant="navigation" glyph="doubleCheck" iconOnly label={mark} disabled={!unread.length || status === "offline" || busy} onPress={onMarkAll} />}>
+    trailing={<Button variant="navigation" glyph="doubleCheck" iconOnly label={mark} disabled={!unread.length || status === "offline" || busy} onPress={onMarkAll} />}
+    loading={(status === "loading" || status === "idle") && !items.length} onRefresh={onRefresh}>
     {status === "offline" && <StatusBanner state="offline" label={t("mobile.notifications.offline")} detail={confirmedTime?.kind === "available" ? `${confirmedTime.site.date} · ${confirmedTime.site.time} ${t("shared.time.viewerZone")}` : undefined} />}
     <SegmentedControl label={t("mobile.notifications.title")} hideLabel value={filter} onChange={setFilter} options={[
       { value: "all", label: t("mobile.notifications.all") },
       { value: "unread", label: status === "ready" && unread.length ? t("mobile.notifications.unreadCount", { count: unread.length }) : t("mobile.notifications.unread") },
     ]} />
-    {(status === "loading" || status === "idle") && <Copy>{t("mobile.notifications.loading")}</Copy>}
     {status === "error" && <Button variant="neutral" label={t("mobile.notifications.retry")} onPress={onRetry} />}
-    {status !== "loading" && !filtered.length && <Copy>{t("mobile.notifications.empty")}</Copy>}
+    {status !== "loading" && status !== "idle" && !filtered.length && <Copy>{t("mobile.notifications.empty")}</Copy>}
     {filtered.length > 0 && <Copy variant="supporting" style={{ color: color.muted }}>{t("mobile.notifications.viewerTimes")}</Copy>}
     {[...groups].map(([date, rows]) => <View key={date} style={{ gap: space.grid[2] }}>
       <Copy variant="sectionTitle">{date}</Copy>
       <Card dense>
         {rows.map(({ item, time }, index) => {
           const isOffer = item.kind === "cover_offer" || item.kind === "assignment_offer";
-          const isMessage = item.kind === "message";
+          // The server writes chat notices as "chat_message".
+          const isMessage = item.kind === "chat_message";
           const isUnread = item.readAt === null;
-          const title = item.kind === "cover_offer" ? t("mobile.notifications.coverOffer")
-            : item.kind === "assignment_offer" ? t("mobile.notifications.shiftOffer")
-              : isMessage ? t("mobile.notifications.message") : t("mobile.notifications.update");
+          const title = t(noticeLabelKey(item.kind));
+          const subject = item.subject ? [item.subject.title, item.subject.reference].filter(Boolean).join(" · ") : "";
           const state = isUnread ? t("mobile.notifications.new") : "";
           const iconName = isOffer ? "calendar" : isMessage ? "chat" : "bell";
-          return <Target key={item.id} accessibilityRole="button" accessibilityLabel={[title, time, state].filter(Boolean).join(" · ")}
+          return <Target key={item.id} accessibilityRole="button" accessibilityLabel={[title, subject, time, state].filter(Boolean).join(" · ")}
             onPress={() => onOpen(item)} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center",
               gap: space.grid[3], minHeight: controlMetrics(field).rowMinHeight,
               paddingVertical: space.grid[2],
@@ -79,6 +81,7 @@ export function NotificationsView({ items, status, confirmed, hasNext = false, h
             </View>
             <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
               <Copy variant="label">{title}</Copy>
+              {!!subject && <Copy variant="supporting">{subject}</Copy>}
               <Copy variant="supporting" style={{ color: color.muted, fontVariant: ["tabular-nums"] }}>{time}</Copy>
             </View>
             {state && <Badge label={state} tone="info" />}
