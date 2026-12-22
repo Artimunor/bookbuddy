@@ -1,5 +1,6 @@
 import { notificationReadRoute, notificationsRoute, type NotificationProjection } from "@plannearby/api-contract";
 import { noticeLabelKey } from "@plannearby/domain";
+import { sharedNoticeLabel } from "@plannearby/i18n/shared";
 import { useRouter, type Href } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
@@ -66,7 +67,7 @@ export function NotificationsView({ items, status, confirmed, hasNext = false, h
           // The server writes chat notices as "chat_message".
           const isMessage = item.kind === "chat_message";
           const isUnread = item.readAt === null;
-          const title = t(noticeLabelKey(item.kind));
+          const title = sharedNoticeLabel(t, noticeLabelKey(item.kind));
           const subject = item.subject ? [item.subject.title, item.subject.reference].filter(Boolean).join(" · ") : "";
           const state = isUnread ? t("mobile.notifications.new") : "";
           const iconName = isOffer ? "calendar" : isMessage ? "chat" : "bell";

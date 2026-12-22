@@ -1,5 +1,6 @@
 import { createAccessClient, listNotifications, markNotificationsRead } from "@plannearby/api-client";
 import { noticeLabelKey } from "@plannearby/domain";
+import { sharedNoticeLabel } from "@plannearby/i18n/shared";
 import type { LinkOpening, NotificationProjection } from "@plannearby/api-contract";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
@@ -49,7 +50,7 @@ export function Notifications() {
     {items && (items.length ? <>
       <Button variant="secondary" disabled={busy || !items.some((item) => !item.readAt)} onClick={() => void markAll()}>{t("web.portal.ps.markAll")}</Button>
       {items.map((item) => {
-        const label = t(noticeLabelKey(item.kind));
+        const label = sharedNoticeLabel(t, noticeLabelKey(item.kind));
         const subject = item.subject ? [item.subject.title ? jobTitle(t, item.subject.title, item.subject.reference) : null, item.subject.reference].filter(Boolean).join(" · ") : null;
         return <Card key={item.id}><div className="bb-card-heading">
           <div className="min-w-0 space-y-1">
