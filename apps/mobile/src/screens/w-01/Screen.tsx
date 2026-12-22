@@ -3,7 +3,7 @@ import { useRouter, type Href } from "expo-router";
 import { Pressable, View } from "react-native";
 import { useRemote, type CachedRead } from "../../api";
 import { useFormat, useT } from "../../i18n";
-import { useOutbox } from "../../repository/hooks";
+import { useOutbox, useProjection } from "../../repository/hooks";
 import { useSession } from "../../session";
 import { Badge, Button, Card, Dock, IdentityChip, ListRow, Screen, StatusBanner } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
@@ -33,29 +33,36 @@ function sameDay(a: number, b: number, zone: string) {
     return false;
   }
 }
+type Agenda = ShiftAgenda | CachedRead<"shift_agenda">;
+function todayShift(home: Home | CachedHome | null, agenda: Agenda | null, now: number) {
+  const current = home?.assignment && home.assignment.assignment.state === "confirmed" && sameDay(home.assignment.assignment.window.startsAt, now, home.assignment.siteZone) ? home.assignment : null;
+  const upcoming = !current && agenda?.segment === "upcoming" ? agenda.rows.filter(row => sameDay(row.shift.startsAt, now, row.shift.siteZone)) : [];
+  const urgent = upcoming.find(row => row.nextAction === "check_in" || row.nextAction === "check_out" || row.nextAction === "check_briefing");
+  const offer = !current && !urgent ? home?.offers[0] : null;
+  const shift = urgent ?? (!offer ? upcoming[0] : null);
+  return { current, offer, shift, assignmentId: current?.assignment.assignmentId ?? shift?.assignment.id };
+}
 export default function NowScreen() {
   const home = useRefreshable(useRemote(getHomeRoute, { query: {} }, { cache: { kind: "home" } }));
   const agenda = useRefreshable(useRemote(listShiftsRoute, { query: { segment: "upcoming" } }, { cache: { kind: "shift_agenda" } }));
   const { remote: hostOffersRead } = useSessionHostOffers();
   const hostOffers = useRefreshable(hostOffersRead);
   const router = useRouter(); const { bootstrap } = useSession(); const { entries } = useOutbox(); const data = home.data?.audience === "worker" ? home.data : null;
+  const now = useClock();
+  const fieldShift = useProjection("worker_field_shift", todayShift(data, agenda.data, now).assignmentId ?? "");
   return <NowView data={data} status={home.status} lastConfirmedAt={home.lastConfirmedAt} agenda={agenda.data}
-    hostOffers={hostOffers.status === "ready" ? hostOffers.data.offers : undefined}
-    pendingCount={entries.filter(entry => entry.status === "queued").length} name={bootstrap?.account.displayName ?? ""} now={useClock()}
+    hostOffers={hostOffers.status === "ready" ? hostOffers.data.offers : undefined} arrivalAccepted={!!fieldShift?.attendance.arrival}
+    pendingCount={entries.filter(entry => entry.status === "queued").length} name={bootstrap?.account.displayName ?? ""} now={now}
     onRetry={() => void home.refresh()} onRefresh={() => Promise.all([home.refresh(), agenda.refresh(), hostOffers.refresh()])} onNavigate={path => router.push(path as Href)} />;
 }
-export function NowView(p: { data: Home | CachedHome | null; status: Status; lastConfirmedAt: number | null; agenda: ShiftAgenda | CachedRead<"shift_agenda"> | null; hostOffers?: readonly WorkerSessionHostOffer[]; pendingCount?: number; name: string; now: number; onRetry: () => void; onRefresh?: () => Promise<unknown>; onNavigate: (path: string) => void }) {
+export function NowView(p: { data: Home | CachedHome | null; status: Status; lastConfirmedAt: number | null; agenda: Agenda | null; hostOffers?: readonly WorkerSessionHostOffer[]; arrivalAccepted: boolean; pendingCount?: number; name: string; now: number; onRetry: () => void; onRefresh?: () => Promise<unknown>; onNavigate: (path: string) => void }) {
   const t = useT(); const format = useFormat(); const { color, field, radius, space } = useBeaconTheme(); const d = p.data; const zone = d?.siteZone;
-  const current = d?.assignment && d.assignment.assignment.state === "confirmed" && sameDay(d.assignment.assignment.window.startsAt, p.now, d.assignment.siteZone) ? d.assignment : null;
-  const upcoming = !current && p.agenda?.segment === "upcoming" ? p.agenda.rows.filter(row => sameDay(row.shift.startsAt, p.now, row.shift.siteZone)) : [];
-  const urgent = upcoming.find(row => row.nextAction === "check_in" || row.nextAction === "check_out" || row.nextAction === "check_briefing");
-  const offer = !current && !urgent ? d?.offers[0] : null;
-  const shift = urgent ?? (!offer ? upcoming[0] : null);
+  const { current, offer, shift, assignmentId } = todayShift(d, p.agenda, p.now);
   const hostOffers = p.hostOffers?.filter(item => item.cover.expiresAt > p.now);
   const shiftId = current?.assignment.shiftId ?? shift?.shift.id; const next = current?.assignment.nextStep ?? shift?.nextAction;
-  const onSite = next === "check_out";
+  // Check-out is also the next action after a flagged arrival, which does not put the worker on site.
+  const onSite = next === "check_out" && p.arrivalAccepted;
   const shiftAction = next === "travel" || next === "depart" ? { label: t("mobile.workerOffer.onWay"), path: "depart" } : next === "check_in" ? { label: t("mobile.workerOffer.checkIn"), path: "attendance" } : next === "check_out" ? { label: t("mobile.workerOffer.checkOut"), path: "attendance" } : next === "open_briefing" || next === "check_briefing" ? { label: t("mobile.workerOffer.openBriefing"), path: "briefing" } : { label: t("mobile.workerOffer.openShift"), path: "" };
-  const assignmentId = current?.assignment.assignmentId ?? shift?.assignment.id;
   const assignmentQuery = assignmentId ? `?assignmentId=${encodeURIComponent(assignmentId)}` : "";
   const shiftPath = `/w/shifts/${shiftId}${shiftAction.path ? `/${shiftAction.path}` : ""}${assignmentQuery}`;
   const offerGap = offer && "gapId" in offer && typeof offer.gapId === "string" ? offer.gapId : null;

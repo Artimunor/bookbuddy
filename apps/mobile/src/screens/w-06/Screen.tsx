@@ -12,7 +12,7 @@ import { HoldBanner } from "../../ui/live/HoldBanner";
 import { BeaconThemeProvider, useBeaconTheme } from "../../ui/theme";
 import { siteWindow } from "../c-01/clock";
 import { LiveShiftView, useFieldShift, type FieldShift } from "../w-04/Screen";
-import { arrivalAwaitsReview } from "../w-04/arrival";
+import { attendanceInReview, mayCheckInAgain } from "../w-04/arrival";
 
 type Event = "arrival" | "departure";
 export default function AttendanceScreen() { return <BeaconThemeProvider field><AttendanceRoute /></BeaconThemeProvider>; }
@@ -20,8 +20,8 @@ function AttendanceRoute() {
   const f = useFieldShift(); const router = useRouter(); const { event: requested } = useLocalSearchParams<{ event?: string }>();
   const status = useAttendanceStatus(f.assignmentId); const outbox = useOutbox(); const sync = useSync(); const repository = useRepository();
   const [chosenEvent, setChosenEvent] = useState<Event | null>(null);
-  const flaggedOnServer = arrivalAwaitsReview(f.data);
-  const arrivalOnServer = !!f.data?.attendance.arrival || flaggedOnServer;
+  const review = attendanceInReview(f.data);
+  const arrivalOnServer = !!f.data?.attendance.arrival || !!review;
   const event: Event = chosenEvent ?? (requested === "departure" ? "departure" : requested === "arrival" ? "arrival" : status.arrival || arrivalOnServer ? "departure" : "arrival");
   const [saving, setSaving] = useState(false); const [failure, setFailure] = useState(false); const [saved, setSaved] = useState<AttendanceProgress | null>(null); const guard = useRef(false);
   const t = useT();
@@ -36,13 +36,15 @@ function AttendanceRoute() {
     return () => { subscription.remove(); forget(); };
   }, []));
   const back = () => router.canGoBack() ? router.back() : router.replace(`/w/shifts/${f.shiftId}?assignmentId=${encodeURIComponent(f.assignmentId)}` as Href);
-  const progress = status[event] ?? (f.data?.attendance[event] ? { status: "recorded" as const, operationId: null, eventId: f.data.attendance[event]!.id, actualAt: f.data.attendance[event]!.actualAt, capturedAt: f.data.attendance[event]!.capturedAt, receivedAt: f.data.attendance[event]!.receivedAt, error: null } : null) ?? saved;
-  const hasArrival = !!status.arrival || arrivalOnServer; const hasDeparture = !!(status.departure || f.data?.attendance.departure);
-  const eligible = !!f.data && f.data.state === "confirmed" && !progress && (event === "arrival" ? !hasArrival && !hasDeparture : hasArrival && !hasDeparture && status.arrival?.status !== "failed" && status.arrival?.status !== "conflict");
-  // Without an accepted arrival, a flagged departure also means its arrival was flagged, even if another phone recorded it.
-  const arrivalInReview = !f.data?.attendance.arrival && status.arrival?.status !== "recorded" &&
-    (flaggedOnServer || status.arrival?.status === "needs_review" || status.departure?.status === "needs_review");
-  const bothInReview = event === "departure" && arrivalInReview && (progress ? !["recorded", "failed", "conflict"].includes(progress.status) : eligible);
+  const checkInAgain = mayCheckInAgain(f.data, status, Date.now());
+  // An earlier flagged check-in must not fill the sheet while a valid one can still follow it. One recorded here stays shown.
+  const local = event === "arrival" && checkInAgain && status.arrival?.eventId !== saved?.eventId ? null : status[event];
+  const progress = local ?? (f.data?.attendance[event] ? { status: "recorded" as const, operationId: null, eventId: f.data.attendance[event]!.id, actualAt: f.data.attendance[event]!.actualAt, capturedAt: f.data.attendance[event]!.capturedAt, receivedAt: f.data.attendance[event]!.receivedAt, error: null } : null) ?? saved;
+  const hasArrival = !!status.arrival || arrivalOnServer; const hasDeparture = !!(status.departure || f.data?.attendance.departure) || review === "both";
+  const eligible = !!f.data && f.data.state === "confirmed" && !progress && !hasDeparture && (event === "arrival" ? !hasArrival || checkInAgain : hasArrival && status.arrival?.status !== "failed" && status.arrival?.status !== "conflict");
+  // A second check-in still on its way may be accepted, so only a settled flagged arrival promises a review.
+  const arrivalInReview = !f.data?.attendance.arrival && (status.arrival ? status.arrival.status === "needs_review" : !!review);
+  const bothInReview = event === "departure" && arrivalInReview && (progress ? !["recorded", "failed", "conflict"].includes(progress.status) : eligible || review === "both");
   const mayShowCard = preferences.statusCardsEnabled && !f.offline && !f.loading && !f.error && !hasDeparture && f.data?.state === "confirmed" &&
     (status.arrival?.status === "recorded" || !!f.data.attendance.arrival);
   useEffect(() => {
@@ -71,7 +73,8 @@ function AttendanceRoute() {
     let enqueued = false;
     try {
       const latest = await repository.getAttendanceStatus(f.assignmentId);
-      if (latest[event] || (event === "arrival" && latest.departure) || (event === "departure" && (!(latest.arrival || arrivalOnServer) || (latest.arrival && ["failed", "conflict"].includes(latest.arrival.status))))) return;
+      if (latest.departure || (event === "arrival" ? latest.arrival && !mayCheckInAgain(f.data, latest, at)
+        : !(latest.arrival || arrivalOnServer) || (latest.arrival && ["failed", "conflict"].includes(latest.arrival.status)))) return;
       const id = await outbox.enqueueOperation({ kind: "attendance", assignmentId: f.assignmentId, event, actualAt: at, capturedAt: at });
       enqueued = true;
       if (startAfterReceipt && epoch === foregroundEpoch.current && AppState.currentState === "active") automatic.current = id;
