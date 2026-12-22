@@ -3,10 +3,12 @@ import type { ApiError, ReadIsolation } from "../../api/requests";
 import type { ScopedRepository } from "../../repository/repository";
 import type { DeviceSession } from "../../session/sign-out";
 
-const guest = { key: "public", route: listPublicMarketListingsRoute, member: null } as const;
+const guest = { key: "public", viewScope: "public", route: listPublicMarketListingsRoute, member: null } as const;
 
 export type MarketAccess = typeof guest | {
   key: string;
+  // Guests and each account context keep separate remembered tabs and filters.
+  viewScope: string;
   route: typeof listMarketListingsRoute;
   member: { identity: Exclude<ReadIsolation, "public">; role: ActiveContext["role"]; teamName?: string };
 };
@@ -23,6 +25,7 @@ export function marketAccess(session: DeviceSession | null, repo: Pick<ScopedRep
   const { contextId, role } = context;
   return {
     key: [sessionId, accountId, contextId, role, visibility].join(":"),
+    viewScope: [accountId, contextId].join(":"),
     route: listMarketListingsRoute,
     member: { identity: { sessionId, contextId }, role, teamName: role === "provider_admin" && context.businessId ? context.businessName : undefined },
   };

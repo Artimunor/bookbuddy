@@ -52,6 +52,7 @@ export function Results({ query, access, controls, onGone }: {
     if (page) setPage(undefined);
     else void remote.refresh();
   }
+  const offline = remote.status === "offline";
   const error = blocked || !client || remote.status === "error";
   return <>
     <FlatList<Listing> data={items} keyExtractor={item => item.id} ListHeaderComponent={controls}
@@ -59,7 +60,7 @@ export function Results({ query, access, controls, onGone }: {
       onRefresh={refresh} refreshing={!page && remote.status === "loading"}
       renderItem={({ item }) => <ListingCard item={item} date={dates.format(item.publishedAt)} onAction={identity ? setAction : undefined} />}
       ListFooterComponent={<View style={{ gap: space.grid[3] }}>
-        {error ? <Card>
+        {offline ? <Card><Copy accessibilityLiveRegion="polite">{t("mobile.auth.common.offline")}</Copy></Card> : error ? <Card>
           <Copy accessibilityLiveRegion="polite">{t("shared.market.loadError")}</Copy>
           <Button variant="neutral" label={t("shared.action.retry")} onPress={denied ? refresh : () => void remote.refresh()} />
         </Card> : !data ? <Copy accessibilityLiveRegion="polite">{t("shared.market.loading")}</Copy> :

@@ -11,7 +11,7 @@ import { GeoCredit, LocationFields, type Place } from "./LocationFields";
 import { countryLabel } from "./countries";
 import { searchFor, type Scope, type Search } from "./query";
 
-type Filters = { scope: Scope; place: Place; query: Search };
+export type Filters = { scope: Scope; place: Place; query: Search };
 export const anywhere: Filters = { scope: "anywhere", place: {}, query: {} };
 
 export function filterSummary(t: Translator<"mobile">["t"], { place, query, scope }: Filters, locale: LocaleTag) {

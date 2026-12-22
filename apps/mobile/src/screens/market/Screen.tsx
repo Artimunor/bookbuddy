@@ -1,5 +1,5 @@
 import { Redirect, useIsFocused, useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { useApiAccess } from "../../api/provider";
 import { useLocale, useT } from "../../i18n";
@@ -14,6 +14,7 @@ import { PublishSheet } from "./PublishSheet";
 import { Results } from "./Results";
 import { marketAccess, type MarketAccess } from "./access";
 import { queryFor, type Market, type WorkerType } from "./query";
+import { recallView, rememberView } from "./view-memory";
 
 export default function MarketScreen() {
   const t = useT();
@@ -39,9 +40,11 @@ function MarketView({ access }: { access: MarketAccess }) {
   const { locale } = useLocale();
   const { color, space } = useBeaconTheme();
   const { connection } = useApiAccess();
-  const [market, setMarket] = useState<Market>("work");
-  const [workerType, setWorkerType] = useState<WorkerType>("all");
-  const [filters, setFilters] = useState(anywhere);
+  const [saved] = useState(() => recallView(access.viewScope, { market: "work", workerType: "all", filters: anywhere }, !!member));
+  const [market, setMarket] = useState<Market>(saved.market);
+  const [workerType, setWorkerType] = useState<WorkerType>(saved.workerType);
+  const [filters, setFilters] = useState(saved.filters);
+  useEffect(() => { rememberView(access.viewScope, { market, workerType, filters }); }, [access.viewScope, market, workerType, filters]);
   const [filtering, setFiltering] = useState(false);
   const [composer, setComposer] = useState<"open" | "pending">();
   const [notice, setNotice] = useState<string>();
@@ -80,9 +83,8 @@ function MarketView({ access }: { access: MarketAccess }) {
       <Copy accessibilityLiveRegion="polite" variant="label" style={{ flex: 1 }}>{notice}</Copy>
       <Button iconOnly glyph="close" variant="quiet" label={t("shared.action.close")} onPress={() => setNotice(undefined)} />
     </View>}
-    {connection.offline ? <Copy style={{ padding: space.contentInset }}>{t("mobile.auth.common.offline")}</Copy> :
-      <Results key={JSON.stringify([query, connection.generation, revision])} query={query} access={access} controls={controls}
-        onGone={removed => setNotice(removed ? t("shared.market.removed") : t("shared.market.unavailable"))} />}
+    <Results key={JSON.stringify([query, connection.generation, connection.offline, revision])} query={query} access={access} controls={controls}
+      onGone={removed => setNotice(removed ? t("shared.market.removed") : t("shared.market.unavailable"))} />
     {filtering && <FilterSheet applied={filters} onClose={() => setFiltering(false)}
       onApply={value => { setNotice(undefined); setFilters(value); setFiltering(false); }}
       onReset={() => { setNotice(undefined); setFilters(anywhere); setWorkerType("all"); setFiltering(false); }} />}
