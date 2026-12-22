@@ -1,14 +1,19 @@
-import type { HomeProjection, JobDetail } from "@plannearby/api-contract";
-import type { ChangeVersionState, QuoteVersionState } from "@plannearby/domain";
+import type { HomeProjection, JobCaseSummary, JobCompletionSummary, JobDetail, JobRatingState, JobRequestText } from "@plannearby/api-contract";
+import { AFTERCARE_TARGETS } from "@plannearby/domain";
+import type { BillPaymentStatus, ChangeVersionState, QuoteVersionState } from "@plannearby/domain";
 import type { CommandStatement } from "../../db/commit";
 import { scalar } from "../../db/subquery";
 import { at, currentCheck, displayName, eligibilityStatus, liveTerm, scopedStatement } from "../access/policy";
 import type { SessionAccess } from "../auth/session";
-import { approvedInvoice, invoiceLines, paymentHead } from "../aftercare/invoice";
+import { isSignOffRecipient } from "../aftercare/completion";
+import { approvedInvoice, customerBillReader, invoiceLines, paymentHead } from "../aftercare/invoice";
+import { visibleThreadFor } from "../chat/links";
 import { routedReviewer } from "../commercial/policy";
 import { customerJobVisitOpeningSql } from "../field/live";
 import { mediaLinkAvailable } from "../media/deadlines";
 import { readyAttachmentSql } from "../media/policy";
+import { unreadCounts } from "../notifications/unread";
+import type { UnreadCounts } from "../notifications/unread";
 import { placeCapability } from "../places/policy";
 import { approvedVersion, noWithdrawal } from "../schedule/policy";
 import { workerHomeOffers } from "../schedule/shifts";
@@ -23,6 +28,9 @@ import { openRequestIds } from "./open-requests";
 
 const pageSize = 50;
 const visitDayMargin = 26 * 60 * 60 * 1000;
+// Eligibility ends on a site calendar date, which can fall an hour short of 30 days. Stop asking a day before it.
+const ratingPromptMs = (AFTERCARE_TARGETS.ratingCalendarDays - 1) * 24 * 60 * 60 * 1000;
+const casesShown = 20;
 type Segment = "active" | "past" | "incoming" | "needs_you";
 type View = "whole" | "today" | "intake";
 type ReadMode = "home" | "list" | View | "overview";
@@ -151,6 +159,8 @@ const foremanBill = `coalesce(
     FROM completions c WHERE c.job_id = j.id AND c.state IN ('submitted', 'signed_off')
       AND c.bill_reference_hint IS NOT NULL AND c.submitted_at <= ${at}),
   json_object('state', 'none', 'total', NULL))`;
+const billWithPayment = `FROM bills bill LEFT JOIN paid_records head ON head.id = (${paymentHead("bill")})`;
+const paymentStatus = "CASE WHEN head.kind IS NULL OR head.kind = 'no_funds_received' THEN 'due' WHEN head.kind = 'matched' THEN 'paid' ELSE 'checking' END";
 const providerInvoice = `(SELECT json_object('billId', bill.id, 'number', bill.number,
     'total', json_object('minor', bill.total_minor, 'currency', bill.currency),
     'outcome', json(CASE WHEN head.kind = 'matched' THEN json_object('status', 'paid', 'recorded', ${stamp("head.at", "head.actor_id")},
@@ -158,10 +168,37 @@ const providerInvoice = `(SELECT json_object('billId', bill.id, 'number', bill.n
     ELSE json_object('status', CASE WHEN head.kind IS NULL OR head.kind = 'no_funds_received' THEN 'due' ELSE 'checking' END) END),
     'expectedPriorId', head.id, 'canRecordPaid', json(CASE WHEN head.kind IS NOT 'matched'
       AND ${businessCapability("s.membership_id", "record_paid", at)} THEN 'true' ELSE 'false' END))
-  FROM bills bill LEFT JOIN paid_records head ON head.id = (${paymentHead("bill")})
+  ${billWithPayment}
   WHERE bill.job_id = j.id AND bill.state = 'issued' AND bill.issued_at <= ${at})`;
-const providerUnpaid = `EXISTS (SELECT 1 FROM bills bill LEFT JOIN paid_records head ON head.id = (${paymentHead("bill")})
+const providerUnpaid = `EXISTS (SELECT 1 ${billWithPayment}
   WHERE bill.job_id = j.id AND bill.state = 'issued' AND bill.issued_at <= ${at} AND head.kind IS NOT 'matched')`;
+// Each id is null unless this viewer may sign off or read the bill, so whatever reads through it needs no second check.
+const customerSignOff = `SELECT c.id FROM completions c WHERE c.job_id = j.id AND c.state <> 'superseded' AND ${isSignOffRecipient("s", "c")}`;
+const customerBill = `SELECT bill.id FROM bills bill WHERE ${effectiveBill} AND ${customerBillReader("s")}`;
+const customerBillPacket = `(SELECT json_object('billId', bill.id, 'minor', bill.total_minor, 'issuedAt', bill.issued_at, 'dueAt', bill.due_at,
+  'status', ${paymentStatus}) ${billWithPayment} WHERE bill.id = j.customer_bill_id)`;
+const signOffPacket = `(SELECT json_object('completionId', c.id, 'submittedAt', c.submitted_at, 'by', ${nameOf("c.submitter_id")})
+  FROM completions c WHERE c.id = j.sign_off_id)`;
+// A job takes one rating from anyone; only its author learns that it exists.
+const customerRating = `CASE WHEN EXISTS (SELECT 1 FROM ratings rated WHERE rated.job_id = j.id) THEN (
+    SELECT 'submitted' FROM ratings rated WHERE rated.job_id = j.id AND rated.author_id = s.account_id AND rated.state = 'submitted')
+  WHEN j.state = 'closed' AND EXISTS (SELECT 1 FROM sign_offs signed JOIN completions c ON c.id = signed.completion_id AND c.state = 'signed_off'
+    WHERE signed.job_id = j.id AND signed.approver_id = s.account_id AND signed.at <= ${at} AND c.finished_at > ${at} - ${ratingPromptMs})
+  THEN 'open' END`;
+const customerThread = `(SELECT id FROM (${visibleThreadFor(
+  "(SELECT thread.id FROM chat_threads thread WHERE thread.job_id = j.id AND thread.audience = 'job')", "s.context_id")}))`;
+const customerCompletion = `(SELECT json_object('completionId', c.id, 'state', c.state) FROM completions c
+  WHERE c.job_id = j.id AND c.state <> 'superseded' AND c.submitted_at <= ${at})`;
+const reportedCases = `FROM problem_cases pc WHERE pc.job_id = j.id AND pc.reporter_id = s.account_id AND pc.opened_at <= ${at}`;
+const newestCase = "ORDER BY pc.opened_at DESC, pc.id DESC LIMIT";
+const customerRecords = `'chatThreadId', CASE WHEN s.role = 'customer' THEN ${customerThread} END,
+  'completion', json(CASE WHEN s.role = 'customer' THEN ${customerCompletion} END),
+  'cases', json(CASE WHEN s.role = 'customer' THEN ${jsonRows("json_object('caseId', pc.id, 'reference', pc.reference, 'state', pc.state)",
+    `${reportedCases} ${newestCase} ${casesShown}`)} END),
+  'openCase', json(CASE WHEN s.role = 'customer' THEN (SELECT json_object('caseId', pc.id, 'state', pc.state)
+    ${reportedCases} AND pc.state IN ('open', 'awaiting_plan') ${newestCase} 1) END),
+  'requestText', json(CASE WHEN s.role = 'customer' AND j.requester_id = s.account_id AND r.original_text IS NOT NULL
+    THEN json_object('text', r.original_text, 'language', r.original_language) END)`;
 const readyBillCompletion = `SELECT c.id FROM completions c JOIN sign_offs signed ON signed.completion_id = c.id
   WHERE c.job_id = j.id AND c.state = 'signed_off' AND c.bill_reference_hint IS NOT NULL AND signed.at <= ${at}
     AND NOT EXISTS (SELECT 1 FROM bills bill WHERE ${effectiveBill})`;
@@ -204,6 +241,7 @@ const todayVisits = (linked: boolean, whole: boolean) => {
 function jobPacket(mode: ReadMode, linked = false): string {
   const detail = mode === "whole" || mode === "today";
   const foremanCards = mode === "home" || mode === "list" || mode === "whole";
+  const customerSteps = foremanCards || mode === "today";
   return `json_object(${headingSql("j", placeZone)}, ${journeySql("j", at)},
     'position', ${position("j")}, 'revision', j.revision, 'place', json_object('placeId', p.id, 'alias', p.alias),
     'providerName', b.public_name, 'customerName', CASE WHEN s.role = 'foreman' THEN ${displayName("customer")} END,
@@ -220,6 +258,8 @@ function jobPacket(mode: ReadMode, linked = false): string {
       WHERE ch.job_id = j.id AND ch.state = 'issued' AND ch.issued_at <= ${at} AND ch.expires_at > ${at})
     ${foremanCards ? `, 'crewGap', CASE WHEN s.role = 'foreman' THEN ${crewGap} ELSE 0 END,
       'openProblem', CASE WHEN s.role = 'foreman' THEN ${openProblem} ELSE 0 END` : ""}
+    ${customerSteps ? `, 'signOff', json(${signOffPacket}), 'customerBill', json(${customerBillPacket}),
+      'rating', CASE WHEN s.role = 'customer' THEN ${customerRating} END` : ""}
     ${mode === "list" || mode === "home" ? `, 'unpaidBill', CASE WHEN s.role = 'foreman' THEN EXISTS (
       SELECT 1 FROM bills bill WHERE ${effectiveBill} AND NOT ${paymentRecorded}) ELSE 0 END` : ""}
     ${mode === "list" || mode === "whole" ? `, 'readyToBill', j.ready_bill_completion_id IS NOT NULL` : ""}
@@ -239,6 +279,7 @@ function jobPacket(mode: ReadMode, linked = false): string {
       'foremanChange', json(CASE WHEN s.role = 'foreman' THEN ${foremanVersion("change")} END),
       'foremanBill', json(CASE WHEN s.role = 'foreman' THEN ${foremanBill} END),
       'readyBill', json(CASE WHEN j.ready_bill_completion_id IS NOT NULL THEN ${readyBillDetails} END)` : ""}
+    ${mode === "whole" ? `, ${customerRecords}` : ""}
     ${mode === "whole" ? `, 'handoffPreview', json(CASE WHEN j.state = 'open' AND ${liveProviderHandoff("s", "j.business_id")}
       ${linked ? "AND (SELECT visit_id FROM input) IS NULL" : ""}
       AND (${initialOffer} OR ${mayReoffer}) THEN ${handoffPreview} END)` : ""}
@@ -390,6 +431,7 @@ function read(access: SessionAccess, mode: ReadMode, options: {
   const { placeId = null, id = null, businessId = null, segment = "active", position: cursor = { rank: -1, time: 0, id: "" }, link } = options;
   const detail = mode === "whole" || mode === "today" || mode === "intake";
   const history = mode === "home" || mode === "whole";
+  const customerSteps = mode !== "intake" && mode !== "overview";
   const isOverview = mode === "home" || mode === "overview";
   const jobFilter = detail ? "j.id = (SELECT job_id FROM input)"
     : mode === "home" ? `(s.role <> 'customer' OR j.place_id = s.selected_place)`
@@ -405,8 +447,9 @@ function read(access: SessionAccess, mode: ReadMode, options: {
     : `SELECT j.* FROM sorted_jobs j WHERE id IN (
       SELECT id FROM (SELECT id FROM sorted_jobs WHERE visit_starts <= ${at} ORDER BY visit_starts, id LIMIT ${pageSize})
       UNION SELECT id FROM (SELECT id FROM sorted_jobs WHERE visit_starts > ${at} ORDER BY visit_starts, id LIMIT ${pageSize})
-      ${mode === "home" ? `UNION SELECT id FROM (SELECT id FROM sorted_jobs WHERE state = 'open' AND decision_at IS NOT NULL
-        ORDER BY decision_at, id LIMIT ${pageSize})
+      ${mode === "home" ? `UNION SELECT id FROM (SELECT id FROM sorted_jobs due WHERE state = 'open' AND (decision_at IS NOT NULL OR sign_off_id IS NOT NULL
+          OR EXISTS (SELECT 1 ${billWithPayment} WHERE bill.id = due.customer_bill_id AND ${paymentStatus} = 'due'))
+        ORDER BY decision_at NULLS LAST, id LIMIT ${pageSize})
       UNION SELECT id FROM (SELECT id FROM sorted_jobs WHERE state = 'open' AND write_quote ORDER BY submitted_at, id LIMIT ${pageSize})` : ""}
     ) ORDER BY ${ordered}`;
   const input = link
@@ -472,24 +515,26 @@ function read(access: SessionAccess, mode: ReadMode, options: {
           coalesce(CASE WHEN q.state = 'issued' AND q.expires_at > ${at} AND ${canApprove("q")} THEN q.expires_at END, 9007199254740991),
           coalesce(CASE WHEN ch.state = 'issued' AND ch.expires_at > ${at} AND ${canApprove("ch")} THEN ch.expires_at END, 9007199254740991),
           coalesce(CASE WHEN offered.id IS NOT NULL AND ${canBook} THEN offered.expires_at END, 9007199254740991)) END AS decision_sort
-        ${mode === "whole" ? ", p.state AS place_state, p.owner_id, p.named_approver_id" : ""}
+        ${customerSteps ? ", p.state AS place_state, p.owner_id, p.named_approver_id" : ""}
       FROM job_keys j CROSS JOIN reader s JOIN places p ON p.id = j.place_id
       LEFT JOIN visit_windows w ON w.id = j.window_id LEFT JOIN job_handoffs h ON h.id = j.handoff_id
       LEFT JOIN quote_versions q ON q.id = j.quote_id LEFT JOIN change_versions ch ON ch.id = j.change_id
       LEFT JOIN visit_windows offered ON offered.id = j.proposal_id
     ), sorted_jobs AS MATERIALIZED (
-      SELECT *, nullif(decision_sort, 9007199254740991) AS decision_at,
+      SELECT j.*, nullif(decision_sort, 9007199254740991) AS decision_at,
+        ${customerSteps ? `CASE WHEN s.role = 'customer' THEN (${customerSignOff}) END AS sign_off_id,
+        CASE WHEN s.role = 'customer' THEN (${customerBill}) END AS customer_bill_id,` : ""}
         ${segment === "past" || segment === "needs_you" ? "0" : `CASE WHEN visit_starts <= ${at} THEN 0
           WHEN visit_starts IS NOT NULL OR decision_sort < 9007199254740991 THEN 1 ELSE 2 END`} AS rank,
-        ${segment === "past" ? `-coalesce((SELECT max(cancelled_at) FROM visits WHERE job_id = job_order.id), submitted_at, 0)`
+        ${segment === "past" ? `-coalesce((SELECT max(cancelled_at) FROM visits WHERE job_id = j.id), submitted_at, 0)`
           : segment === "needs_you" ? "coalesce(CASE WHEN offered_live OR handoff_stuck THEN reply_at END, review_due, submitted_at, 0)"
           : "coalesce(visit_starts, nullif(decision_sort, 9007199254740991), submitted_at, 0)"} AS time
-      FROM job_order
+      FROM job_order j CROSS JOIN reader s
     )${history ? `, ${historySql(mode === "whole")}` : ""}
     SELECT (SELECT json_object(
       'audience', s.role, 'businessName', s.business_name, 'siteZone', s.site_zone,
       'place', json((SELECT ${placePacket("p")} FROM job_places p WHERE p.id = s.selected_place)),
-      'unreadCount', (SELECT count(*) FROM notifications n WHERE n.context_id = s.context_id AND n.read_at IS NULL),
+      'unread', json(${mode === "home" || mode === "list" ? unreadCounts("s.context_id") : "null"}),
       'offers', json(${mode === "home" ? `CASE WHEN s.role = 'worker'
         THEN ${workerHomeOffers("s.membership_id", "s.business_id")} ELSE '[]' END` : "'[]'"}),
       'jobs', json(${mode === "intake" ? "'[]'" : jsonRows(jobPacket(mode, !!link), `FROM (${selected}) j ${jobRowFrom} ORDER BY j.rank, j.time, j.id`)}),
@@ -601,6 +646,11 @@ interface Job extends Heading, JourneyRow {
   crewGap?: number; openProblem?: number; unpaidBill?: number;
   attachmentIds?: string[] | null;
   crew?: { leadName: string | null; count: number } | null; cancellation?: Stamp | null;
+  signOff?: { completionId: string; submittedAt: number; by: string | null } | null;
+  customerBill?: { billId: string; minor: number; issuedAt: number; dueAt: number; status: BillPaymentStatus } | null;
+  rating?: JobRatingState | null; requestText?: JobRequestText | null; chatThreadId?: string | null;
+  completion?: Omit<JobCompletionSummary, "canSignOff"> | null; cases?: JobCaseSummary[] | null;
+  openCase?: Pick<JobCaseSummary, "caseId" | "state"> | null;
   visits?: (VisitStaffing & { visitId: string })[];
   foremanQuote?: { versionId: string; no: number; state: QuoteVersionState } | null;
   foremanChange?: { versionId: string; no: number; state: ChangeVersionState } | null;
@@ -630,7 +680,8 @@ interface Overview {
   bills: { openCount: number; totalMinor: number; currency: "EUR" };
 }
 export interface ReadRows {
-  audience: "customer" | "foreman" | "provider_admin" | "worker"; siteZone: string | null; businessName: string | null; unreadCount: number;
+  audience: "customer" | "foreman" | "provider_admin" | "worker"; siteZone: string | null; businessName: string | null;
+  unread: UnreadCounts | null; // Counted only for Now and Bookings.
   place: { placeId: string; alias: string } | null;
   offers: Extract<HomeProjection, { audience: "worker" }>["offers"];
   jobs: Job[]; incoming: (Intake | OpenIntake)[];
@@ -663,12 +714,15 @@ function projectBooking(row: VisitRow) {
 }
 
 function customerStep(job: Job, now: number) {
+  if (job.state === "closed" && job.rating === "open") return action("rate_job");
   if (job.state !== "open") return null;
   if (job.providerName === null) return action("wait_for_provider");
-  const { quote, proposal, change, next, approver } = job;
+  const { quote, proposal, change, next, approver, signOff, customerBill } = job;
   if (change?.state === "issued" && change.expiresAt > now) return change.canApprove
     ? action("review_change", change.versionId, change.expiresAt) : action("wait_for_approver", null, null, approver);
   if (proposal?.revised && proposal.canBook) return action("review_revised_visit", proposal.id, proposal.expiresAt);
+  if (signOff) return action("sign_off", signOff.completionId);
+  if (customerBill?.status === "due") return action("see_bill", customerBill.billId, customerBill.dueAt);
   if (quote?.state === "issued" && quote.expiresAt > now) return quote.canApprove
     ? action("review_quote", quote.versionId, quote.expiresAt) : action("wait_for_approver", null, null, approver);
   if (next) return action("visit", next.visitId, next.startsAt);
@@ -679,7 +733,7 @@ function customerStep(job: Job, now: number) {
 
 function customerDecisions(job: Job, now: number) {
   if (job.state !== "open") return [];
-  const { change, quote, proposal } = job;
+  const { change, quote, proposal, signOff, customerBill } = job;
   const common = { ...heading(job), place: job.place, journey: journey(job) };
   return [
     ...(quote?.state === "issued" && quote.canApprove && quote.expiresAt > now ? [{ ...common, kind: "review_quote",
@@ -689,6 +743,10 @@ function customerDecisions(job: Job, now: number) {
       sent: { at: change.issuedAt, by: change.by }, dueAt: change.expiresAt }] : []),
     ...(proposal?.canBook ? [{ ...common, kind: proposal.revised ? "review_revised_visit" : "pick_window", recordId: proposal.id,
       amount: null, sent: { at: proposal.proposedAt, by: proposal.by }, dueAt: proposal.expiresAt }] : []),
+    ...(signOff ? [{ ...common, kind: "sign_off", recordId: signOff.completionId, amount: null,
+      sent: { at: signOff.submittedAt, by: signOff.by }, dueAt: null }] : []),
+    ...(customerBill?.status === "due" ? [{ ...common, kind: "see_bill", recordId: customerBill.billId,
+      amount: { minor: customerBill.minor, currency: "EUR" }, sent: { at: customerBill.issuedAt, by: null }, dueAt: customerBill.dueAt }] : []),
   ];
 }
 
@@ -731,6 +789,7 @@ function projectHistory(items: Moment[]) {
   const pagination = page(items);
   return { items: items.map(moment), page: pagination };
 }
+const unreadFields = ({ notices, jobs, sessions }: UnreadCounts) => ({ unreadCount: notices, unreadMessages: { jobs, sessions } });
 
 export function projectJobsBusinessOverview(rows: ReadRows, now: number) {
   if (!rows.overview) return null;
@@ -746,11 +805,13 @@ export function projectJobsBusinessOverview(rows: ReadRows, now: number) {
 }
 
 export function projectHome(rows: ReadRows, now: number) {
-  const { audience, unreadCount, businessName, siteZone, jobs, incoming, counts } = rows;
+  const { audience, businessName, siteZone, jobs, incoming, counts } = rows;
+  const unread = unreadFields(rows.unread!);
   switch (audience) {
-    case "customer": return { audience, unreadCount, place: rows.place,
+    case "customer": return { audience, ...unread, place: rows.place,
       liveVisits: jobs.flatMap((job) => isLive(job.next, now) ? [customerLive(job, job.next!)] : []),
-      decisions: jobs.flatMap((job) => customerDecisions(job, now)).sort((a, b) => a.dueAt - b.dueAt || a.sent.at - b.sent.at),
+      decisions: jobs.flatMap((job) => customerDecisions(job, now)).sort((a, b) =>
+        (a.dueAt ?? Number.MAX_SAFE_INTEGER) - (b.dueAt ?? Number.MAX_SAFE_INTEGER) || a.sent.at - b.sent.at),
       upcoming: jobs.filter((job) => job.next && job.next.startsAt > now).map((job) => customerCard(job, now)),
       recent: rows.history.slice(0, pageSize).map(moment),
     };
@@ -760,7 +821,7 @@ export function projectHome(rows: ReadRows, now: number) {
       const today = future.filter((job) => onSiteDay(job.next!, job.siteZone!, now));
       const needsYou = incoming.map((row) => ({ ...heading(row), action: row.source === "open"
         ? action("claim_job", row.jobId, row.submittedAt) : action("accept_job", row.handoff.handoffId, row.handoff.expiresAt) }));
-      return { audience, unreadCount, businessName, siteZone, gaps: [],
+      return { audience, ...unread, businessName, siteZone, gaps: [],
         liveVisits: jobs.flatMap((job) => isLive(job.next, now) ? [foremanLive(job, job.next!)] : []),
         laterVisits: (today.length ? today : future.slice(0, 1)).map((job) => foremanCard(job, now)),
         needsYou: [...needsYou, ...jobs.flatMap((job) => job.state === "open" && job.writeQuote
@@ -768,27 +829,28 @@ export function projectHome(rows: ReadRows, now: number) {
         needsYouCount: counts.incoming + counts.writeQuote,
       };
     }
-    case "provider_admin": return { audience, unreadCount, overview: projectJobsBusinessOverview(rows, now) };
-    case "worker": return { audience, unreadCount, businessName, siteZone, assignment: null, offers: rows.offers, openToCoverUntil: null };
+    case "provider_admin": return { audience, ...unread, overview: projectJobsBusinessOverview(rows, now) };
+    case "worker": return { audience, ...unread, businessName, siteZone, assignment: null, offers: rows.offers, openToCoverUntil: null };
   }
 }
 
 export function projectJobs(rows: ReadRows, segment: Segment, now: number) {
-  const { audience, siteZone, businessName, unreadCount, jobs, incoming, counts } = rows;
+  const { audience, siteZone, businessName, jobs, incoming, counts } = rows;
   if ((segment === "incoming" && audience !== "foreman") || (segment === "needs_you" && audience !== "provider_admin")) return null;
   const live = rows.live ?? jobs.find((job) => isLive(job.next, now));
   const pagination = page(segment === "incoming" ? incoming : jobs);
+  const unread = unreadFields(rows.unread!);
   switch (audience) {
-    case "customer": return { audience, segment, unreadCount, page: pagination,
+    case "customer": return { audience, segment, ...unread, page: pagination,
       activeCount: counts.active, pastCount: counts.past, items: jobs.map((job) => customerCard(job, now)),
       live: live?.next ? customerLive(live, live.next) : null,
     };
-    case "foreman": return { audience, businessName, siteZone, unreadCount, page: pagination,
+    case "foreman": return { audience, businessName, siteZone, ...unread, page: pagination,
       incomingCount: counts.incoming, activeCount: counts.active, pastCount: counts.past,
       live: live?.next ? { ...heading(live), visit: projectBooking(live.next) } : null,
       list: { segment, items: segment === "incoming" ? incoming.map(incomingCard) : jobs.map((job) => foremanCard(job, now)) },
     };
-    case "provider_admin": return { audience, segment, businessName, siteZone, unreadCount, page: pagination,
+    case "provider_admin": return { audience, segment, businessName, siteZone, ...unread, page: pagination,
       needsYouCount: counts.needsYou, activeCount: counts.active, pastCount: counts.past, items: jobs.map(providerCard),
       unpaidBills: jobs.flatMap((job) => {
         const bill = job.providerInvoice;
@@ -796,7 +858,7 @@ export function projectJobs(rows: ReadRows, segment: Segment, now: number) {
           total: bill.total, status: bill.outcome.status, expectedPriorId: bill.expectedPriorId, canRecordPaid: bill.canRecordPaid }] : [];
       }),
     };
-    case "worker": return { audience, segment, siteZone, unreadCount, page: pagination, items: [] };
+    case "worker": return { audience, segment, siteZone, ...unread, page: pagination, items: [] };
   }
 }
 
@@ -834,7 +896,7 @@ export function projectJob(rows: ReadRows, view: View, now: number, exactVisit =
     : job.today?.find((visit) => isLive(visit, now)) ?? job.today?.find((visit) => onSiteDay(visit, job.siteZone!, now));
   switch (audience) {
     case "customer": {
-      const { quote, change } = job;
+      const { quote, change, completion, customerBill } = job;
       if (view === "today") return today ? { audience, job: { ...customerLive(job, today), view,
         nextStep: customerStep(job, now), crewNames: [] } } : null;
       return { audience, job: { ...customerCard(job, now), view, revision: job.revision, hasTodayView: !!today,
@@ -845,7 +907,10 @@ export function projectJob(rows: ReadRows, view: View, now: number, exactVisit =
           sent: { at: quote.issuedAt, by: quote.by }, approved: quote.approved ?? null },
         change: change && { versionId: change.versionId, state: change.state, delta: { minor: change.minor, currency: "EUR" } },
         foremanName: job.crew ? job.foreman?.displayName ?? null : null, crew: job.crew, cancellation: job.cancellation,
-        chatThreadId: null, openCase: null, bill: null, history: projectHistory(rows.history),
+        chatThreadId: job.chatThreadId,
+        completion: completion && { ...completion, canSignOff: job.signOff?.completionId === completion.completionId },
+        bill: customerBill && { billId: customerBill.billId, total: { minor: customerBill.minor, currency: "EUR" }, status: customerBill.status },
+        openCase: job.openCase, cases: job.cases, rating: job.rating, requestText: job.requestText, history: projectHistory(rows.history),
       } };
     }
     case "foreman": {

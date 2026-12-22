@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import {
-  appendThreadEntriesRoute, getSessionBookingRoute, getThreadEntriesRoute, getThreadRoute, listThreadsRoute, markThreadReadRoute,
+  appendThreadEntriesRoute, getHomeRoute, getJobsRoute, getSessionBookingRoute, getThreadEntriesRoute, getThreadRoute, listThreadsRoute, markThreadReadRoute,
   notificationsRoute, openLinkRoute, operationIdHeader, reportTranslationRoute, requestTranslationRoute, syncRoute,
 } from "@plannearby/api-contract";
 import { createApp } from "../src/app";
@@ -471,12 +471,20 @@ test("one claim and one inbox read authorize each chat and handoff notice by its
       data(notificationsRoute.output, await f.request(`/notifications?contextId=${contextId}`, person)).items.map(({ id }) => id);
     expect((await inbox("worker", "worker-ctx")).sort()).toEqual([joined.id, released.id].sort());
     expect(await inbox("admin", "admin-foreman-ctx")).toEqual(["chat-handoff-notice"]);
+    const subjects = async (person: "worker" | "admin", contextId: string) => data(notificationsRoute.output,
+      await f.request(`/notifications?contextId=${contextId}&include=subject`, person)).items.map(({ id, subject }) => ({ id, subject }));
+    const subject = { jobId: job, reference: "BB-CHAT1", title: "carpentry" };
+    const byId = (a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id);
+    expect((await subjects("worker", "worker-ctx")).sort(byId)).toEqual([{ id: joined.id, subject }, { id: released.id, subject }].sort(byId));
+    // The handoff's intended recipient is not on the job yet.
+    expect(await subjects("admin", "admin-foreman-ctx")).toEqual([{ id: "chat-handoff-notice", subject: null }]);
 
     await f.db.batch([
       f.db.prepare("UPDATE chat_members SET revoked_at = ? WHERE thread_id = ? AND context_id = 'worker-ctx'").bind(now, jobThread),
       f.db.prepare("UPDATE job_grants SET revoked_at = 1 WHERE context_id = 'admin-foreman-ctx'"),
     ]);
     expect(await inbox("worker", "worker-ctx")).toEqual([joined.id]);
+    expect(await subjects("worker", "worker-ctx")).toEqual([{ id: joined.id, subject }]);
     expect(await inbox("admin", "admin-foreman-ctx")).toEqual([]);
 
     const delivered: ExpoMessage[] = [];
@@ -562,6 +570,10 @@ test("booking creates the inbox thread before detail opens; chat fences flags, h
     const token = await f.db.prepare("SELECT link_token FROM notifications WHERE context_id='customer-ctx' AND event_key='chat_message:session-entry'")
       .first<string>("link_token");
     expect(data(openLinkRoute.output, await f.request(`/links/${token}`, "customer"))).toEqual({ kind: "thread", threadId, audience: "session" });
+    expect(data(notificationsRoute.output, await f.request("/notifications?contextId=customer-ctx&include=subject", "customer")).items)
+      .toMatchObject([{ kind: "chat_message", subject: null }]);
+    expect(data(getHomeRoute.output, await f.request("/home", "customer"))).toMatchObject({ unreadCount: 1, unreadMessages: { jobs: 0, sessions: 1 } });
+    expect(data(getHomeRoute.output, await f.request("/home", "viewer"))).toMatchObject({ unreadCount: 0, unreadMessages: { jobs: 0, sessions: 0 } });
     expect(data(openLinkRoute.output, await f.request(`/links/${token}`, "viewer"))).toMatchObject({ kind: "unavailable" });
 
     await f.db.prepare("UPDATE place_grants SET revoked_at=? WHERE id='chat-view'").bind(now).run();
@@ -575,5 +587,49 @@ test("booking creates the inbox thread before detail opens; chat fences flags, h
     expect(await f.request(entries(threadId), "customer", { operations: [entry("flag-disabled-message", "Hello")] }))
       .toMatchObject({ status: 404, body: noAccess });
     expect(data(openLinkRoute.output, await f.request(`/links/${token}`, "customer"))).toMatchObject({ kind: "unavailable" });
+  } finally { f.db.close(); }
+});
+
+test("unread badges follow the thread's read position and the link's expiry, not the notice's own mark", async () => {
+  const f = await fixture();
+  try {
+    const { jobThread, crew } = await f.threads();
+    await f.grant(jobThread, "worker");
+    data(appendThreadEntriesRoute.output, await f.request(entries(jobThread), "foreman", { operations: [
+      entry("note-1", "The frame is ready"), entry("note-2", "The hinges fit"),
+    ] }));
+    data(appendThreadEntriesRoute.output, await f.request(entries(crew), "foreman", { operations: [entry("note-3", "Meet at the gate")] }));
+    async function badges(person: Person) {
+      const { unreadCount, unreadMessages } = data(getHomeRoute.output, await f.request("/home", person));
+      expect(data(getJobsRoute.output, await f.request("/jobs", person))).toMatchObject({ unreadCount, unreadMessages });
+      return { unreadCount, ...unreadMessages };
+    }
+    const inbox = async (person: Person) => data(notificationsRoute.output, await f.request(`/notifications?contextId=${person}-ctx`, person)).items;
+    const read = async (thread: string, person: Person, position: number) => data(markThreadReadRoute.output, await f.request(
+      `${details(thread)}/read-position`, person, command(`${person}-${thread}-${position}`, { position }), `${person}-${thread}-${position}`));
+
+    expect(await badges("customer")).toEqual({ unreadCount: 2, jobs: 1, sessions: 0 });
+    expect(await badges("worker")).toEqual({ unreadCount: 3, jobs: 2, sessions: 0 });
+    for (const person of ["foreman", "viewer"] as const) expect(await badges(person)).toEqual({ unreadCount: 0, jobs: 0, sessions: 0 });
+
+    await read(jobThread, "customer", 1);
+    expect(await badges("customer")).toEqual({ unreadCount: 1, jobs: 1, sessions: 0 });
+    await read(jobThread, "customer", 2);
+    expect(await badges("customer")).toEqual({ unreadCount: 0, jobs: 0, sessions: 0 });
+    expect(await badges("worker")).toEqual({ unreadCount: 3, jobs: 2, sessions: 0 });
+    const reached = await inbox("customer");
+    expect(reached).toHaveLength(2);
+    for (const { readAt, createdAt } of reached) expect(readAt).toBe(createdAt);
+    expect((await inbox("worker")).map(({ readAt }) => readAt)).toEqual([null, null, null]);
+
+    const latest = (await inbox("worker"))[0]!;
+    const all = { contextId: "worker-ctx", ...command("mark-all", { mode: "all", through: { createdAt: latest.createdAt, id: latest.id } }) };
+    expect((await f.request("/notifications/read", "worker", all, all.operationId)).status).toBe(200);
+    expect(await badges("worker")).toEqual({ unreadCount: 0, jobs: 2, sessions: 0 });
+
+    data(appendThreadEntriesRoute.output, await f.request(entries(crew), "foreman", { operations: [entry("note-4", "Bring the ladder")] }));
+    expect(await badges("worker")).toEqual({ unreadCount: 1, jobs: 2, sessions: 0 });
+    await f.db.prepare("UPDATE link_targets SET expires_at = 1 WHERE resource_id = ?").bind(crew).run();
+    expect(await badges("worker")).toEqual({ unreadCount: 0, jobs: 1, sessions: 0 });
   } finally { f.db.close(); }
 });

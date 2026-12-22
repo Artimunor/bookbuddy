@@ -1,5 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
-import { getBusinessOverviewRoute, getHandoffRoute, getHomeRoute, getJobRoute, getJobsRoute, getVisitLiveRoute, resultSchema, syncRoute } from "@plannearby/api-contract";
+import { getBusinessOverviewRoute, getHandoffRoute, getHomeRoute, getJobRoute, getJobsRoute, getVisitLiveRoute, notificationsRoute, resultSchema, syncRoute } from "@plannearby/api-contract";
 import { createApp } from "../src/app";
 import type { Bindings } from "../src/bindings";
 import { randomToken } from "../src/modules/auth/crypto";
@@ -429,6 +429,8 @@ async function approveMine(db: TestD1) {
     db.prepare(`INSERT INTO quote_versions(id,quote_id,job_id,business_id,no,author_id,terms_id,original_locale,scope,exclusions,
       net_minor,tax_minor,total_minor,currency,state) VALUES
       ('mine-base','mine-quote','mine','business',1,'foreman','terms','en','Scope','',100,20,120,'EUR','draft')`),
+    db.prepare(`INSERT INTO quote_items (version_id, line_no, original_label, quantity, net_minor, tax_minor, evidence_rule)
+      VALUES ('mine-base', 1, 'Door', 1, 100, 20, 'Photo')`),
     db.prepare(`UPDATE quote_versions SET state='issued', publisher_id='admin', issued_at=?, expires_at=? WHERE id='mine-base'`)
       .bind(old + 4, expiry),
     db.prepare(`INSERT INTO approvals(id,quote_version_id,account_id,grant_id,terms_hash,decision,at)
@@ -508,8 +510,8 @@ test("foreman job cards flag only active problem cases with a live viewer grant"
   try {
     await f.db.prepare(`INSERT INTO problem_cases (id, job_id, reference, reporter_id, case_owner_id, category, provider_audience,
       state, opened_at, acknowledge_by, first_update_by, next_update_at) VALUES
-      ('private-case', 'mine', 'BB-PC1', 'owner', 'other', 'timing', NULL, 'open', 1, 2, 3, 2),
-      ('crew-case', 'mine', 'BB-PC2', 'owner', 'other', 'quality', 'provider_rectification', 'open', 1, 2, 3, 2)`).run();
+      ('private-case', 'mine', 'BB-PC1', 'viewer', 'other', 'timing', NULL, 'open', 1, 2, 3, 2),
+      ('crew-case', 'mine', 'BB-PC2', 'viewer', 'other', 'quality', 'provider_rectification', 'open', 1, 2, 3, 2)`).run();
     expect((await f.request("/jobs/mine", "foreman")).body).toMatchObject({ data: { job: { flags: [] } } });
     await f.db.prepare(`INSERT INTO case_grants (case_id, context_id, capability, valid_from, valid_until)
       VALUES ('crew-case', 'foreman-staff', 'provider_rectification', 1, ?)`).bind(expiry).run();
@@ -585,5 +587,174 @@ test("foreman bill status follows the current invoice and attributed payment cor
     const publicJob = await f.request("/jobs/mine", "owner");
     expect(publicJob.body).toMatchObject({ data: { job: { bill: null } } });
     expect(JSON.stringify(publicJob.body)).not.toMatch(/private-bank-reference|private-transfer|payment_corrected|bill_issued/);
+  } finally { f.db.close(); date.mockRestore(); }
+});
+
+const day = 24 * 60 * minute;
+const finished = old + 6;
+
+// The approved work of 'mine', submitted for sign-off and billed. The viewer may read the job and holds nothing else.
+async function submitMine(db: TestD1) {
+  await approveMine(db);
+  await db.batch([
+    db.prepare("UPDATE place_people SET history_from = ? WHERE place_id = 'place' AND account_id = 'viewer'").bind(old),
+    db.prepare("UPDATE sessions SET expires_at = ?").bind(now + 60 * day),
+    db.prepare("UPDATE visits SET state = 'finished' WHERE id = 'visit'"),
+    db.prepare(`INSERT INTO place_grants (id, place_id, account_id, capability, issuer_id, valid_from) VALUES
+      ('owner-sign', 'place', 'owner', 'sign_off', 'owner', 1), ('owner-bill', 'place', 'owner', 'bill_view', 'owner', 1),
+      ('owner-message', 'place', 'owner', 'message', 'owner', 1)`),
+    db.prepare("INSERT INTO chat_threads (id, job_id, audience, write_state) VALUES ('mine-thread', 'mine', 'job', 'open'), ('crew-thread', 'mine', 'crew', 'open')"),
+    db.prepare(`INSERT INTO completions (id, job_id, base_quote_version_id, no, submitter_id, finished_at, submitted_at, state)
+      VALUES ('done', 'mine', 'mine-base', 1, 'foreman', ?, ?, 'submitted')`).bind(finished, old + 7),
+    db.prepare(`INSERT INTO completion_items (id, completion_id, quote_version_id, line_no, outcome, original_language, result_note)
+      VALUES ('done-door', 'done', 'mine-base', 1, 'done', 'en', 'Door closes')`),
+    db.prepare(`INSERT INTO bills (id, job_id, business_id, number, version, net_minor, tax_minor, total_minor, currency, line_items,
+      issued_at, due_at, state) VALUES ('bill', 'mine', 'business', 'INV-1', 1, 100, 20, 120, 'EUR',
+      '[{"originalLabel":"Door","originalLanguage":"en","netMinor":100,"taxMinor":20}]', ?, ?, 'issued')`).bind(old + 8, expiry + minute),
+    db.prepare(`INSERT INTO business_grants (id, business_id, membership_id, capability, issuer_id, valid_from)
+      VALUES ('records-payment', 'business', 'admin-member', 'record_paid', 'admin', 1)`),
+    db.prepare(`INSERT INTO problem_cases (id, job_id, reference, reporter_id, case_owner_id, category, state,
+      opened_at, acknowledge_by, first_update_by, next_update_at) VALUES
+      ('owner-case', 'mine', 'BB-CASE1', 'owner', 'other', 'quality', 'open', ?1, ?2, ?2, ?2),
+      ('owner-newer', 'mine', 'BB-CASE2', 'owner', 'other', 'timing', 'open', ?1 + 1, ?2, ?2, ?2)`).bind(old + 9, expiry),
+    db.prepare("UPDATE problem_cases SET state = 'closed', next_update_at = NULL WHERE id = 'owner-newer'"),
+  ]);
+}
+const bill = { billId: "bill", total: { minor: 120, currency: "EUR" } };
+const signMine = (db: TestD1) => db.prepare(`INSERT INTO sign_offs (id, job_id, completion_id, approver_id, grant_id, terms_hash, at)
+  VALUES ('signed', 'mine', 'done', 'owner', 'owner-sign', 'hash', ?)`).bind(old + 10);
+const pay = (db: TestD1, id: string, kind: string, prior: string | null, at: number) => db.prepare(`INSERT INTO paid_records
+  (id, bill_id, actor_id, kind, prior_id, amount_minor, verified_reference, reason, at) VALUES (?, 'bill', 'admin', ?, ?, ?, ?, ?, ?)`)
+  .bind(id, kind, prior, kind === "matched" ? 120 : null, kind === "matched" ? "bank-reference" : null, kind === "matched" ? null : "Checked", at);
+type Fixture = Awaited<ReturnType<typeof fixture>>;
+async function hub(f: Fixture, user: User) {
+  const { data } = resultSchema(getJobRoute.output).parse((await f.request("/jobs/mine", user)).body) as { data?: { job: Record<string, unknown> } };
+  return data!.job;
+}
+
+test("the customer hub gives each record only to the person who holds its grant, reported it or wrote it", async () => {
+  const date = spyOn(Date, "now").mockReturnValue(now);
+  const f = await fixture();
+  try {
+    await submitMine(f.db);
+    const prepare = spyOn(f.db, "prepare");
+    expect(await hub(f, "owner")).toMatchObject({
+      chatThreadId: "mine-thread", bill: { ...bill, status: "due" }, completion: { completionId: "done", state: "submitted", canSignOff: true },
+      cases: [{ caseId: "owner-newer", reference: "BB-CASE2", state: "closed" }, { caseId: "owner-case", reference: "BB-CASE1", state: "open" }],
+      openCase: { caseId: "owner-case", state: "open" }, rating: null, requestText: { text: "Door needs repair", language: "en" },
+      nextStep: { kind: "sign_off", recordId: "done" },
+    });
+    expect(Math.max(...prepare.mock.calls.map(([sql]) => Buffer.byteLength(sql)))).toBeLessThan(80_000);
+    prepare.mockRestore();
+    const none = { chatThreadId: null, bill: null, completion: { completionId: "done", state: "submitted", canSignOff: false },
+      cases: [], openCase: null, rating: null, requestText: null };
+    const viewer = await hub(f, "viewer");
+    expect(viewer).toMatchObject(none);
+    expect(viewer.nextStep).not.toMatchObject({ kind: expect.stringMatching(/sign_off|see_bill/) });
+    expect(JSON.stringify(viewer)).not.toMatch(/mine-thread|crew-thread|INV-1|:"bill"|owner-case|BB-CASE|Door needs repair/);
+    for (const staff of ["foreman", "admin"] as const) {
+      expect(JSON.stringify((await f.request("/jobs/mine", staff)).body)).not.toMatch(/requestText|Door needs repair|owner-case|BB-CASE|canSignOff/);
+    }
+
+    const home = async (user: User) => (await f.request("/home?placeId=place", user)).body;
+    expect(await home("owner")).toMatchObject({ data: { decisions: [
+      { jobId: "unassigned", kind: "review_quote", dueAt: expiry },
+      { jobId: "mine", kind: "see_bill", recordId: "bill", amount: bill.total, sent: { at: old + 8, by: null }, dueAt: expiry + minute },
+      { jobId: "mine", kind: "sign_off", recordId: "done", amount: null, sent: { at: old + 7, by: "foreman" }, dueAt: null },
+    ] } });
+    expect(await home("viewer")).toMatchObject({ data: { decisions: [] } });
+
+    await f.db.batch([
+      f.db.prepare(`INSERT INTO place_grants (id, place_id, account_id, capability, issuer_id, valid_from) VALUES
+        ('viewer-bill', 'place', 'viewer', 'bill_view', 'owner', 1), ('viewer-message', 'place', 'viewer', 'message', 'owner', 1),
+        ('viewer-sign', 'place', 'viewer', 'sign_off', 'owner', 1)`),
+      f.db.prepare(`INSERT INTO problem_cases (id, job_id, reference, reporter_id, case_owner_id, category, state,
+        opened_at, acknowledge_by, first_update_by, next_update_at)
+        VALUES ('viewer-case', 'mine', 'BB-CASE3', 'viewer', 'other', 'other', 'open', ?1, ?2, ?2, ?2)`).bind(old + 11, expiry),
+    ]);
+    // A sign-off grant alone does not make the holder the place's named approver.
+    expect(await hub(f, "viewer")).toMatchObject({ ...none, chatThreadId: "mine-thread", bill: { ...bill, status: "due" },
+      cases: [{ caseId: "viewer-case" }], openCase: { caseId: "viewer-case" }, nextStep: { kind: "see_bill", recordId: "bill" } });
+    expect(JSON.stringify(await hub(f, "owner"))).not.toMatch(/viewer-case|BB-CASE3/);
+
+    await f.db.batch([
+      f.db.prepare("INSERT INTO link_targets VALUES ('done-link', 'completion_ready', 'done', 'owner-customer', ?)").bind(expiry),
+      f.db.prepare("INSERT INTO notifications VALUES ('done-notice', 'owner-customer', 'completion_ready:done', 'completion_ready', 'done-link', ?, NULL)").bind(now),
+    ]);
+    const inbox = async () => resultSchema(notificationsRoute.output).parse(
+      (await f.request("/notifications?contextId=owner-customer&include=subject", "owner")).body);
+    expect(await inbox()).toMatchObject({ data: { items: [{ id: "done-notice", subject: { jobId: "mine", reference: "BB-1", title: null } }] } });
+
+    await f.db.prepare("UPDATE place_grants SET revoked_at = ? WHERE capability IN ('message', 'bill_view', 'sign_off')").bind(now).run();
+    expect(await inbox()).toMatchObject({ data: { items: [] } });
+    for (const user of ["owner", "viewer"] as const) {
+      const revoked = await hub(f, user);
+      expect(revoked).toMatchObject({ chatThreadId: null, bill: null, completion: { completionId: "done", canSignOff: false } });
+      expect(revoked.nextStep).not.toMatchObject({ kind: expect.stringMatching(/sign_off|see_bill/) });
+      expect(JSON.stringify(revoked)).not.toMatch(/mine-thread|:"bill"/);
+    }
+    expect(await home("owner")).toMatchObject({ data: { decisions: [{ jobId: "unassigned", kind: "review_quote" }] } });
+    expect(await f.request("/jobs/mine", "other")).toMatchObject({ status: 404, body: noAccess });
+  } finally { f.db.close(); date.mockRestore(); }
+});
+
+test("sign-off, payment and closing move the next step; only the signer is asked for a rating, until 29 days after the work", async () => {
+  const date = spyOn(Date, "now").mockReturnValue(now);
+  const f = await fixture();
+  try {
+    await submitMine(f.db);
+    await signMine(f.db).run();
+    expect(await hub(f, "owner")).toMatchObject({ completion: { state: "signed_off", canSignOff: false }, rating: null,
+      bill: { ...bill, status: "due" }, nextStep: { kind: "see_bill", recordId: "bill", at: expiry + minute } });
+    await pay(f.db, "checking", "checking", null, old + 11).run();
+    const checking = await hub(f, "owner");
+    expect(checking).toMatchObject({ bill: { ...bill, status: "checking" } });
+    expect(checking.nextStep).not.toMatchObject({ kind: "see_bill" });
+    expect((await f.request("/home?placeId=place", "owner")).body).toMatchObject({ data: { decisions: [{ jobId: "unassigned" }] } });
+
+    await f.db.batch([pay(f.db, "matched", "matched", "checking", old + 12),
+      f.db.prepare("UPDATE jobs SET state = 'closed', closed_at = ? WHERE id = 'mine'").bind(old + 12)]);
+    const records = { state: "closed", chatThreadId: "mine-thread", bill: { ...bill, status: "paid" }, openCase: { caseId: "owner-case" },
+      completion: { completionId: "done", state: "signed_off", canSignOff: false }, requestText: { text: "Door needs repair" } };
+    expect(await hub(f, "owner")).toMatchObject({ ...records, rating: "open", nextStep: { kind: "rate_job" } });
+    expect((await f.request("/jobs?segment=past", "owner")).body).toMatchObject({ data: { items: [{ jobId: "mine", nextStep: { kind: "rate_job" } }] } });
+    expect(await hub(f, "viewer")).toMatchObject({ rating: null, nextStep: null });
+
+    date.mockReturnValue(finished + 29 * day - 1);
+    expect(await hub(f, "owner")).toMatchObject({ rating: "open" });
+    date.mockReturnValue(finished + 29 * day);
+    expect(await hub(f, "owner")).toMatchObject({ ...records, rating: null, nextStep: null });
+
+    date.mockReturnValue(now);
+    await f.db.batch([
+      f.db.prepare("INSERT INTO rating_eligibilities VALUES ('mine', 'owner', 'done', 'owner', ?, ?)").bind(old + 10, now + 29 * day),
+      f.db.prepare("INSERT INTO ratings (id, job_id, author_id, stars, submitted_at, state) VALUES ('rated', 'mine', 'owner', 5, ?, 'submitted')").bind(now),
+    ]);
+    expect(await hub(f, "owner")).toMatchObject({ rating: "submitted", nextStep: null });
+    expect(await hub(f, "viewer")).toMatchObject({ rating: null, nextStep: null });
+    await f.db.prepare("UPDATE ratings SET state = 'withdrawn' WHERE id = 'rated'").run();
+    expect(await hub(f, "owner")).toMatchObject({ rating: null, nextStep: null });
+  } finally { f.db.close(); date.mockRestore(); }
+});
+
+test("a cancelled job keeps its records without asking for a decision, and an old open case survives the 20-case limit", async () => {
+  const date = spyOn(Date, "now").mockReturnValue(now);
+  const f = await fixture();
+  try {
+    await submitMine(f.db);
+    await f.db.batch([
+      f.db.prepare(`WITH RECURSIVE seq(n) AS (VALUES (1) UNION ALL SELECT n + 1 FROM seq WHERE n < 20)
+        INSERT INTO problem_cases (id, job_id, reference, reporter_id, case_owner_id, category, state,
+          opened_at, acknowledge_by, first_update_by, next_update_at)
+        SELECT 'later-' || n, 'mine', 'BB-LATER' || n, 'owner', 'other', 'other', 'open', ?1 + n, ?2, ?2, ?2 FROM seq`).bind(old + 20, expiry),
+      f.db.prepare("UPDATE problem_cases SET state = 'resolved', next_update_at = NULL WHERE id LIKE 'later-%'"),
+      f.db.prepare("UPDATE jobs SET state = 'cancelled' WHERE id = 'mine'"),
+    ]);
+    const cancelled = await hub(f, "owner");
+    expect(cancelled).toMatchObject({ state: "cancelled", nextStep: null, rating: null, chatThreadId: "mine-thread", bill: { ...bill, status: "due" },
+      completion: { completionId: "done", canSignOff: false }, openCase: { caseId: "owner-case" }, requestText: { text: "Door needs repair" } });
+    expect(cancelled.cases).toHaveLength(20);
+    expect(cancelled.cases).toMatchObject(Array.from({ length: 20 }, (_, i) => ({ caseId: `later-${20 - i}` })));
+    expect((await f.request("/home?placeId=place", "owner")).body).toMatchObject({ data: { decisions: [{ jobId: "unassigned" }] } });
   } finally { f.db.close(); date.mockRestore(); }
 });
