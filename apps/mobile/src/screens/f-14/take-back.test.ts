@@ -18,3 +18,11 @@ test("the revision to send comes only from the foreman's whole view of an open j
   expect(takeBackRevision(job("foreman", "today", "open"))).toBeNull();
   expect(takeBackRevision(job("customer", "whole", "open"))).toBeNull();
 });
+
+test("once a refresh shows the customer signed off, or the job closed, take back is no longer offered", () => {
+  const shown = completion("submitted");
+  expect(canTakeBack(shown)).toBe(true);
+  const refreshed = completion("signed_off");
+  expect(canTakeBack(refreshed)).toBe(false);
+  expect(takeBackRevision(job("foreman", "whole", "closed"))).toBeNull();
+});

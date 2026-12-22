@@ -50,10 +50,8 @@ function WrapUpRoute() {
   const takeBack = useCommand(returnCompletionRoute); const client = useApiClient();
   const draftKey = `wrapup:${jobId ?? "missing"}` as const;
   const local = useLocalDraft<Draft>(draftKey, empty); const stored = useDraft<Draft>(draftKey);
-  // A successful take-back outranks an earlier submit result held by this screen; the next submit replaces it again.
-  const [taken, setTaken] = useState<ForemanCompletion | null>(null);
-  const latest = taken ?? command.result ?? remote.data;
-  const data = latest?.audience === "foreman" ? latest as ForemanCompletion : null;
+  // Every command result is seeded into this one read, so a refresh always replaces what the screen shows.
+  const data = remote.data?.audience === "foreman" ? remote.data as ForemanCompletion : null;
   const transfer = useAttach(jobId ? "completion" : undefined, jobId);
   const navigation = useAttachNavigation(); const preview = useOpenMediaPreview();
   const [photoError, setPhotoError] = useState(false);
@@ -105,7 +103,7 @@ function WrapUpRoute() {
       actor: bootstrap?.account.displayName ?? "", role: data.job.providerDisplayName, effects, onReview: () => { void remote.refresh(); },
       onConfirm: async () => {
         const result = await command.run({ params: { j: jobId }, body: { payload } });
-        if (result.ok) { setTaken(null); void local.remove().catch(() => {}); return "confirmed"; }
+        if (result.ok) { remote.seed(result.data, result.meta.serverTime); void local.remove().catch(() => {}); return "confirmed"; }
         return "delivery" in result.error && result.error.delivery === "unknown" ? "uncertain" : "invalidated";
       } });
   }
@@ -122,7 +120,7 @@ function WrapUpRoute() {
         const revision = read.ok ? takeBackRevision(read.data) : null;
         if (revision === null) return "invalidated";
         const result = await takeBack.run({ params: { id: submission.id }, body: { expectedRevision: revision, payload: {} } });
-        if (result.ok) { setTaken(result.data); remote.seed(result.data, result.meta.serverTime); return "confirmed"; }
+        if (result.ok) { remote.seed(result.data, result.meta.serverTime); return "confirmed"; }
         return "delivery" in result.error && result.error.delivery === "unknown" ? "uncertain" : "invalidated";
       } });
   }

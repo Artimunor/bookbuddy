@@ -5,8 +5,7 @@ import { Button, Card, ListRow } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
 import { useBeaconTheme } from "../../ui/theme";
 
-// Only what is shown. The response also carries a booking identifier; it identifies a participant's booking
-// and is deliberately left out of this view.
+// The response carries no booking or participant identifier; entries are ordered by submission time.
 export type FeedbackPage = {
   feedback: readonly { stars: number; comment: string | null; submittedAt: number }[];
   page: { cursor: string | null };
