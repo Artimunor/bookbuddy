@@ -5,6 +5,7 @@ import { createWebTranslator } from "@plannearby/i18n/web";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Navigate, Outlet, useLocation } from "react-router";
 import { readLocaleCookie, saveLocalePreference } from "../../public/locale";
+import { ErrorState, LoadingState } from "../../ui";
 import { authDraft } from "../auth/flow";
 import { clearCheckedOpenings } from "../notifications/handoff";
 import { placeSearch } from "../places/search";
@@ -190,8 +191,8 @@ export function ProtectedPortal() {
   const { status, bootstrap, locale, reload } = useSession();
   const location = useLocation();
   const { t } = createWebTranslator(locale);
-  if (status === "loading") return <main className="bb-portal"><div className="bb-portal-main"><div className="bb-card"><p role="status">{t("web.portal.auth.loading")}</p></div></div></main>;
-  if (status === "error") return <main className="bb-portal"><div className="bb-portal-main"><div className="bb-card"><p role="alert">{t("web.portal.auth.unavailable")}</p><div><button type="button" className="bb-button bb-button--primary" onClick={reload}>{t("web.portal.auth.retry")}</button></div></div></div></main>;
+  if (status === "loading") return <main className="bb-portal"><div className="bb-portal-main"><div className="bb-card"><LoadingState label={t("web.portal.auth.loading")} /></div></div></main>;
+  if (status === "error") return <main className="bb-portal"><div className="bb-portal-main"><div className="bb-card"><ErrorState title={t("web.portal.auth.unavailable")} retryLabel={t("web.portal.auth.retry")} onRetry={reload} /></div></div></main>;
   const destination = location.pathname === "/portal/places" ? location.pathname : location.pathname + location.search + location.hash;
   if (status === "unauthenticated") return <Navigate replace to={`/portal/sign-in?next=${encodeURIComponent(destination)}`} />;
   if (bootstrap?.setup === "required") return <Navigate replace to={`/portal/setup?next=${encodeURIComponent(destination)}`} />;

@@ -1,13 +1,14 @@
 import { createPlacesClient } from "@plannearby/api-client";
-import { attachmentIdSchema, idSchema, operationIdSchema, type PlaceDetails, type PlaceList, type RequestReceipt, type SubmitRequest } from "@plannearby/api-contract";
+import { attachmentIdSchema, operationIdSchema, type PlaceDetails, type PlaceList, type RequestReceipt, type SubmitRequest } from "@plannearby/api-contract";
 import { looksLikeAccessCode, MAX_UNCLAIMED_REQUESTS_PER_REQUESTER } from "@plannearby/domain";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, Outlet, useLocation, useNavigate, useOutletContext } from "react-router";
-import { ActionLink, Button, Card, Dialog, Dock, SegmentedControl, Select, TextField } from "../../ui";
+import { ActionLink, Button, Card, Dialog, Dock, ErrorState, LoadingState, SegmentedControl, Select, TextField } from "../../ui";
 import { Frame, usePortal, viewerTime } from "../now/common";
 import { takeCheckedOpening } from "../notifications/handoff";
 import { clearRequestDraft, draftHasContent, readRequestDraft, requestDraftKey, saveRequestDraft, type RequestDraft } from "../session/draft-storage";
 import { usePendingOperation, type PendingOperation } from "../session/pending-operation";
+import { requestAgainFrom, type RequestAgain } from "./request-again";
 import { PlacePinStep } from "../places/pin";
 import { MediaPicker, type SelectedMedia } from "../media";
 
@@ -20,14 +21,6 @@ const requestLocked = (command: Flow["command"]) => command.state === "sending" 
 const emptyDraft = (): Draft => ({ text:"",place:null,arrangement:"requester",contact:"",note:"",media:[],mediaStage:crypto.randomUUID(),restore:null });
 const savedPlaceId = (draft: Draft) => draft.place?.id ?? (draft.restore && !draft.restore.failed ? draft.restore.placeId : null);
 const storable = (draft: Draft): RequestDraft => ({ text:draft.text,placeId:savedPlaceId(draft),arrangement:draft.arrangement,contact:draft.contact,note:draft.note,media:draft.media,mediaStage:draft.mediaStage });
-type RequestAgain = { text: string; placeId: string | null };
-// Sent by the job hub; a page reload can replay history state, so anything malformed is ignored.
-function requestAgainFrom(state: unknown): RequestAgain | null {
-  const value = state && typeof state === "object" && "requestAgain" in state ? state.requestAgain : null;
-  if (!value || typeof value !== "object" || !("text" in value) || typeof value.text !== "string" || !value.text.trim() || value.text.length > 16000) return null;
-  const place = "placeId" in value ? idSchema.safeParse(value.placeId) : null;
-  return { text: value.text, placeId: place?.success ? place.data : null };
-}
 /** Fetches a restored place once, on the first step that needs it; it is never retried. */
 function useRestoredPlace(enabled: boolean) {
   const { draft,setDraft } = useOutletContext<Flow>(); const { api } = usePortal();
@@ -101,19 +94,19 @@ export function Describe() {
 export function RequestPlace() {
   const { draft,setDraft,command } = useOutletContext<Flow>(); const { t,api: portalApi,bootstrap,activeContext } = usePortal(); const navigate = useNavigate(); const location = useLocation();
   const api = useMemo(() => createPlacesClient(portalApi), [portalApi]);
-  const [list,setList] = useState<PlaceList | null>(null); const [failed,setFailed] = useState(false); const [loading,setLoading] = useState(false); const [loadingMore,setLoadingMore] = useState(false); const [mediaBusy,setMediaBusy] = useState(false); const [locating,setLocating] = useState(false);
+  const [list,setList] = useState<PlaceList | null>(null); const [failed,setFailed] = useState(false); const [actionFailed,setActionFailed] = useState(false); const [generation,setGeneration] = useState(0); const [loading,setLoading] = useState(false); const [loadingMore,setLoadingMore] = useState(false); const [mediaBusy,setMediaBusy] = useState(false); const [locating,setLocating] = useState(false);
   const hasPending = requestLocked(command);
   const restoring = useRestoredPlace(!hasPending);
-  useEffect(()=>{ if (hasPending) return; const c = new AbortController(); void api.listPlaces(undefined,{signal:c.signal}).then(r=>{if(!c.signal.aborted) r.ok ? setList(r.data) : setFailed(true);}); return ()=>c.abort(); },[api, hasPending]);
+  useEffect(()=>{ if (hasPending) return; const c = new AbortController(); setFailed(false); void api.listPlaces(undefined,{signal:c.signal}).then(r=>{if(!c.signal.aborted) r.ok ? setList(r.data) : setFailed(true);}); return ()=>c.abort(); },[api, hasPending, generation]);
   // A place saved from this step comes back here without a location, so its pin step opens at once.
   useEffect(()=>{ const opening = takeCheckedOpening(location.state,bootstrap?.sessionId,activeContext?.contextId ?? null); if(opening?.kind === "place") { setDraft(old=>({...old,place:opening.place,note:"",...(old.place?.id !== opening.place.id ? {media:[], mediaStage:crypto.randomUUID()} : {})})); setLocating(opening.place.state === "pending_location"); } },[location.state,setDraft,bootstrap?.sessionId,activeContext?.contextId]);
-  async function select(id: string) { setLocating(false); if(!id) { setDraft(old => ({...old,place:null,media:[],mediaStage:crypto.randomUUID()})); return; } setLoading(true); const r = await api.getPlace(id); setLoading(false); if(r.ok) setDraft(old => ({...old,place:r.data,note:"",...(old.place?.id !== r.data.id ? {media:[],mediaStage:crypto.randomUUID()} : {})})); else setFailed(true); }
+  async function select(id: string) { setLocating(false); setActionFailed(false); if(!id) { setDraft(old => ({...old,place:null,media:[],mediaStage:crypto.randomUUID()})); return; } setLoading(true); const r = await api.getPlace(id); setLoading(false); if(r.ok) setDraft(old => ({...old,place:r.data,note:"",...(old.place?.id !== r.data.id ? {media:[],mediaStage:crypto.randomUUID()} : {})})); else setActionFailed(true); }
   function located(place: PlaceDetails) {
     setLocating(false);
     setDraft(old => old.place?.id === place.id ? {...old,place} : old);
     setList(old => old && {...old,places:old.places.map(p => p.id === place.id ? {...p,state:place.state} : p)});
   }
-  async function more() { if (!list?.cursor || loadingMore) return; setLoadingMore(true); try { const r = await api.listPlaces({cursor:list.cursor}); if (r.ok) setList(previous => previous ? {...r.data,places:[...previous.places,...r.data.places]} : r.data); else setFailed(true); } finally { setLoadingMore(false); } }
+  async function more() { if (!list?.cursor || loadingMore) return; setLoadingMore(true); setActionFailed(false); try { const r = await api.listPlaces({cursor:list.cursor}); if (r.ok) setList(previous => previous ? {...r.data,places:[...previous.places,...r.data.places]} : r.data); else setActionFailed(true); } finally { setLoadingMore(false); } }
   const blocked = looksLikeAccessCode(draft.note);
   const blockReason = !draft.text.trim() ? t("web.portal.ps.blockDescription")
     : restoring ? t("web.portal.ps.blockBusy")
@@ -128,7 +121,7 @@ export function RequestPlace() {
   if (hasPending) return <Navigate replace to="/portal/new/review" />;
   return <Frame title={t("web.portal.ps.placeAccess")}>
     <header className="space-y-1"><p className="text-supporting text-muted">{t("web.portal.ps.requestProgress", { step: 2 })}</p><h1 className="text-page-title">{t("web.portal.ps.placeAccess")}</h1></header>
-    {(failed || draft.restore?.failed) && <p role="alert">{t("web.portal.work.failed")}</p>}{((!list && !failed) || restoring) && <p role="status">{t("web.portal.work.loading")}</p>}
+    {failed && !list && <ErrorState title={t("web.portal.work.failed")} retryLabel={t("web.portal.work.retry")} onRetry={() => setGeneration((n) => n + 1)} />}{(actionFailed || draft.restore?.failed) && <p role="alert">{t("web.portal.work.failed")}</p>}{((!list && !failed) || restoring) && <LoadingState label={t("web.portal.work.loading")} />}
     <Card><div className="space-y-3">
       {list && <><Select label={t("web.portal.ps.choosePlace")} hint={t("web.portal.ps.choosePlaceHint")} disabled={loading || mediaBusy || restoring} value={draft.place?.id ?? ""} onChange={e=>void select(e.target.value)}>
         <option value="">{t("web.portal.ps.noPlaceSelected")}</option>{list.places.map(p=><option key={p.id} value={p.id}>{p.state === "pending_location" ? t("web.portal.ps.placeNeedsLocation", { alias: p.alias }) : p.alias}</option>)}
