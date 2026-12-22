@@ -1,4 +1,5 @@
 import type { JobDetail } from "@plannearby/api-contract";
+import { canManageVisit } from "@plannearby/domain";
 import { jobHomeVisitLinks } from "../live/navigation";
 import { claimed } from "../now/common";
 
@@ -68,7 +69,7 @@ export type RequestAgainState = { requestAgain: { text: string; placeId: string 
 export function manageActions(job: WholeJob) {
   const home = root(job.jobId);
   return {
-    cancel: claimed(job) && job.state === "open" ? `${home}/cancel` : null,
+    cancel: canManageVisit(job) ? `${home}/cancel?visit=${encodeURIComponent(job.nextVisit!.visitId)}` : null,
     reportProblem: job.completion ? `${home}/cases/new` : null,
     // Contact, note and media belong to the original visit and are never carried into a new request.
     requestAgain: job.requestText ? { requestAgain: { text: job.requestText.text, placeId: job.place.placeId } } satisfies RequestAgainState : null,

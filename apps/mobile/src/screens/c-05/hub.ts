@@ -1,4 +1,5 @@
 import type { JobDetail, JobRequestText } from "@plannearby/api-contract";
+import { canManageVisit } from "@plannearby/domain";
 import type { RequestDraft } from "../c-02/draft";
 
 export type Job = Extract<Extract<JobDetail, { audience: "customer" }>["job"], { view: "whole" }>;
@@ -76,11 +77,9 @@ export type HubManage = { report: string | null; cancel: string | null; requestA
 
 export function hubManage(job: Job): HubManage {
   const root = jobRoot(job);
-  // The cancel screen acts on a visit, so a job with none booked has nothing to cancel there.
-  const cancellable = job.state === "open" && !job.journey.cancelled && job.providerName !== null && job.nextVisit !== null;
   return {
     report: job.completion ? `${root}/case/new` : null,
-    cancel: cancellable ? `${root}/cancel?visitId=${job.nextVisit!.visitId}` : null,
+    cancel: canManageVisit(job) ? `${root}/cancel?visitId=${job.nextVisit!.visitId}` : null,
     requestAgain: !!job.requestText,
   };
 }

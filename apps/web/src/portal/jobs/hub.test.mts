@@ -22,7 +22,7 @@ const full = {
 test("a response without any optional field shows only what the job card proves", () => {
   expect(records(withJob({ providerName: null, siteZone: null }))).toEqual([]);
   expect(records(base).map((row) => row.kind)).toEqual(["messages"]);
-  expect(manageActions(base)).toEqual({ cancel: "/portal/jobs/job-1/cancel", reportProblem: null, requestAgain: null });
+  expect(manageActions(base)).toEqual({ cancel: null, reportProblem: null, requestAgain: null });
   expect(nextAction(base)).toBeNull();
 });
 
@@ -33,10 +33,14 @@ test("closed and cancelled jobs keep every record", () => {
   }
 });
 
-test("cancelling needs an open, claimed job; reporting needs a completion", () => {
-  expect(manageActions(withJob({ state: "closed" })).cancel).toBeNull();
-  expect(manageActions(withJob({ state: "cancelled" })).cancel).toBeNull();
-  expect(manageActions(withJob({ providerName: null, siteZone: null })).cancel).toBeNull();
+test("cancelling needs an open, claimed job with a booked visit; reporting needs a completion", () => {
+  const booked = { nextVisit: { visitId: "visit-1", window: { startsAt: 1, endsAt: 2 } } };
+  expect(manageActions(withJob(booked)).cancel).toBe("/portal/jobs/job-1/cancel?visit=visit-1");
+  expect(manageActions(withJob({ ...booked, journey: { step: "booked", cancelled: true, complete: false } })).cancel).toBeNull();
+  expect(manageActions(base).cancel).toBeNull();
+  expect(manageActions(withJob({ ...booked, state: "closed" })).cancel).toBeNull();
+  expect(manageActions(withJob({ ...booked, state: "cancelled" })).cancel).toBeNull();
+  expect(manageActions(withJob({ ...booked, providerName: null, siteZone: null })).cancel).toBeNull();
   expect(manageActions(withJob(full)).reportProblem).toBe("/portal/jobs/job-1/cases/new");
 });
 
