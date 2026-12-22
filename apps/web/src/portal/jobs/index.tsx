@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams, type To } from "react-router";
 import { ActionLink, Button, Card, Dialog, Glyph, JobLine, Stamp, StatusBanner } from "../../ui";
 import { ErrorState, LoadingState } from "../../ui/states";
-import { claimed, jobTitle, Frame, line, momentLabel, money, PortalClock, stageLabel, usePortal, usePortalViewerZone, type T } from "../now/common";
+import { claimed, jobTitle, Frame, line, momentGlyph, momentLabel, money, PortalClock, stageLabel, usePortal, usePortalViewerZone, type T } from "../now/common";
 import { jobHomeVisitLinks, visitOnSiteDay } from "../live/navigation";
 import { VisitSummaryCard } from "../live/summary";
 import { takeCheckedOpening } from "../notifications/handoff";
@@ -160,7 +160,7 @@ export function JobHome() {
           {job.nextVisit
             ? <Link to={`/portal/jobs/${encodeURIComponent(id)}/windows`}><PortalClock at={job.nextVisit.window.startsAt} end={job.nextVisit.window.endsAt} zone={job.siteZone} locale={locale} viewerZone={viewerZone} /></Link>
             : <p>{t("web.portal.work.noVisit")}</p>}
-          {calendar && <Button variant="text" onClick={addToCalendar}>{t("web.portal.hub.addToCalendar")}</Button>}
+          {calendar && <Button variant="text" className="-ms-3.5" onClick={addToCalendar}>{t("web.portal.hub.addToCalendar")}</Button>}
         </div>}
         {showCrew && <div><h3 className="text-label">{t("web.portal.work.crew")}</h3><p dir="auto">{job.foremanName ?? t("web.portal.work.noCrew")}</p></div>}
       </div></Card>}
@@ -174,7 +174,7 @@ export function JobHome() {
         {canWithdraw && <li><Button variant="text" className="-ms-3.5" disabled={withdrawing} pending={withdraw.state === "sending"} onClick={() => setConfirmWithdraw(true)}>{t("web.portal.work.withdrawRequest")}</Button></li>}
       </ul></Card>}
       {job.history.items.length > 0 && <Card title={t("web.portal.work.history")}><div className="bb-moments">
-        {job.history.items.map((moment) => <Stamp key={`${moment.recordId}-${moment.at}`} kind="system" title={momentLabel(t, moment.kind)} time={<PortalClock at={moment.at} zone={job.siteZone} locale={locale} viewerZone={viewerZone} />} actor={moment.by ? { name: moment.by, role: "" } : undefined} />)}
+        {job.history.items.map((moment) => <Stamp key={`${moment.recordId}-${moment.at}`} kind="system" glyph={momentGlyph(moment.kind)} title={momentLabel(t, moment.kind)} time={<PortalClock at={moment.at} zone={job.siteZone} locale={locale} viewerZone={viewerZone} />} actor={moment.by ? { name: moment.by, role: "" } : undefined} />)}
       </div></Card>}
     </>}
   </Frame>;

@@ -57,10 +57,13 @@ export function formatPortalClock(at: number, zone: string | null | undefined, l
     const sameDate = endDate === (clock.viewer.date ?? clock.site.date);
     viewerEnd = `–${sameDate ? until.viewer.time : `${endDate} · ${until.viewer.time}`}`;
   }
+  // Two zones that read the same wall clock on the same day need only one line.
+  const sameMoment = !!clock.viewer && !clock.viewerDateDiffers && clock.viewer.time === clock.site.time
+    && (until?.kind !== "available" || !until.viewer || (!until.viewerDateDiffers && until.viewer.time === until.site.time));
   const dateTime = end === undefined ? new Date(at).toISOString() : undefined;
   return {
     site: { value: `${includeSiteDate ? clock.siteTime : clock.site.time}${siteEnd}`, dateTime, zoneLabel: zoneLabel(zone, clock.site, locale) },
-    viewer: clock.viewer ? { value: `${clock.viewerTime}${viewerEnd}`, dateTime, zoneLabel: zoneLabel(viewerZone, clock.viewer, locale) } : undefined,
+    viewer: clock.viewer && !sameMoment ? { value: `${clock.viewerTime}${viewerEnd}`, dateTime, zoneLabel: zoneLabel(viewerZone, clock.viewer, locale) } : undefined,
   };
 }
 

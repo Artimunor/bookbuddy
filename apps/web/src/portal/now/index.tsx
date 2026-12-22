@@ -1,10 +1,11 @@
 import type { HomeProjection } from "@plannearby/api-contract";
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
 import { ActionLink, Card, EmptyState, ErrorState, Glyph, LoadingState, NeedsYouCard, Stamp } from "../../ui";
 import { liveVisitPath, splitUpcomingVisits } from "../live/navigation";
 import { VisitSummaryCard } from "../live/summary";
 import { useUnreadFeed } from "../session/unread";
-import { Booking, claimed, Frame, jobTitle, momentLabel, money, PortalClock, usePortal, usePortalViewerZone } from "./common";
+import { Booking, claimed, Frame, jobTitle, momentGlyph, momentLabel, money, PortalClock, usePortal, usePortalViewerZone } from "./common";
 
 type Home = Extract<HomeProjection, { audience: "customer" }>;
 export function Now() {
@@ -23,10 +24,16 @@ export function Now() {
     });
     return () => controller.abort();
   }, [jobs, generation, bootstrap?.sessionId, activeContext?.contextId]);
+  // A recent event carries only its job's id; the job's name is known only when the job is also live, waiting on the customer or upcoming.
   const zones = new Map<string, string>();
+  const names = new Map<string, string>();
   if (data?.recent.length) {
     for (const group of [data.liveVisits, data.decisions, data.upcoming]) {
-      for (const item of group) if (item.siteZone) zones.set(item.jobId, item.siteZone);
+      for (const item of group) {
+        if (item.siteZone) zones.set(item.jobId, item.siteZone);
+        const where = "place" in item ? item.place.alias : item.reference;
+        names.set(item.jobId, [jobTitle(t, item.title, item.reference), where].join(" · "));
+      }
     }
   }
   const visits = data ? splitUpcomingVisits(data, Date.now()) : null;
@@ -75,7 +82,9 @@ export function Now() {
       <Glyph name="next" />
     </ActionLink>}
     {data && data.recent.length > 0 && <Card title={t("web.portal.work.latest")}><div className="bb-moments text-ink [&_.bb-stamp]:animate-none">{data.recent.map((moment) =>
-      <Stamp key={`${moment.recordId}-${moment.at}`} kind="system" title={momentLabel(t, moment.kind)} time={<PortalClock at={moment.at} zone={zones.get(moment.jobId) ?? null} locale={locale} viewerZone={viewerZone} />} actor={moment.by ? { name: moment.by, role: "" } : undefined} />,
+      <Link key={`${moment.recordId}-${moment.at}`} className="bb-moment-link" to={`/portal/jobs/${encodeURIComponent(moment.jobId)}`}>
+        <Stamp kind="system" glyph={momentGlyph(moment.kind)} title={momentLabel(t, moment.kind)} context={names.get(moment.jobId)} time={<PortalClock at={moment.at} zone={zones.get(moment.jobId) ?? null} locale={locale} viewerZone={viewerZone} />} actor={moment.by ? { name: moment.by, role: "" } : undefined} />
+      </Link>,
     )}</div></Card>}
   </Frame>;
 }

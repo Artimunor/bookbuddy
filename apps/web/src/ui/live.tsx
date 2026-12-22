@@ -174,6 +174,10 @@ const stampGlyph = { crew: "crew", attendance: "pin", photo: "photo", decision: 
 export type StampProps = {
   kind: keyof typeof stampGlyph;
   title: string;
+  // Replaces the glyph of `kind` when the event itself has a fitting one.
+  glyph?: GlyphName;
+  // Says which job the event belongs to when the stamp is listed away from its job.
+  context?: string;
   actor?: { name: string; role: string };
   time: ReactNode;
   dateTime?: string;
@@ -181,12 +185,13 @@ export type StampProps = {
   photo?: { src: string; alt: string };
 };
 
-export function Stamp({ kind, title, actor, time, dateTime, delivery, photo }: StampProps) {
+export function Stamp({ kind, title, glyph, context, actor, time, dateTime, delivery, photo }: StampProps) {
   return (
     <article className="bb-stamp" data-delivery={delivery?.state}>
-      <span className="bb-stamp-icon"><Glyph name={delivery?.state === "rejected" ? "alert" : stampGlyph[kind]} /></span>
+      <span className="bb-stamp-icon"><Glyph name={delivery?.state === "rejected" ? "alert" : glyph ?? stampGlyph[kind]} /></span>
       <div className="min-w-0">
         <p className="text-label">{title}</p>
+        {context && <p className="text-supporting" dir="auto">{context}</p>}
         {actor && <p className="text-supporting text-muted"><bdi>{actor.name}</bdi>{actor.role && <> · {actor.role}</>}</p>}
         {delivery && <p className={`text-supporting ${delivery.state === "rejected" ? "text-critical-ink" : "text-attention-ink"}`}>{delivery.label}</p>}
         {typeof time === "string" ? <p className="text-supporting text-muted"><ClockValue value={time} dateTime={dateTime} zoneLabel="" /></p> : time}
