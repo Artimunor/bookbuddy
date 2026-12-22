@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { useLocation, useNavigationType } from "react-router";
 import { BookingCard, Button, PortalShell, TwoClock, type JobLineProps, type PortalShellProps } from "../../ui";
 import { useSession } from "../session";
+import { useScrollMemory } from "../scroll";
 import { useUnread } from "../session/unread";
 import { formatPortalClock, formatPortalTime } from "../time";
 
@@ -132,8 +133,9 @@ let framePath: string | null = null;
 export function Frame({ current, title, children }: { current?: PortalShellProps["current"]; title: string; children: ReactNode }) {
   const { account, t, locale } = usePortal();
   const unread = useUnread();
-  const { pathname } = useLocation();
+  const { pathname, key } = useLocation();
   const navigationType = useNavigationType();
+  useScrollMemory(key, navigationType === "POP");
   const main = useRef<HTMLElement>(null);
   useEffect(() => { document.title = `${title} · Plan Nearby`; }, [title]);
   useEffect(() => {

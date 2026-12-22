@@ -6,7 +6,8 @@ import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { localizedPath } from "../../entry/public-paths";
 import { BrandLockup } from "../../public/brand";
 import { LocaleDropdown } from "../../public/LocaleDropdown";
-import { ActionLink, Button, Card, CodeField, Dock, Select, SwitchRow, TextField, TwoClock } from "../../ui";
+import { ActionLink, Button, Card, CodeField, Dock, ErrorState, LoadingState, Select, SwitchRow, TextField, TwoClock } from "../../ui";
+import { useOffline } from "../offline";
 import { usePortalAuth, useSession } from "../session";
 import { usePendingOperation } from "../session/pending-operation";
 import { PendingReceiptNotice } from "../session/pending-receipt";
@@ -46,17 +47,6 @@ function useClock(deadline: number, offset = 0) {
   }, [deadline, offset]);
   return Math.max(0, deadline - now - offset);
 }
-function useOffline() {
-  const [offline, setOffline] = useState(() => typeof navigator !== "undefined" && !navigator.onLine);
-  useEffect(() => {
-    const update = () => setOffline(!navigator.onLine);
-    window.addEventListener("online", update);
-    window.addEventListener("offline", update);
-    return () => { window.removeEventListener("online", update); window.removeEventListener("offline", update); };
-  }, []);
-  return offline;
-}
-
 function Frame({ step, children }: { step: 1 | 2 | 3; children: ReactNode }) {
   const { locale, setGuestLocale, bootstrap } = useSession();
   const { t } = createWebTranslator(locale);
@@ -65,6 +55,8 @@ function Frame({ step, children }: { step: 1 | 2 | 3; children: ReactNode }) {
     { num: 2, label: t("web.portal.auth.step2") },
     { num: 3, label: t("web.portal.auth.step3") },
   ] as const;
+  const stepLabel = steps[step - 1]!.label;
+  useEffect(() => { document.title = `${stepLabel} · Plan Nearby`; }, [stepLabel]);
 
   return (
     <div className="auth-page">
@@ -374,8 +366,8 @@ export function Setup() {
   const { bootstrap, status, locale, acceptBootstrap, reload } = useSession();
   const { t } = createWebTranslator(locale);
   const { next, query } = useDestination();
-  if (status === "loading") return <Frame step={3}><p role="status">{t("web.portal.auth.loading")}</p></Frame>;
-  if (status === "error") return <Frame step={3}><p role="alert">{t("web.portal.auth.unavailable")}</p><Button onClick={reload}>{t("web.portal.auth.retry")}</Button></Frame>;
+  if (status === "loading") return <Frame step={3}><LoadingState label={t("web.portal.auth.loading")} /></Frame>;
+  if (status === "error") return <Frame step={3}><ErrorState title={t("web.portal.auth.unavailable")} retryLabel={t("web.portal.auth.retry")} onRetry={reload} /></Frame>;
   if (!bootstrap) return <Navigate replace to={`/portal/sign-in${query}`} />;
   if (bootstrap.setup === "complete") return <Navigate replace to={next} />;
   return <SetupForm key={bootstrap.sessionId} session={bootstrap} next={next} accept={acceptBootstrap} locale={locale} />;

@@ -1,31 +1,79 @@
 import { createAccessClient, listNotifications, markNotificationsRead } from "@plannearby/api-client";
+import { noticeLabelKey } from "@plannearby/domain";
 import type { LinkOpening, NotificationProjection } from "@plannearby/api-contract";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
-import { Badge, Button, Card } from "../../ui";
-import { Frame, usePortal } from "../now/common";
+import { ActionLink, Badge, Button, Card, EmptyState, ErrorState, LoadingState } from "../../ui";
+import { Frame, jobTitle, usePortal } from "../now/common";
 import { usePortalAuth } from "../session";
+import { useUnreadFeed } from "../session/unread";
 import { requiresNativeApp, storeCheckedOpening } from "./handoff";
 
 export function Notifications() {
-  const { api, locale, activeContext, t } = usePortal();
-  const [items,setItems] = useState<NotificationProjection[] | null>(null); const [cursor,setCursor] = useState<string | null>(null); const [failed,setFailed] = useState(false); const [busy,setBusy] = useState(false);
+  const { api, locale, activeContext, reload, t } = usePortal();
+  const unread = useUnreadFeed();
+  const [items, setItems] = useState<NotificationProjection[] | null>(null);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [generation, setGeneration] = useState(0);
   const contextId = activeContext?.contextId;
-  useEffect(()=>{ if(!contextId) { setFailed(true); return; } const c = new AbortController(); setItems(null); setFailed(false); void listNotifications(api,{contextId},{signal:c.signal}).then(r=>{ if(!c.signal.aborted) { if(r.ok) {setItems(r.data.items); setCursor(r.data.page.cursor);} else setFailed(true); }}); return ()=>c.abort(); },[api,contextId]);
-  async function more() { if(!contextId || !cursor || busy) return; setBusy(true); const r = await listNotifications(api,{contextId,cursor}); setBusy(false); if(r.ok) {setItems(old=>[...(old ?? []),...r.data.items]); setCursor(r.data.page.cursor);} else setFailed(true); }
-  async function markAll() { if(!contextId || !items?.length || busy) return; const first = items[0]!; setBusy(true); const r = await markNotificationsRead(api,{contextId,operationId:crypto.randomUUID(),payload:{mode:"all",through:{createdAt:first.createdAt,id:first.id}}}); setBusy(false); if(r.ok && r.data.status !== "rejected") setItems(items.map(item=>({...item,readAt:item.readAt ?? Date.now()}))); else setFailed(true); }
-  return <Frame title={t("web.portal.ps.notifications")}><h1 className="text-page-title">{t("web.portal.ps.notifications")}</h1>{failed && <p role="alert">{t("web.portal.work.failed")}</p>}{!items && !failed && <p role="status">{t("web.portal.work.loading")}</p>}{items && <>{items.length ? <><Button variant="secondary" disabled={busy || !items.some(i=>!i.readAt)} onClick={()=>void markAll()}>{t("web.portal.ps.markAll")}</Button>{items.map(item=><Card key={item.id}><div className="bb-card-heading"><div className="min-w-0 space-y-1">{item.linkToken ? <Link className="text-label" to={`/l/${encodeURIComponent(item.linkToken)}`} state={{notificationId:item.id,contextId}}>{t("web.portal.ps.notification")}</Link> : <span className="text-label">{t("web.portal.ps.notification")}</span>}<p className="text-supporting text-muted"><time dateTime={new Date(item.createdAt).toISOString()}>{new Intl.DateTimeFormat(locale,{dateStyle:"medium",timeStyle:"short"}).format(item.createdAt)}</time></p></div>{!item.readAt && <Badge tone="info" label={t("web.portal.ps.unread")} />}</div></Card>)}</> : <Card>{t("web.portal.ps.noNotifications")}</Card>}{cursor && <Button variant="secondary" disabled={busy} onClick={()=>void more()}>{t("web.portal.work.more")}</Button>}</>}</Frame>;
+  useEffect(() => {
+    if (!contextId) { setFailed(true); return; }
+    const controller = new AbortController();
+    setItems(null); setFailed(false);
+    void listNotifications(api, { contextId, include: "subject" }, { signal: controller.signal }).then((result) => {
+      if (controller.signal.aborted) return;
+      if (result.ok) { setItems(result.data.items); setCursor(result.data.page.cursor); } else setFailed(true);
+    });
+    return () => controller.abort();
+  }, [api, contextId, generation]);
+  async function more() {
+    if (!contextId || !cursor || busy) return;
+    setBusy(true);
+    const result = await listNotifications(api, { contextId, cursor, include: "subject" });
+    setBusy(false);
+    if (result.ok) { setItems((old) => [...(old ?? []), ...result.data.items]); setCursor(result.data.page.cursor); } else setFailed(true);
+  }
+  async function markAll() {
+    if (!contextId || !items?.length || busy) return;
+    const first = items[0]!;
+    setBusy(true);
+    const result = await markNotificationsRead(api, { contextId, operationId: crypto.randomUUID(), payload: { mode: "all", through: { createdAt: first.createdAt, id: first.id } } });
+    setBusy(false);
+    if (result.ok && result.data.status !== "rejected") { setItems(items.map((item) => ({ ...item, readAt: item.readAt ?? Date.now() }))); unread.markAllRead(); } else setFailed(true);
+  }
+  return <Frame title={t("web.portal.ps.notifications")}><h1 className="text-page-title">{t("web.portal.ps.notifications")}</h1>
+    {failed && <ErrorState title={t("web.portal.work.failed")} retryLabel={t("web.portal.work.retry")} onRetry={contextId ? () => setGeneration((n) => n + 1) : reload} />}
+    {!items && !failed && <LoadingState label={t("web.portal.work.loading")} />}
+    {items && (items.length ? <>
+      <Button variant="secondary" disabled={busy || !items.some((item) => !item.readAt)} onClick={() => void markAll()}>{t("web.portal.ps.markAll")}</Button>
+      {items.map((item) => {
+        const label = t(noticeLabelKey(item.kind));
+        const subject = item.subject ? [item.subject.title ? jobTitle(t, item.subject.title, item.subject.reference) : null, item.subject.reference].filter(Boolean).join(" · ") : null;
+        return <Card key={item.id}><div className="bb-card-heading">
+          <div className="min-w-0 space-y-1">
+            {item.linkToken ? <Link className="text-label" to={`/l/${encodeURIComponent(item.linkToken)}`} state={{ notificationId: item.id, contextId }}>{label}</Link> : <span className="text-label">{label}</span>}
+            {subject && <p dir="auto">{subject}</p>}
+            <p className="text-supporting text-muted"><time dateTime={new Date(item.createdAt).toISOString()}>{new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(item.createdAt)}</time></p>
+          </div>
+          {!item.readAt && <Badge tone="info" label={t("web.portal.ps.unread")} />}
+        </div></Card>;
+      })}
+    </> : <Card><EmptyState title={t("web.portal.ps.noNotifications")} glyph="bell" action={<ActionLink variant="secondary" to="/portal/now">{t("web.portal.work.now")}</ActionLink>} /></Card>)}
+    {items && cursor && <Button variant="secondary" disabled={busy} onClick={() => void more()}>{t("web.portal.work.more")}</Button>}
+  </Frame>;
 }
 export function LinkResolver() {
   const { opaque = "" } = useParams(); const { api, activeContext, acceptBootstrap, bootstrap, t } = usePortal(); const navigate = useNavigate(); const location = useLocation();
   const authClient = usePortalAuth();
-  const [status,setStatus] = useState<"loading" | "unavailable" | "native" | "expired" | "wrongAccount" | "choose">("loading");
+  const [status,setStatus] = useState<"loading" | "failed" | "unavailable" | "native" | "expired" | "wrongAccount" | "choose">("loading");
   const [choices,setChoices] = useState<Extract<LinkOpening,{kind:"switch_context"}>["choices"]>([]);
   const [switching,setSwitching] = useState(false); const [switchError,setSwitchError] = useState(false);
   const [generation,setGeneration] = useState(0);
   const pendingSwitch = useRef<{operationId:string; contextId:string} | null>(null);
   useEffect(()=>{ const c = new AbortController(); setStatus("loading"); void createAccessClient(api).openLink(opaque,{signal:c.signal}).then(r=>{
-    if(c.signal.aborted) return; if(!r.ok || r.data.kind === "unavailable") {setStatus("unavailable"); return;}
+    if(c.signal.aborted) return; if(!r.ok) {setStatus("failed"); return;} if(r.data.kind === "unavailable") {setStatus("unavailable"); return;}
     if(r.data.kind === "invitation" && r.data.invitation.status === "unavailable") { setStatus(r.data.invitation.reason === "expired" ? "expired" : r.data.invitation.reason === "wrong_account" ? "wrongAccount" : "unavailable"); return; }
     if(r.data.kind === "switch_context") { const available = r.data.choices.filter(choice=>choice.scope.role === "customer"); if(available.length) { setChoices(available); setStatus("choose"); return; } }
     const opening = r.data; let destination: string | null = null;
@@ -46,5 +94,5 @@ export function LinkResolver() {
     navigate(destination,{replace:true,state:{checkedNonce}});
   }); return ()=>c.abort(); },[api,opaque,navigate,location.state,activeContext?.contextId,bootstrap?.sessionId,generation]);
   async function switchContext(contextId:string) { if(switching) return; const command = pendingSwitch.current ?? {operationId:crypto.randomUUID(),contextId}; if (pendingSwitch.current && pendingSwitch.current.contextId !== contextId) return; setSwitching(true); setSwitchError(false); const result = await authClient.switchContext({operationId:command.operationId,payload:{contextId:command.contextId}}); setSwitching(false); if(result.ok) {pendingSwitch.current = null; setStatus("loading"); acceptBootstrap(result.data); setGeneration(value=>value+1);} else {setSwitchError(true); if(result.error.code === "NETWORK_ERROR" || result.error.code === "INVALID_RESPONSE" || result.error.code === "INTERNAL_ERROR") pendingSwitch.current = command; else pendingSwitch.current = null;} }
-  return <Frame title={t("web.portal.ps.notification")}>{status === "loading" ? <p role="status">{t("web.portal.work.loading")}</p> : status === "choose" ? <><h1>{t("web.portal.ps.switchRole")}</h1><p>{t("web.portal.ps.switchRoleHint")}</p>{choices.map(choice=><Button key={choice.scope.contextId} disabled={switching || !!pendingSwitch.current && pendingSwitch.current.contextId !== choice.scope.contextId} onClick={()=>void switchContext(choice.scope.contextId)}>{t("web.portal.ps.customerRole")}</Button>)}{switchError && <p role="alert">{pendingSwitch.current ? t("web.portal.auth.uncertain") : t("web.portal.work.failed")}</p>}</> : <p role="alert">{status === "native" ? t("web.portal.ps.nativeOnly") : status === "expired" ? t("web.portal.ps.invitationExpired") : status === "wrongAccount" ? t("web.portal.ps.invitationWrongAccount") : t("web.portal.ps.linkUnavailable")}</p>}</Frame>;
+  return <Frame title={t("web.portal.ps.notification")}>{status === "loading" ? <LoadingState label={t("web.portal.work.loading")} /> : status === "failed" ? <ErrorState title={t("web.portal.work.failed")} retryLabel={t("web.portal.work.retry")} onRetry={()=>setGeneration(value=>value+1)} /> : status === "choose" ? <><h1>{t("web.portal.ps.switchRole")}</h1><p>{t("web.portal.ps.switchRoleHint")}</p>{choices.map(choice=><Button key={choice.scope.contextId} disabled={switching || !!pendingSwitch.current && pendingSwitch.current.contextId !== choice.scope.contextId} onClick={()=>void switchContext(choice.scope.contextId)}>{t("web.portal.ps.customerRole")}</Button>)}{switchError && <p role="alert">{pendingSwitch.current ? t("web.portal.auth.uncertain") : t("web.portal.work.failed")}</p>}</> : <><p role="alert">{status === "native" ? t("web.portal.ps.nativeOnly") : status === "expired" ? t("web.portal.ps.invitationExpired") : status === "wrongAccount" ? t("web.portal.ps.invitationWrongAccount") : t("web.portal.ps.linkUnavailable")}</p><ActionLink variant="secondary" to="/portal/now">{t("web.portal.work.now")}</ActionLink></>}</Frame>;
 }
