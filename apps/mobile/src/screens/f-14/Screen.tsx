@@ -1,7 +1,7 @@
 import { completionIdSchema, completionItemIdSchema, getJobCompletionRoute, getJobRoute, returnCompletionRoute, submitCompletionRoute, type CompletionProjection, type CompletionSubmissionInput } from "@plannearby/api-contract";
 import { uuid } from "expo";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { useApiClient, useCommand, useRemote } from "../../api";
 import { useFormat, useT } from "../../i18n";
@@ -14,16 +14,16 @@ import { readingLanguageLabel } from "../s-12/language";
 import { AttachmentTiles, PhotoTile, useAttachNavigation } from "../c-02/attachments";
 import { time } from "../c-06/Screen";
 import { minorAmount, useLocalDraft } from "../f-04/draft";
+import { useDraft } from "../../repository/hooks";
 import { useOffline } from "../s-02/flow";
 import { confirmAction } from "../s-17/confirmAction";
+import { keptPhotos, prefillIfNoDraft, refKey, type Draft, type DraftItem } from "./prefill";
 import { canTakeBack, takeBackRevision } from "./take-back";
 
 type ForemanCompletion = Extract<CompletionProjection, { audience: "foreman" }>;
 type Line = ForemanCompletion["approvedScope"]["lines"][number];
-type DraftItem = { outcome: string; note: string; alternative: string; photoStage?: string };
-type Draft = { items: { [key: string]: DraftItem }; billReference?: string; billAmount?: string };
 const empty: Draft = { items: {} };
-function lineKey(line: Line) { const ref = line.ref; return ref.kind === "quote" ? `q:${ref.quoteVersionId}:${ref.lineNo}` : `c:${ref.changeVersionId}:${ref.lineNo}`; }
+const lineKey = (line: Line) => refKey(line.ref);
 type PhotosByLine = Record<string, readonly MediaTransfer[]>;
 type PublishedItem = NonNullable<ForemanCompletion["submission"]>["items"][number];
 const emptyLine: DraftItem = { outcome: "", note: "", alternative: "" };
@@ -48,7 +48,8 @@ function WrapUpRoute() {
   const format = useFormat();
   const remote = useRemote(getJobCompletionRoute, { params: { j: jobId ?? "" } }, { enabled: !!jobId }); const command = useCommand(submitCompletionRoute);
   const takeBack = useCommand(returnCompletionRoute); const client = useApiClient();
-  const local = useLocalDraft<Draft>(`wrapup:${jobId ?? "missing"}`, empty);
+  const draftKey = `wrapup:${jobId ?? "missing"}` as const;
+  const local = useLocalDraft<Draft>(draftKey, empty); const stored = useDraft<Draft>(draftKey);
   // A successful take-back outranks an earlier submit result held by this screen; the next submit replaces it again.
   const [taken, setTaken] = useState<ForemanCompletion | null>(null);
   const latest = taken ?? command.result ?? remote.data;
@@ -56,12 +57,24 @@ function WrapUpRoute() {
   const transfer = useAttach(jobId ? "completion" : undefined, jobId);
   const navigation = useAttachNavigation(); const preview = useOpenMediaPreview();
   const [photoError, setPhotoError] = useState(false);
+  // A returned completion, taken back or sent back by the customer, reopens the form with what was submitted,
+  // once the saved draft has been read so that an existing draft is never overwritten.
+  const returned = data?.submission?.state === "returned" && data.actions.submit ? data.submission : null;
+  const prefilled = useRef<string | null>(null);
+  useEffect(() => {
+    if (!returned || !stored.loaded || prefilled.current === returned.id) return;
+    prefilled.current = returned.id;
+    const start = prefillIfNoDraft(stored.draft?.value, local.value, returned);
+    if (start) local.change(start);
+  }, [returned, stored.loaded, stored.draft, local]);
   const photos: PhotosByLine = {};
   for (const [key, item] of Object.entries(local.value.items)) {
     if (item.photoStage) photos[key] = transfer.items.filter(photo => photo.selected && photo.stageId === item.photoStage);
   }
   const waitingPhotos = !transfer.loaded || Object.entries(photos).some(([key, items]) => local.value.items[key]?.outcome === "done" && items.some(item => item.state !== "ready"));
-  const photoCount = Object.entries(photos).reduce((n, [key, items]) => n + (local.value.items[key]?.outcome === "done" ? items.length : 0), 0);
+  const keptCount = (line: Line) => { const item = local.value.items[lineKey(line)]; return item?.outcome === "done" ? keptPhotos(data?.submission ?? null, line.ref, item.kept).photos.length : 0; };
+  const photoCount = Object.entries(photos).reduce((n, [key, items]) => n + (local.value.items[key]?.outcome === "done" ? items.length : 0), 0)
+    + (data?.approvedScope.lines.reduce((n, line) => n + keptCount(line), 0) ?? 0);
   const busy = [command.state, takeBack.state].some(state => state === "sending" || state === "checking");
   function submit() {
     if (!jobId || !data || !data.actions.submit || offline || busy || waitingPhotos || photoCount > 8) return;
@@ -71,10 +84,10 @@ function WrapUpRoute() {
     for (const line of data.approvedScope.lines) {
       const key = lineKey(line); const item = local.value.items[key];
       if (!item || !item.note.trim() || (item.outcome !== "done" && item.outcome !== "not_done")) return;
-      const evidence = item.outcome === "done" ? photos[key] ?? [] : [];
-      if (item.outcome === "done" && !evidence.length && !line.evidenceAlternative) return;
-      const common = { id: completionItemIdSchema.parse(uuid.v4()), scope: line.ref, originalLanguage: line.label.original.language, photos: evidence.map(photo => ({ attachmentId: photo.attachmentId })) };
-      items.push(item.outcome === "done" ? { ...common, outcome: "done", resultNote: item.note.trim(), ...(!evidence.length && line.evidenceAlternative && { evidenceAlternative: line.evidenceAlternative }) } : { ...common, outcome: "not_done", reason: item.note.trim() });
+      const attachmentIds = item.outcome === "done" ? [...keptPhotos(data.submission, line.ref, item.kept).photos, ...photos[key] ?? []].map(photo => photo.attachmentId) : [];
+      if (item.outcome === "done" && !attachmentIds.length && !line.evidenceAlternative) return;
+      const common = { id: completionItemIdSchema.parse(uuid.v4()), scope: line.ref, originalLanguage: line.label.original.language, photos: attachmentIds.map(attachmentId => ({ attachmentId })) };
+      items.push(item.outcome === "done" ? { ...common, outcome: "done", resultNote: item.note.trim(), ...(!attachmentIds.length && line.evidenceAlternative && { evidenceAlternative: line.evidenceAlternative }) } : { ...common, outcome: "not_done", reason: item.note.trim() });
     }
     if (!items.length) return;
     const payload: CompletionSubmissionInput = { id: completionIdSchema.parse(uuid.v4()), baseQuoteVersionId: data.approvedScope.quoteVersionId,
@@ -135,7 +148,7 @@ export function WrapUpView(p: Props) {
   const invoice = d ? invoiceDraft(p.draft, d.approvedScope.totalMinor) : null;
   const valid = invoice !== null && !p.waitingPhotos && (p.photoCount ?? 0) <= 8 && !!d?.approvedScope.lines.length && d.approvedScope.lines.every(line => {
     const key = lineKey(line); const x = p.draft.items[key];
-    return !!x && !!x.note.trim() && (x.outcome === "not_done" || (x.outcome === "done" && (!!p.photos?.[key]?.length || !!line.evidenceAlternative)));
+    return !!x && !!x.note.trim() && (x.outcome === "not_done" || (x.outcome === "done" && (!!p.photos?.[key]?.length || !!keptPhotos(d.submission, line.ref, x.kept).photos.length || !!line.evidenceAlternative)));
   });
   const set = (line: Line, patch: Partial<DraftItem>) => p.change(patchItem(p.draft, lineKey(line), patch));
   return <Screen title={t("mobile.wrapUp.title")} subtitle={d ? [d.job.reference, d.job.title].filter(Boolean).join(" · ") : undefined} navigation={{ kind: "back", label: t("mobile.wrapUp.back"), onPress: p.onBack }} dock={d ? <Dock context={editable ? p.waitingPhotos ? t("mobile.photos.wait") : t("mobile.wrapUp.submitEffect") : t("mobile.wrapUp.waiting", { name: d.namedApproverDisplayName })} primary={editable ? { label: t("mobile.wrapUp.submit"), onPress: p.onSubmit, disabled: !valid || p.offline || p.busy || p.status !== "ready", busy: p.busy, live: true } : { label: t("mobile.wrapUp.job"), onPress: p.onJob }} /> : undefined}>
@@ -162,6 +175,7 @@ export function WrapUpView(p: Props) {
       const key = lineKey(line);
       const item = p.draft.items[key] ?? emptyLine;
       const photos = p.photos?.[key] ?? [];
+      const kept = keptPhotos(d.submission, line.ref, item.kept);
       const submitted = d.submission?.items.find(x => JSON.stringify(x.scope) === JSON.stringify(line.ref));
       return <View key={key} style={{ gap: space.grid[3], borderTopWidth: 1, borderTopColor: color.separator, paddingTop: space.grid[3] }}>
         <View><Copy variant="label">{line.label.original.text}</Copy><Copy variant="supporting" style={{ color: color.muted }}>{line.evidenceRule}</Copy></View>
@@ -169,9 +183,14 @@ export function WrapUpView(p: Props) {
           <SegmentedControl label={t("mobile.wrapUp.outcome")} options={[{ value: "done", label: t("mobile.wrapUp.done") }, { value: "not_done", label: t("mobile.wrapUp.notDone") }]} value={item.outcome} disabled={p.busy} onChange={outcome => set(line, { outcome })} />
           {item.outcome !== "" && <TextField label={item.outcome === "done" ? t("mobile.wrapUp.result") : t("mobile.wrapUp.reason")} multiline value={item.note} disabled={p.busy} onChangeText={note => set(line, { note })} />}
           {item.outcome === "done" && <>
+            {kept.item && kept.photos.length > 0 && <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.grid[3] }}>{kept.photos.map(photo => <View key={photo.attachmentId} style={{ gap: space.grid[1] }}>
+              <PhotoTile label={photo.caption?.original.text ?? t("mobile.case.evidencePhoto")} onOpen={p.onOpenPhoto ? () => p.onOpenPhoto?.(kept.item!, photo) : undefined} />
+              <Button variant="quiet" label={t("mobile.media.remove")} accessibilityLabel={t("mobile.photos.removeNamed", { name: photo.caption?.original.text ?? t("mobile.case.evidencePhoto") })} disabled={p.busy}
+                onPress={() => set(line, { kept: (item.kept ?? []).filter(id => id !== photo.attachmentId) })} /></View>)}</View>}
             <AttachmentTiles items={photos} offline={p.offline} onOpen={p.onOpenDraft} onRetry={p.busy ? undefined : p.onRetryPhoto} onRemove={p.busy || !p.onRemovePhoto ? undefined : photo => p.onRemovePhoto?.(line, photo)} />
-            {!photos.length && <>{line.evidenceAlternative ? <><Copy>{t("mobile.wrapUp.alternative")}</Copy><Copy>{line.evidenceAlternative}</Copy></> : <Copy>{t("mobile.wrapUp.photoRequired")}</Copy>}
-              {p.onAddPhoto && <Button variant="neutral" label={t("mobile.photos.addPhoto")} onPress={() => p.onAddPhoto?.(line)} disabled={p.busy || (p.photoCount ?? 0) >= 8} />}</>}
+            {!photos.length && !kept.photos.length && <>{line.evidenceAlternative ? <><Copy>{t("mobile.wrapUp.alternative")}</Copy><Copy>{line.evidenceAlternative}</Copy></> : <Copy>{t("mobile.wrapUp.photoRequired")}</Copy>}
+              </>}
+            {!photos.length && p.onAddPhoto && <Button variant="neutral" label={t("mobile.photos.addPhoto")} onPress={() => p.onAddPhoto?.(line)} disabled={p.busy || (p.photoCount ?? 0) >= 8} />}
           </>}
         </> : submitted && <><Copy>{submitted.outcome === "done" ? t("mobile.wrapUp.done") : t("mobile.wrapUp.notDone")}</Copy><Copy>{submitted.outcome === "done" ? submitted.result.original.text : submitted.reason.original.text}</Copy>
           {submitted.photos.map(photo => photo.availability === "available" ? <PhotoTile key={photo.attachmentId} label={photo.caption?.original.text ?? t("mobile.case.evidencePhoto")} onOpen={p.onOpenPhoto ? () => p.onOpenPhoto?.(submitted, photo) : undefined} /> : <Copy key={photo.attachmentId}>{t("mobile.case.evidenceUnavailable")}</Copy>)}
