@@ -2,6 +2,7 @@ import { getJobRoute, listContractNoticesRoute, withdrawRequestRoute, type Contr
 import { JOURNEY_STEPS } from "@plannearby/domain";
 import type { Translator } from "@plannearby/i18n";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
+import { uuid } from "expo";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { View } from "react-native";
 import { useCommand, useRemote } from "../../api";
@@ -18,8 +19,10 @@ import { useBeaconTheme } from "../../ui/theme";
 import { LiveVisitScreen } from "../c-09/Screen";
 import { readingLanguageLabel } from "../s-12/language";
 import { confirmAction } from "../s-17/confirmAction";
+import { requestDraftHref } from "../c-02/draft";
+import { useRepository } from "../../repository/hooks";
+import { hubManage, hubPrimary, hubRecords, jobRoot, messagesPath, requestAgainDraft, showVisitRow, type HubRecord, type Job, type PrimaryLabel } from "./hub";
 
-type Job = Extract<Extract<JobDetail, { audience: "customer" }>["job"], { view: "whole" }>;
 type Moment = Job["history"]["items"][number];
 type T = Translator<"mobile">["t"];
 
@@ -86,9 +89,22 @@ export default function JobHomeScreen() {
       },
     });
   } : undefined;
+  const repo = useRepository();
+  const [again, setAgain] = useState<"idle" | "saving" | "failed">("idle");
+  const words = job?.requestText;
+  // A fresh id keeps this from touching any draft the customer already has.
+  const startRequestAgain = job && words ? async () => {
+    if (again === "saving") return;
+    if (!repo?.isActive) { setAgain("failed"); return; }
+    setAgain("saving");
+    const draftId = uuid.v4();
+    try { await repo.saveDraft(`request:${draftId}`, requestAgainDraft(words, job.place.placeId)); } catch { setAgain("failed"); return; }
+    setAgain("idle");
+    router.push(requestDraftHref("describe", draftId));
+  } : undefined;
   const switcher = <JobViewSwitcher value={view} onChange={next => { setView(next); router.setParams({ view: next }); }} />;
   if (view === "today" && liveVisitId) return <LiveVisitScreen visitId={liveVisitId} twoClock={preferences?.twoClock ?? false} viewSwitcher={switcher} onBack={() => router.back()} onNavigate={path => router.push(path as Href)} />;
-  return <JobHomeView job={job} status={jobId ? remote.status : "error"} twoClock={preferences?.twoClock ?? false} onBack={() => router.back()} onRetry={() => { retryLive(); void remote.refresh(); }} onNavigate={(path) => router.push(path as Href)} onWithdraw={withdrawRequest} viewSwitcher={switcher}
+  return <JobHomeView job={job} status={jobId ? remote.status : "error"} twoClock={preferences?.twoClock ?? false} onBack={() => router.back()} onRetry={() => { retryLive(); void remote.refresh(); }} onRefresh={jobId ? remote.refresh : undefined} onNavigate={(path) => router.push(path as Href)} onWithdraw={withdrawRequest} onRequestAgain={startRequestAgain} requestAgain={again} viewSwitcher={switcher}
     history={job && <JobHistory key={`${job.jobId}:${job.history.page.cursor ?? ""}`} job={job} onNavigate={path => router.push(path as Href)} />}
     receipts={job?.quote && <WithdrawalReceipts key={job.jobId} job={job} />} />;
 }
@@ -99,19 +115,19 @@ function JobViewSwitcher({ value, onChange }: { value: "today" | "whole"; onChan
 }
 
 /** C-09 can supply an in-place Today/Whole job switch without adding a route. */
-export function JobHomeView({ job, status, twoClock = false, onBack, onRetry, onNavigate, onWithdraw, viewSwitcher, history, receipts }: {
-  job: Job | null; status: RemoteStatus; twoClock?: boolean; onBack: () => void; onRetry: () => void;
-  onNavigate: (path: string) => void; onWithdraw?: () => void; viewSwitcher?: ReactNode;
-  history?: ReactNode; receipts?: ReactNode;
+export function JobHomeView({ job, status, twoClock = false, onBack, onRetry, onRefresh, onNavigate, onWithdraw, onRequestAgain, requestAgain = "idle", viewSwitcher, history, receipts }: {
+  job: Job | null; status: RemoteStatus; twoClock?: boolean; onBack: () => void; onRetry: () => void; onRefresh?: () => Promise<unknown>;
+  onNavigate: (path: string) => void; onWithdraw?: () => void; onRequestAgain?: () => void; requestAgain?: "idle" | "saving" | "failed";
+  viewSwitcher?: ReactNode; history?: ReactNode; receipts?: ReactNode;
 }) {
-  const t = useT(); const format = useFormat(); const { color, space } = useBeaconTheme(); const [more, setMore] = useState(false);
+  const t = useT(); const format = useFormat(); const { color, space } = useBeaconTheme();
   const current = job ? JOURNEY_STEPS.indexOf(job.journey.step) as 0 | 1 | 2 | 3 | 4 | 5 : 0;
   const labels = journeyLabels(t);
   const readable = status === "ready" ? job : null;
   // Until a business accepts there is no site zone; the only times then are the customer's own.
   const zone = readable?.siteZone ?? viewerZone();
   const waiting = readable?.nextStep?.kind === "wait_for_provider";
-  const root = readable ? `/c/jobs/${readable.jobId}` : "";
+  const root = readable ? jobRoot(readable) : "";
   const next = readable?.nextStep;
   const quote = readable?.quote;
   const crew = readable?.crew;
@@ -122,31 +138,21 @@ export function JobHomeView({ job, status, twoClock = false, onBack, onRetry, on
   const band = readable?.nextVisit?.window;
   const clock = band ? siteWindow(format, band.startsAt, band.endsAt, zone, twoClock ? Intl.DateTimeFormat().resolvedOptions().timeZone : undefined) : null;
   const visitTime = clock ? [clock.date, `${clock.time} ${clock.zone}`].filter(Boolean).join(" · ") : null;
-  const chat = readable?.chatThreadId ? () => onNavigate(`/threads/${readable.chatThreadId}`) : undefined;
-  let primary: { label: string; onPress: () => void } | undefined;
-  if (readable && !readable.journey.cancelled) {
-    switch (next?.kind) {
-      case "review_quote": case "read_quote": case "wait_for_approver": if (quote) primary = { label: next.kind === "review_quote" ? t("mobile.customerHome.reviewQuote") : t("mobile.jobHome.readQuote"), onPress: () => onNavigate(`${root}/quote/${quote.versionId}`) }; break;
-      case "pick_window": case "review_revised_visit": primary = { label: t("mobile.customerHome.pickWindow"), onPress: () => onNavigate(`${root}/windows`) }; break;
-      case "review_change": if (readable.change) primary = { label: t("mobile.customerHome.reviewChange"), onPress: () => onNavigate(`${root}/change/${readable.change!.versionId}`) }; break;
-      case "review_completion": case "sign_off": primary = { label: t("mobile.customerHome.signOff"), onPress: () => onNavigate(`${root}/completion`) }; break;
-      case "see_bill": primary = { label: t("mobile.customerHome.seeBill"), onPress: () => onNavigate(`${root}/bill`) }; break;
-      case "open_case": if (readable.openCase) primary = { label: t("mobile.jobHome.openCase"), onPress: () => onNavigate(`${root}/case/${readable.openCase!.caseId}`) }; break;
-      case "rate_job": primary = { label: t("mobile.jobHome.rate"), onPress: () => onNavigate(`${root}/rating`) }; break;
-      case "wait_for_windows": case "visit": if (chat) primary = { label: message, onPress: chat }; break;
-      case "wait_for_provider": if (onWithdraw) primary = { label: t("mobile.jobHome.withdrawRequest"), onPress: onWithdraw }; break;
-    }
-    if (readable.openCase) primary = { label: t("mobile.jobHome.openCase"), onPress: () => onNavigate(`${root}/case/${readable.openCase!.caseId}`) };
-  }
-  const dock = primary ? <Dock primary={{ ...primary, glyph: primary.onPress === chat ? "✉" : undefined }} secondary={chat && primary.onPress !== chat ? { label: message, onPress: chat } : undefined} /> : undefined;
+  const messages = readable ? messagesPath(readable) : null;
+  const chat = messages ? () => onNavigate(messages) : undefined;
+  const primary = readable ? hubPrimary(readable) : null;
+  const records = readable ? hubRecords(readable, primary) : [];
+  const manage = readable ? hubManage(readable) : null;
+  const action = !primary ? undefined : primary.label === "withdraw"
+    ? onWithdraw && { label: t("mobile.jobHome.withdrawRequest"), onPress: onWithdraw }
+    : { label: primary.label === "message" ? message : primaryLabel(t, primary.label), onPress: () => onNavigate(primary.path), glyph: primary.label === "message" ? "✉" : undefined };
+  const dock = action ? <Dock primary={action} secondary={chat && primary?.label !== "message" ? { label: message, onPress: chat } : undefined} /> : undefined;
   return <Screen title={readable?.title || t("mobile.customerHome.untitled")} subtitle={readable ? `${readable.reference} · ${readable.place.alias}` : undefined}
-    navigation={{ kind: "back", label: t("mobile.jobHome.back"), onPress: onBack }} dock={dock}
-    trailing={readable && !waiting ? <Button variant="navigation" iconOnly glyph="⋯" label={t("mobile.jobHome.more")} onPress={() => setMore(!more)} /> : undefined}>
-    {(status === "loading" || status === "idle") && <Copy>{t("mobile.jobHome.loading")}</Copy>}
+    navigation={{ kind: "back", label: t("mobile.jobHome.back"), onPress: onBack }} dock={dock} onRefresh={onRefresh}
+    loading={!readable && (status === "loading" || status === "idle")}>
     {status === "offline" && <StatusBanner state="offline" label={t("mobile.jobHome.offline")} />}
     {(status === "error" || (status === "ready" && !readable)) && <><Copy>{t("mobile.jobHome.unavailable")}</Copy><Button label={t("mobile.jobHome.retry")} onPress={onRetry} /></>}
     {readable && <>
-      {more && !waiting && <Card><ListRow label={t("mobile.jobHome.cancel")} onPress={() => onNavigate(`${root}/cancel`)} /><ListRow label={t("mobile.jobHome.report")} onPress={() => onNavigate(`${root}/case/${readable.openCase?.caseId ?? "new"}`)} /><ListRow label={t("mobile.jobHome.place")} onPress={() => onNavigate(`/c/places/${readable.place.placeId}`)} /></Card>}
       {readable.hasTodayView && viewSwitcher}
       <Card>
         <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", columnGap: space.grid[3] }}>
@@ -166,24 +172,78 @@ export function JobHomeView({ job, status, twoClock = false, onBack, onRetry, on
         {readable.journey.step === "booked" && clock && <><Copy variant="label">{t("mobile.jobHome.nextVisit", { time: clock.date ?? clock.time })}</Copy><Copy variant="supporting" style={{ color: color.muted }}>{t("mobile.jobHome.nothingNeeded")}</Copy></>}
         <JobLine kind="journey" steps={labels} current={current} pulse={false} activity={readable.journey.complete ? "finished" : "live"} status={readable.journey.cancelled ? { state: "cancelled", label: t("mobile.customerHome.cancelled") } : undefined} accessibilityLabel={t("mobile.customerHome.step", { step: current + 1, stage })} />
       </Card>
-      {readable.change?.state === "issued" && <Card onPress={() => onNavigate(`${root}/change/${readable.change!.versionId}`)} accessibilityLabel={t("mobile.jobHome.change", { amount: format.money(readable.change.delta.minor, readable.change.delta.currency) })}><Badge tone="attention" label={t("mobile.jobHome.change", { amount: format.money(readable.change.delta.minor, readable.change.delta.currency) })} /></Card>}
       {readable.openCase && <Card onPress={() => onNavigate(`${root}/case/${readable.openCase!.caseId}`)} accessibilityLabel={t("mobile.jobHome.openCase")}><Badge tone="critical" label={t("mobile.jobHome.problemOpen")} />{readable.openCase.state === "awaiting_plan" && <Copy>{t("mobile.jobHome.awaitingPlan")}</Copy>}</Card>}
       <Card>
-        <ListRow glyph="≋" label={quote ? t("mobile.jobHome.quote", { version: quote.version, amount: format.money(quote.total.minor, quote.total.currency) }) : t("mobile.jobHome.noQuote")} description={quote?.approved
+        {quote && <ListRow glyph="≋" label={t("mobile.jobHome.quote", { version: quote.version, amount: format.money(quote.total.minor, quote.total.currency) })} description={quote.approved
           ? `${quote.approved.by ? t("mobile.jobHome.approvedBy", { name: quote.approved.by }) : t("mobile.jobHome.eventApproved")} · ${format.lines(quote.approved.at, zone)?.site ?? zone}`
-          : quote?.sent ? `${quote.sent.by ? t("mobile.jobHome.sentBy", { name: quote.sent.by }) : t("mobile.jobHome.eventQuote")} · ${format.lines(quote.sent.at, zone)?.site ?? zone}` : undefined}
-          onPress={quote ? () => onNavigate(`${root}/quote/${quote.versionId}`) : undefined} />
-        <ListRow glyph="▦" label={t("mobile.jobHome.visit")} description={visitTime ? [visitTime, clock?.viewer].filter(Boolean).join("\n") : quote?.state === "issued" ? t("mobile.jobHome.afterApproval") : t("mobile.jobHome.noWindows")} onPress={() => onNavigate(`${root}/windows`)} />
-        {crew ? <>
+          : quote.sent ? `${quote.sent.by ? t("mobile.jobHome.sentBy", { name: quote.sent.by }) : t("mobile.jobHome.eventQuote")} · ${format.lines(quote.sent.at, zone)?.site ?? zone}` : undefined}
+          onPress={() => onNavigate(`${root}/quote/${quote.versionId}`)} />}
+        {showVisitRow(readable) && <ListRow glyph="▦" label={t("mobile.jobHome.visit")} description={visitTime ? [visitTime, clock?.viewer].filter(Boolean).join("\n") : quote?.state === "issued" ? t("mobile.jobHome.afterApproval") : t("mobile.jobHome.noWindows")} onPress={() => onNavigate(`${root}/windows`)} />}
+        {crew && <>
           <ListRow glyph="●" label={lead ?? t("mobile.jobHome.crewConfirmed")} description={lead ? t("mobile.jobHome.crewLeadCount", { count: crew.count }) : t("mobile.jobHome.crewCount", { count: crew.count })} onPress={chat} />
           {readable.foremanName && readable.foremanName !== lead && <ListRow label={readable.foremanName} description={t("mobile.jobHome.foreman")} onPress={chat} />}
-        </> : <ListRow label={t("mobile.jobHome.crewPending")} />}
-        {readable.bill && <ListRow label={t("mobile.customerHome.seeBill")} description={format.money(readable.bill.total.minor, readable.bill.total.currency)} onPress={() => onNavigate(`${root}/bill`)} />}
+        </>}
+        <ListRow label={t("mobile.jobHome.place")} description={readable.place.alias} onPress={() => onNavigate(`/c/places/${readable.place.placeId}`)} />
       </Card>
+      {!!records.length && <>
+        <Copy variant="sectionTitle" accessibilityRole="header">{t("mobile.jobHome.records")}</Copy>
+        <Card>{records.map(record => <RecordRow key={`${record.kind}:${record.path}`} record={record} onNavigate={onNavigate} />)}</Card>
+      </>}
+      {manage && (manage.report || manage.cancel || manage.requestAgain) && <>
+        <Copy variant="sectionTitle" accessibilityRole="header">{t("mobile.jobHome.manage")}</Copy>
+        <Card>
+          {manage.report && <ListRow label={t("mobile.jobHome.report")} onPress={() => onNavigate(manage.report!)} />}
+          {manage.cancel && <ListRow label={t("mobile.jobHome.cancel")} onPress={() => onNavigate(manage.cancel!)} />}
+          {manage.requestAgain && onRequestAgain && <ListRow label={t("mobile.jobHome.requestAgain")} disabled={requestAgain === "saving"} onPress={onRequestAgain} />}
+        </Card>
+        {requestAgain === "failed" && <StatusBanner state="not-sent" label={t("mobile.jobHome.requestAgainFailed")} />}
+      </>}
       {history ?? <HistoryStamps job={readable} pages={[readable.history]} onNavigate={onNavigate} />}
       {receipts}
     </>}
   </Screen>;
+}
+
+function primaryLabel(t: T, label: Exclude<PrimaryLabel, "message">) {
+  switch (label) {
+    case "reviewQuote": return t("mobile.customerHome.reviewQuote");
+    case "readQuote": return t("mobile.jobHome.readQuote");
+    case "reviewChange": return t("mobile.customerHome.reviewChange");
+    case "pickWindow": return t("mobile.customerHome.pickWindow");
+    case "reviewRevised": return t("mobile.customerHome.reviewRevised");
+    case "signOff": return t("mobile.customerHome.signOff");
+    case "reviewCompletion": return t("mobile.customerHome.reviewCompletion");
+    case "seeBill": return t("mobile.customerHome.seeBill");
+    case "openCase": return t("mobile.jobHome.openCase");
+    case "rate": return t("mobile.jobHome.rate");
+  }
+}
+
+function RecordRow({ record, onNavigate }: { record: HubRecord; onNavigate: (path: string) => void }) {
+  const t = useT(); const format = useFormat();
+  const row = (label: string, description?: string) => <ListRow label={label} description={description} onPress={() => onNavigate(record.path)} />;
+  switch (record.kind) {
+    case "messages": return row(t("mobile.chat.messages"));
+    case "change": {
+      const { state, delta } = record.change;
+      const verdict = state === "approved" ? t("mobile.jobHome.changeApproved") : state === "rejected" ? t("mobile.jobHome.changeDeclined") : t("mobile.jobHome.changeProposed");
+      return row(t("mobile.jobHome.changeRecord"), `${verdict} · ${format.money(delta.minor, delta.currency)}`);
+    }
+    case "completion": {
+      const { state, canSignOff } = record.completion;
+      return row(t("mobile.jobHome.completionRecord"), state === "signed_off" ? t("mobile.customerHome.signedOff")
+        : state === "returned" ? t("mobile.jobHome.completionReturned")
+          : state === "submitted" ? canSignOff ? t("mobile.jobHome.completionWaitingYou") : t("mobile.jobHome.completionWaiting") : undefined);
+    }
+    case "bill": {
+      const { total, status } = record.bill;
+      const label = status === "paid" ? t("mobile.customerHome.paid") : status === "checking" ? t("shared.notice.billChecking") : t("mobile.aftercare.billDue");
+      return row(t("mobile.aftercare.bill"), `${format.money(total.minor, total.currency)} · ${label}`);
+    }
+    case "case": return row(t("mobile.jobHome.caseRecord", { reference: record.reference }),
+      record.state === "awaiting_plan" ? t("mobile.jobHome.awaitingPlan") : record.state === "resolved" ? t("mobile.case.resolved") : record.state === "closed" ? t("mobile.case.closed") : t("mobile.case.open"));
+    case "rating": return row(record.state === "submitted" ? t("mobile.jobHome.ratingSent") : t("mobile.jobHome.rate"));
+  }
 }
 
 function JobHistory({ job, onNavigate }: { job: Job; onNavigate: (path: string) => void }) {
