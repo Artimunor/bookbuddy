@@ -264,6 +264,33 @@ test("an offline flagged arrival and departure sync together and replay without 
   } finally { f.db.close(); }
 });
 
+test("an arrival stamped by a clock that ran ahead does not hold back the departure", async () => {
+  const f = await fieldFixture();
+  try {
+    // Both times are still ahead of the server when the worker leaves with a corrected clock.
+    const arrival = capture("ahead-in", "arrival", f.endsAt);
+    expect((await data(await f.command("attendance", "in-op", arrival), recordAttendanceRoute.output)).event)
+      .toMatchObject({ reviewState: "needs_review", reasonCode: "out_of_window" });
+    const departure = capture("out", "departure", f.startsAt + minute);
+    expect((await data(await f.command("attendance", "out-op", departure), recordAttendanceRoute.output)).event)
+      .toMatchObject({ ...departure, reviewState: "needs_review", reasonCode: "missing_arrival" });
+    expect((await f.command("attendance", "second-op", capture("second", "departure", f.startsAt + 2 * minute))).status).toBe(409);
+  } finally { f.db.close(); }
+});
+
+test("a closed job still tells a flagged arrival apart from a flagged pair", async () => {
+  const f = await fieldFixture();
+  try {
+    const command = (id: string, payload: unknown) => f.command("attendance", id, payload, "lead", "lead-assignment");
+    await data(await command("in-op", flaggedArrival("flagged-in", f.startsAt)), recordAttendanceRoute.output);
+    await f.db.prepare("UPDATE jobs SET state = 'closed', closed_at = ? WHERE id = 'job'").bind(Date.now()).run();
+    expect(await f.actions("lead", "lead-assignment")).toMatchObject({ field: "check_out" });
+    expect((await data(await command("out-op", capture("flagged-out", "departure", f.startsAt)), recordAttendanceRoute.output)).event)
+      .toMatchObject({ reviewState: "needs_review", reasonCode: "missing_arrival" });
+    expect(await f.actions("lead", "lead-assignment")).toMatchObject({ field: null });
+  } finally { f.db.close(); }
+});
+
 test("future arrival does not publish on site; a delayed valid capture still can", async () => {
   const f = await fieldFixture();
   try {

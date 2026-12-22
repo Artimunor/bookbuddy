@@ -123,9 +123,11 @@ const reviewReason = `CASE WHEN EXISTS (SELECT 1 FROM attendance_events e WHERE 
     THEN 'out_of_window' END`;
 
 // An accepted arrival alone decides the order of the pair. Without one, a flagged arrival
-// lets the worker leave once: that departure can only be recorded for review.
+// lets the worker leave once: that departure can only be recorded for review. An arrival
+// stamped after the server received it proves its clock was wrong, so its time orders nothing.
 const departureInOrder = `(x.actual_at >= x.arrival_at OR (x.arrival_at IS NULL
-  AND EXISTS (SELECT 1 ${flaggedEvent("x.id", "arrival")} AND e.actual_at <= x.actual_at)
+  AND EXISTS (SELECT 1 ${flaggedEvent("x.id", "arrival")} AND (e.actual_at <= x.actual_at
+    OR max(e.actual_at, e.captured_at) > e.received_at + ${attendanceClockSkewMs}))
   AND NOT EXISTS (SELECT 1 ${flaggedEvent("x.id", "departure")})))`;
 
 function captureAccess(access: SessionAccess, capture: Capture): SessionAccess {
@@ -368,6 +370,9 @@ const hasPendingReview = `EXISTS (${pendingReview})
 function shiftRows(scope: string, filter: string, cached: boolean, from = "assignments a"): string {
   const afterArrival = `CASE WHEN EXISTS (SELECT 1 FROM safety_holds h WHERE ${applicableHolds("a.id")} AND h.state = 'active')
     THEN 'view_briefing' ELSE 'check_out' END`;
+  // Comes before the job's state: with only a flagged arrival, null tells the app that the departure is in review too.
+  const flaggedAction = `WHEN NOT EXISTS (SELECT 1 ${acceptedEvent("a.id", "arrival")}) AND EXISTS (SELECT 1 ${flaggedEvent("a.id", "arrival")})
+    THEN CASE WHEN EXISTS (SELECT 1 ${flaggedEvent("a.id", "departure")}) THEN NULL ELSE ${afterArrival} END`;
   const travel = `SELECT ${estimateValue("e")} FROM visit_activity_events e WHERE e.assignment_id = a.id
     AND e.kind = 'setting_off' AND e.at <= ${at} ORDER BY e.at DESC, e.rowid DESC LIMIT 1`;
   const title = "nullif(j.trade, '')";
@@ -387,11 +392,10 @@ function shiftRows(scope: string, filter: string, cached: boolean, from = "assig
         FROM (${pendingReview} ORDER BY e.id)))), 'holds', json(${holdsValue("a.id")}),
     'work', json((SELECT ${workValue("e")} FROM visit_activity_events e WHERE e.visit_id = v.id AND e.at <= ${at}
       AND e.kind IN ('work_started', 'work_paused', 'work_finished') ORDER BY e.at DESC, e.rowid DESC LIMIT 1)),
-    'nextAction', CASE WHEN j.state <> 'open' THEN NULL
+    'nextAction', CASE ${flaggedAction}
+      WHEN j.state <> 'open' THEN NULL
       WHEN EXISTS (SELECT 1 ${acceptedEvent("a.id", "departure")}) THEN NULL
       WHEN EXISTS (SELECT 1 ${acceptedEvent("a.id", "arrival")}) THEN ${afterArrival}
-      WHEN EXISTS (SELECT 1 ${flaggedEvent("a.id", "arrival")}) THEN CASE
-        WHEN EXISTS (SELECT 1 ${flaggedEvent("a.id", "departure")}) THEN NULL ELSE ${afterArrival} END
       WHEN v.state <> 'booked' THEN NULL
       WHEN a.starts_at <= ${at} OR EXISTS (SELECT 1 FROM visit_activity_events e WHERE e.assignment_id = a.id AND e.kind = 'setting_off')
         OR (slot.is_lead = 1 AND EXISTS (SELECT 1 FROM customer_updates u WHERE u.visit_id = v.id AND u.kind = 'on_site')) THEN 'check_in'
