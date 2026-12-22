@@ -1,6 +1,6 @@
 import { getHomeRoute, listCrewRoute, type CrewRoster } from "@plannearby/api-contract";
 import { useRouter, type Href } from "expo-router";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { View } from "react-native";
 import { useRemote } from "../../api";
 import type { RemoteStatus } from "../../api/requests";
@@ -16,14 +16,22 @@ type Filter = "all" | "free_now" | "open_to_cover";
 const avatarTints = ["personA", "personB", "personC", "personD"] as const;
 
 export default function CrewScreen() {
-  const router = useRouter(); const t = useT(); const { bootstrap } = useSession(); const [search, setSearch] = useState(""); const [filter, setFilter] = useState<Filter>("all"); const [cursors, setCursors] = useState<string[]>([]);
-  const remote = useRemote(listCrewRoute, { query: { ...(search.trim() ? { search: search.trim() } : {}), filter, ...(cursors.length ? { cursor: cursors[cursors.length - 1] } : {}) } });
+  const router = useRouter(); const t = useT(); const { bootstrap } = useSession(); const [search, setSearch] = useState(""); const [applied, setApplied] = useState(""); const [filter, setFilter] = useState<Filter>("all"); const [cursors, setCursors] = useState<string[]>([]);
+  // Typing waits 300 ms for a pause before asking for results; emptying the field shows the full roster at once. A new search starts at its first page.
+  useEffect(() => {
+    const next = search.trim();
+    const apply = () => { setApplied(next); setCursors(current => current.length ? [] : current); };
+    if (!next) { apply(); return; }
+    const timer = setTimeout(apply, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+  const remote = useRemote(listCrewRoute, { query: { ...(applied ? { search: applied } : {}), filter, ...(cursors.length ? { cursor: cursors[cursors.length - 1] } : {}) } });
   const home = useRemote(getHomeRoute, { query: {} }, { cache: { kind: "home" } });
   const homeData = home.status === "ready" && home.data?.audience === "foreman" ? home.data : null; const live = homeData?.liveVisits[0]; const name = bootstrap?.account.displayName ?? "";
   const identity = <IdentityChip name={name || t("mobile.foremanHome.foreman")} initials={name.split(/\s+/).map(x => x[0]).join("").slice(0, 2)} person="personB" context={[t("mobile.foremanHome.foreman"), remote.data?.businessName].filter(Boolean).join(" · ")} accessibilityLabel={t("mobile.foremanHome.profile")} onPress={() => router.push("/you" as Href)} />;
   const bell = <Button variant="neutral" iconOnly glyph="bell" badgeCount={homeData?.unreadCount} label={t("mobile.foremanHome.bell", { count: homeData?.unreadCount ?? 0 })} onPress={() => router.push("/notifications" as Href)} />;
   const dock = live ? <Dock primary={{ label: `${live.reference} · ${visitLabel(t, live.visit.status)}`, onPress: () => router.push(`/f/jobs/${live.jobId}` as Href) }} /> : undefined;
-  return <CrewView data={remote.data} status={remote.status} identity={identity} bell={bell} dock={dock} search={search} filter={filter} canPrevious={cursors.length > 0} onSearch={value => { setCursors([]); setSearch(value); }} onFilter={value => { setCursors([]); setFilter(value); }} onClear={() => { setCursors([]); setSearch(""); setFilter("all"); }} onNext={() => { if (remote.data?.page.cursor) setCursors(current => [...current, remote.data!.page.cursor!]); }} onPrevious={() => setCursors(current => current.slice(0, -1))} onMember={id => router.push(`/f/crew/${id}` as Href)} onRetry={() => void remote.refresh()} />;
+  return <CrewView data={remote.data} status={remote.status} identity={identity} bell={bell} dock={dock} search={search} filter={filter} canPrevious={cursors.length > 0} onSearch={setSearch} onFilter={value => { setCursors([]); setFilter(value); }} onClear={() => { setCursors([]); setSearch(""); setFilter("all"); }} onNext={() => { if (remote.data?.page.cursor) setCursors(current => [...current, remote.data!.page.cursor!]); }} onPrevious={() => setCursors(current => current.slice(0, -1))} onMember={id => router.push(`/f/crew/${id}` as Href)} onRetry={() => void remote.refresh()} />;
 }
 
 export function CrewView({ data, status, identity, bell, dock, search, filter, canPrevious, onSearch, onFilter, onClear, onNext, onPrevious, onMember, onRetry }: { data: CrewRoster | null; status: RemoteStatus; identity?: ReactNode; bell?: ReactNode; dock?: ReactNode; search: string; filter: Filter; canPrevious: boolean; onSearch: (value: string) => void; onFilter: (value: Filter) => void; onClear: () => void; onNext: () => void; onPrevious: () => void; onMember: (id: string) => void; onRetry: () => void }) {
