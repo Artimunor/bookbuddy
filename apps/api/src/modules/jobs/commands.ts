@@ -206,8 +206,9 @@ export function planRequest(ctx: RequestScope, access: SessionAccess, input: Sub
             sql: `INSERT INTO open_request_attachments (request_id, attachment_id) SELECT ?, value FROM json_each(?) WHERE ${guard.sql}`,
             params: [id, attachmentIds, ...guard.params ?? []],
           }, {
+            // A withdrawal that committed first leaves a due date on a photo that is already 'ordinary'; the new link must clear it.
             sql: `UPDATE attachments SET retention_class = 'ordinary', delete_after = NULL
-              WHERE id IN (SELECT value FROM json_each(?)) AND retention_class = 'unlinked' AND ${guard.sql}`,
+              WHERE id IN (SELECT value FROM json_each(?)) AND (retention_class = 'unlinked' OR delete_after IS NOT NULL) AND ${guard.sql}`,
             params: [attachmentIds, ...guard.params ?? []],
           }]),
           ...notice.writes,
