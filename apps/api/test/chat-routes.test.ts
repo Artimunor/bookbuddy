@@ -10,6 +10,7 @@ import { randomToken } from "../src/modules/auth/crypto";
 import { hashSessionCredential } from "../src/modules/auth/session";
 import { readThreadList } from "../src/modules/chat/read";
 import type { ExpoFetch, ExpoMessage } from "../src/providers/expo-push";
+import { translationText } from "../src/providers/translate";
 import type { TranslationFetch } from "../src/providers/translate";
 import { createTestD1 } from "./d1";
 
@@ -392,6 +393,14 @@ test("chat hides the arrival contact and every spelling of a known name, and sti
     });
     expect(sent).toEqual(["… … will open the house for … …"]);
   } finally { f.db.close(); }
+});
+
+test("a short name never hides an everyday word in chat, and every spelling of an umlaut matches", () => {
+  expect(translationText("No abras la puerta, Noé", ["Noé"])).toBe("No abras la puerta, …");
+  expect(translationText("Sue abre su puerta", ["Sue"])).toBe("… abre su puerta");
+  for (const [account, spellings] of Object.entries({ Müller: ["Müller", "Muller", "Mueller"], Mueller: ["Mueller", "Müller"], Muller: ["Muller", "Müller"] })) {
+    for (const spelling of spellings) expect({ account, spelling, text: translationText(`${spelling} abre`, [account]) }).toEqual({ account, spelling, text: "… abre" });
+  }
 });
 
 test("one initial read returns permissions and the live Crew hold without adding it to Job or older pages", async () => {

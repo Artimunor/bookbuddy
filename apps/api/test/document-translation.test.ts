@@ -349,6 +349,17 @@ test("known names and addresses are hidden in every spelling", () => {
   expect(outgoing("Una llave de mayor tamaño")).toBe("Una llave de mayor tamaño");
 });
 
+test("a short name never hides an everyday word, and every spelling of an umlaut matches", () => {
+  const people = (...names: string[]) => knownTerms({ people: names, names: [], address: null });
+  expect(outgoing("No abras la puerta, Noé", people("Noé"))).toBe("No abras la puerta, ▮");
+  expect(outgoing("Sue abre su puerta", people("Sue"))).toBe("▮ abre su puerta");
+  for (const [account, spellings] of Object.entries({ Müller: ["Müller", "Muller", "Mueller", "MU\u0308LLER"], Mueller: ["Mueller", "Müller"], Muller: ["Muller", "Müller"] })) {
+    for (const spelling of spellings) {
+      expect({ account, spelling, sent: outgoing(`Llamar a ${spelling} mañana`, people(account)) }).toEqual({ account, spelling, sent: "Llamar a ▮ mañana" });
+    }
+  }
+});
+
 test("a mark that newly touches or leaves a number rejects the field", () => {
   const token = (value: string) => `<span translate="no">${value}</span>`;
   const changed: [text: string, output: string][] = [

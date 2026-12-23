@@ -41,9 +41,18 @@ export function translationPairs(value: string | undefined): LanguagePair[] {
 // Letters that Unicode does not decompose into a base letter and a mark.
 const letters: Record<string, string> = { ł: "l", ø: "o", đ: "d", ð: "d", ß: "ss", æ: "ae", œ: "oe", ı: "i", þ: "th", ħ: "h", ŧ: "t", ŋ: "n",
   ə: "e", ƒ: "f", ĸ: "k", ɨ: "i", ƀ: "b" };
-// Both sides lose the same detail, so "Müller", "Mueller" and "Muller" compare equal, as do "Straße" and "Str.".
-export const fold = (raw: string) => raw.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/[łøđðßæœıþħŧŋəƒĸɨƀ]/gu, (letter) => letters[letter]!)
-  .replace(/([aou])e/g, "$1").replaceAll("aa", "a").replace(/strasse$/, "str");
+const expansions: Record<string, string> = { ä: "ae", ö: "oe", ü: "ue", ø: "oe", å: "aa" };
+const plainLetters = (word: string) => word.normalize("NFKD").replace(/\p{M}/gu, "").replace(/[łøđðßæœıþħŧŋəƒĸɨƀ]/gu, (letter) => letters[letter]!)
+  .replace(/strasse$/, "str");
+/**
+ * The spellings a word is compared by: "Müller" gives "muller" and "mueller", and two words match when they share one.
+ * A plain "oe" or "ue" is never shortened, or the name Noé would match "no".
+ */
+export function foldings(raw: string): readonly [string, ...string[]] {
+  const word = raw.toLowerCase().normalize("NFC");
+  const stripped = plainLetters(word), expanded = plainLetters(word.replace(/[äöüøå]/gu, (letter) => expansions[letter]!));
+  return stripped === expanded ? [stripped] : [stripped, expanded];
+}
 
 // Pair opt-in also requires processor/content-policy approval. This filter
 // screens known hazards, not arbitrary prose: it cannot prove text is safe.
@@ -53,8 +62,8 @@ export function translationText(original: string, names: readonly string[] = [])
   let text = original.normalize("NFKC");
   if (looksLikeAccessCode(text) || restricted.test(text) || unsupportedMessageControls.test(text)) return null;
   if (names.length) {
-    const words = new Set(names.flatMap((name) => name.normalize("NFKC").match(/[\p{L}\p{M}]+/gu) ?? []).map(fold));
-    text = text.replace(/[\p{L}\p{M}]+/gu, (word) => words.has(fold(word)) ? "…" : word);
+    const words = new Set(names.flatMap((name) => name.normalize("NFKC").match(/[\p{L}\p{M}]+/gu) ?? []).flatMap(foldings));
+    text = text.replace(/[\p{L}\p{M}]+/gu, (word) => foldings(word).some((key) => words.has(key)) ? "…" : word);
   }
   return /\p{L}/u.test(text) ? text.trim() : null;
 }

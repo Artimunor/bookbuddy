@@ -1,4 +1,4 @@
-import { decodeHtml, fold, unsupportedMessageControls } from "./translate";
+import { decodeHtml, foldings, unsupportedMessageControls } from "./translate";
 
 export interface KnownParts {
   people: readonly string[];
@@ -7,11 +7,19 @@ export interface KnownParts {
   address: string | null;
 }
 
-interface Word { start: number; end: number; raw: string; key: string }
-interface Term {
+interface Word {
+  start: number;
+  end: number;
+  raw: string;
+  /** The first of `keys`, for comparing with the fixed word lists, which hold every folding. */
+  key: string;
   keys: readonly string[];
+}
+interface Term {
+  /** For each word of the term, its foldings. */
+  words: readonly (readonly string[])[];
   exact?: string;
-  /** Street types, particles and number signs may stand between the keys. */
+  /** Street types, particles and number signs may stand between the words. */
   loose?: boolean;
   /** Counts only beside a street type, because the words alone may be ordinary. */
   typed?: boolean;
@@ -22,8 +30,11 @@ export interface KnownTerms {
 }
 
 const wordsIn = (text: string): Word[] => [...text.matchAll(/[\p{L}\p{M}\p{N}]+/gu)]
-  .map(({ index, 0: raw }) => ({ start: index, end: index + raw.length, raw, key: fold(raw) }));
-const foldedSet = (words: string) => new Set(words.split(" ").map(fold));
+  .map(({ index, 0: raw }) => {
+    const keys = foldings(raw);
+    return { start: index, end: index + raw.length, raw, key: keys[0], keys };
+  });
+const foldedSet = (words: string) => new Set(words.split(" ").flatMap(foldings));
 
 // Name particles are also everyday words; protecting them alone would leave most sentences untranslated.
 const particles = foldedSet("de da do dos das del di du la las le los el e y i van von der den ter bin al and the of my mi");
@@ -34,39 +45,39 @@ const numberSigns = foldedSet("n no nº nr num numero nro number");
 
 export function knownTerms({ people, names, address }: KnownParts): KnownTerms {
   const phrases = new Map<string, Term[]>(), persons = new Set<string>();
-  const add = (keys: readonly string[], options: Omit<Term, "keys"> = {}) => {
-    const first = keys[0];
-    if (first === undefined) return;
-    const list = phrases.get(first);
-    if (list) list.push({ keys, ...options }); else phrases.set(first, [{ keys, ...options }]);
+  const add = (words: Term["words"], options: Omit<Term, "words"> = {}) => {
+    for (const first of words[0] ?? []) {
+      const list = phrases.get(first);
+      if (list) list.push({ words, ...options }); else phrases.set(first, [{ words, ...options }]);
+    }
   };
   for (const name of people) {
     const words = wordsIn(name);
-    if (words.length > 1) add(words.map(({ key }) => key));
-    for (const { raw, key } of words) {
+    if (words.length > 1) add(words.map(({ keys }) => keys));
+    for (const { raw, key, keys } of words) {
       if (raw.length > 1 && /\p{L}/u.test(raw) && !particles.has(key)) {
-        persons.add(key);
-      } else if (words.length === 1) add([key], { exact: raw });
+        for (const each of keys) persons.add(each);
+      } else if (words.length === 1) add([keys], { exact: raw });
     }
   }
   // A place is often called just "Casa", so a one-word name counts only as it was written.
   for (const name of names) {
     const words = wordsIn(name);
-    add(words.map(({ key }) => key), words.length === 1 ? { exact: words[0]!.raw } : {});
+    add(words.map(({ keys }) => keys), words.length === 1 ? { exact: words[0]!.raw } : {});
   }
   // "s/n" (no number) would otherwise read as part of the street's name.
   const place = address?.replace(/(?<![\p{L}\p{N}])s(?:in)?[\s./-]*n(?:[º°o]|[uú]m(?:ero)?)?(?![\p{L}\p{N}])/giu, ",") ?? "";
   const words = wordsIn(place);
   for (let index = 0; index < words.length;) {
     if (/\p{N}/u.test(words[index]!.raw)) { index++; continue; }
-    const before = words[index - 1]?.key;
-    const core: string[] = [];
+    const before = words[index - 1]?.keys;
+    const core: (readonly string[])[] = [];
     do {
-      const { key } = words[index++]!;
-      if (!streetTypes.has(key) && !particles.has(key) && !numberSigns.has(key)) core.push(key);
+      const { key, keys } = words[index++]!;
+      if (!streetTypes.has(key) && !particles.has(key) && !numberSigns.has(key)) core.push(keys);
     } while (index < words.length && !/\p{N}/u.test(words[index]!.raw) && !/[,;]/.test(place.slice(words[index - 1]!.end, words[index]!.start)));
     if (!core.length) continue;
-    const after = words[index] && /\p{N}/u.test(words[index]!.raw) ? words[index]!.key : undefined;
+    const after = words[index] && /\p{N}/u.test(words[index]!.raw) ? words[index]!.keys : undefined;
     // People often keep only the last word of a street named after someone.
     for (const street of core.length > 1 ? [core, core.slice(-1)] : [core]) {
       for (const door of [after, before]) {
@@ -77,7 +88,7 @@ export function knownTerms({ people, names, address }: KnownParts): KnownTerms {
       add(street, { loose: true, typed: street.length === 1 });
     }
   }
-  for (const list of phrases.values()) list.sort((a, b) => b.keys.length - a.keys.length);
+  for (const list of phrases.values()) list.sort((a, b) => b.words.length - a.words.length);
   return { phrases, people: persons };
 }
 
@@ -130,18 +141,19 @@ interface Part { start: number; end: number; opaque: boolean }
 
 /** The index after the last word of a known name or address that starts at `index`, or `index` itself. */
 function knownEnd(open: string, words: readonly Word[], index: number, { phrases, people }: KnownTerms): number {
-  const { key, raw } = words[index]!;
+  const { keys, raw } = words[index]!;
   const joined = (at: number) => at > 0 && at < words.length && words[at]!.start - words[at - 1]!.end <= 4
     && !open.slice(words[at - 1]!.end, words[at]!.start).includes(mask);
-  for (const { keys, exact, loose, typed } of phrases.get(key) ?? []) {
+  const matches = (at: number, wanted: readonly string[]) => words[at]!.keys.some((key) => wanted.includes(key));
+  for (const { words: term, exact, loose, typed } of keys.flatMap((key) => phrases.get(key) ?? [])) {
     if (exact !== undefined && exact !== raw) continue;
     let at = index;
-    const complete = keys.every((wanted, offset) => {
+    const complete = term.every((wanted, offset) => {
       if (offset === 0) return true;
       at++;
-      while (loose && joined(at) && words[at]!.key !== wanted
+      while (loose && joined(at) && !matches(at, wanted)
         && (streetTypes.has(words[at]!.key) || particles.has(words[at]!.key) || numberSigns.has(words[at]!.key))) at++;
-      return joined(at) && words[at]!.key === wanted;
+      return joined(at) && matches(at, wanted);
     });
     if (!complete) continue;
     if (typed) {
@@ -152,7 +164,7 @@ function knownEnd(open: string, words: readonly Word[], index: number, { phrases
     }
     return at + 1;
   }
-  return people.has(key) || (key.endsWith("s") && people.has(key.slice(0, -1))) ? index + 1 : index;
+  return keys.some((key) => people.has(key) || (key.endsWith("s") && people.has(key.slice(0, -1)))) ? index + 1 : index;
 }
 
 // Anything not recognized as a measure is hidden, so a wrong guess costs phrasing and never privacy.
