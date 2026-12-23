@@ -39,20 +39,21 @@ export function lineReading(lineNo: number, reviewed: ItemChannel, machine: Item
   return { kind: "original" };
 }
 
+// Each label names its language, so a reader sees the same wording on web and mobile.
 export type ReadingLabels = {
-  translation: string;
-  original: string;
-  binding: string;
+  translation: (language: string) => string;
+  original: (language: string) => string;
+  binding: (language: string) => string;
   machine: (language: string) => string;
   pending: string;
   unavailable: string;
 };
 
-export function twinReading(view: FieldReading, labels: ReadingLabels): TwinContent["reading"] {
+export function twinReading(view: FieldReading, labels: ReadingLabels, originalLanguage: string): TwinContent["reading"] {
   switch (view.kind) {
     case "original": return { state: "original" };
-    case "reviewed": return { state: "translated", passage: view.passage, originalLabel: labels.original, translationLabel: labels.translation };
-    case "machine": return { state: "translated", passage: view.passage, originalLabel: labels.binding, translationLabel: labels.machine(view.passage.lang) };
+    case "reviewed": return { state: "translated", passage: view.passage, originalLabel: labels.original(originalLanguage), translationLabel: labels.translation(view.passage.lang) };
+    case "machine": return { state: "translated", passage: view.passage, originalLabel: labels.binding(originalLanguage), translationLabel: labels.machine(view.passage.lang) };
     case "pending": return { state: "pending", label: labels.pending };
     case "unavailable": return { state: "unavailable", label: labels.unavailable };
   }

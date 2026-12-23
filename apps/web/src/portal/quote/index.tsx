@@ -104,8 +104,8 @@ function QuoteView({ id, version }: { id: string; version: string }) {
         ...(view.kind === "original" ? {} : { description: { text: item.originalLabel, lang: quote.originalLocale } }),
         current: { quantity: String(item.quantity), amount: money(locale, item.netMinor + item.taxMinor, quote.currency) },
       }))} totals={[{ id: "total", label: t("web.portal.work.total"), current: amount, emphasis: true }]} />
-      <TwinCard title={t("web.portal.work.scope")} original={{ text: quote.scope, lang: quote.originalLocale }} reading={twinReading(scopeView, labels)} />
-      {quote.exclusions && <TwinCard title={t("web.portal.work.exclusions")} original={{ text: quote.exclusions, lang: quote.originalLocale }} reading={twinReading(exclusionsView, labels)} />}
+      <TwinCard title={t("web.portal.work.scope")} original={{ text: quote.scope, lang: quote.originalLocale }} reading={twinReading(scopeView, labels, quote.originalLocale)} />
+      {quote.exclusions && <TwinCard title={t("web.portal.work.exclusions")} original={{ text: quote.exclusions, lang: quote.originalLocale }} reading={twinReading(exclusionsView, labels, quote.originalLocale)} />}
       <Card title={t("web.portal.work.terms")}><Authored original={{ text: quote.terms.originalText, lang: quote.terms.contractLocale }} view={termsView} labels={labels} /></Card>
       {versions && versions.versions.length > 1 && <Card title={t("web.portal.work.versions")}><ul>{versions.versions.map((item) => <li key={item.id}><Link to={`/portal/jobs/${encodeURIComponent(id)}/quote/${encodeURIComponent(item.id)}`}>{t("web.portal.work.version", { version: item.no })}</Link></li>)}</ul></Card>}
       {quote.replacedBy && <ActionLink variant={quote.actions.approve ? "secondary" : "primary"} to={`/portal/jobs/${encodeURIComponent(id)}/quote/${encodeURIComponent(quote.replacedBy.id)}`}>{t("web.portal.work.viewCurrent")}</ActionLink>}

@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { anyTranslationPending, fieldReading, lineReading, machineChannel, reviewedChannel, twinReading, type ReadingLabels } from "./reading";
 
 const labels: ReadingLabels = {
-  translation: "Translation", original: "Original", binding: "Binding original",
+  translation: (language) => `Translation · ${language}`, original: (language) => `Original · ${language}`, binding: (language) => `Binding original · ${language}`,
   machine: (language) => `Machine · ${language}`, pending: "Pending", unavailable: "Unavailable",
 };
 const aid = { status: "ready", ref: "ref", locale: "de", scope: "Reviewed scope", exclusions: "", items: [], termsText: null } as const;
@@ -18,8 +18,8 @@ test("a reviewed aid wins over machine text, and each field is decided on its ow
 
 test("machine text is labelled as machine text beside a binding original", () => {
   const view = fieldReading(null, machineChannel(machine, (m) => m.scope));
-  expect(twinReading(view, labels)).toEqual({
-    state: "translated", passage: { text: "Alcance", lang: "es" }, originalLabel: "Binding original", translationLabel: "Machine · es",
+  expect(twinReading(view, labels, "en")).toEqual({
+    state: "translated", passage: { text: "Alcance", lang: "es" }, originalLabel: "Binding original · en", translationLabel: "Machine · es",
   });
 });
 
@@ -32,7 +32,7 @@ test("pending, unavailable and no translation each keep the original", () => {
   expect(fieldReading(null, machineChannel({ status: "unavailable" }, () => "x"))).toEqual({ kind: "unavailable" });
   expect(fieldReading(null, null)).toEqual({ kind: "original" });
   expect(fieldReading({ status: "original_only" }, undefined)).toEqual({ kind: "original" });
-  expect(twinReading({ kind: "original" }, labels)).toEqual({ state: "original" });
+  expect(twinReading({ kind: "original" }, labels, "en")).toEqual({ state: "original" });
 });
 
 test("a ready reviewed aid with nothing for the field leaves the original alone", () => {

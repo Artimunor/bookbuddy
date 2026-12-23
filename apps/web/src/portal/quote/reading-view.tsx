@@ -5,18 +5,18 @@ import { twinReading, type FieldReading, type Passage, type ReadingLabels } from
 
 export function readingLabels(t: T, locale: string): ReadingLabels {
   return {
-    translation: t("web.portal.work.translation"),
-    original: t("web.portal.work.original"),
-    binding: t("web.portal.work.originalBinding"),
+    translation: (language) => t("web.portal.closeout.translation", { language: languageLabel(language, locale) }),
+    original: (language) => t("web.portal.closeout.original", { language: languageLabel(language, locale) }),
+    binding: (language) => t("web.portal.work.originalBinding", { language: languageLabel(language, locale) }),
     machine: (language) => t("web.portal.work.machineTranslation", { language: languageLabel(language, locale) }),
-    pending: t("web.portal.work.translationPending"),
+    pending: t("web.portal.closeout.pendingTranslation"),
     unavailable: t("web.portal.closeout.unavailableTranslation"),
   };
 }
 
 // For text that sits under a heading the page already has, so TwinCard's own title would repeat it.
 export function Authored({ original, view, labels, title }: { original: Passage; view: FieldReading; labels: ReadingLabels; title?: string }) {
-  const reading = twinReading(view, labels);
+  const reading = twinReading(view, labels, original.lang);
   if (reading.state === "original") return <p lang={original.lang} dir="auto">{original.text}</p>;
   const translated = reading.state === "translated";
   const lead = translated ? reading.passage : original;
