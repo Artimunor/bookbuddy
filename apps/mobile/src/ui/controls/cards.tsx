@@ -1,5 +1,5 @@
-import { Children, Fragment, cloneElement, isValidElement, type ReactElement, type ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { Children, Fragment, cloneElement, isValidElement, useState, type ReactElement, type ReactNode } from "react";
+import { Platform, StyleSheet, View } from "react-native";
 import { useBeaconTheme } from "../theme";
 import { Button, type ControlAction } from "./actions";
 import { BeaconIcon, GlyphIcon, type BeaconIconName } from "./icons";
@@ -179,17 +179,46 @@ export function NeedsYouCard({ label, title, description, action }: NeedsYouCard
 
 type TwinOriginal = { text: string; direction?: "ltr" | "rtl" };
 
-type TwinContent =
+// Only a translation has anything to disclose: pending, unavailable and untranslated cards already show the original as their main text.
+export type TwinDisclosure = { showLabel: string; hideLabel: string; initiallyOpen?: boolean };
+
+export type TwinContent =
   | { state: "original"; original: TwinOriginal & { label: string } }
-  | { state: "translated"; translation: { text: string; label: string; direction?: "ltr" | "rtl" }; original: TwinOriginal & { label: string } }
+  | { state: "translated"; translation: { text: string; label: string; direction?: "ltr" | "rtl" }; original: TwinOriginal & { label: string }; disclosure?: TwinDisclosure }
   | { state: "pending" | "unavailable"; original: TwinOriginal & { label: string }; status: string };
 
 export type TwinCardProps = TwinContent & { title?: string };
+
+export type DisclosureProps = { label: string; expanded: boolean; onPress: () => void };
+
+export function Disclosure({ label, expanded, onPress }: DisclosureProps) {
+  const { color, radius, space } = useBeaconTheme();
+  return (
+    <Target
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ expanded }}
+      {...(Platform.OS === "web" ? { "aria-expanded": expanded } : undefined)}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        alignSelf: "flex-start",
+        justifyContent: "center",
+        paddingHorizontal: space.grid[3],
+        borderRadius: radius.pill,
+        backgroundColor: pressed ? color.brandSoft : "transparent",
+      })}
+    >
+      <Copy variant="supporting" style={{ color: color.brandInk, fontWeight: "700" }}>{label}</Copy>
+    </Target>
+  );
+}
 
 export function TwinCard(props: TwinCardProps) {
   const { color, radius, field, space, shadow } = useBeaconTheme();
   const { original, title } = props;
   const translated = props.state === "translated";
+  const disclosure = props.state === "translated" ? props.disclosure : undefined;
+  const [open, setOpen] = useState(!!disclosure?.initiallyOpen);
   const status = props.state === "pending" || props.state === "unavailable" ? props.status : undefined;
   const hasStrip = translated || !!status;
   const padding = { padding: space.cardPadding, gap: space.grid[2] };
@@ -218,7 +247,12 @@ export function TwinCard(props: TwinCardProps) {
       </View>
       {hasStrip && (
         <View style={[padding, { backgroundColor: color.subtle, borderTopWidth: 1, borderTopColor: color.separator }]}>
-          {translated ? block(original) : <Copy variant="supporting" accessibilityLiveRegion="polite" style={{ color: color.muted }}>{status}</Copy>}
+          {translated ? (
+            <>
+              {disclosure && <Disclosure label={open ? disclosure.hideLabel : disclosure.showLabel} expanded={open} onPress={() => setOpen(value => !value)} />}
+              {(!disclosure || open) && block(original)}
+            </>
+          ) : <Copy variant="supporting" accessibilityLiveRegion="polite" style={{ color: color.muted }}>{status}</Copy>}
         </View>
       )}
     </View>
