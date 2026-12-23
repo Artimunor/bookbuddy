@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { BeaconThemeProvider, useBeaconTheme } from "../theme";
 import {
   ArrivalBand, CrewDots, HoldBanner, JobLine, LiveArrivalMap, LiveCapsule, OfferClock, Stamp, TwinBubble, TwoClock,
-  type CrewMember, type CrewPerson, type LiveCapsuleProps,
+  type CrewMember, type CrewPerson, type LiveArrivalMapCopy, type LiveCapsuleProps,
 } from "./index";
 
 const day = ["Confirmed", "On the way", "On site", "Working", "Finished"] as const;
@@ -32,6 +32,17 @@ const capsuleCards: readonly {
   { state: "paused", name: "Work paused", stage: 3, time: "09:36", provenance: "Shared by Mateo · 09:36 Spain time" },
   { state: "finished", name: "Finished", stage: 4, time: "10:12", provenance: "Finished by Mateo · 10:12 Spain time" },
 ];
+
+const mapNow = Date.UTC(2026, 10, 24, 7, 58);
+const mapCopy: LiveArrivalMapCopy = {
+  title: "Live arrival map", enRoute: (count) => `${count} en route`, you: "You", crew: "Crew", worker: "Worker", customer: "Customer",
+  sharePrompt: "On your way? Show where you are on this map.", share: "Share my location", sharing: "Sharing live", stop: "Stop sharing",
+  privacyNote: "Works while the app is open on your screen. Only the latest point is kept, never a route.",
+  zoomIn: "Zoom in", zoomOut: "Zoom out", recenter: "Recenter map", attribution: "© OpenStreetMap · CARTO", live: "Live",
+  updatedAgo: (minutes) => `Updated ${minutes} min ago`, noSignalSince: () => "No signal since 08:51", notShared: "Location no longer shared",
+  estimate: () => "Estimated arrival 09:10–09:20", mayArriveLater: "May arrive later",
+  distance: ({ value, unit }) => `About ${value} ${unit} away in a straight line`,
+};
 
 const foremanCrew: readonly CrewMember[] = [
   { ...confirmedCrew[0], role: "Foreman", status: "onSite", statusLabel: "On site · 09:14 Spain time" },
@@ -68,11 +79,14 @@ export function LiveGallery() {
           />
           <LiveArrivalMap
             compact
+            now={mapNow}
+            estimates={{ "crew:1": { startsAt: mapNow + 12 * 60_000, endsAt: mapNow + 22 * 60_000 } }}
+            copy={mapCopy}
             map={{
               destination: { latitude: 38.7895, longitude: 0.1661, label: "Villa Mar" },
               travelers: [
-                { id: "crew:1", role: "crew", label: "Reformas Ruiz", initials: "MR", latitude: 38.7812, longitude: 0.1785, heading: 312, accuracyMeters: 14, updatedAt: 1, expiresAt: 2, isViewer: false },
-                { id: "customer:1", role: "customer", label: "Claire Martin", initials: "CM", latitude: 38.7962, longitude: 0.1558, heading: 128, accuracyMeters: 18, updatedAt: 1, expiresAt: 2, isViewer: true },
+                { id: "crew:1", role: "crew", label: "Reformas Ruiz", initials: "MR", latitude: 38.7812, longitude: 0.1785, heading: 312, accuracyMeters: 14, updatedAt: mapNow - 40_000, expiresAt: mapNow + 860_000, isViewer: false },
+                { id: "customer:1", role: "customer", label: "Claire Martin", initials: "CM", latitude: 38.7962, longitude: 0.1558, heading: 128, accuracyMeters: 18, updatedAt: mapNow - 400_000, expiresAt: mapNow + 500_000, isViewer: true },
               ],
               viewerSharing: true,
             }}

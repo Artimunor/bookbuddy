@@ -2,48 +2,62 @@ import type { ArrivalMap, LiveTravelerMarker } from "@plannearby/api-contract";
 import { native } from "@plannearby/design-tokens";
 import {
   buildSlippyTileGrid,
-  estimateEtaMinutes,
-  fitMapViewport,
-  formatDistance,
+  followMapViewport,
   haversineMeters,
+  livePointMinutes,
+  livePointStep,
+  MAP_PICKER_ZOOM_RANGE,
+  mapViewportAt,
+  mayArriveLater,
   projectToViewport,
+  roundDistance,
+  type LivePointStep,
   type MapViewport,
 } from "@plannearby/domain";
-import { memo, useMemo, useState } from "react";
-import { Image, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Animated, Easing, Image, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useBeaconTheme } from "../theme";
 import { MAP_TILE_URLS } from "../map-tiles";
-import { decorative, Glyph } from "./parts";
+import { decorative, Glyph, motionNativeDriver, useReducedMotion } from "./parts";
+
+export interface ArrivalEstimate { startsAt: number; endsAt: number }
 
 export interface LiveArrivalMapCopy {
-  title?: string;
-  enRouteLabel?: (count: number) => string;
-  youLabel?: string;
-  crewBadge?: string;
-  workerBadge?: string;
-  customerBadge?: string;
-  sharePrompt?: string;
-  shareAction?: string;
-  sharingLabel?: string;
-  stopAction?: string;
-  privacyNote?: string;
-  zoomInLabel?: string;
-  zoomOutLabel?: string;
-  recenterLabel?: string;
-  mapAttribution?: string;
-  vectorAttribution?: string;
-  etaApprox?: (minutes: number) => string;
+  title: string;
+  enRoute: (count: number) => string;
+  you: string;
+  crew: string;
+  worker: string;
+  customer: string;
+  sharePrompt: string;
+  share: string;
+  sharing: string;
+  stop: string;
+  privacyNote: string;
+  zoomIn: string;
+  zoomOut: string;
+  recenter: string;
+  attribution: string;
+  live: string;
+  updatedAgo: (minutes: number) => string;
+  noSignalSince: (at: number) => string;
+  notShared: string;
+  estimate: (band: ArrivalEstimate) => string;
+  mayArriveLater: string;
+  distance: (distance: ReturnType<typeof roundDistance>) => string;
 }
 
 export interface LiveArrivalMapProps {
   map: ArrivalMap | null | undefined;
-  /** Optional site title when no one is sharing yet and we show the opt-in card. */
-  placeLabel?: string;
+  /** Server time: it decides how old each point is. */
+  now: number;
+  /** The estimates published to this viewer, by marker. */
+  estimates?: Readonly<Record<string, ArrivalEstimate | undefined>>;
   /** Render a slimmer map height (e.g. on overview cards). */
   compact?: boolean;
   /** Override tile server URL (e.g. self-hosted Cloudflare R2 tiles). */
   tileUrlTemplate?: string;
-  /** Controlled sharing state when viewer triggers 2-way sharing locally. */
+  /** Whether this device is sharing the viewer's own location. */
   sharing?: boolean;
   /** Loading / acquiring GPS fix indicator. */
   busy?: boolean;
@@ -51,22 +65,42 @@ export interface LiveArrivalMapProps {
   error?: string | null;
   /** Provide to show the 2-way opt-in toggle ("Share my location" / "Stop"). */
   onToggleShare?: (nextSharing: boolean) => void;
-  copy?: LiveArrivalMapCopy;
+  copy: LiveArrivalMapCopy;
 }
+
+const staleBadge = "#66736D";
 
 interface PositionedTraveler {
   marker: LiveTravelerMarker;
+  step: LivePointStep;
   x: number;
   y: number;
-  meters: number;
-  distanceLabel: string;
-  etaMinutes: number;
   stroke: string;
   glow: string;
   badgeBg: string;
   badgeRing: string;
-  badgeFg: string;
-  dotColor: string;
+}
+
+function travelerColors(role: LiveTravelerMarker["role"], step: LivePointStep, dark: boolean) {
+  const colors = role === "crew"
+    ? { stroke: dark ? "#D8FA3A" : "#0F5E45", glow: dark ? "rgba(216,250,58,0.24)" : "rgba(15,94,69,0.22)", badgeBg: "#091D17", badgeRing: "#D8FA3A" }
+    : role === "customer"
+      ? { stroke: "#C8402C", glow: "rgba(200,64,44,0.22)", badgeBg: "#C8402C", badgeRing: "#FFFFFF" }
+      : { stroke: "#0E6B7D", glow: "rgba(14,107,125,0.20)", badgeBg: "#0E6B7D", badgeRing: "#FFFFFF" };
+  if (step === "live") return colors;
+  return { ...colors, badgeRing: "#FFFFFF", ...(step !== "late" && { badgeBg: staleBadge }) };
+}
+
+/** Carries a moved marker to its new place. Give it a new key when the map itself moves. */
+function Glide({ x, y, reduced, children }: { x: number; y: number; reduced: boolean; children: ReactNode }) {
+  const place = useRef(new Animated.ValueXY({ x, y })).current;
+  useEffect(() => {
+    if (reduced) { place.setValue({ x, y }); return; }
+    const motion = Animated.timing(place, { toValue: { x, y }, duration: 900, easing: Easing.inOut(Easing.ease), useNativeDriver: motionNativeDriver });
+    motion.start();
+    return () => motion.stop();
+  }, [place, reduced, x, y]);
+  return <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { transform: place.getTranslateTransform() }]}>{children}</Animated.View>;
 }
 
 function bezierControlPoint(
@@ -294,9 +328,10 @@ function NativeRouteLayer({
   );
 }
 
-export const LiveArrivalMap = memo(function LiveArrivalMap({
+export function LiveArrivalMap({
   map,
-  placeLabel,
+  now,
+  estimates,
   compact = false,
   tileUrlTemplate,
   sharing,
@@ -306,30 +341,29 @@ export const LiveArrivalMap = memo(function LiveArrivalMap({
   copy,
 }: LiveArrivalMapProps) {
   const { scheme, color, type, space, radius, shadow, lighting } = useBeaconTheme();
+  const reducedMotion = useReducedMotion(!!map);
   const [canvasWidth, setCanvasWidth] = useState(332);
   const [zoomDelta, setZoomDelta] = useState(0);
+  const [fitted, setFitted] = useState<MapViewport | null>(null);
   const [loadedTiles, setLoadedTiles] = useState<Record<string, boolean>>({});
   const canvasHeight = compact ? 186 : 236;
 
   const isSharing = sharing ?? map?.viewerSharing ?? false;
   const activeTileTemplate = tileUrlTemplate ?? MAP_TILE_URLS[scheme];
 
-  const allPoints = useMemo(() => {
-    if (!map) return [];
-    return [
-      { latitude: map.destination.latitude, longitude: map.destination.longitude },
-      ...map.travelers.map((t) => ({ latitude: t.latitude, longitude: t.longitude })),
-    ];
-  }, [map]);
-
-  const viewport = useMemo(
-    () => fitMapViewport(allPoints, canvasWidth, canvasHeight, { padding: compact ? 42 : 52, zoomDelta }),
-    [allPoints, canvasWidth, canvasHeight, compact, zoomDelta],
-  );
+  const padding = compact ? 42 : 52;
+  const shown = map ? map.travelers.filter(({ updatedAt }) => livePointStep(updatedAt, now) !== "expired") : [];
+  const fit = map ? followMapViewport(fitted, [map.destination, ...shown], canvasWidth, canvasHeight, padding) : fitted;
+  if (fit !== fitted) setFitted(fit);
+  const viewport = useMemo(() => {
+    const base = fit ?? followMapViewport(null, [], canvasWidth, canvasHeight, padding);
+    const zoom = Math.max(MAP_PICKER_ZOOM_RANGE.min, Math.min(MAP_PICKER_ZOOM_RANGE.max, base.zoom + zoomDelta));
+    return zoom === base.zoom ? base : mapViewportAt(base.center, zoom, base.width, base.height);
+  }, [fit, canvasWidth, canvasHeight, padding, zoomDelta]);
 
   const tiles = useMemo(
-    () => (map ? buildSlippyTileGrid(viewport, activeTileTemplate) : []),
-    [map, viewport, activeTileTemplate],
+    () => (fit ? buildSlippyTileGrid(viewport, activeTileTemplate) : []),
+    [fit, viewport, activeTileTemplate],
   );
 
   const anyTileLoaded = useMemo(
@@ -337,87 +371,10 @@ export const LiveArrivalMap = memo(function LiveArrivalMap({
     [tiles, loadedTiles],
   );
 
-  const destPt = useMemo(
-    () => (map ? projectToViewport(map.destination, viewport) : { x: canvasWidth / 2, y: canvasHeight / 2 }),
-    [map, viewport, canvasWidth, canvasHeight],
-  );
-
-  const positionedTravelers = useMemo<PositionedTraveler[]>(() => {
-    if (!map) return [];
-    return map.travelers.map((marker) => {
-      const pt = projectToViewport(marker, viewport);
-      const meters = haversineMeters(marker, map.destination);
-      const distanceLabel = formatDistance(meters);
-      const etaMinutes = estimateEtaMinutes(meters);
-
-      if (marker.role === "crew") {
-        return {
-          marker,
-          x: pt.x,
-          y: pt.y,
-          meters,
-          distanceLabel,
-          etaMinutes,
-          stroke: scheme === "dark" ? "#D8FA3A" : "#0F5E45",
-          glow: scheme === "dark" ? "rgba(216,250,58,0.24)" : "rgba(15,94,69,0.22)",
-          badgeBg: "#091D17",
-          badgeRing: "#D8FA3A",
-          badgeFg: "#FFFFFF",
-          dotColor: "#0F5E45",
-        };
-      }
-      if (marker.role === "customer") {
-        return {
-          marker,
-          x: pt.x,
-          y: pt.y,
-          meters,
-          distanceLabel,
-          etaMinutes,
-          stroke: "#C8402C",
-          glow: "rgba(200,64,44,0.22)",
-          badgeBg: "#C8402C",
-          badgeRing: "#FFFFFF",
-          badgeFg: "#FFFFFF",
-          dotColor: "#C8402C",
-        };
-      }
-      return {
-        marker,
-        x: pt.x,
-        y: pt.y,
-        meters,
-        distanceLabel,
-        etaMinutes,
-        stroke: "#0E6B7D",
-        glow: "rgba(14,107,125,0.20)",
-        badgeBg: "#0E6B7D",
-        badgeRing: "#FFFFFF",
-        badgeFg: "#FFFFFF",
-        dotColor: "#0E6B7D",
-      };
-    });
-  }, [map, viewport, scheme]);
-
-  const labels = {
-    title: copy?.title ?? "Live arrival map",
-    enRouteLabel: copy?.enRouteLabel ?? ((n: number) => `${n} en route`),
-    youLabel: copy?.youLabel ?? "You",
-    crewBadge: copy?.crewBadge ?? "Crew",
-    workerBadge: copy?.workerBadge ?? "Worker",
-    customerBadge: copy?.customerBadge ?? "Customer",
-    sharePrompt: copy?.sharePrompt ?? `Heading to ${placeLabel ?? map?.destination.label ?? "the site"}? Share your live arrival location.`,
-    shareAction: copy?.shareAction ?? "Share my location",
-    sharingLabel: copy?.sharingLabel ?? "Sharing live",
-    stopAction: copy?.stopAction ?? "Stop",
-    privacyNote: copy?.privacyNote ?? "Opt-in only · Auto-stops on arrival · No route history saved",
-    zoomInLabel: copy?.zoomInLabel ?? "Zoom in",
-    zoomOutLabel: copy?.zoomOutLabel ?? "Zoom out",
-    recenterLabel: copy?.recenterLabel ?? "Recenter map",
-    mapAttribution: copy?.mapAttribution ?? "© OpenStreetMap contributors · © CARTO",
-    vectorAttribution: copy?.vectorAttribution ?? "Beacon live map",
-    etaApprox: copy?.etaApprox ?? ((m: number) => `~${m} min`),
-  };
+  const positionedTravelers = shown.map((marker): PositionedTraveler => {
+    const step = livePointStep(marker.updatedAt, now);
+    return { marker, step, ...projectToViewport(marker, viewport), ...travelerColors(marker.role, step, scheme === "dark") };
+  });
 
   // Compact opt-in invite card when nobody is sharing yet.
   if (!map || map.travelers.length === 0) {
@@ -440,8 +397,8 @@ export const LiveArrivalMap = memo(function LiveArrivalMap({
             <Glyph mark="pin" size={18} color={color.brandInk} />
           </View>
           <View style={styles.headerCopy}>
-            <Text style={[type.label, { color: color.ink }]}>{labels.title}</Text>
-            <Text style={[type.supporting, { color: color.muted }]}>{labels.sharePrompt}</Text>
+            <Text style={[type.label, { color: color.ink }]}>{copy.title}</Text>
+            <Text style={[type.supporting, { color: color.muted }]}>{copy.sharePrompt}</Text>
           </View>
         </View>
         <View style={styles.shareBar}>
@@ -460,15 +417,20 @@ export const LiveArrivalMap = memo(function LiveArrivalMap({
           >
             <Glyph mark={isSharing ? "close" : "radio"} size={15} color={isSharing ? color.criticalInk : color.onBrand} />
             <Text style={[type.label, { color: isSharing ? color.criticalInk : color.onBrand }]}>
-              {isSharing ? labels.stopAction : labels.shareAction}
+              {isSharing ? copy.stop : copy.share}
             </Text>
           </Pressable>
-          <Text style={[type.caption, { color: color.muted, flex: 1 }]}>{labels.privacyNote}</Text>
+          <Text style={[type.caption, { color: color.muted, flex: 1 }]}>{copy.privacyNote}</Text>
         </View>
         {error ? <Text style={[type.caption, { color: color.criticalInk }]}>{error}</Text> : null}
       </View>
     );
   }
+
+  const destPt = projectToViewport(map.destination, viewport);
+  const live = positionedTravelers.filter(({ step }) => step === "live");
+  // A new view replaces its markers. Within one view a moved marker glides.
+  const view = `${viewport.zoom}/${viewport.centerWorldX}/${viewport.centerWorldY}`;
 
   return (
     <View
@@ -488,19 +450,19 @@ export const LiveArrivalMap = memo(function LiveArrivalMap({
       {/* Header strip */}
       <View style={styles.headerRow}>
         <View style={[styles.liveBeaconBadge, { backgroundColor: color.night }]}>
-          <View style={[styles.liveDot, { backgroundColor: color.live }]} />
+          <View style={[styles.liveDot, { backgroundColor: live.length ? color.live : color.muted }]} />
         </View>
         <View style={styles.headerCopy}>
-          <Text style={[type.label, { color: color.ink }]}>{labels.title}</Text>
+          <Text style={[type.label, { color: color.ink }]}>{copy.title}</Text>
           <Text style={[type.caption, { color: color.muted }]} numberOfLines={1}>
             {map.destination.label}
           </Text>
         </View>
-        <View style={[styles.countPill, { backgroundColor: color.brandSoft, borderRadius: radius.pill }]}>
+        {positionedTravelers.length > 0 && <View style={[styles.countPill, { backgroundColor: color.brandSoft, borderRadius: radius.pill }]}>
           <Text style={[type.caption, native.tabularNumbers, { color: color.brandInk, fontWeight: "700" }]}>
-            {labels.enRouteLabel(positionedTravelers.length)}
+            {copy.enRoute(positionedTravelers.length)}
           </Text>
-        </View>
+        </View>}
       </View>
 
       {/* Interactive map canvas */}
@@ -545,11 +507,11 @@ export const LiveArrivalMap = memo(function LiveArrivalMap({
             viewport={viewport}
             scheme={scheme}
             destination={destPt}
-            travelers={positionedTravelers}
+            travelers={live}
             tilesVisible={anyTileLoaded}
           />
         ) : (
-          <NativeRouteLayer destination={destPt} travelers={positionedTravelers} scheme={scheme} />
+          <NativeRouteLayer destination={destPt} travelers={live} scheme={scheme} />
         )}
 
         {/* Layer 3: Destination Job Site Pin */}
@@ -588,63 +550,52 @@ export const LiveArrivalMap = memo(function LiveArrivalMap({
           );
         })()}
 
-        {/* Layer 4: Live Opted-In Traveler Markers */}
+        {/* Layer 4: Traveler Markers */}
         {positionedTravelers.map((t) => {
-          const pinSize = t.marker.role === "crew" ? 36 : 32;
-          const clampedX = Math.max(20, Math.min(canvasWidth - 20, t.x));
-          const clampedY = Math.max(20, Math.min(canvasHeight - 20, t.y));
-          const shortName = t.marker.isViewer
-            ? labels.youLabel
-            : t.marker.label.split(/\s+/)[0] || t.marker.initials;
-          const tagTop = clampedY < 46 ? clampedY + pinSize / 2 + 4 : clampedY - pinSize / 2 - 24;
-          const tagLeft = Math.max(8, Math.min(canvasWidth - 144, clampedX - 58));
+          const crew = t.marker.role === "crew";
+          const dimmed = t.step === "lost";
+          const pinSize = crew ? 36 : 32;
+          const x = Math.max(20, Math.min(canvasWidth - 20, t.x));
+          const y = Math.max(20, Math.min(canvasHeight - 20, t.y));
+          const shortName = t.marker.isViewer ? copy.you : t.marker.label.split(/\s+/)[0] || t.marker.initials;
+          const tagTop = Math.max(6, Math.min(canvasHeight - 26, y < 46 ? y + pinSize / 2 + 4 : y - pinSize / 2 - 24));
+          const tagLeft = Math.max(8, Math.min(canvasWidth - 144, x - 58));
 
           return (
-            <View key={t.marker.id} pointerEvents="none" style={StyleSheet.absoluteFill}>
+            <Glide key={`${view}/${t.marker.id}`} x={x} y={y} reduced={reducedMotion}>
               <View
                 style={[
                   styles.travelerPin,
                   {
-                    left: clampedX - pinSize / 2,
-                    top: clampedY - pinSize / 2,
+                    left: -pinSize / 2,
+                    top: -pinSize / 2,
                     width: pinSize,
                     height: pinSize,
                     borderRadius: pinSize / 2,
                     backgroundColor: t.badgeBg,
                     borderColor: t.badgeRing,
-                    borderWidth: t.marker.role === "crew" ? 2.5 : 2,
+                    borderWidth: crew ? 2.5 : 2,
                   },
                 ]}
               >
-                {t.marker.role === "crew" ? (
-                  <Glyph mark="van" size={16} color={t.badgeFg} />
-                ) : (
-                  <Text style={[styles.initialsText, { color: t.badgeFg }]}>{t.marker.initials}</Text>
-                )}
+                {crew ? <Glyph mark="van" size={16} color="#FFFFFF" /> : <Text style={[styles.initialsText, { color: "#FFFFFF" }]}>{t.marker.initials}</Text>}
               </View>
               <View
                 style={[
                   styles.travelerTag,
                   {
-                    left: tagLeft,
-                    top: Math.max(6, Math.min(canvasHeight - 26, tagTop)),
-                    backgroundColor: t.marker.role === "crew" ? "#091D17" : color.surface,
-                    borderColor: t.marker.role === "crew" ? "#D8FA3A" : t.stroke,
+                    left: tagLeft - x,
+                    top: tagTop - y,
+                    backgroundColor: crew && !dimmed ? "#091D17" : color.surface,
+                    borderColor: t.step !== "live" ? color.separator : crew ? "#D8FA3A" : t.stroke,
                   },
                 ]}
               >
-                <Text
-                  style={[
-                    styles.pinLabelText,
-                    native.tabularNumbers,
-                    { color: t.marker.role === "crew" ? "#FFFFFF" : color.ink },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {`${shortName} · ${t.distanceLabel}`}
+                <Text style={[styles.pinLabelText, { color: dimmed ? color.muted : crew ? "#FFFFFF" : color.ink }]} numberOfLines={1}>
+                  {shortName}
                 </Text>
               </View>
-            </View>
+            </Glide>
           );
         })}
 
@@ -652,7 +603,7 @@ export const LiveArrivalMap = memo(function LiveArrivalMap({
         <View style={styles.controlsStack}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={labels.zoomInLabel}
+            accessibilityLabel={copy.zoomIn}
             hitSlop={6}
             onPress={() => setZoomDelta((z) => Math.min(2, z + 1))}
             style={({ pressed }) => [
@@ -667,7 +618,7 @@ export const LiveArrivalMap = memo(function LiveArrivalMap({
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={labels.zoomOutLabel}
+            accessibilityLabel={copy.zoomOut}
             hitSlop={6}
             onPress={() => setZoomDelta((z) => Math.max(-2, z - 1))}
             style={({ pressed }) => [
@@ -683,7 +634,7 @@ export const LiveArrivalMap = memo(function LiveArrivalMap({
           {zoomDelta !== 0 && (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={labels.recenterLabel}
+              accessibilityLabel={copy.recenter}
               hitSlop={6}
               onPress={() => setZoomDelta(0)}
               style={({ pressed }) => [
@@ -700,7 +651,7 @@ export const LiveArrivalMap = memo(function LiveArrivalMap({
         </View>
 
         {/* Attribution micro-pill */}
-        <View
+        {anyTileLoaded && <View
           pointerEvents="none"
           style={[
             styles.attributionPill,
@@ -709,25 +660,19 @@ export const LiveArrivalMap = memo(function LiveArrivalMap({
             },
           ]}
         >
-          <Text style={[styles.attributionText, { color: color.muted }]}>
-            {anyTileLoaded ? labels.mapAttribution : labels.vectorAttribution}
-          </Text>
-        </View>
+          <Text style={[styles.attributionText, { color: color.muted }]}>{copy.attribution}</Text>
+        </View>}
       </View>
 
-      {/* Traveler distance & ETA strip */}
+      {/* Traveler estimate, age and distance */}
       <View style={[styles.legendList, { gap: space.grid[2] }]}>
-        {positionedTravelers.map((t) => {
-          const roleText = t.marker.isViewer
-            ? labels.youLabel
-            : t.marker.role === "crew"
-              ? labels.crewBadge
-              : t.marker.role === "customer"
-                ? labels.customerBadge
-                : labels.workerBadge;
+        {map.travelers.map((marker) => {
+          const step = livePointStep(marker.updatedAt, now);
+          const estimate = step === "expired" ? undefined : estimates?.[marker.id];
+          const dot = travelerColors(marker.role, step, scheme === "dark");
           return (
             <View
-              key={t.marker.id}
+              key={marker.id}
               style={[
                 styles.legendRow,
                 {
@@ -738,18 +683,16 @@ export const LiveArrivalMap = memo(function LiveArrivalMap({
                 },
               ]}
             >
-              <View style={[styles.legendDot, { backgroundColor: t.badgeBg, borderColor: t.badgeRing }]} />
+              <View style={[styles.legendDot, { backgroundColor: dot.badgeBg, borderColor: dot.badgeRing }]} />
               <View style={styles.legendCopy}>
-                <Text style={[type.supporting, { color: color.ink, fontWeight: "600" }]} numberOfLines={1}>
-                  {t.marker.isViewer ? `${t.marker.label} (${labels.youLabel})` : t.marker.label}
-                </Text>
-                <Text style={[type.caption, { color: color.muted }]}>{roleText}</Text>
+                <Text style={[type.supporting, { color: color.ink, fontWeight: "600" }]}>{marker.label}</Text>
+                <Text style={[type.caption, { color: color.muted }]}>{marker.isViewer ? copy.you : copy[marker.role]}</Text>
               </View>
               <View
                 style={[
-                  styles.etaChip,
+                  styles.ageChip,
                   {
-                    backgroundColor: t.marker.role === "crew" ? color.brandSoft : t.marker.role === "customer" ? color.criticalSoft : color.infoSoft,
+                    backgroundColor: step === "live" ? color.successSoft : step === "late" ? color.attentionSoft : color.surface,
                     borderRadius: radius.pill,
                   },
                 ]}
@@ -758,15 +701,27 @@ export const LiveArrivalMap = memo(function LiveArrivalMap({
                   style={[
                     type.caption,
                     native.tabularNumbers,
-                    {
-                      color: t.marker.role === "crew" ? color.brandInk : t.marker.role === "customer" ? color.criticalInk : color.infoInk,
-                      fontWeight: "700",
-                    },
+                    { color: step === "live" ? color.successInk : step === "late" ? color.attentionInk : color.ink, fontWeight: "700" },
                   ]}
                 >
-                  {`${t.distanceLabel} · ${labels.etaApprox(t.etaMinutes)}`}
+                  {step === "live" ? copy.live
+                    : step === "late" ? copy.updatedAgo(livePointMinutes(marker.updatedAt, now))
+                      : step === "lost" ? copy.noSignalSince(marker.updatedAt) : copy.notShared}
                 </Text>
               </View>
+              {(estimate || step === "live") && (
+                <View style={styles.legendArrival}>
+                  {estimate && <Text style={[type.label, native.tabularNumbers, { color: color.ink }]}>{copy.estimate(estimate)}</Text>}
+                  {estimate && mayArriveLater(marker, map.destination, estimate.endsAt, now) && (
+                    <Text style={[type.supporting, { color: color.attentionInk, fontWeight: "600" }]}>{copy.mayArriveLater}</Text>
+                  )}
+                  {step === "live" && (
+                    <Text style={[type.supporting, native.tabularNumbers, { color: color.muted }]}>
+                      {copy.distance(roundDistance(haversineMeters(marker, map.destination)))}
+                    </Text>
+                  )}
+                </View>
+              )}
             </View>
           );
         })}
@@ -779,7 +734,7 @@ export const LiveArrivalMap = memo(function LiveArrivalMap({
             {isSharing ? (
               <View style={[styles.sharingStatusPill, { backgroundColor: color.successSoft, borderRadius: radius.pill }]}>
                 <View style={[styles.statusDot, { backgroundColor: color.successInk }]} />
-                <Text style={[type.caption, { color: color.successInk, fontWeight: "700" }]}>{labels.sharingLabel}</Text>
+                <Text style={[type.caption, { color: color.successInk, fontWeight: "700" }]}>{copy.sharing}</Text>
               </View>
             ) : null}
             <Pressable
@@ -803,17 +758,17 @@ export const LiveArrivalMap = memo(function LiveArrivalMap({
             >
               <Glyph mark={isSharing ? "close" : "radio"} size={14} color={isSharing ? color.criticalInk : color.onBrand} />
               <Text style={[type.caption, { color: isSharing ? color.criticalInk : color.onBrand, fontWeight: "700" }]}>
-                {isSharing ? labels.stopAction : labels.shareAction}
+                {isSharing ? copy.stop : copy.share}
               </Text>
             </Pressable>
           </View>
-          <Text style={[type.caption, { color: color.muted }]}>{labels.privacyNote}</Text>
+          <Text style={[type.caption, { color: color.muted }]}>{copy.privacyNote}</Text>
           {error ? <Text style={[type.caption, { color: color.criticalInk }]}>{error}</Text> : null}
         </View>
       ) : null}
     </View>
   );
-});
+}
 
 const styles = StyleSheet.create({
   card: {
@@ -946,8 +901,10 @@ const styles = StyleSheet.create({
   },
   legendRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
-    gap: 10,
+    columnGap: 10,
+    rowGap: 6,
   },
   legendDot: {
     width: 12,
@@ -956,10 +913,17 @@ const styles = StyleSheet.create({
     borderWidth: 2,
   },
   legendCopy: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 110,
     minWidth: 0,
   },
-  etaChip: {
+  legendArrival: {
+    flexBasis: "100%",
+    gap: 2,
+  },
+  ageChip: {
+    flexShrink: 1,
     paddingHorizontal: 9,
     paddingVertical: 4,
   },

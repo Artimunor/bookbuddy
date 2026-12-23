@@ -736,7 +736,7 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .bb-job-bead::after, .bb-spinner, .bb-live-pip::after, .bb-stamp { animation: none; }
-    .bb-job-track span, .bb-button, .bb-live-capsule, .bb-booking-card, .bb-map-traveler { transition: none; }
+    .bb-job-track span, .bb-button, .bb-live-capsule, .bb-booking-card, .bb-map-traveler, .bb-map-route { transition: none; }
   }
 
   .bb-arrival-map { display: grid; gap: 0.75rem; }
@@ -754,6 +754,7 @@
     inline-size: 0.625rem; block-size: 0.625rem; border-radius: 50%; background: var(--beacon-color-live);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--beacon-color-live) 28%, transparent);
   }
+  .bb-map-live-pill[data-live="false"] .bb-map-live-dot { background: var(--beacon-color-muted); box-shadow: none; }
   .bb-map-stage {
     position: relative; overflow: hidden; border-radius: var(--radius-input);
     border: 1px solid var(--beacon-color-separator); background: #ECF4F0;
@@ -804,8 +805,9 @@
   }
   .bb-map-traveler {
     position: absolute; transform: translate(-50%, -50%);
-    pointer-events: none; transition: left 450ms ease, top 450ms ease;
+    pointer-events: none; transition: left 900ms ease-in-out, top 900ms ease-in-out;
   }
+  .bb-map-route { transition: d 900ms ease-in-out; }
   .bb-map-traveler-badge {
     display: grid; place-items: center; inline-size: 2.25rem; block-size: 2.25rem; border-radius: 50%;
     font-size: 0.72rem; font-weight: 800; box-shadow: 0 4px 12px rgba(9, 29, 23, 0.34);
@@ -825,6 +827,9 @@
   .bb-map-traveler[data-role="crew"] .bb-map-traveler-tag { background: #091D17; color: #FFFFFF; border: 1px solid #D8FA3A; }
   .bb-map-traveler[data-role="customer"] .bb-map-traveler-tag { background: var(--beacon-color-surface); color: var(--beacon-color-ink); border: 1px solid #C8402C; }
   .bb-map-traveler[data-role="worker"] .bb-map-traveler-tag { background: var(--beacon-color-surface); color: var(--beacon-color-ink); border: 1px solid #0E6B7D; }
+  .bb-map-traveler:not([data-step="live"]) :is(.bb-map-traveler-badge, .bb-map-traveler-tag) { border-color: var(--beacon-color-separator); }
+  .bb-map-traveler[data-step="lost"] .bb-map-traveler-badge { background: #66736D; }
+  .bb-map-traveler[data-step="lost"] .bb-map-traveler-tag { background: var(--beacon-color-surface); color: var(--beacon-color-muted); }
 
   .bb-map-controls { position: absolute; inset-block-start: 0.625rem; inset-inline-end: 0.625rem; display: grid; gap: 0.375rem; }
   .bb-map-ctrl {
@@ -842,14 +847,17 @@
 
   .bb-map-legend { display: grid; gap: 0.5rem; list-style: none; margin: 0; padding: 0; }
   .bb-map-legend-row {
-    display: flex; align-items: center; gap: 0.625rem; padding: 0.5rem 0.75rem;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem 0.625rem; padding: 0.625rem 0.75rem;
     border-radius: var(--radius-input); background: var(--beacon-color-subtle);
   }
   .bb-map-legend-dot { inline-size: 0.75rem; block-size: 0.75rem; border-radius: 50%; flex: none; border: 2px solid #FFFFFF; }
   .bb-map-legend-row[data-role="crew"] .bb-map-legend-dot { background: #091D17; border-color: #D8FA3A; }
   .bb-map-legend-row[data-role="customer"] .bb-map-legend-dot { background: #C8402C; }
   .bb-map-legend-row[data-role="worker"] .bb-map-legend-dot { background: #0E6B7D; }
-  .bb-map-legend-copy { flex: 1; min-inline-size: 0; display: grid; }
+  .bb-map-legend-row:is([data-step="lost"], [data-step="expired"]) .bb-map-legend-dot { background: #66736D; border-color: var(--beacon-color-separator); }
+  .bb-map-legend-copy { flex: 1 1 8rem; min-inline-size: 0; display: grid; }
+  .bb-map-legend-arrival { flex: 1 0 100%; display: grid; gap: 0.125rem; }
+  .bb-map-later { color: var(--beacon-color-attention-ink); font-weight: 600; }
   .bb-map-footer { display: grid; gap: 0.5rem; padding-block-start: 0.75rem; border-block-start: 1px solid var(--beacon-color-separator); }
   .bb-map-share-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.625rem; }
   .bb-map-share-btn { display: inline-flex; align-items: center; gap: 0.45rem; min-block-size: 2.35rem; padding-inline: 1rem; border-radius: var(--radius-pill); }

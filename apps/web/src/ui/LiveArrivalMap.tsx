@@ -1,53 +1,68 @@
 import type { ArrivalMap, LiveTravelerMarker } from "@plannearby/api-contract";
 import {
   buildSlippyTileGrid,
-  estimateEtaMinutes,
-  fitMapViewport,
-  formatDistance,
+  followMapViewport,
   haversineMeters,
+  livePointMinutes,
+  livePointStep,
+  MAP_PICKER_ZOOM_RANGE,
+  mapViewportAt,
+  mayArriveLater,
   projectToViewport,
+  roundDistance,
+  type LivePointStep,
+  type MapViewport,
 } from "@plannearby/domain";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Glyph } from "./glyph";
 import { MAP_TILE_URLS, useMapScheme } from "./map-tiles";
 
 export interface WebLiveArrivalMapCopy {
-  title?: string;
-  enRouteLabel?: (count: number) => string;
-  youLabel?: string;
-  crewBadge?: string;
-  workerBadge?: string;
-  customerBadge?: string;
-  sharePrompt?: string;
-  shareAction?: string;
-  sharingLabel?: string;
-  stopAction?: string;
-  privacyNote?: string;
-  zoomInLabel?: string;
-  zoomOutLabel?: string;
-  recenterLabel?: string;
-  mapAttribution?: string;
-  vectorAttribution?: string;
-  etaApprox?: (minutes: number) => string;
+  title: string;
+  enRoute: (count: number) => string;
+  you: string;
+  crew: string;
+  worker: string;
+  customer: string;
+  sharePrompt: string;
+  share: string;
+  sharing: string;
+  stop: string;
+  privacyNote: string;
+  zoomIn: string;
+  zoomOut: string;
+  recenter: string;
+  attribution: string;
+  live: string;
+  updatedAgo: (minutes: number) => string;
+  noSignalSince: (at: number) => string;
+  notShared: string;
+  estimate: (band: ArrivalEstimate) => string;
+  mayArriveLater: string;
+  distance: (distance: ReturnType<typeof roundDistance>) => string;
 }
+
+export interface ArrivalEstimate { startsAt: number; endsAt: number }
 
 export interface WebLiveArrivalMapProps {
   map: ArrivalMap | null | undefined;
-  placeLabel?: string;
+  /** Server time: it decides how old each point is. */
+  now: number;
+  /** The estimates published to this viewer, by marker. */
+  estimates?: Readonly<Record<string, ArrivalEstimate | undefined>>;
   tileUrlTemplate?: string;
   sharing?: boolean;
   busy?: boolean;
   error?: string | null;
   onToggleShare?: (nextSharing: boolean) => void;
-  copy?: WebLiveArrivalMapCopy;
+  copy: WebLiveArrivalMapCopy;
 }
 
 interface PositionedTraveler {
   marker: LiveTravelerMarker;
+  step: LivePointStep;
   x: number;
   y: number;
-  distanceLabel: string;
-  etaMinutes: number;
   stroke: string;
   glow: string;
 }
@@ -64,7 +79,8 @@ function bezierControlPoint(from: { x: number; y: number }, to: { x: number; y: 
 
 export function LiveArrivalMap({
   map,
-  placeLabel,
+  now,
+  estimates,
   tileUrlTemplate,
   sharing,
   busy = false,
@@ -72,14 +88,14 @@ export function LiveArrivalMap({
   onToggleShare,
   copy,
 }: WebLiveArrivalMapProps) {
-  const stageRef = useRef<HTMLDivElement | null>(null);
   const [size, setSize] = useState({ width: 520, height: 248 });
   const [zoomDelta, setZoomDelta] = useState(0);
+  const [fitted, setFitted] = useState<MapViewport | null>(null);
   const [loadedTiles, setLoadedTiles] = useState<Record<string, boolean>>({});
   const isSharing = sharing ?? map?.viewerSharing ?? false;
 
-  useEffect(() => {
-    const el = stageRef.current;
+  // The stage mounts only once somebody shares, so it is measured when it appears.
+  const stageRef = useCallback((el: HTMLDivElement | null) => {
     if (!el || typeof ResizeObserver === "undefined") return;
     const obs = new ResizeObserver((entries) => {
       const w = Math.round(entries[0]?.contentRect.width ?? 0);
@@ -93,83 +109,40 @@ export function LiveArrivalMap({
   const isDark = scheme === "dark";
   const tileTemplate = tileUrlTemplate ?? MAP_TILE_URLS[scheme];
 
-  const points = useMemo(() => {
-    if (!map) return [];
-    return [
-      { latitude: map.destination.latitude, longitude: map.destination.longitude },
-      ...map.travelers.map((t) => ({ latitude: t.latitude, longitude: t.longitude })),
-    ];
-  }, [map]);
-
-  const viewport = useMemo(
-    () => fitMapViewport(points, size.width, size.height, { padding: 54, zoomDelta }),
-    [points, size.width, size.height, zoomDelta],
-  );
+  const shown = map ? map.travelers.filter(({ updatedAt }) => livePointStep(updatedAt, now) !== "expired") : [];
+  const fit = map ? followMapViewport(fitted, [map.destination, ...shown], size.width, size.height, 54) : fitted;
+  if (fit !== fitted) setFitted(fit);
+  const viewport = useMemo(() => {
+    const base = fit ?? followMapViewport(null, [], size.width, size.height, 54);
+    const zoom = Math.max(MAP_PICKER_ZOOM_RANGE.min, Math.min(MAP_PICKER_ZOOM_RANGE.max, base.zoom + zoomDelta));
+    return zoom === base.zoom ? base : mapViewportAt(base.center, zoom, base.width, base.height);
+  }, [fit, size.width, size.height, zoomDelta]);
 
   const tiles = useMemo(
-    () => (map ? buildSlippyTileGrid(viewport, tileTemplate) : []),
-    [map, viewport, tileTemplate],
+    () => (fit ? buildSlippyTileGrid(viewport, tileTemplate) : []),
+    [fit, viewport, tileTemplate],
   );
 
   const anyTileLoaded = useMemo(() => tiles.some((t) => loadedTiles[t.key]), [tiles, loadedTiles]);
 
-  const destPt = useMemo(
-    () => (map ? projectToViewport(map.destination, viewport) : { x: size.width / 2, y: size.height / 2 }),
-    [map, viewport, size.width, size.height],
-  );
-
-  const positioned = useMemo<PositionedTraveler[]>(() => {
-    if (!map) return [];
-    return map.travelers.map((marker) => {
-      const pt = projectToViewport(marker, viewport);
-      const meters = haversineMeters(marker, map.destination);
-      const stroke =
-        marker.role === "crew" ? (isDark ? "#D8FA3A" : "#0F5E45")
-          : marker.role === "customer" ? "#C8402C" : "#0E6B7D";
-      const glow =
-        marker.role === "crew" ? (isDark ? "rgba(216,250,58,0.24)" : "rgba(15,94,69,0.22)")
-          : marker.role === "customer" ? "rgba(200,64,44,0.22)" : "rgba(14,107,125,0.20)";
-      return {
-        marker,
-        x: pt.x,
-        y: pt.y,
-        distanceLabel: formatDistance(meters),
-        etaMinutes: estimateEtaMinutes(meters),
-        stroke,
-        glow,
-      };
-    });
-  }, [map, viewport, isDark]);
-
-  const labels = {
-    title: copy?.title ?? "Live arrival map",
-    enRouteLabel: copy?.enRouteLabel ?? ((n: number) => `${n} en route`),
-    youLabel: copy?.youLabel ?? "You",
-    crewBadge: copy?.crewBadge ?? "Crew",
-    workerBadge: copy?.workerBadge ?? "Worker",
-    customerBadge: copy?.customerBadge ?? "Customer",
-    sharePrompt: copy?.sharePrompt ?? `Heading to ${placeLabel ?? map?.destination.label ?? "the site"}? Share your live arrival location.`,
-    shareAction: copy?.shareAction ?? "Share my location",
-    sharingLabel: copy?.sharingLabel ?? "Sharing live",
-    stopAction: copy?.stopAction ?? "Stop",
-    privacyNote: copy?.privacyNote ?? "Opt-in only · Auto-stops on arrival · No route history saved",
-    zoomInLabel: copy?.zoomInLabel ?? "Zoom in",
-    zoomOutLabel: copy?.zoomOutLabel ?? "Zoom out",
-    recenterLabel: copy?.recenterLabel ?? "Recenter map",
-    mapAttribution: copy?.mapAttribution ?? "© OpenStreetMap contributors · © CARTO",
-    vectorAttribution: copy?.vectorAttribution ?? "Beacon live map",
-    etaApprox: copy?.etaApprox ?? ((m: number) => `~${m} min`),
-  };
+  const positioned = shown.map((marker): PositionedTraveler => ({
+    marker,
+    step: livePointStep(marker.updatedAt, now),
+    ...projectToViewport(marker, viewport),
+    stroke: marker.role === "crew" ? (isDark ? "#D8FA3A" : "#0F5E45") : marker.role === "customer" ? "#C8402C" : "#0E6B7D",
+    glow: marker.role === "crew" ? (isDark ? "rgba(216,250,58,0.24)" : "rgba(15,94,69,0.22)")
+      : marker.role === "customer" ? "rgba(200,64,44,0.22)" : "rgba(14,107,125,0.20)",
+  }));
 
   if (!map || map.travelers.length === 0) {
     if (!onToggleShare) return null;
     return (
-      <section className="bb-card bb-arrival-map" aria-label={labels.title}>
+      <section className="bb-card bb-arrival-map" aria-label={copy.title}>
         <div className="bb-map-header">
           <span className="bb-map-beacon" aria-hidden="true"><Glyph name="pin" /></span>
           <div className="bb-map-heading">
-            <h3 className="text-label text-ink">{labels.title}</h3>
-            <p className="text-supporting text-muted">{labels.sharePrompt}</p>
+            <h3 className="text-label text-ink">{copy.title}</h3>
+            <p className="text-supporting text-muted">{copy.sharePrompt}</p>
           </div>
         </div>
         <div className="bb-map-footer">
@@ -181,9 +154,9 @@ export function LiveArrivalMap({
             data-variant={isSharing ? "secondary" : "primary"}
           >
             <Glyph name={isSharing ? "cancel" : "pin"} />
-            <span>{isSharing ? labels.stopAction : labels.shareAction}</span>
+            <span>{isSharing ? copy.stop : copy.share}</span>
           </button>
-          <p className="text-caption text-muted">{labels.privacyNote}</p>
+          <p className="text-caption text-muted">{copy.privacyNote}</p>
         </div>
         {error ? <p className="text-caption text-critical-ink" role="alert">{error}</p> : null}
       </section>
@@ -191,18 +164,22 @@ export function LiveArrivalMap({
   }
 
   const { width: w, height: h, centerWorldX, centerWorldY } = viewport;
+  const destPt = projectToViewport(map.destination, viewport);
+  const anyLive = positioned.some(({ step }) => step === "live");
+  // A new view replaces its markers. Within one view a moved marker glides.
+  const view = `${viewport.zoom}/${centerWorldX}/${centerWorldY}/${w}`;
   const ox = -(((centerWorldX % 72) + 72) % 72);
   const oy = -(((centerWorldY % 72) + 72) % 72);
 
   return (
-    <section className="bb-card bb-arrival-map" aria-label={labels.title}>
+    <section className="bb-card bb-arrival-map" aria-label={copy.title}>
       <div className="bb-map-header">
-        <span className="bb-map-live-pill" aria-hidden="true"><span className="bb-map-live-dot" /></span>
+        <span className="bb-map-live-pill" data-live={anyLive} aria-hidden="true"><span className="bb-map-live-dot" /></span>
         <div className="bb-map-heading">
-          <h3 className="text-label text-ink">{labels.title}</h3>
+          <h3 className="text-label text-ink">{copy.title}</h3>
           <p className="text-caption text-muted">{map.destination.label}</p>
         </div>
-        <span className="bb-badge bb-tone" data-tone="info">{labels.enRouteLabel(positioned.length)}</span>
+        {positioned.length > 0 && <span className="bb-badge bb-tone" data-tone="info">{copy.enRoute(positioned.length)}</span>}
       </div>
 
       <div ref={stageRef} className="bb-map-stage" style={{ height: `${size.height}px` }}>
@@ -293,16 +270,17 @@ export function LiveArrivalMap({
           )}
           <circle cx={destPt.x} cy={destPt.y} r="32" className="bb-map-dest-halo-outer" />
           <circle cx={destPt.x} cy={destPt.y} r="20" className="bb-map-dest-halo-inner" />
-          {positioned.map((t, idx) => {
+          <g key={view}>{positioned.map((t, idx) => {
+            if (t.step !== "live") return null;
             const ctrl = bezierControlPoint({ x: t.x, y: t.y }, destPt, idx);
             const d = `M ${t.x} ${t.y} Q ${ctrl.cx} ${ctrl.cy} ${destPt.x} ${destPt.y}`;
             return (
               <g key={t.marker.id}>
-                <path d={d} fill="none" stroke={t.glow} strokeWidth="9" strokeLinecap="round" />
-                <path d={d} fill="none" stroke={t.stroke} strokeWidth="3.5" strokeLinecap="round" strokeDasharray="7 5" />
+                <path className="bb-map-route" d={d} fill="none" stroke={t.glow} strokeWidth="9" strokeLinecap="round" />
+                <path className="bb-map-route" d={d} fill="none" stroke={t.stroke} strokeWidth="3.5" strokeLinecap="round" strokeDasharray="7 5" />
               </g>
             );
-          })}
+          })}</g>
         </svg>
 
         {/* Destination pin */}
@@ -326,35 +304,34 @@ export function LiveArrivalMap({
         {/* Live traveler pins */}
         {positioned.map((t) => {
           const shortName = t.marker.isViewer
-            ? labels.youLabel
+            ? copy.you
             : t.marker.label.split(/\s+/)[0] || t.marker.initials;
           const cx = Math.max(22, Math.min(w - 22, t.x));
           const cy = Math.max(22, Math.min(h - 22, t.y));
           const tagAbove = cy >= 44 && (cy < destPt.y || cy > h - 46);
           return (
             <div
-              key={t.marker.id}
+              key={`${view}/${t.marker.id}`}
               className="bb-map-traveler"
               data-role={t.marker.role}
+              data-step={t.step}
               data-tag-pos={tagAbove ? "above" : "below"}
               style={{ left: `${cx}px`, top: `${cy}px` }}
             >
               <span className="bb-map-traveler-badge" aria-hidden="true">
                 {t.marker.role === "crew" ? <Glyph name="van" /> : t.marker.initials}
               </span>
-              <span className="bb-map-traveler-tag bb-tabular">
-                {`${shortName} · ${t.distanceLabel}`}
-              </span>
+              <span className="bb-map-traveler-tag">{shortName}</span>
             </div>
           );
         })}
 
         {/* Floating zoom controls */}
-        <div className="bb-map-controls" role="group" aria-label="Map zoom controls">
+        <div className="bb-map-controls">
           <button
             type="button"
             className="bb-map-ctrl"
-            aria-label={labels.zoomInLabel}
+            aria-label={copy.zoomIn}
             onClick={() => setZoomDelta((z) => Math.min(2, z + 1))}
           >
             +
@@ -362,7 +339,7 @@ export function LiveArrivalMap({
           <button
             type="button"
             className="bb-map-ctrl"
-            aria-label={labels.zoomOutLabel}
+            aria-label={copy.zoomOut}
             onClick={() => setZoomDelta((z) => Math.max(-2, z - 1))}
           >
             −
@@ -371,7 +348,7 @@ export function LiveArrivalMap({
             <button
               type="button"
               className="bb-map-ctrl bb-map-ctrl--reset"
-              aria-label={labels.recenterLabel}
+              aria-label={copy.recenter}
               onClick={() => setZoomDelta(0)}
             >
               ◎
@@ -379,36 +356,36 @@ export function LiveArrivalMap({
           ) : null}
         </div>
 
-        <span className="bb-map-attribution">
-          {anyTileLoaded ? labels.mapAttribution : labels.vectorAttribution}
-        </span>
+        {anyTileLoaded && <span className="bb-map-attribution">{copy.attribution}</span>}
       </div>
 
-      {/* Traveler ETA legend */}
       <ul className="bb-map-legend">
-        {positioned.map((t) => {
-          const roleLabel = t.marker.isViewer
-            ? labels.youLabel
-            : t.marker.role === "crew"
-              ? labels.crewBadge
-              : t.marker.role === "customer"
-                ? labels.customerBadge
-                : labels.workerBadge;
+        {map.travelers.map((marker) => {
+          const step = livePointStep(marker.updatedAt, now);
+          const estimate = step === "expired" ? undefined : estimates?.[marker.id];
           return (
-            <li key={t.marker.id} className="bb-map-legend-row" data-role={t.marker.role}>
+            <li key={marker.id} className="bb-map-legend-row" data-role={marker.role} data-step={step}>
               <span className="bb-map-legend-dot" aria-hidden="true" />
               <div className="bb-map-legend-copy">
-                <strong className="text-supporting text-ink">
-                  {t.marker.isViewer ? `${t.marker.label} (${labels.youLabel})` : t.marker.label}
-                </strong>
-                <span className="text-caption text-muted">{roleLabel}</span>
+                <strong className="text-supporting text-ink">{marker.label}</strong>
+                <span className="text-caption text-muted">{marker.isViewer ? copy.you : copy[marker.role]}</span>
               </div>
-              <span
-                className="bb-badge bb-tone bb-tabular"
-                data-tone={t.marker.role === "crew" ? "info" : t.marker.role === "customer" ? "critical" : "neutral"}
-              >
-                {`${t.distanceLabel} · ${labels.etaApprox(t.etaMinutes)}`}
+              <span className="bb-badge bb-tone bb-tabular" data-tone={step === "live" ? "success" : step === "late" ? "attention" : "neutral"}>
+                {step === "live" ? copy.live
+                  : step === "late" ? copy.updatedAgo(livePointMinutes(marker.updatedAt, now))
+                    : step === "lost" ? copy.noSignalSince(marker.updatedAt) : copy.notShared}
               </span>
+              {(estimate || step === "live") && (
+                <div className="bb-map-legend-arrival">
+                  {estimate && <p className="text-label text-ink bb-tabular">{copy.estimate(estimate)}</p>}
+                  {estimate && mayArriveLater(marker, map.destination, estimate.endsAt, now) && (
+                    <p className="bb-map-later text-supporting">{copy.mayArriveLater}</p>
+                  )}
+                  {step === "live" && (
+                    <p className="text-supporting text-muted bb-tabular">{copy.distance(roundDistance(haversineMeters(marker, map.destination)))}</p>
+                  )}
+                </div>
+              )}
             </li>
           );
         })}
@@ -419,7 +396,7 @@ export function LiveArrivalMap({
         <div className="bb-map-footer">
           <div className="bb-map-share-row">
             {isSharing ? (
-              <span className="bb-badge bb-tone" data-tone="success">{labels.sharingLabel}</span>
+              <span className="bb-badge bb-tone" data-tone="success">{copy.sharing}</span>
             ) : null}
             <button
               type="button"
@@ -429,10 +406,10 @@ export function LiveArrivalMap({
               data-variant={isSharing ? "secondary" : "primary"}
             >
               <Glyph name={isSharing ? "cancel" : "pin"} />
-              <span>{isSharing ? labels.stopAction : labels.shareAction}</span>
+              <span>{isSharing ? copy.stop : copy.share}</span>
             </button>
           </div>
-          <p className="text-caption text-muted">{labels.privacyNote}</p>
+          <p className="text-caption text-muted">{copy.privacyNote}</p>
           {error ? <p className="text-caption text-critical-ink" role="alert">{error}</p> : null}
         </div>
       ) : null}

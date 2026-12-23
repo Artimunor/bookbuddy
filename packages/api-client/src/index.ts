@@ -13,5 +13,6 @@ export * from "./media";
 export * from "./aftercare";
 export * from "./chat";
 export * from "./live";
+export * from "./live-map";
 export * from "./sessions";
 export * from "./market";

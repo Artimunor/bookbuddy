@@ -2,10 +2,10 @@ import { getVisitLiveRoute, type CustomerLiveVisit, type CustomerUpdate } from "
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { RefreshControl, ScrollView, View } from "react-native";
 import { useRemote } from "../../api";
-import { useLiveHints } from "../../api/live";
-import { useLiveLocationSharing } from "../../api/useLiveLocationSharing";
+import { useLiveHints, useLiveMap, useSteadyData } from "../../api/live";
 import type { RemoteStatus } from "../../api/requests";
 import { useFormat, useT } from "../../i18n";
+import { useLiveMapCopy, useVisitSharing } from "../../system/live-map";
 import { useStatusCards, visitCardSource } from "../../system/status-cards";
 import { useMediaReadBatch } from "../../media/read-batch";
 import { useOpenMediaPreview } from "../../media/read";
@@ -19,15 +19,19 @@ export function LiveVisitScreen({ visitId, twoClock, viewSwitcher, onBack, onNav
   visitId: string; twoClock: boolean; viewSwitcher: ReactNode; onBack: () => void; onNavigate: (path: string) => void;
 }) {
   const remote = useRemote(getVisitLiveRoute, { params: { id: visitId } }, { enabled: !!visitId });
-  const retryLive = useLiveHints(visitId ? { kind: "customer-visit", opaqueId: visitId } : null, remote.refresh);
-  const visit = remote.data && "moments" in remote.data ? remote.data : null;
+  const data = useSteadyData(remote);
+  const visit = data && "moments" in data && data.visitId === visitId ? data : null;
+  const live = useLiveMap(visitId, visit?.arrivalMap ?? null, remote.lastConfirmedAt, remote.refresh);
+  // A refused visit cannot be watched, so asking for its channel again would be useless.
+  const retryLive = useLiveHints(visitId && remote.error?.code !== "NOT_FOUND" ? { kind: "customer-visit", opaqueId: visitId } : null, remote.refresh,
+    { onPosition: live.onPosition });
   const [cursor, setCursor] = useState<string | null>(null);
   const [history, setHistory] = useState<CustomerUpdate[]>([]);
   const [nextPage, setNextPage] = useState<string | null>(null);
   const page = useRemote(getVisitLiveRoute, { params: { id: visitId }, query: cursor ? { cursor } : undefined }, { enabled: !!visitId && !!cursor && remote.status === "ready" });
   useEffect(() => {
     setCursor(null); setHistory([]); setNextPage(visit?.page.hasMore ? visit.page.cursor : null);
-  }, [remote.data, visitId]);
+  }, [data, visitId]);
   useEffect(() => {
     if (!cursor || page.status !== "ready" || !("moments" in page.data)) return;
     const result = page.data;
@@ -38,7 +42,7 @@ export function LiveVisitScreen({ visitId, twoClock, viewSwitcher, onBack, onNav
     setNextPage(page.data.page.hasMore ? page.data.page.cursor : null);
     setCursor(null);
   }, [cursor, page.status, page.data]);
-  const displayedVisit = visit && history.length ? { ...visit, moments: [...visit.moments, ...history] } : visit;
+  const displayedVisit = visit && { ...visit, arrivalMap: live.map, moments: history.length ? [...visit.moments, ...history] : visit.moments };
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (visit?.live.status !== "on_the_way") return;
@@ -66,20 +70,14 @@ export function LiveVisitScreen({ visitId, twoClock, viewSwitcher, onBack, onNav
     } catch { setSaveError(true); }
     finally { setFollowBusy(false); }
   }
-  const t = useT();
-  const locationShare = useLiveLocationSharing({
-    visitId: visit?.visitId,
-    serverSharing: visit?.arrivalMap?.viewerSharing ?? false,
-    permissionErrorText: t("mobile.liveMap.permissionError"),
-    onChanged: () => { void remote.refresh(); },
-  });
-  return <LiveVisitView visit={displayedVisit} status={remote.status} lastConfirmed={last.current} twoClock={twoClock} now={now} viewSwitcher={viewSwitcher} statusCardsAvailable={preferences.statusCardsEnabled} following={!!card} followBusy={followBusy} saveError={saveError} onFollow={value => { void changeFollow(value); }} onBack={onBack} onRefresh={() => { retryLive(); void remote.refresh(); }} onNavigate={onNavigate} hasMore={!!nextPage} moreBusy={page.status === "loading"} onMore={() => { if (cursor) void page.refresh(); else if (nextPage) setCursor(nextPage); }} locationSharing={locationShare.sharing} locationBusy={locationShare.busy} locationError={locationShare.error} onToggleLocationShare={locationShare.toggle} photoStamp={RoutedPhotoStamp} />;
+  const sharing = useVisitSharing(visit?.visitId);
+  return <LiveVisitView visit={displayedVisit} status={remote.status} lastConfirmed={last.current} twoClock={twoClock} now={now} viewSwitcher={viewSwitcher} statusCardsAvailable={preferences.statusCardsEnabled} following={!!card} followBusy={followBusy} saveError={saveError} onFollow={value => { void changeFollow(value); }} onBack={onBack} onRefresh={() => { retryLive(); void remote.refresh(); }} onNavigate={onNavigate} hasMore={!!nextPage} moreBusy={page.status === "loading"} onMore={() => { if (cursor) void page.refresh(); else if (nextPage) setCursor(nextPage); }} mapNow={live.now} sharing={sharing} photoStamp={RoutedPhotoStamp} />;
 }
 
-export function LiveVisitView({ visit, status, lastConfirmed, twoClock = false, viewerZone, now = Date.now(), viewSwitcher, statusCardsAvailable = false, following = false, followBusy = false, saveError = false, hasMore = false, moreBusy = false, onMore, onFollow, onBack, onRefresh, onNavigate, locationSharing, locationBusy = false, locationError = null, onToggleLocationShare, photoStamp: VisitPhoto = PhotoStamp }: {
+export function LiveVisitView({ visit, status, lastConfirmed, twoClock = false, viewerZone, now = Date.now(), viewSwitcher, statusCardsAvailable = false, following = false, followBusy = false, saveError = false, hasMore = false, moreBusy = false, onMore, onFollow, onBack, onRefresh, onNavigate, mapNow = now, sharing, photoStamp: VisitPhoto = PhotoStamp }: {
   visit: CustomerLiveVisit | null; status: RemoteStatus; lastConfirmed?: { at: number; zone: string } | null; twoClock?: boolean; viewerZone?: string; now?: number; viewSwitcher?: ReactNode;
   statusCardsAvailable?: boolean; following?: boolean; followBusy?: boolean; saveError?: boolean; hasMore?: boolean; moreBusy?: boolean; onMore?: () => void; onFollow: (value: boolean) => void; onBack: () => void; onRefresh: () => void; onNavigate: (path: string) => void;
-  locationSharing?: boolean; locationBusy?: boolean; locationError?: string | null; onToggleLocationShare?: (next: boolean) => void;
+  mapNow?: number; sharing?: ReturnType<typeof useVisitSharing>;
   photoStamp?: typeof PhotoStamp;
 }) {
   const t = useT(); const format = useFormat(); const { color, space } = useBeaconTheme();
@@ -99,6 +97,8 @@ export function LiveVisitView({ visit, status, lastConfirmed, twoClock = false, 
     return { site, other: other ? t("mobile.liveVisit.yourTime", { time: other }) : undefined };
   };
   const live = visit?.live;
+  const mapCopy = useLiveMapCopy(zone);
+  const estimates = visit && { [`crew:${visit.visitId}`]: live?.arrival?.band };
   const labels = [t("mobile.liveVisit.stepConfirmed"), t("mobile.liveVisit.stepWay"), t("mobile.liveVisit.stepSite"), t("mobile.liveVisit.working"), t("mobile.liveVisit.stepFinished")] as [string, string, string, string, string];
   const steps = ["confirmed", "on_the_way", "on_site", "working", "finished"];
   const newest = useMemo(() => visit?.moments.slice().sort((a, b) => b.recordedAt - a.recordedAt) ?? [], [visit?.moments]);
@@ -142,10 +142,10 @@ export function LiveVisitView({ visit, status, lastConfirmed, twoClock = false, 
     }
   };
   return <Screen title={visit?.job.title ?? t("mobile.customerHome.untitled")} subtitle={visit ? `${visit.job.reference} · ${visit.job.placeAlias}` : undefined} navigation={{ kind: "back", label: t("mobile.jobHome.back"), onPress: onBack }} dock={dock} scroll={false}>
-    <ScrollView refreshControl={<RefreshControl refreshing={status === "loading"} onRefresh={onRefresh} />} contentContainerStyle={{ padding: space.contentInset, gap: space.grid[3] }}>
+    <ScrollView refreshControl={<RefreshControl refreshing={status === "loading" && !visit} onRefresh={onRefresh} />} contentContainerStyle={{ padding: space.contentInset, gap: space.grid[3] }}>
       {viewSwitcher}
       {status === "offline" && <StatusBanner state="offline" label={lastConfirmed ? `${t("mobile.liveVisit.offline")} · ${t("mobile.liveVisit.last", { time: at(lastConfirmed.at) })}` : t("mobile.liveVisit.offline")} />}
-      {(status === "loading" || status === "idle") && <Copy>{t("mobile.jobHome.loading")}</Copy>}
+      {!visit && (status === "loading" || status === "idle") && <Copy>{t("mobile.jobHome.loading")}</Copy>}
       {status === "error" && <><Copy>{t("mobile.liveVisit.unavailable")}</Copy><Button label={t("mobile.liveVisit.refresh")} onPress={onRefresh} /></>}
       {visit && <>
         <LiveCapsule size="hero" state={state} stateLabel={label} source={visit.providerName} reference={visitDate} time={time} estimate={estimateLabel}
@@ -153,22 +153,16 @@ export function LiveVisitView({ visit, status, lastConfirmed, twoClock = false, 
           accessibilityLabel={[label, time, zoneLabel, second, estimateLabel, t("mobile.liveVisit.step", { step: index + 1, stage: labels[index] }), provenance].filter(Boolean).join(", ")}
           line={{ kind: "visit", steps: labels, hideEstimateLabel: true, ...(index === 1 ? { current: 1 as const, estimate: estimateLabel ? { fraction, label: estimateLabel } : undefined } : { current: index }),
             accessibilityLabel: t("mobile.liveVisit.step", { step: index + 1, stage: labels[index] }), ...(state === "coverBeingArranged" ? { status: { state: "cover" as const, label } } : {}) }} crew={{ audience: "customer", people: crew }} />
-        {(visit.arrivalMap || (onToggleLocationShare && (live?.status === "on_the_way" || live?.status === "confirmed"))) && (
+        {(visit.arrivalMap || (sharing && (live?.status === "on_the_way" || live?.status === "confirmed"))) && (
           <LiveArrivalMap
             map={visit.arrivalMap}
-            placeLabel={visit.job.placeAlias}
-            sharing={locationSharing ?? visit.arrivalMap?.viewerSharing}
-            busy={locationBusy}
-            error={locationError}
-            onToggleShare={live?.status !== "finished" ? onToggleLocationShare : undefined}
-            copy={{
-              title: t("mobile.liveMap.title"),
-              enRouteLabel: (count) => t("mobile.liveMap.enRoute", { count }),
-              shareAction: t("mobile.liveMap.shareAction"),
-              sharingLabel: t("mobile.liveMap.sharingLabel"),
-              stopAction: t("mobile.liveMap.stopAction"),
-              privacyNote: t("mobile.liveMap.privacyNote"),
-            }}
+            now={mapNow}
+            estimates={estimates ?? undefined}
+            sharing={sharing?.sharing}
+            busy={sharing?.busy}
+            error={sharing?.error}
+            onToggleShare={live?.status !== "finished" ? sharing?.toggle : undefined}
+            copy={mapCopy}
           />
         )}
         {changed && <Copy variant="supporting">{t("mobile.liveVisit.sameWindow")}</Copy>}

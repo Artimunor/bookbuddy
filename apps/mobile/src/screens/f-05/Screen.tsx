@@ -5,11 +5,11 @@ import { Redirect, useFocusEffect, useLocalSearchParams, useRouter, type Href } 
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import { View } from "react-native";
 import { useCommand, useRemote } from "../../api";
-import { useLiveHints } from "../../api/live";
-import { useLiveLocationSharing } from "../../api/useLiveLocationSharing";
+import { useLiveHints, useLiveMap, useSteadyData } from "../../api/live";
 import type { RemoteStatus } from "../../api/requests";
 import { useFormat, useLocale, useT } from "../../i18n";
 import { useSession } from "../../session";
+import { useLiveMapCopy, useVisitSharing } from "../../system/live-map";
 import { Badge, Button, Card, Dock, ListRow, Screen, SegmentedControl } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
 import { CrewDots, JobLine, LiveArrivalMap, LiveCapsule, Stamp, type LiveCapsuleState } from "../../ui/live";
@@ -40,7 +40,8 @@ function JobControlRoute({ jobId, fromSwitch }: { jobId: string; fromSwitch: boo
   const [viewOverride, setView] = useState<ViewMode>();
   const [pageAccess, setPageAccess] = useState<PageAccess>();
   const jobRead = useRemote(getJobRoute, { params: { j: jobId ?? "" }, query: { view: "whole" } }, { enabled: !!jobId });
-  const job = jobRead.data?.audience === "foreman" && jobRead.data.job.view === "whole" ? jobRead.data.job : null;
+  const jobData = useSteadyData(jobRead);
+  const job = jobData?.audience === "foreman" && jobData.job.view === "whole" ? jobData.job : null;
   const visitWindow = job?.nextVisit?.window;
   const now = visitWindow && job ? format.siteTime(Date.now(), job.siteZone) : null;
   const scheduled = visitWindow && job ? format.siteTime(visitWindow.startsAt, job.siteZone) : null;
@@ -57,8 +58,12 @@ function JobControlRoute({ jobId, fromSwitch }: { jobId: string; fromSwitch: boo
   const active = bootstrap?.activeContext ?? session?.activeContext;
   const canSwitchToProvider = !!active?.businessId && !!bootstrap?.contexts.some(context => context.role === "provider_admin" && context.businessId === active.businessId);
   const visitRead = useRemote(getVisitLiveRoute, { params: { id: visitId ?? "" } }, { enabled: !!visitId });
-  const retryLive = useLiveHints(jobId ? { kind: "provider-job", opaqueId: jobId } : null, visitId ? visitRead.refresh : jobRead.refresh, { onScopeClosed: jobRead.refresh });
-  const visit = visitRead.data && "workGate" in visitRead.data ? visitRead.data : null;
+  const visitData = useSteadyData(visitRead);
+  const visit = visitData && "workGate" in visitData && visitData.visitId === visitId ? visitData : null;
+  const live = useLiveMap(visitId ?? null, visit?.arrivalMap ?? null, visitRead.lastConfirmedAt, visitRead.refresh);
+  // A refused job cannot be watched, so asking for its channel again would be useless.
+  const retryLive = useLiveHints(jobId && jobRead.error?.code !== "NOT_FOUND" ? { kind: "provider-job", opaqueId: jobId } : null,
+    visitId ? visitRead.refresh : jobRead.refresh, { onPosition: live.onPosition, onScopeClosed: jobRead.refresh });
   const start = useCommand(startVisitWorkRoute), finish = useCommand(finishVisitWorkRoute);
   const focusedOnce = useRef(false);
   const refreshCurrent = useRef({ job: jobRead.refresh, visit: visitRead.refresh, visitId });
@@ -71,32 +76,26 @@ function JobControlRoute({ jobId, fromSwitch }: { jobId: string; fromSwitch: boo
     const label = kind === "start" ? t("mobile.jobControl.start") : t("mobile.jobControl.finish");
     confirmAction(router, { title: label, actionLabel: label, actionLabelKey: kind === "start" ? "mobile.jobControl.start" : "mobile.jobControl.finish", item: job.reference, actor: bootstrap?.account.displayName ?? "", role: session?.activeContext?.businessName ?? "", effects: [t("mobile.jobControl.workEffect")], onReview: () => {}, onConfirm: async () => { const result = await command.run({ params: { id: visit.visitId }, body: { expectedRevision: visit.revision, payload: { id: uuid.v4(), bookedWindowId: visit.window.id } } }); if (result.ok) { await visitRead.refresh(); return "confirmed"; } return result.error.code === "INTERNAL_ERROR" || ("delivery" in result.error && result.error.delivery === "unknown") ? "uncertain" : "invalidated"; } });
   }
-  const locationShare = useLiveLocationSharing({
-    visitId: visit?.visitId,
-    serverSharing: visit?.arrivalMap?.viewerSharing ?? false,
-    permissionErrorText: t("mobile.liveMap.permissionError"),
-    onChanged: () => { void visitRead.refresh(); },
-  });
+  const sharing = useVisitSharing(visit?.visitId);
   if (fromSwitch && jobRead.error?.code === "NOT_FOUND") return <Redirect href="/f/now" />;
-  return <JobControlView job={job} visit={visit} viewMode={view} onView={setView} status={jobRead.status} visitStatus={visitRead.status} busy={busy}
+  return <JobControlView job={job} visit={visit && { ...visit, arrivalMap: live.map }} mapNow={live.now} sharing={sharing} viewMode={view} onView={setView} status={jobRead.status} visitStatus={visitRead.status} busy={busy}
     checking={start.state === "checking" || finish.state === "checking"} failed={[start.state, finish.state].some(s => s === "failed" || s === "conflict")}
     payee={active?.businessName} canSwitchToProvider={canSwitchToProvider}
     earlier={earlier} earlierStatus={pagination ? earlierRead.status : "idle"}
     onEarlier={firstCursor && earlierCursor ? () => setPageAccess({ cursor: earlierCursor, earlier, firstCursor }) : undefined}
     onRetryEarlier={() => { void earlierRead.refresh(); }}
-    locationSharing={locationShare.sharing} locationBusy={locationShare.busy} locationError={locationShare.error} onToggleLocationShare={locationShare.toggle}
     onBack={() => router.back()} onRetry={() => { retryLive(); void jobRead.refresh(); if (visitId) void visitRead.refresh(); }}
     onNavigate={path => router.push(path as Href)} onWork={work}
     request={jobId ? <CustomerRequest jobId={jobId} onNavigate={path => router.push(path as Href)} /> : undefined} />;
 }
 export function JobControlView({ job, visit, status, visitStatus, busy, checking, failed, onBack, onRetry, onNavigate, onWork, initialView,
   viewMode, onView, earlier = [], earlierStatus, onEarlier, onRetryEarlier, payee, canSwitchToProvider,
-  locationSharing, locationBusy = false, locationError = null, onToggleLocationShare, request }: {
+  mapNow = Date.now(), sharing, request }: {
   job: Job | null; visit: ForemanVisitControl | null; status: RemoteStatus; visitStatus: RemoteStatus; busy: boolean; checking: boolean; failed: boolean;
   onBack: () => void; onRetry: () => void; onNavigate: (path: string) => void; onWork: (kind: "start" | "finish") => void;
   initialView?: ViewMode; viewMode?: ViewMode; onView?: (view: ViewMode) => void; earlier?: Moment[]; earlierStatus?: RemoteStatus;
   onEarlier?: () => void; onRetryEarlier?: () => void; payee?: string; canSwitchToProvider?: boolean;
-  locationSharing?: boolean; locationBusy?: boolean; locationError?: string | null; onToggleLocationShare?: (next: boolean) => void; request?: ReactNode;
+  mapNow?: number; sharing?: ReturnType<typeof useVisitSharing>; request?: ReactNode;
 }) {
   const t = useT(), { locale } = useLocale(); const { space } = useBeaconTheme(); const [previewView, setPreviewView] = useState<ViewMode>(initialView ?? "today");
   const view = viewMode ?? previewView;
@@ -107,6 +106,12 @@ export function JobControlView({ job, visit, status, visitStatus, busy, checking
   const at = (value: number) => clockTime(value, visit?.siteZone ?? job?.siteZone ?? "UTC", locale);
   const format = useFormat();
   const booked = visit ? siteWindow(format, visit.window.startsAt, visit.window.endsAt, visit.siteZone) : null;
+  const mapCopy = useLiveMapCopy(visit?.siteZone);
+  const estimates = Object.fromEntries((visit?.arrivalMap?.travelers ?? []).map(({ id, role, label }) => {
+    // The map names people, not assignments. Two workers of one name get no estimate rather than each other's.
+    const named = role === "customer" ? [] : visit!.crew.filter(({ workerName }) => workerName === label);
+    return [id, named.length === 1 && !named[0]!.attendance.arrival ? named[0]!.estimate?.band : undefined];
+  }));
   const arrival = live?.arrival?.band;
   const estimated = visit && arrival ? siteWindow(format, arrival.startsAt, arrival.endsAt, visit.siteZone) : null;
   const since = live?.since != null && (live.status === "working" || live.status === "on_site" || live.status === "finished") ? at(live.since) : null;
@@ -148,7 +153,7 @@ export function JobControlView({ job, visit, status, visitStatus, busy, checking
     }
   }
   return <Screen title={job?.title ?? t("mobile.foremanHome.untitled")} subtitle={job ? `${job.reference} · ${job.place.alias}` : undefined} navigation={{ kind: "back", label: t("mobile.crewSchedule.back"), onPress: onBack }} dock={dock}>
-    {(status === "idle" || status === "loading") && <Copy>{t("mobile.foremanHome.loading")}</Copy>}{status === "offline" && <Copy>{t("mobile.foremanHome.offline")}</Copy>}{status === "error" && <><Copy>{t("mobile.jobControl.error")}</Copy><Button label={t("mobile.foremanHome.retry")} onPress={onRetry} /></>}
+    {!job && (status === "idle" || status === "loading") && <Copy>{t("mobile.foremanHome.loading")}</Copy>}{status === "offline" && <Copy>{t("mobile.foremanHome.offline")}</Copy>}{status === "error" && <><Copy>{t("mobile.jobControl.error")}</Copy><Button label={t("mobile.foremanHome.retry")} onPress={onRetry} /></>}
     {job && <>
       {job.nextVisit && <SegmentedControl label={t("mobile.liveVisit.views")} hideLabel value={view} onChange={onView ?? setPreviewView} options={[{ value: "today", label: t("mobile.jobControl.today") }, { value: "whole", label: t("mobile.jobControl.whole") }]} />}
       {job.flags.includes("crew_gap") && <Badge label={t("mobile.foremanHome.gap")} tone="critical" />}
@@ -180,22 +185,16 @@ export function JobControlView({ job, visit, status, visitStatus, busy, checking
         <LiveCapsule size="hero" state={live?.status ? statusStates[live.status] : "quiet"} stateLabel={customerLabel} source={`${job.customerName} · ${job.place.alias}`}
           reference={booked?.date ?? job.reference} time={heroTime} zoneLine={zoneLine} provenance={t("mobile.jobControl.shared", { status: customerLabel })}
           accessibilityLabel={[customerLabel, heroTime, zoneLine].filter(Boolean).join(", ")} line={{ kind: "visit", steps: days, current: dayIndex, accessibilityLabel: t("mobile.liveVisit.step", { step: dayIndex + 1, stage: days[dayIndex] }) }} />
-        {(visit.arrivalMap || (onToggleLocationShare && visit.work?.kind !== "work_finished")) && (
+        {(visit.arrivalMap || (sharing && visit.work?.kind !== "work_finished")) && (
           <LiveArrivalMap
             map={visit.arrivalMap}
-            placeLabel={job.place.alias}
-            sharing={locationSharing ?? visit.arrivalMap?.viewerSharing}
-            busy={locationBusy}
-            error={locationError}
-            onToggleShare={visit.work?.kind !== "work_finished" ? onToggleLocationShare : undefined}
-            copy={{
-              title: t("mobile.liveMap.title"),
-              enRouteLabel: (count) => t("mobile.liveMap.enRoute", { count }),
-              shareAction: t("mobile.liveMap.shareAction"),
-              sharingLabel: t("mobile.liveMap.sharingLabel"),
-              stopAction: t("mobile.liveMap.stopAction"),
-              privacyNote: t("mobile.liveMap.privacyNote"),
-            }}
+            now={mapNow}
+            estimates={estimates}
+            sharing={sharing?.sharing}
+            busy={sharing?.busy}
+            error={sharing?.error}
+            onToggleShare={visit.work?.kind !== "work_finished" ? sharing?.toggle : undefined}
+            copy={mapCopy}
           />
         )}
         <Card><ListRow glyph="◉" label={t("mobile.jobControl.preview")} description={live?.source?.sharedByName

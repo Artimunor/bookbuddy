@@ -3,6 +3,8 @@ import type { ScreenPreview } from "../../preview/screens/types";
 import { SegmentedControl } from "../../ui/controls";
 import { LiveVisitView } from "./Screen";
 
+const sharing = { sharing: false, busy: false, error: null, toggle: () => {} };
+
 const time = (hour: number, minute: number) => Date.UTC(2026, 10, 24, hour - 1, minute);
 const band = { startsAt: time(9, 10), endsAt: time(9, 20) };
 const arrival = { kind: "on_the_way", id: "update-way", recordedAt: time(8, 52), sharedByName: "Mateo Ruiz", band };
@@ -49,7 +51,7 @@ const base = {
 const fixture = (status: string | null, step: string | null, changes: Record<string, unknown> = {}) => customerLiveVisitSchema.parse({ ...base, ...changes, live: { ...base.live, status, step, arrival: status === "on_the_way" ? arrival : null, ...(status === "on_site" ? { source: { at: time(9, 14), sharedByName: null }, since: time(9, 14) } : {}), ...(status === "cover_arranging" ? { nextUpdateAt: time(8, 45) } : {}), ...(changes.live as object ?? {}) } });
 const noop = () => {};
 const switcher = <SegmentedControl label="Job view" hideLabel value="today" options={[{ value: "today", label: "Today" }, { value: "whole", label: "Whole job" }]} onChange={noop} />;
-const render = (visit: CustomerLiveVisit, now = time(8, 58)) => <LiveVisitView visit={visit} status="ready" now={now} twoClock viewerZone="Europe/London" viewSwitcher={switcher} statusCardsAvailable onBack={noop} onRefresh={noop} onNavigate={noop} onFollow={noop} onToggleLocationShare={noop} />;
+const render = (visit: CustomerLiveVisit, now = time(8, 58)) => <LiveVisitView visit={visit} status="ready" now={now} twoClock viewerZone="Europe/London" viewSwitcher={switcher} statusCardsAvailable onBack={noop} onRefresh={noop} onNavigate={noop} onFollow={noop} sharing={{ ...sharing, sharing: !!visit.arrivalMap?.viewerSharing }} />;
 const cover = fixture("cover_arranging", "confirmed", { confirmedCrewNames: ["Mateo Ruiz"], live: { source: { at: time(8, 36), sharedByName: "Mateo Ruiz" }, since: time(8, 36) }, moments: [{ kind: "cover_arranging", id: "update-cover", recordedAt: time(8, 36), sharedByName: "Mateo Ruiz", nextUpdateAt: time(8, 45) }] });
 export const previews: ScreenPreview[] = [
   { id: "C-09", state: "on-the-way", render: () => render(fixture("on_the_way", "on_the_way", { arrivalMap: twoWayArrivalMap })) },

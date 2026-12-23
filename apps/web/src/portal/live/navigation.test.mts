@@ -104,10 +104,10 @@ test("a Now card for the afternoon visit never reads or renders the unfinished m
   const signal = new AbortController().signal;
   const visitId = href.searchParams.get("visit")!;
   const opened = await readCustomerLiveVisit(api, item.jobId, visitId, signal);
-  expect(opened).toMatchObject({ visitId: "visit-afternoon", window: afternoonVisit.window });
+  expect(opened).toMatchObject({ visit: { visitId: "visit-afternoon", window: afternoonVisit.window }, serverTime: now });
   expect(requested).toEqual(["/api/v1/visits/visit-afternoon/live"]);
-  expect(await readCustomerLiveVisit(api, item.jobId, visitId, signal, "next-page")).toBeNull();
-  expect(await readCustomerLiveVisit(api, "different-job", visitId, signal)).toBeNull();
+  expect(await readCustomerLiveVisit(api, item.jobId, visitId, signal, "next-page")).toEqual({ visit: null, reason: "denied" });
+  expect(await readCustomerLiveVisit(api, "different-job", visitId, signal)).toEqual({ visit: null, reason: "denied" });
 });
 
 test("Job Home quiets the arrival band at the deadline without claiming an arrival", () => {

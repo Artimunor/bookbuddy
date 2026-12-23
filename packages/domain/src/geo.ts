@@ -90,20 +90,44 @@ export function bearingDegrees(from: GeoCoords, to: GeoCoords): number {
   return (toDeg(Math.atan2(y, x)) + 360) % 360;
 }
 
-/** Human-readable short distance label ("< 50 m", "320 m", "1.4 km", "14 km"). */
-export function formatDistance(meters: number): string {
-  if (!Number.isFinite(meters) || meters < 0) return "—";
-  if (meters < 50) return "< 50 m";
-  if (meters < 1000) return `${Math.round(meters / 10) * 10} m`;
+/** A straight-line distance, no finer than it deserves. Every language writes the number in its own way. */
+export function roundDistance(meters: number): { value: number; unit: "m" | "km" } {
+  if (meters < 975) return { value: Math.max(50, Math.round(meters / 50) * 50), unit: "m" };
   const km = meters / 1000;
-  return km < 10 ? `${km.toFixed(1)} km` : `${Math.round(km)} km`;
+  return { value: km < 9.95 ? Math.round(km * 10) / 10 : Math.round(km), unit: "km" };
 }
 
-/** Conservative local driving ETA in minutes from straight-line distance (1.28x road factor). */
-export function estimateEtaMinutes(meters: number, avgRoadSpeedKmh = 34): number {
-  if (!Number.isFinite(meters) || meters <= 40) return 1;
-  const roadKm = (meters * 1.28) / 1000;
-  return Math.max(1, Math.round((roadKm / avgRoadSpeedKmh) * 60));
+const lateAfterMs = 90_000;
+const lostAfterMs = 5 * 60_000;
+const expiredAfterMs = 15 * 60_000;
+
+/** How far a shared point can be trusted. Only a `live` one may look as if it is moving. */
+export type LivePointStep = "live" | "late" | "lost" | "expired";
+
+/** Both times are server time. */
+export function livePointStep(updatedAt: number, now: number): LivePointStep {
+  const age = now - updatedAt;
+  return age < lateAfterMs ? "live" : age < lostAfterMs ? "late" : age < expiredAfterMs ? "lost" : "expired";
+}
+
+export function livePointMinutes(updatedAt: number, now: number): number {
+  return Math.floor((now - updatedAt) / 60_000);
+}
+
+/** When the step, or the minutes shown with a late point, change next. */
+export function nextLivePointChange(updatedAt: number, now: number): number | null {
+  switch (livePointStep(updatedAt, now)) {
+    case "live": return updatedAt + lateAfterMs;
+    case "late": return updatedAt + (livePointMinutes(updatedAt, now) + 1) * 60_000;
+    case "lost": return updatedAt + expiredAfterMs;
+    case "expired": return null;
+  }
+}
+
+/** Whether even 60 km/h in a straight line from the last point would miss the estimate. */
+export function mayArriveLater(point: GeoCoords & { updatedAt: number }, destination: GeoCoords, arriveBy: number, now: number): boolean {
+  const msPerMeter = 60;
+  return Math.max(now, point.updatedAt + haversineMeters(point, destination) * msPerMeter) > arriveBy;
 }
 
 /** Exact Web Mercator (EPSG:3857) projection to world pixels at a given zoom level. */
@@ -120,14 +144,13 @@ export function fitMapViewport(
   points: readonly GeoCoords[],
   width: number,
   height: number,
-  options?: { padding?: number; minZoom?: number; maxZoom?: number; zoomDelta?: number },
+  options?: { padding?: number; minZoom?: number; maxZoom?: number },
 ): MapViewport {
   const safeW = Math.max(120, width);
   const safeH = Math.max(120, height);
   const padding = options?.padding ?? 52;
   const minZoom = options?.minZoom ?? 10;
   const maxZoom = options?.maxZoom ?? 16;
-  const zoomDelta = options?.zoomDelta ?? 0;
 
   if (points.length === 0) {
     const { center, zoom } = MAP_PICKER_WORLD_VIEW;
@@ -164,7 +187,7 @@ export function fitMapViewport(
     fitZoom = Math.floor(Math.min(zoomX, zoomY));
   }
 
-  const zoom = Math.max(minZoom, Math.min(maxZoom, fitZoom + zoomDelta));
+  const zoom = Math.max(minZoom, Math.min(maxZoom, fitZoom));
   const centerWorld = latLngToWorldPixel(center, zoom);
   return {
     center,
@@ -174,6 +197,21 @@ export function fitMapViewport(
     centerWorldX: centerWorld.x,
     centerWorldY: centerWorld.y,
   };
+}
+
+const mapEdge = 30;
+
+/** Keeps the map still while everything on it stays clear of the edge, and fits it again once something does not. */
+export function followMapViewport(
+  previous: MapViewport | null, points: readonly GeoCoords[], width: number, height: number, padding: number,
+): MapViewport {
+  if (previous && previous.width === width && previous.height === height && points.every((point) => {
+    const { x, y } = projectToViewport(point, previous);
+    return x >= mapEdge && x <= width - mapEdge && y >= mapEdge && y <= height - mapEdge;
+  })) return previous;
+  const next = fitMapViewport(points, width, height, { padding, minZoom: MAP_PICKER_ZOOM_RANGE.min });
+  return previous && previous.zoom === next.zoom && previous.width === next.width && previous.height === next.height
+    && previous.centerWorldX === next.centerWorldX && previous.centerWorldY === next.centerWorldY ? previous : next;
 }
 
 /** Project a geographic coordinate into local viewport pixel coordinates. */

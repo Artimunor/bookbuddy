@@ -3,117 +3,86 @@ import { shareVisitLocationRoute, stopVisitLocationRoute } from "@plannearby/api
 import { haversineMeters, type GeoCoords } from "@plannearby/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-const PING_INTERVAL_MS = 12_000;
-const MIN_MOVE_METERS = 45;
+const sendEveryMs = 15_000;
+const heartbeatMs = 60_000;
+const movedMeters = 30;
+const maxAccuracyMeters = 200;
 
-export function useLocationSharing({
-  api,
-  visitId,
-  serverSharing = false,
-  permissionErrorText,
-  onChanged,
-}: {
+/** Shares while the page is open. The viewer's own marker comes back over the live channel like everyone else's. */
+export function useLocationSharing({ api, visitId, serverSharing, permissionErrorText }: {
   api: ApiClient;
   visitId: string | null;
-  serverSharing?: boolean;
+  serverSharing: boolean;
   permissionErrorText: string;
-  onChanged?: () => void;
 }) {
   const [sharing, setSharing] = useState(serverSharing);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const watchIdRef = useRef<number | null>(null);
-  const lastPingRef = useRef<{ at: number; coords: GeoCoords } | null>(null);
+  const watch = useRef<{ id: number; sent: { at: number; coords: GeoCoords } | null } | null>(null);
+  const sending = useRef<Promise<void> | null>(null);
 
-  useEffect(() => {
-    setSharing(serverSharing);
-  }, [serverSharing]);
+  useEffect(() => { setSharing(serverSharing); }, [serverSharing]);
 
-  const stopWatch = useCallback(() => {
-    if (typeof navigator !== "undefined" && navigator.geolocation && watchIdRef.current !== null) {
-      navigator.geolocation.clearWatch(watchIdRef.current);
-      watchIdRef.current = null;
-    }
-    lastPingRef.current = null;
+  const endWatch = useCallback(() => {
+    if (watch.current) navigator.geolocation.clearWatch(watch.current.id);
+    watch.current = null;
   }, []);
+  useEffect(() => endWatch, [endWatch, visitId]);
 
   const stop = useCallback(async () => {
-    stopWatch();
+    endWatch();
     setSharing(false);
     setError(null);
     if (!visitId) return;
     setBusy(true);
-    try {
-      await api.request(stopVisitLocationRoute, { params: { id: visitId } });
-      onChanged?.();
-    } finally {
-      setBusy(false);
-    }
-  }, [api, onChanged, stopWatch, visitId]);
+    // A point still on its way could reach the server after the stop and bring the marker back.
+    await sending.current;
+    await api.request(stopVisitLocationRoute, { params: { id: visitId } });
+    setBusy(false);
+  }, [api, endWatch, visitId]);
 
   const start = useCallback(() => {
     if (!visitId) return;
-    if (typeof navigator === "undefined" || !navigator.geolocation) {
-      setError(permissionErrorText);
-      return;
-    }
-    stopWatch();
+    if (!navigator.geolocation) { setError(permissionErrorText); return; }
+    endWatch();
     setError(null);
     setBusy(true);
-    watchIdRef.current = navigator.geolocation.watchPosition(
-      (position) => {
-        const coords: GeoCoords = {
-          latitude: position.coords.latitude,
-          longitude: position.coords.longitude,
-        };
-        const now = Date.now();
-        const prev = lastPingRef.current;
-        if (prev && now - prev.at < PING_INTERVAL_MS && haversineMeters(prev.coords, coords) < MIN_MOVE_METERS) {
-          return;
-        }
-        lastPingRef.current = { at: now, coords };
-        const heading =
-          typeof position.coords.heading === "number" && Number.isFinite(position.coords.heading) && position.coords.heading >= 0
-            ? position.coords.heading % 360
-            : null;
-        const accuracyMeters =
-          typeof position.coords.accuracy === "number" && Number.isFinite(position.coords.accuracy) && position.coords.accuracy >= 0
-            ? Math.min(5000, position.coords.accuracy)
-            : null;
-        void api
-          .request(shareVisitLocationRoute, {
-            params: { id: visitId },
-            body: { latitude: coords.latitude, longitude: coords.longitude, heading, accuracyMeters },
-          })
-          .then((res) => {
-            setBusy(false);
-            if (res.ok) {
-              setSharing(true);
-              onChanged?.();
-            } else {
-              setSharing(false);
-            }
-          });
-      },
-      () => {
-        stopWatch();
+    const refused = () => {
+      if (watch.current !== current) return;
+      endWatch();
+      setBusy(false);
+      setSharing(false);
+      setError(permissionErrorText);
+    };
+    const id = navigator.geolocation.watchPosition(({ coords: { latitude, longitude, heading, accuracy } }) => {
+      if (watch.current !== current || sending.current || accuracy > maxAccuracyMeters) return;
+      const coords = { latitude, longitude };
+      const elapsed = current.sent ? Date.now() - current.sent.at : Infinity;
+      if (elapsed < sendEveryMs || (elapsed < heartbeatMs && haversineMeters(current.sent!.coords, coords) < movedMeters)) return;
+      current.sent = { at: Date.now(), coords };
+      sending.current = api.request(shareVisitLocationRoute, {
+        params: { id: visitId },
+        body: { ...coords, heading: heading !== null && Number.isFinite(heading) ? heading % 360 : null, accuracyMeters: accuracy },
+      }).then((result) => {
+        sending.current = null;
+        if (watch.current !== current) return;
         setBusy(false);
-        setSharing(false);
-        setError(permissionErrorText);
-      },
-      { enableHighAccuracy: true, maximumAge: 10_000, timeout: 15_000 },
-    );
-  }, [api, onChanged, permissionErrorText, stopWatch, visitId]);
+        if (result.ok) setSharing(true);
+        else if (result.error.code === "NOT_FOUND" || result.error.code === "UNAUTHENTICATED") {
+          endWatch();
+          setSharing(false);
+        }
+      });
+    }, ({ code, PERMISSION_DENIED }) => { if (code === PERMISSION_DENIED || !current.sent) refused(); },
+    { enableHighAccuracy: true, maximumAge: 10_000, timeout: 15_000 });
+    const current: NonNullable<typeof watch.current> = { id, sent: null };
+    watch.current = current;
+  }, [api, endWatch, permissionErrorText, visitId]);
 
-  const toggle = useCallback(
-    (next: boolean) => {
-      if (next) start();
-      else void stop();
-    },
-    [start, stop],
-  );
-
-  useEffect(() => () => { stopWatch(); }, [stopWatch]);
+  const toggle = useCallback((next: boolean) => {
+    if (next) start();
+    else void stop();
+  }, [start, stop]);
 
   return { sharing, busy, error, toggle };
 }

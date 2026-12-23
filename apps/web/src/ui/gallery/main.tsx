@@ -1,11 +1,13 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
+import { createWebTranslator } from "@plannearby/i18n/web";
 import { BrowserRouter, useLocation } from "react-router";
 import {
   ActionLink, ArrivalBand, Badge, BookingCard, Button, Card, CodeField, CrewDots, Dialog, Dock, EmptyState,
   LiveArrivalMap, LiveCapsule, NeedsYouCard, PortalShell, QuoteTable, SegmentedControl, Sheet, Stamp, StatusBanner, SwitchRow, TextField, TwinBubble,
   TwinCard, TwoClock, type JobLineProps, type PortalShellProps,
 } from "..";
+import { liveMapCopy } from "../../portal/live/copy";
 import "../../entry/styles.css";
 import "./showcase.css";
 
@@ -58,6 +60,8 @@ function Gallery() {
   const [feedback, setFeedback] = useState(false);
   const [shareLocation, setShareLocation] = useState(true);
 
+  const mapNow = Date.UTC(2026, 10, 24, 7, 58);
+  const mapArrival = { startsAt: Date.UTC(2026, 10, 24, 8, 10), endsAt: Date.UTC(2026, 10, 24, 8, 20) };
   const sampleMap = {
     destination: { latitude: 38.7895, longitude: 0.1661, label: "Villa Mar" },
     travelers: [
@@ -83,8 +87,8 @@ function Gallery() {
         longitude: 0.1558,
         heading: 128,
         accuracyMeters: 18,
-        updatedAt: Date.UTC(2026, 10, 24, 7, 57),
-        expiresAt: Date.UTC(2026, 10, 24, 8, 12),
+        updatedAt: Date.UTC(2026, 10, 24, 7, 55),
+        expiresAt: Date.UTC(2026, 10, 24, 8, 10),
         isViewer: true,
       }] : []),
     ],
@@ -121,7 +125,8 @@ function Gallery() {
           provenance="Shared by Mateo · 08:52 Spain time" stageLine={day} />
         <ArrivalBand state="on-the-way" label="Arriving" clocks={clocks} provenance="Shared by Mateo · 08:52 Spain time" />
       </div>
-      <LiveArrivalMap map={sampleMap} sharing={shareLocation} onToggleShare={setShareLocation} />
+      <LiveArrivalMap map={sampleMap} now={mapNow} estimates={{ "crew:visit-1": mapArrival }} sharing={shareLocation} onToggleShare={setShareLocation}
+        copy={liveMapCopy(createWebTranslator("en").t, "en", "Europe/Madrid")} />
       <div className="gallery-grid gallery-visit" id="activity">
         <Card title="Visit crew"><CrewDots people={crew} status="on-the-way" statusLabel="On the way" /></Card>
         <Card title="Latest stamp"><Stamp kind="crew" title="Arrival estimate shared" actor={{ name: "Mateo Ruiz", role: "Foreman" }} time="08:52 Spain time" dateTime="2026-11-24T08:52:00+01:00" /></Card>

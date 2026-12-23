@@ -6,6 +6,7 @@ import { useSession } from "../session";
 import { useLiveHints } from "../session/live";
 import { formatPortalTime } from "../time";
 import { AttachmentThumb } from "../media";
+import { liveMapCopy } from "./copy";
 import { useLiveVisitRead } from "./read";
 import { VisitStatus } from "./status";
 import { useLocationSharing } from "./useLocationSharing";
@@ -20,15 +21,16 @@ export function Live() {
 
 function LiveVisit({ id, visitId }: { id: string; visitId: string | null }) {
   const { t, locale, api } = usePortal();
-  const [{ visit, failed, loading, canSubscribe }, read, authGeneration] = useLiveVisitRead(api, id, visitId);
-  useLiveHints(visitId && canSubscribe ? { kind: "customer-visit", opaqueId: visitId } : null, read.hint, read.reauthorize, authGeneration);
+  const [{ visit, failed, loading, canSubscribe }, read, live] = useLiveVisitRead(api, id, visitId);
+  useLiveHints(visitId && canSubscribe ? { kind: "customer-visit", opaqueId: visitId } : null, {
+    onHint: read.hint, onPosition: read.live.receive, onUnavailable: read.hint, onScopeClosed: read.reauthorize,
+  });
   const viewer = usePortalViewerZone();
   const locationShare = useLocationSharing({
     api,
     visitId: visit?.visitId ?? visitId,
-    serverSharing: visit?.arrivalMap?.viewerSharing ?? false,
+    serverSharing: live.map?.viewerSharing ?? false,
     permissionErrorText: t("web.portal.map.permissionError"),
-    onChanged: () => { void read.load(); },
   });
   const status = visit?.live.status;
   const jobPath = `/portal/jobs/${encodeURIComponent(id)}`;
@@ -45,23 +47,16 @@ function LiveVisit({ id, visitId }: { id: string; visitId: string | null }) {
     {visitId && !visit && !failed && <LoadingState label={t("web.portal.work.loading")} />}
     {visit && <>
       <VisitStatus visit={visit} t={t} locale={locale} viewer={viewer} />
-      {(visit.arrivalMap || status === "on_the_way" || status === "confirmed") && (
+      {(live.map || status === "on_the_way" || status === "confirmed") && (
         <LiveArrivalMap
-          map={visit.arrivalMap}
-          placeLabel={visit.job.placeAlias}
+          map={live.map}
+          now={live.now}
+          estimates={{ [`crew:${visit.visitId}`]: visit.live.arrival?.band }}
           sharing={locationShare.sharing}
           busy={locationShare.busy}
           error={locationShare.error}
           onToggleShare={status !== "finished" ? locationShare.toggle : undefined}
-          copy={{
-            title: t("web.portal.map.title"),
-            enRouteLabel: (count) => t("web.portal.map.enRoute", { count }),
-            shareAction: t("web.portal.map.shareAction"),
-            sharingLabel: t("web.portal.map.sharingLabel"),
-            stopAction: t("web.portal.map.stopAction"),
-            privacyNote: t("web.portal.map.privacyNote"),
-            mapAttribution: t("web.portal.map.attribution"),
-          }}
+          copy={liveMapCopy(t, locale, visit.siteZone)}
         />
       )}
       <Card title={t("web.portal.schedule.moments")}>

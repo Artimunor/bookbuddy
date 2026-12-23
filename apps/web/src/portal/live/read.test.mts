@@ -81,7 +81,7 @@ test.each([403, 404])("foreground hides visit details until the exact visit is r
   } finally { stop(); }
 });
 
-test("socket unavailability gates the retained visit while one exact read checks access", async () => {
+test("a closed scope hides the retained visit while one exact read checks access", async () => {
   const { read, urls, nextRequest } = setup();
   const initialRequest = nextRequest();
   const initial = read.load();
@@ -222,19 +222,54 @@ test("More fills the gap when 51 new moments arrive over a fully loaded history"
   expect(urls).toEqual([visitPath, `${visitPath}?cursor=old-tail`, visitPath, `${visitPath}?cursor=new-gap`, `${visitPath}?cursor=new-tail`]);
 });
 
-test("reauthorization advances authGeneration on success so the live socket reconnects after lease expiry", async () => {
+test("an unreachable server keeps the visit and its map, and a refusal removes both", async () => {
   const { read, nextRequest } = setup();
+  const map = { destination: { latitude: 38.79, longitude: 0.166, label: "Villa" }, viewerSharing: false, travelers: [{
+    id: "crew:visit-afternoon", role: "crew", label: "Reform Archive", initials: "RA", latitude: 38.78, longitude: 0.17,
+    heading: null, accuracyMeters: 10, updatedAt: at - 1_000, expiresAt: at + 899_000, isViewer: false,
+  }] };
   const initialRequest = nextRequest();
-  const initial = read.load(undefined, true);
-  (await initialRequest).response.resolve(Response.json({ ok: true, data: visit, meta }));
+  const initial = read.load();
+  (await initialRequest).response.resolve(Response.json({ ok: true, data: { ...visit, arrivalMap: map }, meta }));
   await initial;
-  const firstGeneration = read.authGeneration();
-  expect(firstGeneration).toBe(1);
 
-  const reauthRequest = nextRequest();
-  const reopened = settled(read);
-  read.reauthorize();
-  (await reauthRequest).response.resolve(Response.json({ ok: true, data: visit, meta }));
-  expect((await reopened).canSubscribe).toBe(true);
-  expect(read.authGeneration()).toBe(firstGeneration + 1);
+  const lost = nextRequest();
+  const failed = settled(read);
+  read.hint();
+  (await lost).response.reject(new TypeError("offline"));
+  expect(await failed).toMatchObject({ visit: { visitId: visit.visitId }, failed: true, canSubscribe: true });
+  expect(read.live.snapshot().map).toEqual(map);
+
+  const checked = nextRequest();
+  const denied = settled(read);
+  read.hint();
+  (await checked).response.resolve(Response.json({ ok: false, error: { code: "NOT_FOUND" }, meta }, { status: 404 }));
+  expect(await denied).toEqual({ visit: null, failed: true, loading: false, canSubscribe: false });
+  expect(read.live.snapshot().map).toBeNull();
+});
+
+test("a position moves the marker without a read, and an unknown marker reads once", async () => {
+  const { read, urls, nextRequest } = setup();
+  const marker = { id: "crew:visit-afternoon", role: "crew", label: "Reform Archive", initials: "RA", latitude: 38.78, longitude: 0.17,
+    heading: null, accuracyMeters: 10, updatedAt: at - 1_000, expiresAt: at + 899_000, isViewer: false };
+  const map = { destination: { latitude: 38.79, longitude: 0.166, label: "Villa" }, viewerSharing: false, travelers: [marker] };
+  const initialRequest = nextRequest();
+  const initial = read.load();
+  (await initialRequest).response.resolve(Response.json({ ok: true, data: { ...visit, arrivalMap: map }, meta }));
+  await initial;
+  const { visit: before } = read.snapshot();
+
+  const frame = { kind: "position", visitId: visit.visitId, travelerId: marker.id, latitude: 38.785, longitude: 0.168,
+    heading: 90, accuracyMeters: 8, updatedAt: at + 15_000, expiresAt: at + 915_000 } as const;
+  read.live.receive(frame);
+  expect(read.live.snapshot().map?.travelers[0]).toMatchObject({ latitude: 38.785, updatedAt: at + 15_000 });
+  expect(read.snapshot().visit).toBe(before);
+  expect(urls).toEqual([visitPath]);
+
+  const asked = nextRequest();
+  read.live.receive({ ...frame, travelerId: "customer:claire" });
+  read.live.receive({ ...frame, travelerId: "customer:claire", updatedAt: at + 30_000 });
+  expect(read.live.snapshot().map?.travelers).toHaveLength(1);
+  await asked;
+  expect(urls).toEqual([visitPath, visitPath]);
 });

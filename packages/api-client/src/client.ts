@@ -1,4 +1,4 @@
-import { expectedContextHeader, expectedSessionHeader, idSchema, livePath, liveTopicName, localeTagSchema, noExpectedContext, operationIdHeader, operationIdSchema, parseResult } from "@plannearby/api-contract";
+import { expectedContextHeader, expectedSessionHeader, idSchema, livePath, livePointsParam, liveTopicName, localeTagSchema, noExpectedContext, operationIdHeader, operationIdSchema, parseResult } from "@plannearby/api-contract";
 import type {
   LiveTopicKey,
   RequestParts,
@@ -166,7 +166,7 @@ export function createApiClient({ baseUrl, getSession, getExpectedCookieIdentity
     if (signal.aborted) return null;
     const serverOrigin = url.origin;
     if (origin ? origin !== serverOrigin || credential !== null : credential === null) return null;
-    const socketUrl = `${url.href.replace(/^http/, "ws")}?topic=${encodeURIComponent(liveTopicName(topic))}`;
+    const socketUrl = `${url.href.replace(/^http/, "ws")}?topic=${encodeURIComponent(liveTopicName(topic))}&${livePointsParam}=1`;
     return connect(socketUrl, credential ? { Authorization: `Bearer ${credential}`, Origin: serverOrigin } : undefined);
   }
 
