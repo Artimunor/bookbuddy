@@ -1341,7 +1341,7 @@
   "mobile.laterCustomer.yourTime": "{time} ħin tiegħek",
   "mobile.liveMap.enRoute": "{count} fi triqthom",
   "mobile.liveMap.permissionError": "Plan Nearby ma jistax juża l-lokazzjoni tiegħek. Ippermettiha fis-settings biex taqsamha.",
-  "mobile.liveMap.privacyNote": "B’għażla biss · Jieqaf awtomatikament mal-wasla · Ma jinżamm ebda storiku tar-rotta",
+  "mobile.liveMap.privacyNote": "Jaħdem waqt li l-app tkun miftuħa fuq l-iskrin. Il-qsim jieqaf meta twaqqfu, meta tintemm iż-żjara, jew wara 3 sigħat. Jinżamm biss l-aħħar punt, qatt rotta.",
   "mobile.liveMap.shareAction": "Aqsam il-lokazzjoni tiegħi",
   "mobile.liveMap.shareToggle": "Aqsam il-lokazzjoni tiegħi fit-triq",
   "mobile.liveMap.shareToggleHint": "Il-kap tat-tim tiegħek jista’ jara fejn int, u l-klijent jista’ jkun jara wkoll. Jaħdem waqt li l-app tkun miftuħa fuq l-iskrin. Jinżamm biss l-aħħar punt, qatt rotta.",

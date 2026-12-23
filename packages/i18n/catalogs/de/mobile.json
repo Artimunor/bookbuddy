@@ -1341,7 +1341,7 @@
   "mobile.laterCustomer.yourTime": "{time} Ihre Ortszeit",
   "mobile.liveMap.enRoute": "{count} unterwegs",
   "mobile.liveMap.permissionError": "Plan Nearby kann deinen Standort nicht verwenden. Erlaube den Zugriff in den Einstellungen, um ihn zu teilen.",
-  "mobile.liveMap.privacyNote": "Nur mit Einwilligung · Stoppt automatisch bei Ankunft · Kein Routenverlauf gespeichert",
+  "mobile.liveMap.privacyNote": "Funktioniert, solange die App auf dem Bildschirm geöffnet ist. Das Teilen endet, wenn es gestoppt wird, wenn der Besuch endet oder nach 3 Stunden. Gespeichert wird nur der letzte Punkt, nie eine Route.",
   "mobile.liveMap.shareAction": "Meinen Standort teilen",
   "mobile.liveMap.shareToggle": "Meinen Standort unterwegs teilen",
   "mobile.liveMap.shareToggleHint": "Deine Vorarbeiterin oder dein Vorarbeiter sieht, wo du bist, und die Kundschaft eventuell auch. Funktioniert, solange die App auf dem Bildschirm geöffnet ist. Gespeichert wird nur der letzte Punkt, nie eine Route.",

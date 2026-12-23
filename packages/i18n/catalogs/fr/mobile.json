@@ -1341,7 +1341,7 @@
   "mobile.laterCustomer.yourTime": "{time} (votre heure)",
   "mobile.liveMap.enRoute": "{count} en route",
   "mobile.liveMap.permissionError": "Plan Nearby ne peut pas utiliser votre position. Autorisez l’accès dans les réglages pour la partager.",
-  "mobile.liveMap.privacyNote": "Uniquement sur activation · Arrêt automatique à l’arrivée · Aucun historique d’itinéraire enregistré",
+  "mobile.liveMap.privacyNote": "Fonctionne lorsque l’application est ouverte à l’écran. Le partage s’arrête quand vous l’arrêtez, quand la visite se termine, ou après 3 heures. Seul le dernier point est conservé, jamais un itinéraire.",
   "mobile.liveMap.shareAction": "Partager ma position",
   "mobile.liveMap.shareToggle": "Partager ma position pendant le trajet",
   "mobile.liveMap.shareToggleHint": "Votre chef d’équipe peut voir où vous êtes, et le client peut-être aussi. Fonctionne lorsque l’application est ouverte à l’écran. Seul le dernier point est conservé, jamais un itinéraire.",

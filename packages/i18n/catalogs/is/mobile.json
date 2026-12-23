@@ -1341,7 +1341,7 @@
   "mobile.laterCustomer.yourTime": "{time} að þínum tíma",
   "mobile.liveMap.enRoute": "{count} á leiðinni",
   "mobile.liveMap.permissionError": "Plan Nearby getur ekki notað staðsetningu þína. Leyfðu það í stillingum til að deila henni.",
-  "mobile.liveMap.privacyNote": "Aðeins með samþykki · Stöðvast sjálfkrafa við komu · Engin leiðarsaga vistuð",
+  "mobile.liveMap.privacyNote": "Virkar á meðan forritið er opið á skjánum. Deilingu lýkur þegar þú stöðvar hana, þegar heimsókninni lýkur eða eftir 3 klukkustundir. Aðeins nýjasti punkturinn er geymdur, aldrei leiðin.",
   "mobile.liveMap.shareAction": "Deila staðsetningu minni",
   "mobile.liveMap.shareToggle": "Deila staðsetningu minni á leiðinni",
   "mobile.liveMap.shareToggleHint": "Verkstjórinn þinn sér hvar þú ert og viðskiptavinurinn gæti líka séð það. Virkar á meðan forritið er opið á skjánum. Aðeins nýjasti punkturinn er geymdur, aldrei leiðin.",

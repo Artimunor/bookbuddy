@@ -1341,7 +1341,7 @@
   "mobile.laterCustomer.yourTime": "{time} vašeho času",
   "mobile.liveMap.enRoute": "{count} na cestě",
   "mobile.liveMap.permissionError": "Plan Nearby nemůže použít vaši polohu. Pokud ji chcete sdílet, povolte přístup v nastavení.",
-  "mobile.liveMap.privacyNote": "Jen se souhlasem · Po příjezdu se vypne · Historie trasy se neukládá",
+  "mobile.liveMap.privacyNote": "Funguje, když máte aplikaci otevřenou na obrazovce. Sdílení skončí, když ho zastavíte, když skončí návštěva, nebo po 3 hodinách. Uchovává se jen poslední bod, nikdy trasa.",
   "mobile.liveMap.shareAction": "Sdílet moji polohu",
   "mobile.liveMap.shareToggle": "Sdílet cestou moji polohu",
   "mobile.liveMap.shareToggleHint": "Váš předák uvidí, kde jste, a může to vidět i zákazník. Funguje, když máte aplikaci otevřenou na obrazovce. Uchovává se jen poslední bod, nikdy trasa.",

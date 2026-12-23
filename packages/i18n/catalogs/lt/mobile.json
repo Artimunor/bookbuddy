@@ -1341,7 +1341,7 @@
   "mobile.laterCustomer.yourTime": "{time} jūsų laiku",
   "mobile.liveMap.enRoute": "{count} pakeliui",
   "mobile.liveMap.permissionError": "„Plan Nearby“ negali naudoti jūsų vietos. Norėdami ją bendrinti, leiskite prieigą nustatymuose.",
-  "mobile.liveMap.privacyNote": "Tik savanoriškai · Automatiškai išsijungia atvykus · Maršruto istorija nesaugoma",
+  "mobile.liveMap.privacyNote": "Veikia, kol programėlė atidaryta ekrane. Bendrinimas baigiasi, kai jį sustabdote, kai baigiasi apsilankymas arba po 3 valandų. Saugomas tik naujausias taškas, niekada maršrutas.",
   "mobile.liveMap.shareAction": "Bendrinti mano vietą",
   "mobile.liveMap.shareToggle": "Bendrinti mano vietą pakeliui",
   "mobile.liveMap.shareToggleHint": "Jūsų brigadininkas mato, kur esate, o galbūt mato ir klientas. Veikia, kol programėlė atidaryta ekrane. Saugomas tik naujausias taškas, niekada maršrutas.",

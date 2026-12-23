@@ -1341,7 +1341,7 @@
   "mobile.laterCustomer.yourTime": "{time}, ora ta",
   "mobile.liveMap.enRoute": "{count} pe drum",
   "mobile.liveMap.permissionError": "Plan Nearby nu îți poate folosi locația. Permite accesul în setări pentru a o partaja.",
-  "mobile.liveMap.privacyNote": "Doar cu acordul tău · Se oprește automat la sosire · Nu se salvează istoricul traseului",
+  "mobile.liveMap.privacyNote": "Funcționează cât timp aplicația este deschisă pe ecran. Partajarea se încheie când o oprești, când se termină vizita sau după 3 ore. Se păstrează doar ultimul punct, niciodată traseul.",
   "mobile.liveMap.shareAction": "Partajează locația mea",
   "mobile.liveMap.shareToggle": "Partajează-mi locația pe drum",
   "mobile.liveMap.shareToggleHint": "Șeful tău de echipă poate vedea unde ești și este posibil să vadă și clientul. Funcționează cât timp aplicația este deschisă pe ecran. Se păstrează doar ultimul punct, niciodată traseul.",

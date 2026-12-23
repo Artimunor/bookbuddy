@@ -1341,7 +1341,7 @@
   "mobile.laterCustomer.yourTime": "{time} omaa aikaasi",
   "mobile.liveMap.enRoute": "{count} matkalla",
   "mobile.liveMap.permissionError": "Plan Nearby ei voi käyttää sijaintiasi. Salli se asetuksissa, jotta voit jakaa sen.",
-  "mobile.liveMap.privacyNote": "Vain erillisellä suostumuksella · Pysähtyy automaattisesti saapuessa · Reittihistoriaa ei tallenneta",
+  "mobile.liveMap.privacyNote": "Toimii, kun sovellus on auki näytöllä. Jakaminen päättyy, kun lopetat sen, kun käynti päättyy tai 3 tunnin kuluttua. Vain viimeisin piste säilytetään, ei koskaan reittiä.",
   "mobile.liveMap.shareAction": "Jaa sijaintini",
   "mobile.liveMap.shareToggle": "Jaa sijaintini matkan aikana",
   "mobile.liveMap.shareToggleHint": "Työnjohtajasi näkee, missä olet, ja asiakaskin saattaa nähdä sen. Toimii, kun sovellus on auki näytöllä. Vain viimeisin piste säilytetään, ei koskaan reittiä.",

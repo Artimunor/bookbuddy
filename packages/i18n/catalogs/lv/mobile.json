@@ -1341,7 +1341,7 @@
   "mobile.laterCustomer.yourTime": "{time} pēc jūsu laika",
   "mobile.liveMap.enRoute": "{count} ceļā",
   "mobile.liveMap.permissionError": "Plan Nearby nevar izmantot jūsu atrašanās vietu. Lai to kopīgotu, atļaujiet piekļuvi iestatījumos.",
-  "mobile.liveMap.privacyNote": "Tikai ar piekrišanu · Automātiski apstājas ierodoties · Maršruta vēsture netiek saglabāta",
+  "mobile.liveMap.privacyNote": "Darbojas, kamēr lietotne ir atvērta ekrānā. Kopīgošana beidzas, kad to apturat, kad beidzas apmeklējums vai pēc 3 stundām. Tiek glabāts tikai pēdējais punkts, nekad maršruts.",
   "mobile.liveMap.shareAction": "Kopīgot manu atrašanās vietu",
   "mobile.liveMap.shareToggle": "Kopīgot manu atrašanās vietu ceļā",
   "mobile.liveMap.shareToggleHint": "Jūsu brigadieris redz, kur atrodaties, un, iespējams, to redz arī klients. Darbojas, kamēr lietotne ir atvērta ekrānā. Tiek glabāts tikai pēdējais punkts, nekad maršruts.",

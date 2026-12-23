@@ -1341,7 +1341,7 @@
   "mobile.laterCustomer.yourTime": "{time} na sua hora local",
   "mobile.liveMap.enRoute": "{count} a caminho",
   "mobile.liveMap.permissionError": "O Plan Nearby não pode usar a sua localização. Permita o acesso nas definições para a partilhar.",
-  "mobile.liveMap.privacyNote": "Apenas opcional · Para ao chegar · Sem histórico de percurso",
+  "mobile.liveMap.privacyNote": "Funciona enquanto a aplicação está aberta no ecrã. A partilha termina quando a para, quando a visita termina, ou ao fim de 3 horas. Só é guardado o último ponto, nunca um percurso.",
   "mobile.liveMap.shareAction": "Partilhar localização",
   "mobile.liveMap.shareToggle": "Partilhar a minha localização no caminho",
   "mobile.liveMap.shareToggleHint": "O responsável pela equipa pode ver onde está, e o cliente talvez também. Funciona enquanto a aplicação está aberta no ecrã. Só é guardado o último ponto, nunca um percurso.",

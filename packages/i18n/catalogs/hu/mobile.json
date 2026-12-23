@@ -1341,7 +1341,7 @@
   "mobile.laterCustomer.yourTime": "{time} az Ön ideje szerint",
   "mobile.liveMap.enRoute": "{count} úton",
   "mobile.liveMap.permissionError": "A Plan Nearby nem használhatja a helyzetedet. A megosztáshoz engedélyezd a beállításokban.",
-  "mobile.liveMap.privacyNote": "Csak beleegyezéssel · Érkezéskor automatikusan leáll · Útvonaltörténet nem kerül mentésre",
+  "mobile.liveMap.privacyNote": "Addig működik, amíg az alkalmazás nyitva van a képernyőn. A megosztás véget ér, amikor leállítod, amikor a látogatás befejeződik, vagy 3 óra után. Csak a legutóbbi pontot őrizzük meg, útvonalat soha.",
   "mobile.liveMap.shareAction": "Helyzetem megosztása",
   "mobile.liveMap.shareToggle": "Helyzetem megosztása útközben",
   "mobile.liveMap.shareToggleHint": "A munkavezetőd látja, hol vagy, és lehet, hogy az ügyfél is. Addig működik, amíg az alkalmazás nyitva van a képernyőn. Csak a legutóbbi pontot őrizzük meg, útvonalat soha.",

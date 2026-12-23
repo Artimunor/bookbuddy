@@ -1341,7 +1341,7 @@
   "mobile.laterCustomer.yourTime": "{time} de réir d’ama",
   "mobile.liveMap.enRoute": "{count} ar an mbealach",
   "mobile.liveMap.permissionError": "Ní féidir le Plan Nearby do shuíomh a úsáid. Ceadaigh é sna socruithe chun é a chomhroinnt.",
-  "mobile.liveMap.privacyNote": "Roghnaigh isteach amháin · Stopann go huathoibríoch ar theacht · Ní shábháiltear stair bhealaigh",
+  "mobile.liveMap.privacyNote": "Oibríonn sé fad is atá an aip oscailte ar an scáileán. Stopann an chomhroinnt nuair a stopann tú í, nuair a chríochnaíonn an chuairt, nó tar éis 3 uair an chloig. Ní choinnítear ach an pointe is déanaí, ní choinnítear bealach riamh.",
   "mobile.liveMap.shareAction": "Comhroinn mo shuíomh",
   "mobile.liveMap.shareToggle": "Comhroinn mo shuíomh ar an mbealach",
   "mobile.liveMap.shareToggleHint": "Feiceann do shaoiste cá bhfuil tú, agus d’fhéadfadh an custaiméir é a fheiceáil freisin. Oibríonn sé fad is atá an aip oscailte ar an scáileán. Ní choinnítear ach an pointe is déanaí, ní choinnítear bealach riamh.",

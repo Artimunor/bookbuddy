@@ -1341,7 +1341,7 @@
   "mobile.laterCustomer.yourTime": "{time} din tid",
   "mobile.liveMap.enRoute": "{count} på väg",
   "mobile.liveMap.permissionError": "Plan Nearby kan inte använda din plats. Tillåt det i inställningarna för att dela den.",
-  "mobile.liveMap.privacyNote": "Endast frivilligt · Stoppas automatiskt vid ankomst · Ingen rutthistorik sparas",
+  "mobile.liveMap.privacyNote": "Fungerar medan appen är öppen på skärmen. Delningen upphör när du stoppar den, när besöket är slut eller efter 3 timmar. Bara den senaste punkten sparas, aldrig en rutt.",
   "mobile.liveMap.shareAction": "Dela min plats",
   "mobile.liveMap.shareToggle": "Dela min plats på vägen",
   "mobile.liveMap.shareToggleHint": "Din arbetsledare kan se var du är, och kunden kanske också. Fungerar medan appen är öppen på skärmen. Bara den senaste punkten sparas, aldrig en rutt.",

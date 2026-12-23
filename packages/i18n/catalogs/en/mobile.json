@@ -1341,7 +1341,7 @@
   "mobile.laterCustomer.yourTime": "{time} your time",
   "mobile.liveMap.enRoute": "{count} en route",
   "mobile.liveMap.permissionError": "Plan Nearby can’t use your location. Allow it in Settings to share.",
-  "mobile.liveMap.privacyNote": "Opt-in only · Auto-stops on arrival · No route history saved",
+  "mobile.liveMap.privacyNote": "Works while the app is open on your screen. Sharing ends when you stop it, when the visit ends, or after 3 hours. Only the latest point is kept, never a route.",
   "mobile.liveMap.shareAction": "Share my location",
   "mobile.liveMap.shareToggle": "Share my location on the way",
   "mobile.liveMap.shareToggleHint": "Your foreman can see where you are, and the customer may too. Works while the app is open on your screen. Only the latest point is kept, never a route.",

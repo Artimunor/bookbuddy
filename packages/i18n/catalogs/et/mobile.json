@@ -1341,7 +1341,7 @@
   "mobile.laterCustomer.yourTime": "{time} sinu aja järgi",
   "mobile.liveMap.enRoute": "{count} teel",
   "mobile.liveMap.permissionError": "Plan Nearby ei saa sinu asukohta kasutada. Jagamiseks luba see seadetes.",
-  "mobile.liveMap.privacyNote": "Ainult vabatahtlik · Peatub saabumisel automaatselt · Teekonna ajalugu ei salvestata",
+  "mobile.liveMap.privacyNote": "Töötab, kui rakendus on ekraanil avatud. Jagamine lõpeb, kui selle lõpetad, kui külastus lõpeb või 3 tunni pärast. Alles hoitakse ainult viimane punkt, mitte kunagi teekond.",
   "mobile.liveMap.shareAction": "Jaga minu asukohta",
   "mobile.liveMap.shareToggle": "Jaga teel minu asukohta",
   "mobile.liveMap.shareToggleHint": "Sinu töödejuhataja näeb, kus sa oled, ja võib-olla näeb ka klient. Töötab, kui rakendus on ekraanil avatud. Alles hoitakse ainult viimane punkt, mitte kunagi teekond.",

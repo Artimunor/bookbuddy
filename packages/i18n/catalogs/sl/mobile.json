@@ -1341,7 +1341,7 @@
   "mobile.laterCustomer.yourTime": "{time} po vašem času",
   "mobile.liveMap.enRoute": "{count} na poti",
   "mobile.liveMap.permissionError": "Plan Nearby ne more uporabiti vaše lokacije. Če jo želite deliti, dovolite dostop v nastavitvah.",
-  "mobile.liveMap.privacyNote": "Samo s privolitvijo · Samodejno se ustavi ob prihodu · Zgodovina poti se ne shranjuje",
+  "mobile.liveMap.privacyNote": "Deluje, ko je aplikacija odprta na zaslonu. Deljenje se konča, ko ga ustavite, ko se obisk konča ali po 3 urah. Hrani se samo zadnja točka, nikoli pot.",
   "mobile.liveMap.shareAction": "Deli mojo lokacijo",
   "mobile.liveMap.shareToggle": "Deli mojo lokacijo na poti",
   "mobile.liveMap.shareToggleHint": "Vaš delovodja vidi, kje ste, morda pa tudi stranka. Deluje, ko je aplikacija odprta na zaslonu. Hrani se samo zadnja točka, nikoli pot.",

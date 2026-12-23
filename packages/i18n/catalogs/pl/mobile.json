@@ -1341,7 +1341,7 @@
   "mobile.laterCustomer.yourTime": "{time} Twojego czasu",
   "mobile.liveMap.enRoute": "{count} w drodze",
   "mobile.liveMap.permissionError": "Plan Nearby nie może używać Twojej lokalizacji. Zezwól na to w ustawieniach, aby ją udostępnić.",
-  "mobile.liveMap.privacyNote": "Tylko za zgodą · Zatrzymuje się automatycznie po przyjeździe · Brak zapisu historii trasy",
+  "mobile.liveMap.privacyNote": "Działa, gdy aplikacja jest otwarta na ekranie. Udostępnianie kończy się, gdy je zatrzymasz, gdy wizyta się zakończy lub po 3 godzinach. Przechowywany jest tylko ostatni punkt, nigdy trasa.",
   "mobile.liveMap.shareAction": "Udostępnij moją lokalizację",
   "mobile.liveMap.shareToggle": "Udostępniaj moją lokalizację w drodze",
   "mobile.liveMap.shareToggleHint": "Twój brygadzista widzi, gdzie jesteś, a klient też może to widzieć. Działa, gdy aplikacja jest otwarta na ekranie. Przechowywany jest tylko ostatni punkt, nigdy trasa.",

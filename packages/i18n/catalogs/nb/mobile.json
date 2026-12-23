@@ -1341,7 +1341,7 @@
   "mobile.laterCustomer.yourTime": "{time} din tid",
   "mobile.liveMap.enRoute": "{count} på vei",
   "mobile.liveMap.permissionError": "Plan Nearby kan ikke bruke posisjonen din. Tillat det i innstillingene for å dele den.",
-  "mobile.liveMap.privacyNote": "Kun med samtykke · Stopper automatisk ved ankomst · Ingen rutehistorikk lagres",
+  "mobile.liveMap.privacyNote": "Virker mens appen er åpen på skjermen. Delingen stopper når du stopper den, når besøket er slutt, eller etter 3 timer. Bare det siste punktet lagres, aldri en rute.",
   "mobile.liveMap.shareAction": "Del posisjonen min",
   "mobile.liveMap.shareToggle": "Del posisjonen min på veien",
   "mobile.liveMap.shareToggleHint": "Arbeidslederen din kan se hvor du er, og det kan kanskje kunden også. Virker mens appen er åpen på skjermen. Bare det siste punktet lagres, aldri en rute.",
