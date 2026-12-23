@@ -37,7 +37,8 @@ export const chatTranslationEffect = {
           JOIN shifts s ON s.visit_id = v.id JOIN shift_slots slot ON slot.shift_id = s.id
           JOIN assignments assignment ON assignment.slot_id = slot.id
           JOIN memberships m ON m.id = assignment.worker_membership_id WHERE t.id = ce.thread_id)
-      ) LIMIT 129)))) ${content})`,
+      ) UNION SELECT r.arrival_contact_name FROM chat_threads t JOIN requests r ON r.job_id = t.job_id
+        WHERE t.id = ce.thread_id AND r.arrival_contact_name IS NOT NULL LIMIT 129)))) ${content})`,
 };
 
 export interface TranslationThread { thread_id: string }

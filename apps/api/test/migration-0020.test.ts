@@ -182,6 +182,9 @@ test("each issued version may retry its terms once, and the reader sees the newe
 
 test("document pairs have their own setting and drop equal languages and malformed input", () => {
   expect(documentPairs({ DOCUMENT_TRANSLATION_PAIRS: '[["ES","pt-pt"],["pt-BR","pt-PT"]]' })).toEqual([["es", "pt-PT"]]);
+  // Hiding and refusal rules exist only for four source languages; any target is allowed.
+  expect(documentPairs({ DOCUMENT_TRANSLATION_PAIRS: '[["pl","es"],["nl","en"],["ro","de"],["es-MX","pl"],["en","ro"],["pt-BR","nl"],["de-AT","es"],["est","es"]]' }))
+    .toEqual([["es-MX", "pl"], ["en", "ro"], ["pt-BR", "nl"], ["de-AT", "es"]]);
   const chatOnly = { CHAT_TRANSLATION_PAIRS: '[["es","pt-PT"]]' };
   expect(documentPairs(chatOnly as Parameters<typeof documentPairs>[0])).toEqual([]);
   for (const value of ["", "nope", "{}", '[["es"]]', '[["es","not a tag"]]']) expect(documentPairs({ DOCUMENT_TRANSLATION_PAIRS: value })).toEqual([]);

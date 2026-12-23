@@ -1,5 +1,5 @@
 import type { CommandStatement } from "../../db/commit";
-import { languageSql, translationPairs } from "../../providers/translate";
+import { language, languageSql, translationPairs } from "../../providers/translate";
 import type { LanguagePair, TranslationBindings } from "../../providers/translate";
 import { at } from "../access/policy";
 import { translationWorkLifetime } from "../chat/translation";
@@ -7,8 +7,11 @@ import { translationWorkLifetime } from "../chat/translation";
 export type DocumentKind = "request" | "quote" | "change" | "terms";
 export const documentTranslationEffectKind = "document_translation";
 
+// The rules that hide names and refuse passwords before text is sent (providers/protect.ts) are built for these
+// languages: other password labels go unrecognized, and other languages change the endings of names.
+const documentSources = new Set(["es", "en", "pt", "de"]);
 export const documentPairs = (env: Pick<TranslationBindings, "DOCUMENT_TRANSLATION_PAIRS">): LanguagePair[] =>
-  translationPairs(env.DOCUMENT_TRANSLATION_PAIRS);
+  translationPairs(env.DOCUMENT_TRANSLATION_PAIRS).filter(([source]) => documentSources.has(language(source)));
 
 const workKey = (kind: DocumentKind, id: string, locale: string) => `'document-translation:${kind}:' || ${id} || ':' || lower(${locale})`;
 // Every attempt at one subject and target; ';' is the character after ':'.

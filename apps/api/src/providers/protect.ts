@@ -1,4 +1,4 @@
-import { decodeHtml, unsupportedMessageControls } from "./translate";
+import { decodeHtml, fold, unsupportedMessageControls } from "./translate";
 
 export interface KnownParts {
   people: readonly string[];
@@ -19,16 +19,8 @@ interface Term {
 export interface KnownTerms {
   readonly phrases: ReadonlyMap<string, readonly Term[]>;
   readonly people: ReadonlySet<string>;
-  /** Empty unless the language changes the endings of names. */
-  readonly stems: ReadonlySet<string>;
 }
 
-// Letters that Unicode does not decompose into a base letter and a mark.
-const letters: Record<string, string> = { ł: "l", ø: "o", đ: "d", ð: "d", ß: "ss", æ: "ae", œ: "oe", ı: "i", þ: "th", ħ: "h", ŧ: "t", ŋ: "n",
-  ə: "e", ƒ: "f", ĸ: "k", ɨ: "i", ƀ: "b" };
-// Both sides lose the same detail, so "Müller", "Mueller" and "Muller" compare equal, as do "Straße" and "Str.".
-const fold = (raw: string) => raw.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/[łøđðßæœıþħŧŋəƒĸɨƀ]/gu, (letter) => letters[letter]!)
-  .replace(/([aou])e/g, "$1").replaceAll("aa", "a").replace(/strasse$/, "str");
 const wordsIn = (text: string): Word[] => [...text.matchAll(/[\p{L}\p{M}\p{N}]+/gu)]
   .map(({ index, 0: raw }) => ({ start: index, end: index + raw.length, raw, key: fold(raw) }));
 const foldedSet = (words: string) => new Set(words.split(" ").map(fold));
@@ -39,11 +31,9 @@ const streetTypes = foldedSet(`calle c cl carrer avenida avda av avd avinguda pl
   rua r praça largo travessa alameda estrada street st road rd lane ln avenue ave square sq court ct drive dr close way place ulica ul aleja al plac
   str platz weg gasse allee ring rue via viale piazza`.replace(/\s+/g, " "));
 const numberSigns = foldedSet("n no nº nr num numero nro number");
-const inflecting = new Set(["pl", "cs", "sk", "sl", "hr", "sr", "bg", "mk", "ru", "uk", "lt", "lv", "et", "fi", "hu", "el"]);
 
-/** `source` is the primary language of the text the terms are looked for in. */
-export function knownTerms({ people, names, address }: KnownParts, source = ""): KnownTerms {
-  const phrases = new Map<string, Term[]>(), persons = new Set<string>(), stems = new Set<string>();
+export function knownTerms({ people, names, address }: KnownParts): KnownTerms {
+  const phrases = new Map<string, Term[]>(), persons = new Set<string>();
   const add = (keys: readonly string[], options: Omit<Term, "keys"> = {}) => {
     const first = keys[0];
     if (first === undefined) return;
@@ -56,7 +46,6 @@ export function knownTerms({ people, names, address }: KnownParts, source = ""):
     for (const { raw, key } of words) {
       if (raw.length > 1 && /\p{L}/u.test(raw) && !particles.has(key)) {
         persons.add(key);
-        if (inflecting.has(source)) stems.add(key.length > 3 ? key.replace(/[aeiouy]$/, "") : key);
       } else if (words.length === 1) add([key], { exact: raw });
     }
   }
@@ -65,7 +54,9 @@ export function knownTerms({ people, names, address }: KnownParts, source = ""):
     const words = wordsIn(name);
     add(words.map(({ key }) => key), words.length === 1 ? { exact: words[0]!.raw } : {});
   }
-  const words = wordsIn(address ?? "");
+  // "s/n" (no number) would otherwise read as part of the street's name.
+  const place = address?.replace(/(?<![\p{L}\p{N}])s(?:in)?[\s./-]*n(?:[º°o]|[uú]m(?:ero)?)?(?![\p{L}\p{N}])/giu, ",") ?? "";
+  const words = wordsIn(place);
   for (let index = 0; index < words.length;) {
     if (/\p{N}/u.test(words[index]!.raw)) { index++; continue; }
     const before = words[index - 1]?.key;
@@ -73,7 +64,7 @@ export function knownTerms({ people, names, address }: KnownParts, source = ""):
     do {
       const { key } = words[index++]!;
       if (!streetTypes.has(key) && !particles.has(key) && !numberSigns.has(key)) core.push(key);
-    } while (index < words.length && !/\p{N}/u.test(words[index]!.raw) && !/[,;]/.test(address!.slice(words[index - 1]!.end, words[index]!.start)));
+    } while (index < words.length && !/\p{N}/u.test(words[index]!.raw) && !/[,;]/.test(place.slice(words[index - 1]!.end, words[index]!.start)));
     if (!core.length) continue;
     const after = words[index] && /\p{N}/u.test(words[index]!.raw) ? words[index]!.key : undefined;
     // People often keep only the last word of a street named after someone.
@@ -87,7 +78,7 @@ export function knownTerms({ people, names, address }: KnownParts, source = ""):
     }
   }
   for (const list of phrases.values()) list.sort((a, b) => b.keys.length - a.keys.length);
-  return { phrases, people: persons, stems };
+  return { phrases, people: persons };
 }
 
 const mask = "\ue000";
@@ -138,7 +129,7 @@ const digits = (text: string) => text.match(/\p{N}/gu)?.length ?? 0;
 interface Part { start: number; end: number; opaque: boolean }
 
 /** The index after the last word of a known name or address that starts at `index`, or `index` itself. */
-function knownEnd(open: string, words: readonly Word[], index: number, { phrases, people, stems }: KnownTerms): number {
+function knownEnd(open: string, words: readonly Word[], index: number, { phrases, people }: KnownTerms): number {
   const { key, raw } = words[index]!;
   const joined = (at: number) => at > 0 && at < words.length && words[at]!.start - words[at - 1]!.end <= 4
     && !open.slice(words[at - 1]!.end, words[at]!.start).includes(mask);
@@ -161,9 +152,7 @@ function knownEnd(open: string, words: readonly Word[], index: number, { phrases
     }
     return at + 1;
   }
-  const inflected = people.has(key) || (key.endsWith("s") && people.has(key.slice(0, -1)))
-    || [1, 2, 3].some((ending) => key.length - ending >= 3 && stems.has(key.slice(0, -ending)));
-  return inflected ? index + 1 : index;
+  return people.has(key) || (key.endsWith("s") && people.has(key.slice(0, -1))) ? index + 1 : index;
 }
 
 // Anything not recognized as a measure is hidden, so a wrong guess costs phrasing and never privacy.
@@ -271,7 +260,13 @@ export function assignsSecret(text: string): boolean {
   });
 }
 
-interface Token { sent: string; value: string; mark: string | null }
+interface Token {
+  sent: string;
+  value: string;
+  mark: string | null;
+  /** Words separate this number from the one before; without them the two could read as one. */
+  apart: boolean;
+}
 interface Line { lead: string; html: string; tokens: readonly Token[]; trail: string }
 /** A string is a line with nothing to translate. */
 export interface ProtectedField { original: string; lines: readonly (Line | string)[]; html: readonly string[] }
@@ -312,7 +307,9 @@ export function protectField(text: string, terms: KnownTerms): ProtectedField | 
       // A number cut by a line break is no longer the measure it was taken for.
       const sent = part.opaque || part.end - part.start > value.length ? `{${tokens.length + 1}}` : value;
       markup += `${escapeHtml(before)}<span translate="no">${escapeHtml(sent)}</span>`;
-      tokens.push({ sent, value, mark: markBefore(before, value, tokens.at(-1)?.value) });
+      const previous = tokens.at(-1)?.value;
+      tokens.push({ sent, value, mark: markBefore(before, value, previous),
+        apart: digits(value) > 0 && previous !== undefined && digits(previous) > 0 && /\p{L}/u.test(before) });
       from = partEnd;
     }
     markup += escapeHtml(original.slice(from, bodyEnd));
@@ -340,7 +337,8 @@ function restoreLine({ lead, tokens, trail }: Line, translated: string): string 
     const token = tokens[index];
     if (!token || squash(decodeHtml(match[1]!)) !== squash(token.sent)) return null;
     const before = pass(translated.slice(from, match.index));
-    if (before === null || markBefore(before, token.value, tokens[index - 1]?.value) !== token.mark) return null;
+    if (before === null || markBefore(before, token.value, tokens[index - 1]?.value) !== token.mark
+      || (token.apart && !/\p{L}/u.test(before))) return null;
     text += token.value;
     from = match.index + match[0].length;
     index++;

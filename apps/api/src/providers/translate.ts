@@ -38,6 +38,13 @@ export function translationPairs(value: string | undefined): LanguagePair[] {
   }
 }
 
+// Letters that Unicode does not decompose into a base letter and a mark.
+const letters: Record<string, string> = { ł: "l", ø: "o", đ: "d", ð: "d", ß: "ss", æ: "ae", œ: "oe", ı: "i", þ: "th", ħ: "h", ŧ: "t", ŋ: "n",
+  ə: "e", ƒ: "f", ĸ: "k", ɨ: "i", ƀ: "b" };
+// Both sides lose the same detail, so "Müller", "Mueller" and "Muller" compare equal, as do "Straße" and "Str.".
+export const fold = (raw: string) => raw.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/[łøđðßæœıþħŧŋəƒĸɨƀ]/gu, (letter) => letters[letter]!)
+  .replace(/([aou])e/g, "$1").replaceAll("aa", "a").replace(/strasse$/, "str");
+
 // Pair opt-in also requires processor/content-policy approval. This filter
 // screens known hazards, not arbitrary prose: it cannot prove text is safe.
 const restricted = /(?:https?:|www\.|[@\p{N}\p{Cf}]|\b(?:iban|swift|bank|billing|payment|pay|transfer|card|passport|email|phone|address|telefone|morada|correo|direcci[oó]n|tel[eé]fono|pago|pagar|pagamento|seguridad|seguran[cç]a|safety|emergency|emergencia|ppe|hazard|danger|riesgo|perigo|risco|electric|eletric|gas|asbestos|amianto|password|access|gate|keypad|pin|alarm)\b)/iu;
@@ -46,8 +53,8 @@ export function translationText(original: string, names: readonly string[] = [])
   let text = original.normalize("NFKC");
   if (looksLikeAccessCode(text) || restricted.test(text) || unsupportedMessageControls.test(text)) return null;
   if (names.length) {
-    const words = new Set(names.flatMap((name) => name.normalize("NFKC").toLocaleLowerCase("und").match(/[\p{L}\p{M}]+/gu) ?? []));
-    text = text.replace(/[\p{L}\p{M}]+/gu, (word) => words.has(word.toLocaleLowerCase("und")) ? "…" : word);
+    const words = new Set(names.flatMap((name) => name.normalize("NFKC").match(/[\p{L}\p{M}]+/gu) ?? []).map(fold));
+    text = text.replace(/[\p{L}\p{M}]+/gu, (word) => words.has(fold(word)) ? "…" : word);
   }
   return /\p{L}/u.test(text) ? text.trim() : null;
 }

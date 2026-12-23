@@ -327,19 +327,24 @@ test("phone numbers are hidden across any short separator, script or line", () =
 });
 
 test("known names and addresses are hidden in every spelling", () => {
-  const hidden: [text: string, language: string, gone: RegExp][] = [
-    ["Preguntar por Lukasz mañana", "es", /luk/i], ["Preguntar por ŁUKASZ Wojcik", "es", /ukasz|jcik/i], ["Ask for Soren Dordevic", "en", /ren|evic/i],
-    ["Ask for Soeren", "en", /ren/i], ["Herr Joerg Grossmann kommt", "de", /rg|mann/i], ["Herr Jorg GROSSMANN kommt", "de", /rg|mann/i], ["Lukasz' Schlüssel", "de", /luk/i],
-    ["Claires Küche", "de", /claire/i], ["Umówić się z Łukaszem albo z Lucią", "pl", /ukasz|luc/i], ["Klucze u Łukasza Wójcika", "pl", /ukasz|jcik/i],
-    ["Luci\u0301a y Lu\u00adcía", "es", /luc|cía/i], ["Claire_Martin y Claire/Martin", "es", /claire|martin/i],
-    ["Ir a C/ Mayor 12", "es", /mayor|12/i], ["Ir a c. Mayor, nº 12", "es", /mayor|12/i], ["Ir a Mayor 12", "es", /mayor|12/i], ["Ir a la calle Mayor", "es", /mayor/i],
-    ["Ir a Calle\nMayor 12\n28013 Madrid", "es", /mayor|12|28013|madrid/i], ["Ir a Calle Mayor\n12", "es", /mayor|12/i], ["Ir a calle de Mayor, número 12", "es", /mayor|12/i],
+  const hidden: [text: string, gone: RegExp][] = [
+    ["Preguntar por Lukasz mañana", /luk/i], ["Preguntar por ŁUKASZ Wojcik", /ukasz|jcik/i], ["Ask for Soren Dordevic", /ren|evic/i],
+    ["Ask for Soeren", /ren/i], ["Herr Joerg Grossmann kommt", /rg|mann/i], ["Herr Jorg GROSSMANN kommt", /rg|mann/i], ["Lukasz' Schlüssel", /luk/i],
+    ["Claires Küche", /claire/i],
+    ["Luci\u0301a y Lu\u00adcía", /luc|cía/i], ["Claire_Martin y Claire/Martin", /claire|martin/i],
+    ["Ir a C/ Mayor 12", /mayor|12/i], ["Ir a c. Mayor, nº 12", /mayor|12/i], ["Ir a Mayor 12", /mayor|12/i], ["Ir a la calle Mayor", /mayor/i],
+    ["Ir a Calle\nMayor 12\n28013 Madrid", /mayor|12|28013|madrid/i], ["Ir a Calle Mayor\n12", /mayor|12/i], ["Ir a calle de Mayor, número 12", /mayor|12/i],
   ];
-  for (const [text, language, gone] of hidden) expect({ text, sent: outgoing(text, knownTerms(household, language)) }).toEqual({ text, sent: expect.not.stringMatching(gone) });
+  for (const [text, gone] of hidden) expect({ text, sent: outgoing(text) }).toEqual({ text, sent: expect.not.stringMatching(gone) });
   const at = (address: string) => knownTerms({ people: [], names: [], address });
   expect(outgoing("Ir a Hauptstr. 5 en coche", at("Hauptstraße 5, 10115 Berlin"))).toBe("Ir a ▮ en coche");
   expect(outgoing("Come to 10 Example St, please", at("10 Example Street, London"))).toBe("Come to ▮ St, please");
   expect(outgoing("Ir a Cervantes 5", at("Calle de Miguel de Cervantes 5"))).toBe("Ir a ▮");
+  for (const none of ["s/n", "S/N", "s.n.", "s/nº", "sn", "s / n", "sin número"]) {
+    const pine = at(`Camino del Pinar ${none}, 03724 Moraira`);
+    expect({ none, sent: outgoing("Ir al Camino del Pinar y llamar", pine) }).toEqual({ none, sent: "Ir al Camino del ▮ y llamar" });
+    expect({ none, sent: outgoing("Cortar el pinar seco", pine) }).toEqual({ none, sent: "Cortar el pinar seco" });
+  }
   // The street's name is also an ordinary word.
   expect(outgoing("Una llave de mayor tamaño")).toBe("Una llave de mayor tamaño");
 });
@@ -353,11 +358,14 @@ test("a mark that newly touches or leaves a number rejects the field", () => {
     ["Entre 10 y 30 €", `Between ${token("10")},${token("30 €")}`], ["Entre 10 y 30 €", `Between ${token("10")}.${token("30 €")}`],
     ["Entre 10 y 30 €", `Between ${token("10")} - ${token("30 €")}`], ["Pagar 10 € / 30 €", `Pay ${token("10 €")} + ${token("30 €")}`],
     ["Entre 10 y 30 €", `Between ${token("10")}'${token("30 €")}`], ["Cocina – 5 puertas", `Kitchen ${token("5")} doors`],
+    ["Entre 10 y 30 €", `Between and ${token("10")}${token("30 €")}`], ["Entre 10 y 30 €", `Between and ${token("10")} ${token("30 €")}`],
+    ["De 5 m a 8 m de cable", `Cable from to ${token("5 m")} ${token("8 m")}`], ["Ref 4821 y 5512", `Refs and ${token("{1}")}${token("{2}")}`],
     ["Ref 4821 lista", `Ref -${token("{1}")} ready`],
   ];
   for (const [text, output] of changed) expect({ text, output, kept: restoreField(protectField(text, nobody)!, [output]) }).toEqual({ text, output, kept: null });
   const kept: [text: string, output: string, result: string][] = [
     ["Mantener a -5 °C", `Keep at ${token("-5 °C")}`, "Keep at -5 °C"], ["Cocina – 5 puertas", `Kitchen - ${token("5")} doors`, "Kitchen - 5 doors"],
+    ["Entre 10 y 30 €", `Between ${token("10")} and ${token("30 €")}`, "Between 10 and 30 €"],
     ["El 3 de marzo", `Am ${token("3")}. März`, "Am 3. März"], ["Garantía de 2 años", `A ${token("2")}-year warranty`, "A 2-year warranty"],
     ["Pagar 10 € / 30 €", `Pay ${token("10 €")}/${token("30 €")} now`, "Pay 10 €/30 € now"],
   ];
@@ -387,23 +395,19 @@ const trade: Record<string, string[]> = {
     "Bad mit 12 m² Fliesen im Format 30 x 60 cm belegen.", "Farbcode RAL 9010, seidenmatt.", "Der Festpreis beträgt 1.200,50 € inklusive 19 % Steuer.",
     "Beginn am 12.03.2027, Dauer etwa 5 Tage.", "Nicht enthalten: Gerüst, Entsorgung und Parkgebühren.", "Das Schloss der Haustür tauschen und 3 Schlüssel übergeben.",
     "Den Code für das Tor geben wir vor Ort weiter.", "Die Wand muss vor dem Streichen trocken sein.", "Arbeitsplatte 40 mm stark, Kante geölt."],
-  pl: ["Pomalować 3 pokoje i korytarz na biało.", "Kocioł pokazuje kod błędu E12 przy starcie.", "Wymienić wyłącznik 16 A i gniazdo 230 V.",
-    "Ułożyć 12 m² płytek 30 x 60 cm w łazience.", "Kod pocztowy podamy przed dostawą.", "Cena wynosi 1200 zł i obejmuje materiały.",
-    "Początek prac 12.03.2027, czas trwania około 5 dni.", "Cena nie obejmuje rusztowania ani wywozu gruzu.", "Wymienić zamek w drzwiach i przekazać 3 klucze.",
-    "Kod do bramy klient poda w dniu wizyty.", "Ściana musi być sucha przed malowaniem.", "Kod koloru RAL 9010, półmat."],
 };
 test("ordinary trade sentences still translate with their words in view", () => {
   const failures: string[] = [];
   let total = 0;
   for (const [language, sentences] of Object.entries(trade)) for (const text of sentences) {
     total++;
-    const field = looksLikeAccessCode(text, "label-only") || assignsSecret(text) ? null : protectField(text, knownTerms(household, language));
+    const field = looksLikeAccessCode(text, "label-only") || assignsSecret(text) ? null : protectField(text, knownTerms(household));
     const line = field?.lines[0];
     const buried = !line || typeof line === "string" ? "refused" : line.tokens.find(({ sent, value }) => sent !== value && /\p{L}{3,}/u.test(value))?.value;
     if (buried !== undefined) failures.push(`${language}: ${text} [${buried}]`);
     else if (restoreField(field!, field!.html.map((html) => `Tłum ${html}`)) !== `Tłum ${text}`) failures.push(`${language}: ${text} [not restored]`);
   }
-  expect({ total, failures }).toEqual({ total: 48, failures: [] });
+  expect({ total, failures }).toEqual({ total: 36, failures: [] });
 });
 
 test("arrival contacts at the place are known names outside requests too", async () => {

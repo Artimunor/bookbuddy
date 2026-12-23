@@ -94,7 +94,7 @@ export async function dispatchDocuments(env: Bindings, jobs: readonly ClaimedEff
     if (!pair) { outcomes.push({ id, state: "skipped" }); continue; }
     const written = [...input.fields, ...input.items ?? []].filter((field): field is [string, string] => Boolean(field[1]));
     if (written.some(([, text]) => looksLikeAccessCode(text, "label-only") || assignsSecret(text))) { outcomes.push({ id, state: "skipped" }); continue; }
-    const terms = knownTerms(input, language(source));
+    const terms = knownTerms(input);
     const fields = written.flatMap(([name, text]) => {
       const field = protectField(text, terms);
       return field ? [[name, field] as const] : [];

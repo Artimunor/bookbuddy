@@ -372,6 +372,28 @@ test("media is linked only from the author's exact thread; restricted text and r
   } finally { f.db.close(); }
 });
 
+test("chat hides the arrival contact and every spelling of a known name, and still withholds numbers", async () => {
+  const f = await fixture();
+  try {
+    const { jobThread } = await f.threads();
+    await f.db.batch([
+      f.db.prepare("UPDATE accounts SET display_name = 'Łukasz Sørensen' WHERE id = 'worker'"),
+      f.db.prepare(`INSERT INTO requests (job_id, original_text, original_language, arrival_arrangement, arrival_contact_name, submitted_at)
+        VALUES (?, 'The tap leaks', 'en', 'someone_else', 'Lucía Prado', 1)`).bind(job),
+    ]);
+    data(appendThreadEntriesRoute.output, await f.request(entries(jobThread), "foreman", { operations: [
+      entry("contact", "LUCIA Prado will open the house for Lukasz Soerensen"), entry("numbered", "Lucía has 2 keys"),
+    ] }));
+    const sent: string[] = [];
+    await f.consume(f.wakes[0]!, async (_url, init) => {
+      const { contents } = JSON.parse(String(init?.body)) as { contents: string[] };
+      sent.push(...contents);
+      return Response.json({ translations: contents.map((text) => ({ translatedText: `pt ${text}` })) });
+    });
+    expect(sent).toEqual(["… … will open the house for … …"]);
+  } finally { f.db.close(); }
+});
+
 test("one initial read returns permissions and the live Crew hold without adding it to Job or older pages", async () => {
   const f = await fixture();
   try {
