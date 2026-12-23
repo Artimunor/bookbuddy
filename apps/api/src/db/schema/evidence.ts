@@ -38,6 +38,7 @@ export const attachments = sqliteTable("attachments", {
   etag: text(),
   retentionClass: text("retention_class", { enum: ["unlinked", "progress", "ordinary", "decision", "case", "safety"] }).notNull(),
   deleteAfter: integer("delete_after"),
+  createdAt: integer("created_at"),
 }, (t) => [
   check("attachments_generation", sql`typeof(${t.uploadGeneration}) = 'integer' AND ${t.uploadGeneration} >= 1`),
   check("attachments_bytes", sql`typeof(${t.bytes}) = 'integer' AND ${t.bytes} > 0`),
@@ -46,6 +47,7 @@ export const attachments = sqliteTable("attachments", {
   check("attachments_lease", sql`${t.leaseUntil} IS NULL OR (typeof(${t.leaseUntil}) = 'integer' AND ${t.state} IN ('preparing', 'verifying'))`),
   check("attachments_retention_class", sql`${t.retentionClass} IN ('unlinked', 'progress', 'ordinary', 'decision', 'case', 'safety')`),
   check("attachments_delete_after", sql`${t.deleteAfter} IS NULL OR typeof(${t.deleteAfter}) = 'integer'`),
+  check("attachments_created_at", sql`${t.createdAt} IS NULL OR typeof(${t.createdAt}) = 'integer'`),
   check("attachments_ready", sql`${t.state} <> 'ready' OR (${t.etag} IS NOT NULL AND length(${t.etag}) > 0)`),
   index("attachments_stage_state").on(t.stageId, t.state, t.id),
   index("attachments_due").on(t.deleteAfter, t.id).where(sql`${t.deleteAfter} IS NOT NULL`),

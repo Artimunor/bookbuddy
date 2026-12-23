@@ -26,6 +26,11 @@ export const syncScopeState = sqliteTable("sync_scope_state", {
   visibilityEpoch: integer("visibility_epoch").notNull().default(0),
 }, (t) => [check("sync_scope_state_epoch", sql`${t.visibilityEpoch} >= 0`)]);
 
+export const historyVisibility = sqliteTable("history_visibility", {
+  contextId: text("context_id").notNull().primaryKey().references(() => accountContexts.id),
+  hiddenBefore: integer("hidden_before").notNull(),
+}, (t) => [check("history_visibility_hidden_before", sql`typeof(${t.hiddenBefore}) = 'integer'`)]);
+
 export const syncChanges = sqliteTable("sync_changes", {
   seq: integer().primaryKey({ autoIncrement: true }),
   kind: text().notNull(),

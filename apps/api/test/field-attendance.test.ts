@@ -413,9 +413,9 @@ test.each(["worker", "lead"] as const)("the %s setting off first gives the custo
 });
 
 test("only a departure from three hours before the booked start until three hours after its end tells the customer, or counts as the first", async () => {
-  const f = await fieldFixture();
+  const fixtures = [await fieldFixture(), await fieldFixture()] as const;
   const clock = spyOn(Date, "now");
-  try {
+  const trip = async (f: typeof fixtures[number]) => {
     const opens = f.startsAt - 3 * 60 * minute, closes = f.endsAt + 3 * 60 * minute;
     await f.db.batch([
       f.db.prepare("UPDATE visit_windows SET proposed_at = 1, confirmed_at = ?").bind(opens - 60 * minute),
@@ -431,18 +431,18 @@ test("only a departure from three hours before the booked start until three hour
       expect(receipt).toMatchObject({ at: moment });
       return (await notices(f)).length;
     };
-    expect(await departAt("early", opens - 1)).toBe(0);
-    for (const moment of [closes, closes + 1]) expect((await depart(`refused-${moment}`, moment)).status).toBe(409);
-    expect(await notices(f)).toEqual([]);
-    expect(await departAt("last", closes - 1)).toBe(1);
-    // Recorded out of order above; the opening moment is first again once the later one is gone.
-    await f.db.batch([
-      f.db.prepare("DELETE FROM effect_outbox"), f.db.prepare("DELETE FROM notifications"),
-      f.db.prepare("DELETE FROM visit_activity_events WHERE id = 'last'"),
-    ]);
-    expect(await departAt("opening", opens)).toBe(1);
-    expect(await departAt("next", opens + 1)).toBe(1);
-  } finally { clock.mockRestore(); f.db.close(); }
+    return { opens, closes, depart, departAt };
+  };
+  try {
+    const late = await trip(fixtures[0]);
+    expect(await late.departAt("early", late.opens - 1)).toBe(0);
+    for (const moment of [late.closes, late.closes + 1]) expect((await late.depart(`refused-${moment}`, moment)).status).toBe(409);
+    expect(await notices(fixtures[0])).toEqual([]);
+    expect(await late.departAt("last", late.closes - 1)).toBe(1);
+    const prompt = await trip(fixtures[1]);
+    expect(await prompt.departAt("opening", prompt.opens)).toBe(1);
+    expect(await prompt.departAt("next", prompt.opens + 1)).toBe(1);
+  } finally { clock.mockRestore(); for (const f of fixtures) f.db.close(); }
 });
 
 test("nobody is told of a departure once a crew member is on site", async () => {

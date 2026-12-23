@@ -110,10 +110,10 @@ export async function reserve(ctx: RequestScope, session: SessionAccess, { stage
       INSERT INTO media_stages (id, context_id, caller, parent_scope_id, created_at, expires_at)
       SELECT i.id, i.context_id, i.caller, i.parent, ${at}, i.expires_at FROM within_caps i WHERE 1 ON CONFLICT(id) DO NOTHING`, params }),
     statement(db, { sql: `${totals}
-      INSERT INTO attachments (id, stage_id, object_key, mime, bytes, duration_ms, state, lease_until, retention_class)
+      INSERT INTO attachments (id, stage_id, object_key, mime, bytes, duration_ms, state, lease_until, retention_class, created_at)
       SELECT f.id, i.id, 'evidence/' || lower(hex(randomblob(16))), f.mime, f.bytes, f.duration_ms,
         CASE WHEN f.bytes > ${singleBytes} THEN 'preparing' ELSE 'uploading' END,
-        CASE WHEN f.bytes > ${singleBytes} THEN i.claim END, 'unlinked'
+        CASE WHEN f.bytes > ${singleBytes} THEN i.claim END, 'unlinked', ${at}
       FROM within_caps i CROSS JOIN requested f
       LEFT JOIN attachments a ON a.id = f.id
       WHERE a.id IS NULL OR (a.state = 'preparing' AND a.lease_until <= ${at} AND a.r2_upload_id IS NULL
