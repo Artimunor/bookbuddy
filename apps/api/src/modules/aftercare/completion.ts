@@ -22,7 +22,7 @@ export const followUpKind = "sign_off_follow_up";
 const readyKind = "completion_ready";
 const revisionMatches = "(? IS NULL OR j.revision = ?)";
 
-export const jobSource = (predicate: string) => `SELECT j.*, p.state AS place_state, p.owner_id, p.named_approver_id, p.alias,
+export const jobSource = (predicate: string) => `SELECT j.*, p.state AS place_state, p.owner_id, p.named_approver_id, j.site_alias AS alias,
     area.site_zone, b.public_name, r.submitted_at
   FROM jobs j JOIN places p ON p.id = j.place_id JOIN businesses b ON b.id = j.business_id
   JOIN operating_areas area ON area.id = b.catchment_id LEFT JOIN requests r ON r.job_id = j.id WHERE ${predicate}`;

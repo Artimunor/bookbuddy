@@ -17,7 +17,7 @@ export function commercialAccess(session: SessionAccess, now: number, id: string
   const clock = accessClock(session, now);
   const targetJob = versionKind ? `(SELECT job_id FROM ${models[versionKind].versions} WHERE id = input.id)` : "input.id";
   return { sql: `${clock.sql}, commercial_input AS (SELECT ? AS id), commercial_job AS MATERIALIZED (
-    SELECT j.*, area.site_zone, p.state AS place_state, p.owner_id, p.named_approver_id, p.alias,
+    SELECT j.*, area.site_zone, p.state AS place_state, p.owner_id, p.named_approver_id, j.site_alias AS alias,
       b.public_name, b.state AS business_state, b.catchment_id AS area_id, r.submitted_at
     FROM commercial_input input JOIN jobs j ON j.id = ${targetJob}
     JOIN places p ON p.id = j.place_id JOIN businesses b ON b.id = j.business_id

@@ -141,7 +141,7 @@ export const jobSyncProjections: readonly SyncProjectionReader[] = [
     project: (now) => ({ sql: `${scopedSyncPlaces("live_scope")}, keys AS (
       ${scopedJobIds("live_scope", "job_places", clock, syncKeys("j", jobKind))})
       SELECT j.id AS resource_id, json_object(${headingSql("j", placeZone)}, ${journeySql("j", clock)},
-        'place', json_object('placeId', p.id, 'alias', p.alias),
+        'place', json_object('placeId', p.id, 'alias', j.site_alias),
         'next', (SELECT json_object('visitId', w.visit_id, 'startsAt', w.starts_at, 'endsAt', w.ends_at)
           FROM visit_windows w WHERE w.id = (${nextVisitId("j", clock)}))) AS value
       FROM keys JOIN jobs j ON j.id = keys.resource_id ${placeBusiness}`, params: [now] }),

@@ -578,6 +578,62 @@ test("whole-job history uses a stable cursor at tied timestamps for customers an
   } finally { f.db.close(); date.mockRestore(); }
 });
 
+test("a job shows its own copy of the site to its customer and foreman only, and an unprovable address as not recorded", async () => {
+  const date = spyOn(Date, "now").mockReturnValue(now);
+  const f = await fixture();
+  try {
+    await f.db.prepare(`INSERT INTO open_requests (id, reference, place_id, requester_id, request_operation_id, original_text, arrival_arrangement, submitted_at)
+      VALUES ('waiting', 'BB-9', 'place', 'owner', 'submit', 'Another repair', 'requester', ?)`).bind(old).run();
+    const place = (alias: string) => ({ placeId: "place", alias });
+    const aliasIn = async (path: string, user: User) => {
+      const text = JSON.stringify((await f.request(path, user)).body);
+      return ["Private alias", "Renamed", "New name"].filter((alias) => text.includes(alias));
+    };
+    const synced = async () => {
+      const page = resultSchema(syncRoute.output).parse((await f.request("/sync", "owner", { contextId: "owner-customer", cursor: null, operations: [] })).body);
+      return page.ok && page.data.upserts.flatMap((row) => row.kind === "job" && row.resourceId === "mine" ? [(row.value as { place: unknown }).place] : []);
+    };
+    for (const user of ["other", "viewer", "recipient"] as const) expect(await f.request("/jobs/mine", user)).toMatchObject({ status: 404, body: noAccess });
+
+    await f.db.prepare("UPDATE places SET alias = 'Renamed' WHERE id = 'place'").run();
+    const recorded = { place: place("Renamed"), siteAddress: "121 Private Street" };
+    expect(await hub(f, "owner")).toMatchObject(recorded);
+    expect(await hub(f, "foreman")).toMatchObject({ ...recorded, address: "121 Private Street" });
+
+    await f.db.batch([
+      f.db.prepare("UPDATE jobs SET state = 'closed', closed_at = ? WHERE id = 'mine'").bind(now),
+      f.db.prepare("UPDATE place_grants SET revoked_at = ? WHERE id = 'owner-approve'").bind(now),
+      f.db.prepare("UPDATE places SET alias = 'New name', normalized_address = '7 Later Road', address_revision = 1 WHERE id = 'place'"),
+    ]);
+    expect(await hub(f, "owner")).toMatchObject(recorded);
+    expect(await hub(f, "foreman")).toMatchObject({ ...recorded, address: "121 Private Street" });
+    for (const user of ["owner", "foreman", "admin"] as const) expect({ user, seen: await aliasIn("/jobs?segment=past", user) }).toEqual({ user, seen: ["Renamed"] });
+    expect(await synced()).toEqual([place("Renamed")]);
+    expect(await aliasIn("/jobs?segment=active", "owner")).toEqual(["New name"]);
+    const waiting = (await f.request("/jobs/waiting", "owner")).body as { data: { job: object } };
+    expect(waiting).toMatchObject({ data: { job: { place: place("New name"), providerName: null } } });
+    expect(waiting.data.job).not.toHaveProperty("siteAddress");
+    expect(JSON.stringify((await f.request("/jobs/mine", "admin")).body)).not.toMatch(/Private Street|Later Road|siteAddress/);
+
+    // What 0022 leaves behind when it cannot prove the old address.
+    await f.db.prepare("UPDATE jobs SET site_address = NULL, site_fixed_at = 1, state = 'closed' WHERE id = 'unassigned'").run();
+    await f.db.prepare("UPDATE jobs SET accountable_foreman_membership_id = 'foreman-member' WHERE id = 'unassigned'").run();
+    expect((await f.request("/jobs/unassigned", "owner")).body).toMatchObject({ data: { job: { siteAddress: null } } });
+    expect(resultSchema(getJobRoute.output).parse((await f.request("/jobs/unassigned", "foreman")).body))
+      .toMatchObject({ data: { job: { address: "—", siteAddress: null } } });
+
+    await f.db.prepare("UPDATE jobs SET accountable_foreman_membership_id = 'recipient-member' WHERE id = 'mine'").run();
+    await f.db.batch([
+      f.db.prepare("INSERT INTO place_people (place_id, account_id, verified_from, history_from) VALUES ('place', 'other', ?1, ?1)").bind(now),
+      f.db.prepare("UPDATE places SET owner_id = 'other', named_approver_id = 'other' WHERE id = 'place'"),
+      f.db.prepare("UPDATE place_people SET ends_at = ? WHERE place_id = 'place' AND account_id = 'owner'").bind(now),
+    ]);
+    for (const user of ["owner", "other", "viewer", "foreman"] as const) {
+      expect({ user, result: await f.request("/jobs/mine", user) }).toMatchObject({ user, result: { status: 404, body: noAccess } });
+    }
+  } finally { f.db.close(); date.mockRestore(); }
+});
+
 test("foreman bill status follows the current invoice and attributed payment corrections", async () => {
   const date = spyOn(Date, "now").mockReturnValue(now);
   const f = await fixture();

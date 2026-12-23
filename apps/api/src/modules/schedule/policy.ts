@@ -17,7 +17,7 @@ const jobFor = {
 export function scheduleAccess(session: SessionAccess, now: number, target: ScheduleTarget): SessionAccess {
   const access = accessClock(session, now);
   return { sql: `${access.sql}, schedule_target(id) AS (VALUES (?)), schedule_job AS MATERIALIZED (
-    SELECT j.*, p.owner_id, p.named_approver_id, p.state AS place_state, p.alias,
+    SELECT j.*, p.owner_id, p.named_approver_id, p.state AS place_state,
       area.site_zone, area.site_zone AS business_zone, b.state AS business_state,
       r.submitted_at
     FROM schedule_target t JOIN jobs j ON j.id = ${jobFor[target.kind]}

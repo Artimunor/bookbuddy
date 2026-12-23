@@ -245,7 +245,7 @@ function jobPacket(mode: ReadMode, linked = false): string {
   const foremanCards = mode === "home" || mode === "list" || mode === "whole";
   const customerSteps = foremanCards || mode === "today";
   return `json_object(${headingSql("j", placeZone)}, ${journeySql("j", at)},
-    'position', ${position("j")}, 'revision', j.revision, 'place', json_object('placeId', p.id, 'alias', p.alias),
+    'position', ${position("j")}, 'revision', j.revision, 'place', json_object('placeId', p.id, 'alias', j.site_alias),
     'providerName', b.public_name, 'customerName', CASE WHEN s.role = 'foreman' THEN ${displayName("customer")} END,
     'next', json(CASE WHEN w.id IS NOT NULL THEN ${visitJson("v", "w")} END),
     'finalAt', CASE WHEN j.state <> 'open' THEN (SELECT max(cancelled_at) FROM visits WHERE job_id = j.id) END,
@@ -294,7 +294,7 @@ function jobPacket(mode: ReadMode, linked = false): string {
         ORDER BY candidate.due_at, candidate.id LIMIT 1) END),
       'canWithdrawHandoff', j.state = 'open' AND (${liveHandoff}) AND h.issuer_id = s.account_id
         AND h.incumbent_id IS j.accountable_foreman_membership_id AND ${liveProviderHandoff("s", "j.business_id")},
-      'address', CASE WHEN s.role = 'foreman' THEN p.normalized_address END,
+      'siteAddress', CASE WHEN s.role IN ('customer', 'foreman') THEN j.site_address END,
       'arrival', json(CASE WHEN s.role = 'foreman' THEN json_object('arrangement', coalesce(r.arrival_arrangement, 'to_be_arranged'),
         'contactName', r.arrival_contact_name, 'safeNote', r.safe_note) END)` : ""})`;
 }
@@ -468,10 +468,12 @@ function read(access: SessionAccess, mode: ReadMode, options: {
     job_places AS MATERIALIZED (${customerPlaces("live_scope", at)}), ${readScope(mode === "home" && placeId === null)},
     visible_jobs AS MATERIALIZED (
       SELECT j.id, j.reference, j.business_id, j.place_id, j.requester_id, j.request_operation_id,
-        j.accountable_foreman_membership_id, j.trade, j.origin, j.state, j.revision, j.closed_at
+        j.accountable_foreman_membership_id, j.trade, j.origin, j.state, j.revision, j.closed_at,
+        j.site_alias, j.site_address
       FROM (${scopedJobIds("reader", "job_places", at, jobFilter)}) k JOIN jobs j ON j.id = k.resource_id
       UNION ALL
-      SELECT j.id, j.reference, NULL, j.place_id, j.requester_id, j.request_operation_id, NULL, j.trade, 'plannearby', 'open', 0, NULL
+      SELECT j.id, j.reference, NULL, j.place_id, j.requester_id, j.request_operation_id, NULL, j.trade, 'plannearby', 'open', 0, NULL,
+        p.alias, NULL
       FROM reader s JOIN job_places p ON s.role = 'customer' JOIN open_requests j ON j.place_id = p.id
       WHERE (${jobFilter}) AND (j.requester_id = s.account_id OR j.submitted_at >= p.history_from)
     ),
@@ -676,7 +678,7 @@ interface Job extends Heading, JourneyRow {
   providerInvoice?: ProviderInvoice | null;
   readyToBill?: number; readyBill?: ReadyBill | null;
   handoffPreview?: Extract<Extract<JobDetail, { audience: "provider_admin" }>["job"], { view: "whole" }>["handoffPreview"];
-  address?: string; arrival?: unknown; review?: unknown; canWithdrawHandoff?: number | null;
+  siteAddress?: string | null; arrival?: unknown; review?: unknown; canWithdrawHandoff?: number | null;
 }
 interface RequestRow {
   submitted: { at: number; by: string | null }; originalText: string | null; originalLanguage: string | null;
@@ -932,6 +934,8 @@ export function projectJob(rows: ReadRows, view: View, now: number, exactVisit =
         change: change && { versionId: change.versionId, state: change.state, delta: { minor: change.minor, currency: "EUR" } },
         foremanName: job.crew ? job.foreman?.displayName ?? null : null, crew: job.crew, cancellation: job.cancellation,
         chatThreadId: job.chatThreadId,
+        // An unclaimed request keeps no copy, which is not the same as an address that was not recorded.
+        ...(job.providerName === null ? {} : { siteAddress: job.siteAddress ?? null }),
         completion: completion && { ...completion, canSignOff: job.signOff?.completionId === completion.completionId },
         bill: customerBill && { billId: customerBill.billId, total: { minor: customerBill.minor, currency: "EUR" }, status: customerBill.status },
         openCase: job.openCase, cases: job.cases, rating: job.rating, requestText: job.requestText, canReport: Boolean(job.canReport),
@@ -946,7 +950,9 @@ export function projectJob(rows: ReadRows, view: View, now: number, exactVisit =
           visit: { ...live.visit, shifts: today.shifts, vacantSlotId: today.vacantSlotId }, nextStep: foremanStep(job, today, today) } };
       }
       return { audience, job: {
-        ...foremanCard(job, now), view, revision: job.revision, address: job.address, arrival: job.arrival, chatThreadId: null,
+        ...foremanCard(job, now), view, revision: job.revision,
+        // Installed apps require `address`; only `siteAddress` can say that it was not recorded.
+        address: job.siteAddress ?? "—", siteAddress: job.siteAddress ?? null, arrival: job.arrival, chatThreadId: null,
         visits: job.visits, quote: job.foremanQuote, change: job.foremanChange, bill: job.foremanBill, history: projectHistory(rows.history),
       } };
     }

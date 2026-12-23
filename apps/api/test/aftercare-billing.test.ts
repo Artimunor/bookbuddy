@@ -203,6 +203,44 @@ test("only live billing grants can issue and reconcile the effective approved in
   } finally { now.mockRestore(); }
 });
 
+test("an ended job keeps its site on every commercial and aftercare page, also after a payment correction reopens it", async () => {
+  const now = spyOn(Date, "now").mockReturnValue(friday);
+  try {
+    const f = await fixture();
+    const seen = async () => {
+      const aliases: Record<string, string> = {};
+      for (const page of ["bill", "completion", "quotes/approved-quote", "changes/approved-change"]) {
+        const { status, body } = await f.request(`/jobs/job/${page}`, "customer");
+        expect({ page, status }).toEqual({ page, status: 200 });
+        aliases[page] = (body.data as { job: { placeAlias: string } }).job.placeAlias;
+      }
+      return aliases;
+    };
+    const everywhere = (alias: string) => ({ bill: alias, completion: alias, "quotes/approved-quote": alias, "changes/approved-change": alias });
+    const rename = (alias: string) => f.db.prepare("UPDATE places SET alias = ? WHERE id = 'place'").bind(alias).run();
+    await f.signOff();
+    projection(getJobBillRoute.output, await f.request(billingPath, "billing", "issue", invoice("bill-v1")));
+    await rename("Villa Sol");
+    expect(await seen()).toEqual(everywhere("Villa Sol"));
+
+    const state = () => f.db.prepare("SELECT state, site_alias, site_address, site_fixed_at FROM jobs WHERE id = 'job'").first();
+    const site = { site_alias: "Villa Sol", site_address: "Private address", site_fixed_at: friday };
+    const pay = (id: string, expectedPriorId: string | null) => f.request("/bills/bill-v1/record-paid", "billing", id,
+      { id, expectedPriorId, amountMinor: total, verifiedReference: "bank-reference" });
+    expect((await pay("first-payment", null)).status).toBe(200);
+    expect(await state()).toEqual({ state: "closed", ...site });
+    await rename("Someone else's villa");
+    now.mockReturnValue(tuesday);
+    expect((await f.request("/bills/bill-v1/correct-payment", "billing", "correct",
+      { id: "correction", expectedPriorId: "first-payment", reason: "Wrong transfer" })).status).toBe(200);
+    expect(await state()).toEqual({ state: "open", ...site });
+    await rename("Third name");
+    expect(await seen()).toEqual(everywhere("Villa Sol"));
+    expect((await pay("second-payment", "correction")).status).toBe(200);
+    expect(await state()).toEqual({ state: "closed", ...site });
+  } finally { now.mockRestore(); }
+});
+
 test("case evidence, due reminders and minimum provider packet obey the live audience", async () => {
   const now = spyOn(Date, "now").mockReturnValue(friday);
   try {

@@ -391,7 +391,7 @@ function shiftRows(scope: string, filter: string, cached: boolean, from = "assig
       AND sh.state IN ('planned', 'active') AND v.state = 'booked' AND j.state = 'open')`;
   return `SELECT a.id AS resource_id, json_object('id', a.id, 'shiftId', sh.id, 'visitId', v.id,
     'job', json_object('id', j.id, 'reference', j.reference, 'title', ${title}${cached ? "" : `, 'placeAlias',
-      CASE WHEN v.state = 'booked' AND j.state = 'open' THEN p.alias END`}),
+      CASE WHEN v.state = 'booked' AND j.state = 'open' THEN j.site_alias END`}),
     'siteZone', ${placeZone}, 'bookedWindow', json_object('id', booked.id, 'startsAt', booked.starts_at, 'endsAt', booked.ends_at),
     'task', coalesce(${title}, sh.skill), 'state', a.state, 'isLead', ${bool("slot.is_lead = 1")},
     'foremanName', coalesce(${namedActor("manager.account_id")}, ${namedActor("a.confirmed_by")}), 'crewThreadId', ${crewThread},

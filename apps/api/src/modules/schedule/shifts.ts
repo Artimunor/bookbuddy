@@ -104,7 +104,7 @@ function shiftDetailSql(resource: string, scope: string, membership: string, ros
     FROM shifts sh JOIN visits v ON v.id = sh.visit_id
     JOIN (
       SELECT job.id, job.reference, job.trade, job.state, job.business_id, job.accountable_foreman_membership_id,
-        p.state AS place_state, p.alias, area.site_zone, b.state AS business_state
+        p.state AS place_state, job.site_alias AS alias, area.site_zone, b.state AS business_state
       FROM jobs job JOIN places p ON p.id = job.place_id JOIN businesses b ON b.id = job.business_id
       JOIN operating_areas area ON area.id = b.catchment_id
     ) j ON j.id = v.job_id WHERE sh.id = ${resource})`;
@@ -202,7 +202,7 @@ export function readShiftAgenda(session: SessionAccess, now: number, segment: Sh
     THEN coalesce(v.cancelled_at, (SELECT w.confirmed_at FROM visit_windows w WHERE w.visit_id = v.id AND w.state = 'confirmed'), a.ends_at)
     ELSE coalesce(a.dropped_at, a.ends_at) END`;
   const assignments = `SELECT ${ascending ? "a.starts_at" : ended} AS key, a.id,
-    json_object('kind', 'shift', 'shift', ${shiftJson(zone, ascending ? "p.alias" : "NULL", "a.starts_at", "a.ends_at")},
+    json_object('kind', 'shift', 'shift', ${shiftJson(zone, ascending ? "j.site_alias" : "NULL", "a.starts_at", "a.ends_at")},
     'assignment', ${assignmentJson("a")}${ascending ? `, 'nextAction', ${nextAction(at)}` : `,
     'endedAt', ${ended}, 'outcome', CASE WHEN sh.state = 'cancelled' OR v.state = 'cancelled' OR j.state = 'cancelled' THEN 'cancelled'
       WHEN a.state IN ('dropped', 'released') THEN a.state ELSE 'completed' END`}) AS value

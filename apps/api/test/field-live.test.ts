@@ -491,6 +491,40 @@ test("2-way live arrival map enforces foreman-represents-crew visibility, auto-p
   } finally { clock.mockRestore(); f.db.close(); }
 });
 
+test("the visit, its map and the crew's pages follow a corrected name and pin until the job's site is fixed", async () => {
+  const f = await fixture();
+  const clock = spyOn(Date, "now").mockReturnValue(now);
+  try {
+    await f.setOff("worker", "assignment", "crew_and_customer");
+    expect((await f.ping("worker")).status).toBe(200);
+    const correct = (alias: string, latitude: number) => f.db.prepare("UPDATE places SET alias = ?, pin = json_object('latitude', ?, 'longitude', 34) WHERE id = 'place'")
+      .bind(alias, latitude).run();
+    const read = async (actor: Actor, path: string) => {
+      const { status, body } = await f.rawCall(actor, "GET", path);
+      expect({ path, status }).toEqual({ path, status: 200 });
+      return body.data;
+    };
+    const shown = async () => ({
+      destinations: [(await f.map("customer"))?.destination, (await f.map("foreman"))?.destination],
+      aliases: [(await read("customer", livePath)).job.placeAlias, (await read("foreman", livePath)).job.placeAlias,
+        (await read("worker", "/assignments/assignment/field")).job.placeAlias, (await read("worker", briefingPath)).shift.job.placeAlias,
+        (await read("worker", "/shifts/shift")).shift.placeAlias, (await read("foreman", "/shifts/shift")).shift.placeAlias,
+        (await read("worker", "/shifts?segment=upcoming")).rows[0].shift.placeAlias],
+      address: (await read("worker", briefingPath)).site.address,
+    });
+    const at = (label: string, latitude: number) => ({ destinations: [{ latitude, longitude: 34, label }, { latitude, longitude: 34, label }],
+      aliases: Array(7).fill(label), address: "Private address" });
+    await correct("Villa Sol", 12.5);
+    expect(await shown()).toEqual(at("Villa Sol", 12.5));
+
+    // A payment correction leaves a job in this state: open again, with the copy taken when it first ended.
+    await f.db.batch([f.db.prepare("UPDATE jobs SET state = 'closed', closed_at = ? WHERE id = 'job'").bind(now),
+      f.db.prepare("UPDATE jobs SET state = 'open', closed_at = NULL WHERE id = 'job'")]);
+    await correct("Later owner's villa", 13);
+    expect(await shown()).toEqual(at("Villa Sol", 12.5));
+  } finally { clock.mockRestore(); f.db.close(); }
+});
+
 test("a worker's point needs a recorded departure and every refusal leaves no row", async () => {
   const f = await fixture();
   const clock = spyOn(Date, "now").mockReturnValue(now);

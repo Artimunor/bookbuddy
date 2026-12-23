@@ -14,7 +14,8 @@ import { confirmedWindow, foreman, jobOpen } from "../schedule/policy";
 import type { SyncProjectionReader } from "../sync/registry";
 import { assignmentBriefingKind, workerFieldChangeRows, workerFieldShiftValue } from "./attendance";
 
-export const fieldJobs = `SELECT j.*, p.owner_id, p.named_approver_id, p.state AS place_state, p.alias, p.normalized_address, p.pin AS place_pin,
+export const fieldJobs = `SELECT j.*, p.owner_id, p.named_approver_id, p.state AS place_state,
+  j.site_alias AS alias, j.site_pin AS place_pin,
   area.site_zone, b.public_name AS provider_name, b.state AS business_state,
   r.submitted_at, nullif(trim(lead.display_name), '') AS foreman_name, ${displayName("requester")} AS customer_name
   FROM jobs j JOIN places p ON p.id = j.place_id JOIN businesses b ON b.id = j.business_id
@@ -132,13 +133,13 @@ export const assignmentBriefingSyncProjection: SyncProjectionReader = {
 export function readAssignmentBriefing(session: SessionAccess, now: number, assignment: string): CommandStatement {
   const access = accessClock(session, now);
   return scopedStatement(access, `, briefing_target AS MATERIALIZED (
-    SELECT a.id, v.id AS visit_id, j.normalized_address, scope.context_id
+    SELECT a.id, v.id AS visit_id, j.site_address, scope.context_id
     ${assignmentFrom} ${confirmedWindow("v")} CROSS JOIN live_scope scope
     WHERE a.id = ? AND ${briefingAllowed}
   )
   SELECT (SELECT json_object('shift', json(${workerFieldShiftValue("briefed.id", "scope")}),
     'instruction', json(${instructionSql(currentSafetyVersion("briefed.id"))}), 'site',
-    json_object('address', briefed.normalized_address, 'arrivalPlan', json((
+    json_object('address', coalesce(briefed.site_address, '—'), 'arrivalPlan', json((
       SELECT json_object('original', json_object('language', e.detail_language, 'text', e.safe_detail), 'reading', NULL,
         'postedByName', ${displayName("actor")}, 'postedAt', e.at)
       FROM visit_activity_events e JOIN accounts actor ON actor.id = e.actor_id WHERE e.visit_id = briefed.visit_id AND e.kind = 'arrival_plan_set'

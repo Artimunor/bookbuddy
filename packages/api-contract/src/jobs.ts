@@ -244,6 +244,8 @@ export const jobCaseSummarySchema = z.object({
   caseId: idSchemaFor<"case">(), reference, state: z.enum(PROBLEM_CASE_STATES),
 });
 export const jobRatingStateSchema = z.enum(["open", "submitted"]);
+// The job's own copy of the address: fixed when the job first ended, null when it was not recorded, absent before a claim.
+const siteAddress = displayText.nullable().optional();
 // Only the requester sees their own words again; language is null when the request recorded none.
 export const jobRequestTextSchema = z.object({ text: displayText, language: localeTagSchema.nullable() });
 
@@ -274,6 +276,7 @@ export const jobDetailSchema = z.discriminatedUnion("audience", [
       rating: jobRatingStateSchema.nullable().optional(),
       requestText: jobRequestTextSchema.nullable().optional(),
       canReport: z.boolean().optional(),
+      siteAddress,
       history: historyPage,
     }),
     customerLive.extend({ view: z.literal("today"), nextStep: customerNextStep.nullable(), crewNames: z.array(displayText) }),
@@ -282,7 +285,7 @@ export const jobDetailSchema = z.discriminatedUnion("audience", [
     foremanIntake,
     openIntake,
     foremanCard.extend({
-      view: z.literal("whole"), revision: revisionSchema, address: displayText, arrival, chatThreadId: idSchemaFor<"chat_thread">().nullable(),
+      view: z.literal("whole"), revision: revisionSchema, address: displayText, siteAddress, arrival, chatThreadId: idSchemaFor<"chat_thread">().nullable(),
       visits: z.array(z.object({ visitId: idSchemaFor<"visit">(), ...visitStaffing })).optional(),
       quote: z.object({ versionId: idSchemaFor<"quote_version">(), no: z.int().positive(), state: z.enum(QUOTE_VERSION_STATES) }).nullable().optional(),
       change: z.object({ versionId: idSchemaFor<"change_version">(), no: z.int().positive(), state: z.enum(CHANGE_VERSION_STATES) }).nullable().optional(),
