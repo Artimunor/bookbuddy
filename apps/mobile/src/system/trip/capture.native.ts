@@ -47,15 +47,18 @@ const matchService = async () => owner && offScreen() === "continues"
   ? Location.ensureBackgroundSessionStarted({ ...notice, stopOnTaskRemoved: true }) : Location.stopBackgroundSession();
 
 async function readNotifications() {
-  const [{ status }, channel] = await Promise.all([Location.getNotificationPermissions(), Notifications.getNotificationChannelAsync(serviceChannel)]);
+  const [permission, channel] = await Promise.allSettled([Location.getNotificationPermissions(), Notifications.getNotificationChannelAsync(serviceChannel)]);
   // "Turn off" on the notification itself blocks only its channel.
-  return channel?.importance === Notifications.AndroidImportance.NONE ? PermissionStatus.DENIED : status;
+  if (channel.status === "fulfilled" && channel.value?.importance === Notifications.AndroidImportance.NONE) return PermissionStatus.DENIED;
+  if (permission.status === "fulfilled" && (channel.status === "fulfilled" || permission.value.status !== PermissionStatus.GRANTED)) return permission.value.status;
+  // A failed read says nothing new. Guessing "not allowed" would end a watch that can begin again only on screen.
+  return notifications;
 }
 
 async function review() {
   if (!android) return;
   const before = notifications;
-  notifications = await readNotifications().catch(() => PermissionStatus.UNDETERMINED);
+  notifications = await readNotifications();
   if (owner && notifications !== before) void inTurn(matchService);
 }
 

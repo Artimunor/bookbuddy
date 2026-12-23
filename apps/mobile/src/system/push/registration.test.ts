@@ -3,13 +3,16 @@ import { expect, mock, test } from "bun:test";
 
 const token = "ExpoPushToken[same-device]";
 let tokenReads = 0;
-mock.module("expo", () => ({ uuid: { v4: () => crypto.randomUUID() } }));
+// A double keeps the export names of whichever test file replaced the module first, so the trip capture test names the same ones.
+mock.module("expo", () => ({ uuid: { v4: () => crypto.randomUUID() }, PermissionStatus: {} }));
 mock.module("expo-constants", () => ({ default: { expoConfig: { extra: { eas: { projectId: "test-project" } } } } }));
 mock.module("expo-notifications", () => ({
   requestPermissionsAsync: async () => ({ granted: true }),
   getExpoPushTokenAsync: async () => { tokenReads++; return { data: token }; },
+  AndroidImportance: {},
+  getNotificationChannelAsync: async () => null,
 }));
-mock.module("react-native", () => ({ Platform: { OS: "ios" } }));
+mock.module("react-native", () => ({ Platform: { OS: "ios" }, AppState: {} }));
 
 // Install the native module doubles before the registration module loads.
 const { defaultPushSettings, enablePush, pushEnabledForSession, refreshPush, savePushSettings } = await import("./index");
