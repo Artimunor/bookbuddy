@@ -45,8 +45,10 @@ export function createExpoPush(accessToken?: string, transport: ExpoFetch = fetc
   async function post(path: "send" | "getReceipts", body: unknown) {
     try {
       const response = await transport(`${endpoint}/${path}`, {
-        method: "POST", headers, body: JSON.stringify(body), redirect: "error", signal: AbortSignal.timeout(10_000),
+        // workerd rejects redirect: "error"; manual returns the 3xx unfollowed, so the token and alert never reach another host.
+        method: "POST", headers, body: JSON.stringify(body), redirect: "manual", signal: AbortSignal.timeout(10_000),
       });
+      if (!response.ok) await response.body?.cancel();
       const json = response.ok ? record(await response.json()) : null;
       return json?.data;
     } catch {
