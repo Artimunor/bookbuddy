@@ -885,7 +885,7 @@
   "web.public.privacy.s2Title": "Súkromné dôkazy a automatické odstránenie metadát",
   "web.public.privacy.s3Body": "Nepriradené súbory vypršia po 7 dňoch; bežné interné médiá o postupe a záznamy dochádzky sa vymažú 90 dní po uzavretí zákazky; bežné konverzácie a preklady po 180 dňoch; minimálne auditné záznamy oprávnení sa uchovávajú 12 mesiacov. Záznamy o rozhodnutiach, aktívne spory a potvrdenia o bezpečnosti podliehajú samostatným zákonným lehotám.",
   "web.public.privacy.s3Title": "Definované lehoty uchovávania",
-  "web.public.privacy.s4Body": "Keď čitateľ používa iný jazyk, správy z četu, popisy žiadostí, ponuky a podmienky odosielame službe Google Cloud Translation v EÚ. Známe mená sa odstraňujú. Fotografie, hlasové poznámky, poznámky k príchodu a kontakty pri príchode sa na preklad neodosielajú.",
+  "web.public.privacy.s4Body": "Keď čitateľ používa iný jazyk, správy z četu, popisy žiadostí, ponuky, návrhy zmien a podmienky odosielame službe Google Cloud Translation v EÚ. Mená, kontaktné údaje a referenčné čísla, ktoré rozpoznáme, sa pred odoslaním nahradia alebo zadržia; všetko ostatné, čo je v texte napísané, sa odošle. Fotografie, hlasové poznámky, poznámky k príchodu a kontakty pri príchode sa na preklad neodosielajú.",
   "web.public.privacy.s4Title": "Strojový preklad",
   "web.public.privacy.title": "Minimálne údaje už v architektúre, nulové sledovanie podľa pravidiel",
   "web.public.repairs.eyebrow": "Opravy a menšie rekonštrukcie",

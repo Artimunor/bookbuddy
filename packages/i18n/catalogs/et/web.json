@@ -885,7 +885,7 @@
   "web.public.privacy.s2Title": "Privaatsed tõendid ja automaatne metaandmete eemaldamine",
   "web.public.privacy.s3Body": "Sidumata üleslaadimised aeguvad 7 päeva pärast; tavaline sisemine edenemismeedia ja kohalolekukirjed kustutatakse 90 päeva pärast töö sulgemist; tavalised vestlused ja tõlked kustutatakse 180 päeva pärast; minimaalseid juurdepääsu auditilogisid säilitatakse 12 kuud. Otsustuskirjed, aktiivsed vaidlused ja ohutuskinnitused järgivad eraldi seadusest tulenevaid säilitustähtaegu.",
   "web.public.privacy.s3Title": "Kindlad säilitustähtajad",
-  "web.public.privacy.s4Body": "Kui lugeja kasutab teist keelt, saadame vestlussõnumid, taotluste kirjeldused, pakkumised ja tingimused Google Cloud Translationile ELis. Tuntud nimed eemaldatakse. Fotosid, häälmärkmeid, saabumismärkmeid ja saabumiskontakte tõlkimiseks ei saadeta.",
+  "web.public.privacy.s4Body": "Kui lugeja kasutab teist keelt, saadame vestlussõnumid, taotluste kirjeldused, pakkumised, muudatusettepanekud ja tingimused Google Cloud Translationile ELis. Nimed, kontaktandmed ja viitenumbrid, mida me ära tunneme, asendatakse või jäetakse enne saatmist välja; kõik muu, mis tekstis kirjas on, saadetakse. Fotosid, häälmärkmeid, saabumismärkmeid ja saabumiskontakte tõlkimiseks ei saadeta.",
   "web.public.privacy.s4Title": "Masintõlge",
   "web.public.privacy.title": "Minimaalsed andmed arhitektuurilt, null jälgimist põhimõttelt",
   "web.public.repairs.eyebrow": "Parandustööd ja väikeremont",

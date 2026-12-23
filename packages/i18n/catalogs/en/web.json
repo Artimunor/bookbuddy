@@ -885,7 +885,7 @@
   "web.public.privacy.s2Title": "Private evidence & automatic metadata removal",
   "web.public.privacy.s3Body": "Unlinked uploads expire after 7 days; ordinary internal progress media and attendance records clear 90 days after job close; ordinary chat and translations clear after 180 days; minimal grant audit logs are retained 12 months. Decision records, active disputes, and safety acknowledgements follow separate statutory holds.",
   "web.public.privacy.s3Title": "Defined retention windows",
-  "web.public.privacy.s4Body": "When a reader uses another language, we send chat messages, request descriptions, quotes and terms to Google Cloud Translation in the EU. Known names are removed. Photos, voice notes, arrival notes and arrival contacts are not sent for translation.",
+  "web.public.privacy.s4Body": "When a reader uses another language, we send chat messages, request descriptions, quotes, change proposals and terms to Google Cloud Translation in the EU. Names, contact details and reference numbers we recognise are replaced or withheld before sending; anything else written in the text is sent. Photos, voice notes, arrival notes and arrival contacts are not sent for translation.",
   "web.public.privacy.s4Title": "Machine translation",
   "web.public.privacy.title": "Minimal data by architecture, zero surveillance by policy",
   "web.public.repairs.eyebrow": "Repairs & Small Renovations",

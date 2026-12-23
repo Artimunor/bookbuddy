@@ -885,7 +885,7 @@
   "web.public.privacy.s2Title": "Lokuð gögn og sjálfvirk hreinsun lýsigagna",
   "web.public.privacy.s3Body": "Ótengdar upphleðslur renna út eftir 7 daga; almennt innra framvinduefni og mætingarskrár eyðast 90 dögum eftir verklok; almennt spjall og þýðingar eyðast eftir 180 daga; lágmarks endurskoðunarskrár heimilda eru geymdar í 12 mánuði. Ákvörðunarskrár, virk ágreiningsmál og öryggisstaðfestingar lúta sérstakri lögbundinni varðveislu.",
   "web.public.privacy.s3Title": "Skilgreindir varðveislutímar",
-  "web.public.privacy.s4Body": "Þegar lesandi notar annað tungumál sendum við spjallskilaboð, lýsingar á beiðnum, tilboð og skilmála til Google Cloud Translation í ESB. Þekkt nöfn eru fjarlægð. Myndir, talskilaboð, athugasemdir um komu og tengiliðir við komu eru ekki send til þýðingar.",
+  "web.public.privacy.s4Body": "Þegar lesandi notar annað tungumál sendum við spjallskilaboð, lýsingar á beiðnum, tilboð, breytingartillögur og skilmála til Google Cloud Translation í ESB. Nöfnum, samskiptaupplýsingum og tilvísunarnúmerum sem við þekkjum er skipt út eða þau haldið eftir áður en sent er; allt annað sem skrifað er í textann er sent. Myndir, talskilaboð, athugasemdir um komu og tengiliðir við komu eru ekki send til þýðingar.",
   "web.public.privacy.s4Title": "Vélþýðing",
   "web.public.privacy.title": "Lágmarksgögn í hönnun, ekkert eftirlit samkvæmt stefnu",
   "web.public.repairs.eyebrow": "Viðgerðir og minni endurbætur",

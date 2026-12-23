@@ -885,7 +885,7 @@
   "web.public.privacy.s2Title": "Dovezi private și eliminarea automată a metadatelor",
   "web.public.privacy.s3Body": "Încărcările neasociate expiră după 7 zile; fișierele media interne obișnuite de progres și înregistrările de prezență se șterg la 90 de zile după închiderea lucrării; conversațiile și traducerile obișnuite se șterg după 180 de zile; jurnalele minime de audit ale permisiunilor sunt păstrate 12 luni. Înregistrările deciziilor, disputele active și confirmările de siguranță urmează termene legale separate.",
   "web.public.privacy.s3Title": "Intervale definite de păstrare",
-  "web.public.privacy.s4Body": "Când un cititor folosește altă limbă, trimitem mesajele din chat, descrierile cererilor, ofertele și termenii către Google Cloud Translation în UE. Numele cunoscute sunt eliminate. Fotografiile, notele vocale, notele de sosire și contactele de sosire nu sunt trimise spre traducere.",
+  "web.public.privacy.s4Body": "Când un cititor folosește altă limbă, trimitem mesajele din chat, descrierile cererilor, ofertele, propunerile de modificare și termenii către Google Cloud Translation în UE. Numele, datele de contact și numerele de referință pe care le recunoaștem sunt înlocuite sau reținute înainte de trimitere; tot ce este scris în plus în text se trimite. Fotografiile, notele vocale, notele de sosire și contactele de sosire nu sunt trimise spre traducere.",
   "web.public.privacy.s4Title": "Traducere automată",
   "web.public.privacy.title": "Date minime prin arhitectură, zero supraveghere prin politică",
   "web.public.repairs.eyebrow": "Reparații și renovări mici",

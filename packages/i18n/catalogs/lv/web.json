@@ -885,7 +885,7 @@
   "web.public.privacy.s2Title": "Privāti pierādījumi un automātiska metadatu noņemšana",
   "web.public.privacy.s3Body": "Nesaistītās augšupielādes beidzas pēc 7 dienām; parastā iekšējā darba gaitas multivide un apmeklējuma ieraksti tiek dzēsti 90 dienas pēc darba slēgšanas; parastās sarakstes un tulkojumi tiek dzēsti pēc 180 dienām; minimālie piekļuves audita žurnāli tiek glabāti 12 mēnešus. Lēmumu ieraksti, aktīvie strīdi un drošības apstiprinājumi pakļaujas atsevišķiem likumā noteiktajiem glabāšanas termiņiem.",
   "web.public.privacy.s3Title": "Noteikti glabāšanas termiņi",
-  "web.public.privacy.s4Body": "Kad lasītājs izmanto citu valodu, mēs sūtām tērzēšanas ziņojumus, pieprasījumu aprakstus, piedāvājumus un noteikumus pakalpojumam Google Cloud Translation ES. Zināmie vārdi tiek noņemti. Fotoattēli, balss piezīmes, ierašanās piezīmes un ierašanās kontaktpersonas tulkošanai netiek sūtīti.",
+  "web.public.privacy.s4Body": "Kad lasītājs izmanto citu valodu, mēs sūtām tērzēšanas ziņojumus, pieprasījumu aprakstus, piedāvājumus, izmaiņu priekšlikumus un noteikumus pakalpojumam Google Cloud Translation ES. Vārdus, kontaktinformāciju un atsauces numurus, ko atpazīstam, pirms sūtīšanas aizstājam vai neiekļaujam; viss pārējais, kas rakstīts tekstā, tiek nosūtīts. Fotoattēli, balss piezīmes, ierašanās piezīmes un ierašanās kontaktpersonas tulkošanai netiek sūtīti.",
   "web.public.privacy.s4Title": "Mašīntulkojums",
   "web.public.privacy.title": "Minimāli dati pēc arhitektūras, nulles uzraudzība pēc politikas",
   "web.public.repairs.eyebrow": "Remontdarbi un nelielas renovācijas",

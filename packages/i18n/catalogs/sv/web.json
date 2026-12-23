@@ -885,7 +885,7 @@
   "web.public.privacy.s2Title": "Privata underlag och automatisk borttagning av metadata",
   "web.public.privacy.s3Body": "Okopplade uppladdningar går ut efter 7 dagar; vanliga interna arbetsfoton och närvarouppgifter raderas 90 dagar efter att jobbet avslutats; vanlig chatt och översättningar raderas efter 180 dagar; minimala granskningsloggar för behörigheter sparas i 12 månader. Beslutsregister, aktiva tvister och säkerhetsbekräftelser följer separata lagstadgade bevarandetider.",
   "web.public.privacy.s3Title": "Definierade lagringsperioder",
-  "web.public.privacy.s4Body": "När en läsare använder ett annat språk skickar vi chattmeddelanden, beskrivningar av förfrågningar, offerter och villkor till Google Cloud Translation i EU. Kända namn tas bort. Foton, röstmeddelanden, ankomstanteckningar och ankomstkontakter skickas inte för översättning.",
+  "web.public.privacy.s4Body": "När en läsare använder ett annat språk skickar vi chattmeddelanden, beskrivningar av förfrågningar, offerter, ändringsförslag och villkor till Google Cloud Translation i EU. Namn, kontaktuppgifter och referensnummer som vi känner igen ersätts eller hålls tillbaka före sändning; allt annat som står i texten skickas. Foton, röstmeddelanden, ankomstanteckningar och ankomstkontakter skickas inte för översättning.",
   "web.public.privacy.s4Title": "Maskinöversättning",
   "web.public.privacy.title": "Minimal data genom arkitektur, noll övervakning som princip",
   "web.public.repairs.eyebrow": "Reparationer och mindre renoveringar",

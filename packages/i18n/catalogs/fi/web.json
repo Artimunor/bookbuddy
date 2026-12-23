@@ -885,7 +885,7 @@
   "web.public.privacy.s2Title": "Yksityiset liitteet ja automaattinen metatietojen poisto",
   "web.public.privacy.s3Body": "Liittämättömät lataukset vanhenevat 7 päivän kuluttua; tavanomaiset sisäiset etenemismediat ja läsnäolotiedot poistetaan 90 päivää työn sulkemisen jälkeen; tavanomaiset keskustelut ja käännökset poistetaan 180 päivän kuluttua; vähimmäislupalokeja säilytetään 12 kuukautta. Päätöstietueet, aktiiviset riita-asiat ja turvallisuuskuittaukset noudattavat erillisiä lakisääteisiä säilytysaikoja.",
   "web.public.privacy.s3Title": "Määritellyt säilytysajat",
-  "web.public.privacy.s4Body": "Kun lukija käyttää toista kieltä, lähetämme keskusteluviestit, pyyntöjen kuvaukset, tarjoukset ja ehdot EU:ssa toimivaan Google Cloud Translation -palveluun. Tunnetut nimet poistetaan. Valokuvia, äänimuistioita, saapumismuistiinpanoja ja saapumisyhteystietoja ei lähetetä käännettäväksi.",
+  "web.public.privacy.s4Body": "Kun lukija käyttää toista kieltä, lähetämme keskusteluviestit, pyyntöjen kuvaukset, tarjoukset, muutosehdotukset ja ehdot EU:ssa toimivaan Google Cloud Translation -palveluun. Tunnistamamme nimet, yhteystiedot ja viitenumerot korvataan tai pidätetään ennen lähettämistä; kaikki muu tekstiin kirjoitettu lähetetään. Valokuvia, äänimuistioita, saapumismuistiinpanoja ja saapumisyhteystietoja ei lähetetä käännettäväksi.",
   "web.public.privacy.s4Title": "Konekäännös",
   "web.public.privacy.title": "Minimaalinen tieto arkkitehtuurilla, nollavalvonta periaatteella",
   "web.public.repairs.eyebrow": "Korjaukset ja pienet remontit",

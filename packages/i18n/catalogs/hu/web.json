@@ -885,7 +885,7 @@
   "web.public.privacy.s2Title": "Privát bizonyítékok és automatikus metaadat-eltávolítás",
   "web.public.privacy.s3Body": "A nem csatolt feltöltések 7 nap után lejárnak; a szokásos belső előrehaladási médiafájlok és jelenléti adatok a munka lezárása után 90 nappal törlődnek; a szokásos csevegések és fordítások 180 nap után törlődnek; a minimális hozzáférési auditnaplókat 12 hónapig őrizzük meg. A döntési rekordokra, aktív vitákra és biztonsági nyugtázásokra külön törvényes megőrzési idő vonatkozik.",
   "web.public.privacy.s3Title": "Meghatározott megőrzési idők",
-  "web.public.privacy.s4Body": "Ha egy olvasó másik nyelvet használ, a csevegőüzeneteket, a kérések leírását, az árajánlatokat és a feltételeket az EU-ban működő Google Cloud Translationnek küldjük el. Az ismert neveket eltávolítjuk. A fényképeket, hangjegyzeteket, az érkezési megjegyzéseket és az érkezési kapcsolattartókat nem küldjük el fordításra.",
+  "web.public.privacy.s4Body": "Ha egy olvasó másik nyelvet használ, a csevegőüzeneteket, a kérések leírását, az árajánlatokat, a módosítási javaslatokat és a feltételeket az EU-ban működő Google Cloud Translationnek küldjük el. A felismert neveket, elérhetőségeket és hivatkozási számokat küldés előtt lecseréljük vagy visszatartjuk; minden más, ami a szövegben le van írva, elküldésre kerül. A fényképeket, hangjegyzeteket, az érkezési megjegyzéseket és az érkezési kapcsolattartókat nem küldjük el fordításra.",
   "web.public.privacy.s4Title": "Gépi fordítás",
   "web.public.privacy.title": "Architektúrából adódóan minimális adatkezelés, alapelvből adódóan nulla megfigyelés",
   "web.public.repairs.eyebrow": "Javítások és kisebb felújítások",

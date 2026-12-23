@@ -3336,7 +3336,7 @@
   "web.public.privacy.s2Title": "Privacy section 2 title.",
   "web.public.privacy.s3Body": "Privacy section 3 body.",
   "web.public.privacy.s3Title": "Privacy section 3 title.",
-  "web.public.privacy.s4Body": "Privacy page paragraph naming Google Cloud Translation in the EU as the processor of chat messages, request descriptions, quotes and terms, and what is never sent. Must stay accurate to what the API sends.",
+  "web.public.privacy.s4Body": "Privacy page paragraph naming Google Cloud Translation in the EU as the processor of chat messages, request descriptions, quotes, change proposals and terms. States that recognised names, contact details and reference numbers are replaced or withheld, that other written text is sent, and what is never sent. Must stay accurate to what the API sends.",
   "web.public.privacy.s4Title": "Heading of the machine translation section on the public privacy page.",
   "web.public.privacy.title": "Heading on /privacy.",
   "web.public.repairs.eyebrow": "Eyebrow on /services/repairs.",

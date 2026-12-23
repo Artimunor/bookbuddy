@@ -885,7 +885,7 @@
   "web.public.privacy.s2Title": "Private Nachweise & automatische Metadaten-Entfernung",
   "web.public.privacy.s3Body": "Nicht verknüpfte Uploads verfallen nach 7 Tagen; reguläre interne Fortschrittsmedien und Anwesenheitsnachweise werden 90 Tage nach Auftragsabschluss gelöscht; reguläre Chats und Übersetzungen werden nach 180 Tagen gelöscht; minimale Zugriffs-Audit-Logs werden 12 Monate aufbewahrt. Entscheidungsprotokolle, aktive Streitfälle und Sicherheitsbestätigungen unterliegen gesonderten gesetzlichen Aufbewahrungsfristen.",
   "web.public.privacy.s3Title": "Definierte Aufbewahrungsfristen",
-  "web.public.privacy.s4Body": "Wenn eine lesende Person eine andere Sprache verwendet, senden wir Chatnachrichten, Anfragebeschreibungen, Angebote und Bedingungen an Google Cloud Translation in der EU. Bekannte Namen werden entfernt. Fotos, Sprachnotizen, Ankunftshinweise und Ankunftskontakte werden nicht zur Übersetzung gesendet.",
+  "web.public.privacy.s4Body": "Wenn eine lesende Person eine andere Sprache verwendet, senden wir Chatnachrichten, Anfragebeschreibungen, Angebote, Änderungsvorschläge und Bedingungen an Google Cloud Translation in der EU. Namen, Kontaktdaten und Referenznummern, die wir erkennen, werden vor dem Senden ersetzt oder zurückgehalten; alles andere, was im Text steht, wird gesendet. Fotos, Sprachnotizen, Ankunftshinweise und Ankunftskontakte werden nicht zur Übersetzung gesendet.",
   "web.public.privacy.s4Title": "Maschinelle Übersetzung",
   "web.public.privacy.title": "Datensparsamkeit durch Architektur, keine Überwachung aus Prinzip",
   "web.public.repairs.eyebrow": "Reparaturen & kleinere Renovierungen",

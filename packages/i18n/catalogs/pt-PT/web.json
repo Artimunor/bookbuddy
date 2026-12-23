@@ -885,7 +885,7 @@
   "web.public.privacy.s2Title": "Provas privadas e remoção automática de metadados",
   "web.public.privacy.s3Body": "Carregamentos não associados expiram em 7 dias; fotos internas e assiduidade são removidos 90 dias após o fecho; mensagens e traduções após 180 dias; registos mínimos de auditoria durante 12 meses, salvo retenção legal aplicável.",
   "web.public.privacy.s3Title": "Prazos definidos de retenção",
-  "web.public.privacy.s4Body": "Quando um leitor usa outro idioma, enviamos mensagens de conversa, descrições de pedidos, orçamentos e condições para o Google Cloud Translation na UE. Os nomes conhecidos são removidos. Fotografias, notas de voz, notas de chegada e contactos de chegada não são enviados para tradução.",
+  "web.public.privacy.s4Body": "Quando um leitor usa outro idioma, enviamos mensagens de conversa, descrições de pedidos, orçamentos, propostas de alteração e condições para o Google Cloud Translation na UE. Os nomes, os dados de contacto e os números de referência que reconhecemos são substituídos ou retidos antes do envio; tudo o resto que estiver escrito no texto é enviado. Fotografias, notas de voz, notas de chegada e contactos de chegada não são enviados para tradução.",
   "web.public.privacy.s4Title": "Tradução automática",
   "web.public.privacy.title": "Dados mínimos por arquitetura, zero vigilância por política",
   "web.public.repairs.eyebrow": "Reparações e Pequenas Obras",

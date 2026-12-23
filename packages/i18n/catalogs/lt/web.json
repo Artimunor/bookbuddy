@@ -885,7 +885,7 @@
   "web.public.privacy.s2Title": "Privatūs įrodymai ir automatinis metaduomenų šalinimas",
   "web.public.privacy.s3Body": "Nesusieti įkėlimai nustoja galioti po 7 dienų; įprasta vidinė eigos medija ir lankomumo įrašai išvalomi praėjus 90 dienų po darbo užbaigimo; įprasti pokalbiai ir vertimai išvalomi po 180 dienų; minimalūs prieigos audito žurnalai saugomi 12 mėnesių. Sprendimų įrašams, aktyviems ginčams ir saugos patvirtinimams taikomi atskiri įstatyminiai saugojimo terminai.",
   "web.public.privacy.s3Title": "Aiškiai apibrėžti saugojimo terminai",
-  "web.public.privacy.s4Body": "Kai skaitytojas naudoja kitą kalbą, pokalbių žinutes, užklausų aprašymus, pasiūlymus ir sąlygas siunčiame ES teritorijoje veikiančiai „Google Cloud Translation“ paslaugai. Žinomi vardai pašalinami. Nuotraukos, balso pastabos, atvykimo pastabos ir atvykimo kontaktai vertimui nesiunčiami.",
+  "web.public.privacy.s4Body": "Kai skaitytojas naudoja kitą kalbą, pokalbių žinutes, užklausų aprašymus, pasiūlymus, pakeitimų siūlymus ir sąlygas siunčiame ES teritorijoje veikiančiai „Google Cloud Translation“ paslaugai. Atpažintus vardus, kontaktinius duomenis ir nuorodų numerius prieš siunčiant pakeičiame arba nesiunčiame; viskas, kas dar parašyta tekste, siunčiama. Nuotraukos, balso pastabos, atvykimo pastabos ir atvykimo kontaktai vertimui nesiunčiami.",
   "web.public.privacy.s4Title": "Mašininis vertimas",
   "web.public.privacy.title": "Minimalūs duomenys pagal architektūrą, nulis sekimo pagal politiką",
   "web.public.repairs.eyebrow": "Remontas ir smulki renovacija",

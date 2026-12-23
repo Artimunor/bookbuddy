@@ -885,7 +885,7 @@
   "web.public.privacy.s2Title": "Privat dokumentasjon og automatisk fjerning av metadata",
   "web.public.privacy.s3Body": "Ikke-tilknyttede opplastinger utløper etter 7 dager; vanlige interne fremdriftsmedier og oppmøteregistreringer slettes 90 dager etter avsluttet oppdrag; vanlig chat og oversettelser slettes etter 180 dager; minimale revisjonslogger for tilgang beholdes i 12 måneder. Avgjørelsesprotokoller, aktive tvister og sikkerhetsbekreftelser følger egne lovpålagte oppbevaringsfrister.",
   "web.public.privacy.s3Title": "Definerte lagringstider",
-  "web.public.privacy.s4Body": "Når en leser bruker et annet språk, sender vi chatmeldinger, beskrivelser av forespørsler, tilbud og vilkår til Google Cloud Translation i EU. Kjente navn fjernes. Bilder, talemeldinger, ankomstnotater og ankomstkontakter sendes ikke til oversettelse.",
+  "web.public.privacy.s4Body": "Når en leser bruker et annet språk, sender vi chatmeldinger, beskrivelser av forespørsler, tilbud, endringsforslag og vilkår til Google Cloud Translation i EU. Navn, kontaktopplysninger og referansenumre som vi gjenkjenner, erstattes eller holdes tilbake før sending; alt annet som står i teksten, sendes. Bilder, talemeldinger, ankomstnotater og ankomstkontakter sendes ikke til oversettelse.",
   "web.public.privacy.s4Title": "Maskinoversettelse",
   "web.public.privacy.title": "Minimale data gjennom arkitektur, null overvåking som prinsipp",
   "web.public.repairs.eyebrow": "Reparasjoner og mindre renoveringer",

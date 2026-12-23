@@ -885,7 +885,7 @@
   "web.public.privacy.s2Title": "Prove private e rimozione automatica dei metadati",
   "web.public.privacy.s3Body": "I caricamenti non collegati scadono dopo 7 giorni; i normali file multimediali interni di avanzamento e i registri presenze vengono eliminati 90 giorni dopo la chiusura del lavoro; le chat ordinarie e le traduzioni dopo 180 giorni; i registri minimi di audit delle autorizzazioni sono conservati per 12 mesi. Registri delle decisioni, contestazioni attive e conferme di sicurezza seguono termini legali separati.",
   "web.public.privacy.s3Title": "Finestre di conservazione definite",
-  "web.public.privacy.s4Body": "Quando un lettore usa un’altra lingua, inviamo i messaggi della chat, le descrizioni delle richieste, i preventivi e i termini a Google Cloud Translation nell’UE. I nomi noti vengono rimossi. Foto, note vocali, note di arrivo e contatti di arrivo non vengono inviati per la traduzione.",
+  "web.public.privacy.s4Body": "Quando un lettore usa un’altra lingua, inviamo i messaggi della chat, le descrizioni delle richieste, i preventivi, le proposte di modifica e i termini a Google Cloud Translation nell’UE. I nomi, i recapiti e i numeri di riferimento che riconosciamo vengono sostituiti o trattenuti prima dell’invio; tutto il resto di ciò che è scritto nel testo viene inviato. Foto, note vocali, note di arrivo e contatti di arrivo non vengono inviati per la traduzione.",
   "web.public.privacy.s4Title": "Traduzione automatica",
   "web.public.privacy.title": "Dati minimi per architettura, zero sorveglianza per principio",
   "web.public.repairs.eyebrow": "Riparazioni e piccole ristrutturazioni",

@@ -885,7 +885,7 @@
   "web.public.privacy.s2Title": "Pruebas privadas y eliminación automática de metadatos",
   "web.public.privacy.s3Body": "Las subidas no vinculadas caducan a los 7 días; los archivos internos ordinarios de avance y registros de asistencia se borran a los 90 días del cierre del trabajo; el chat ordinario y las traducciones se borran a los 180 días; los registros mínimos de auditoría de permisos se conservan 12 meses. Los registros de decisiones, disputas activas y confirmaciones de seguridad siguen plazos legales de retención independientes.",
   "web.public.privacy.s3Title": "Plazos de conservación definidos",
-  "web.public.privacy.s4Body": "Cuando un lector usa otro idioma, enviamos los mensajes del chat, las descripciones de solicitudes, los presupuestos y las condiciones a Google Cloud Translation en la UE. Los nombres conocidos se eliminan. Las fotos, las notas de voz, las notas de llegada y los contactos de llegada no se envían para su traducción.",
+  "web.public.privacy.s4Body": "Cuando un lector usa otro idioma, enviamos los mensajes del chat, las descripciones de solicitudes, los presupuestos, las propuestas de cambio y las condiciones a Google Cloud Translation en la UE. Los nombres, los datos de contacto y los números de referencia que reconocemos se sustituyen o se retienen antes del envío; todo lo demás que esté escrito en el texto se envía. Las fotos, las notas de voz, las notas de llegada y los contactos de llegada no se envían para su traducción.",
   "web.public.privacy.s4Title": "Traducción automática",
   "web.public.privacy.title": "Datos mínimos por arquitectura, cero vigilancia por principio",
   "web.public.repairs.eyebrow": "Reparaciones y pequeñas reformas",

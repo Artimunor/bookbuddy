@@ -885,7 +885,7 @@
   "web.public.privacy.s2Title": "Zasebna dokazila in samodejno odstranjevanje metapodatkov",
   "web.public.privacy.s3Body": "Nepovezani prenosi potečejo po 7 dneh; običajni notranji posnetki napredka in zapisi prisotnosti se izbrišejo 90 dni po zaključku opravila; običajni klepeti in prevodi se izbrišejo po 180 dneh; minimalni revizijski dnevniki dostopov se hranijo 12 mesecev. Zapisi odločitev, aktivni spori in potrditve varnosti sledijo ločenim zakonskim rokom hrambe.",
   "web.public.privacy.s3Title": "Določeni roki hrambe",
-  "web.public.privacy.s4Body": "Kadar bralec uporablja drug jezik, sporočila v klepetu, opise povpraševanj, ponudbe in pogoje pošiljamo storitvi Google Cloud Translation v EU. Znana imena se odstranijo. Fotografije, glasovne beležke, opombe o prihodu in stiki ob prihodu se za prevod ne pošiljajo.",
+  "web.public.privacy.s4Body": "Kadar bralec uporablja drug jezik, sporočila v klepetu, opise povpraševanj, ponudbe, predloge sprememb in pogoje pošiljamo storitvi Google Cloud Translation v EU. Imena, kontaktne podatke in referenčne številke, ki jih prepoznamo, pred pošiljanjem zamenjamo ali zadržimo; vse drugo, kar je napisano v besedilu, se pošlje. Fotografije, glasovne beležke, opombe o prihodu in stiki ob prihodu se za prevod ne pošiljajo.",
   "web.public.privacy.s4Title": "Strojno prevajanje",
   "web.public.privacy.title": "Minimalni podatki po zasnovi, brez nadzora po politiki",
   "web.public.repairs.eyebrow": "Popravila in manjše prenove",

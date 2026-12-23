@@ -885,7 +885,7 @@
   "web.public.privacy.s2Title": "Prywatne dowody i automatyczne usuwanie metadanych",
   "web.public.privacy.s3Body": "Niepowiązane pliki wygasają po 7 dniach; zwykłe wewnętrzne multimedia z postępu prac i rejestry obecności są usuwane 90 dni po zamknięciu zlecenia; zwykłe czaty i tłumaczenia po 180 dniach; minimalne dzienniki audytu dostępu przechowywane są przez 12 miesięcy. Zapisy decyzji, aktywne spory i potwierdzenia BHP podlegają osobnym ustawowym okresom przechowywania.",
   "web.public.privacy.s3Title": "Określone okresy przechowywania",
-  "web.public.privacy.s4Body": "Gdy czytelnik używa innego języka, wysyłamy wiadomości czatu, opisy próśb, wyceny i warunki do usługi Google Cloud Translation w UE. Znane imiona i nazwiska są usuwane. Zdjęcia, notatki głosowe, notatki dotyczące przyjazdu i osoby kontaktowe przy przyjeździe nie są wysyłane do tłumaczenia.",
+  "web.public.privacy.s4Body": "Gdy czytelnik używa innego języka, wysyłamy wiadomości czatu, opisy próśb, wyceny, propozycje zmian i warunki do usługi Google Cloud Translation w UE. Imiona i nazwiska, dane kontaktowe oraz numery referencyjne, które rozpoznajemy, są przed wysłaniem zastępowane lub wstrzymywane; wszystko inne, co jest napisane w tekście, jest wysyłane. Zdjęcia, notatki głosowe, notatki dotyczące przyjazdu i osoby kontaktowe przy przyjeździe nie są wysyłane do tłumaczenia.",
   "web.public.privacy.s4Title": "Tłumaczenie maszynowe",
   "web.public.privacy.title": "Minimalne dane z architektury, zero inwigilacji z zasady",
   "web.public.repairs.eyebrow": "Naprawy i drobne remonty",
