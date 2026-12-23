@@ -15,6 +15,7 @@ import { SyncProvider } from "../sync/provider";
 import { SyncRunner } from "../sync/runner";
 import { disablePushForSignedOutAccount, lockPushForSignedOutAccount } from "../system/push";
 import { cardRemovalReporter, cardScope } from "../system/status-cards/controller";
+import { trips } from "../system/trip/runtime";
 import { expireOfflineView, readUnlockedSession, sessionView, watchBackgroundLock } from "./lifecycle";
 import type { SessionView } from "./lifecycle";
 import { contextSummarySchema, offlineWindow, projectOfflineBootstrap } from "./offline-bootstrap";
@@ -35,6 +36,7 @@ export interface SessionAccess extends SessionState {
 const initialState: SessionState = { status: "loading", session: null, bootstrap: null, offlineBootstrap: null, preferences: null };
 const signedOut: SessionState = { ...initialState, status: "ready" };
 const SessionContext = createContext<SessionAccess | null>(null);
+const tripStopLimit = 5_000;
 const inForeground = () => AppState.currentState !== "background" && AppState.currentState !== "inactive";
 
 export function SessionProvider({ children }: { children: ReactNode }) {
@@ -51,6 +53,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const confirmed = useRef(false);
   const ending = useRef<SignOutProgress | null>(null);
   const endingFlight = useRef<Promise<void> | null>(null);
+  const leaving = useRef<Promise<void> | null>(null);
   const restoreFlight = useRef<Promise<void> | null>(null);
   const restoreAbort = useRef<AbortController | null>(null);
   const epoch = useRef(0);
@@ -140,6 +143,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const session = { accountId: account.id, sessionId, setup, expiresAt, activeContext };
     const record: ActiveSession = { state: "active", requiresUnlock: db.persistentAuthoring, credential: token, proof,
       session: { ...session, activeContext: activeContext && contextSummarySchema.parse(activeContext) } };
+    // A trip belongs to the role that started it; under another one the server refuses its positions.
+    if (sameSession && previous.session.activeContext?.contextId !== activeContext?.contextId) void trips.stop();
     const encoded = JSON.stringify(record);
     if (encoded !== JSON.stringify(previous)) await sessionStorage.save(encoded);
     if (ending.current || epoch.current !== generation) throw new Error("The local session is locked");
@@ -330,16 +335,26 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback((disposition: Disposition) => {
+    if (leaving.current) return leaving.current;
     const record = current.current;
     if (!record) return Promise.resolve();
-    ending.current = beginSignOut(record, { disposition, persistent: repo.current?.persistentAuthoring ?? false });
-    epoch.current++;
-    restoreAbort.current?.abort();
-    current.current = null;
-    confirmed.current = false;
-    lockPushForSignedOutAccount(record.session.accountId);
-    adopt(null);
-    return advanceEnding();
+    const persistent = repo.current?.persistentAuthoring ?? false;
+    const finish = () => {
+      ending.current = beginSignOut(record, { disposition, persistent });
+      epoch.current++;
+      restoreAbort.current?.abort();
+      current.current = null;
+      locked.current = null;
+      confirmed.current = false;
+      lockPushForSignedOutAccount(record.session.accountId);
+      adopt(null);
+      return advanceEnding();
+    };
+    if (!trips.unsettled()) return finish();
+    // Removing the shared point needs the credential that signing out discards.
+    const limit = new Promise<void>((resolve) => { setTimeout(resolve, tripStopLimit); });
+    leaving.current = Promise.race([trips.stop(), limit]).then(finish).finally(() => { leaving.current = null; });
+    return leaving.current;
   }, [adopt, advanceEnding]);
 
   const access = useMemo<SessionAccess>(() => ({ ...state, bootstrap: connection.offline ? null : state.bootstrap,
