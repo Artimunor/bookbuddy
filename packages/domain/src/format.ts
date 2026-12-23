@@ -94,8 +94,10 @@ function compactDate(instantMs: number, formatter: Intl.DateTimeFormat, locale: 
 export function formatZoneName(instantMs: number, zone: string | null | undefined, locale: string): string | null {
   if (!zone) return null;
   try {
-    return getClockFormatter(locale, zone, "zoneName").formatToParts(instantMs)
-      .find(({ type }) => type === "timeZoneName")?.value ?? null;
+    const parts = getClockFormatter(locale, zone, "zoneName").formatToParts(instantMs);
+    // Hermes on iOS splits the name into words of mixed types. The name comes last in every enabled language.
+    const start = parts.findIndex(({ type }) => type === "timeZoneName");
+    return start < 0 ? null : parts.slice(start).map(({ value }) => value).join("");
   } catch (error) {
     if (error instanceof RangeError) return null;
     throw error;
