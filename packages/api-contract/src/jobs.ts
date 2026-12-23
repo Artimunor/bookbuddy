@@ -374,6 +374,12 @@ export const getJobRoute = defineRoute({
   input: z.object({ params: jobParams, query: z.object({ view: jobViewSchema.default("whole"), cursor: cursorSchema.optional() }).prefault({}) }),
   output: jobDetailSchema,
 });
+// The accountable foreman's read of the request after a claim, when the open-request and handoff reads no longer apply.
+export const getJobRequestRoute = defineRoute({
+  method: "GET", path: "/jobs/:j/request", auth: "context",
+  input: z.object({ params: jobParams }),
+  output: z.object({ siteZone, request: intakeRequest }),
+});
 export const getHandoffRoute = defineRoute({
   method: "GET", path: "/handoffs/:h", auth: "context",
   input: z.object({ params: z.object({ h: jobHandoffIdSchema }) }),
@@ -440,6 +446,7 @@ export type JobCompletionSummary = z.output<typeof jobCompletionSummarySchema>;
 export type JobCaseSummary = z.output<typeof jobCaseSummarySchema>;
 export type JobRatingState = z.output<typeof jobRatingStateSchema>;
 export type JobRequestText = z.output<typeof jobRequestTextSchema>;
+export type JobRequest = z.output<typeof getJobRequestRoute.output>;
 export type SubmitRequest = z.output<typeof submitRequestRoute.input>["body"];
 export type RequestReceipt = z.output<typeof requestReceiptSchema>;
 export type HandoffReceipt = z.output<typeof handoffReceipt>;

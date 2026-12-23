@@ -81,6 +81,24 @@ const changeReadingAid = z.discriminatedUnion("status", [noReadingAid, readyRead
   affectedItems: z.string().min(1).nullable(),
 })]);
 
+// Unreviewed machine text, never a readingArtifactRef. A null field or a missing line was not translated: show its original.
+const translatedText = z.string().min(1).nullable();
+const noTranslation = z.object({ status: z.enum(["pending", "unavailable"]) });
+const readyTranslation = z.object({ status: z.literal("ready"), language: localeTagSchema });
+const translatedItems = z.array(z.object({ lineNo: no, label: z.string().min(1) }));
+const quoteTranslationSchema = z.discriminatedUnion("status", [noTranslation, readyTranslation.extend({
+  scope: translatedText, exclusions: translatedText, items: translatedItems,
+})]);
+const changeTranslationSchema = z.discriminatedUnion("status", [noTranslation, readyTranslation.extend({
+  text: translatedText, timing: translatedText, affectedItems: translatedText, items: translatedItems,
+})]);
+const termsTranslationSchema = z.discriminatedUnion("status", [noTranslation, readyTranslation.extend({
+  text: translatedText, consent: translatedText,
+})]);
+export type QuoteTranslation = z.output<typeof quoteTranslationSchema>;
+export type ChangeTranslation = z.output<typeof changeTranslationSchema>;
+export type TermsTranslation = z.output<typeof termsTranslationSchema>;
+
 const commercialDecision = z.object({
   id: decisionId,
   decision,
@@ -188,11 +206,16 @@ export const customerQuoteVersionSchema = customerQuoteSummary.extend(quoteConte
   replacedBy: quoteReplacement.nullable(),
   // The approval itself never books a visit. Read the existing scoped schedule when offered.
   hasProposedWindows: z.boolean(),
+  translation: quoteTranslationSchema.nullable().optional(),
+  termsTranslation: termsTranslationSchema.nullable().optional(),
 });
 export const customerChangeVersionSchema = customerChangeSummary.extend(changeContent.shape).extend({
   ...customerAudience,
   decision: commercialDecision.nullable(),
   replacedBy: changeReplacement.nullable(),
+  approvedBase: approvedBase.extend({ translation: quoteTranslationSchema.nullable().optional() }),
+  translation: changeTranslationSchema.nullable().optional(),
+  termsTranslation: termsTranslationSchema.nullable().optional(),
 });
 export const staffQuoteVersionSchema = staffQuoteSummary.extend(quoteContent.shape).extend({
   ...staffReview, decision: commercialDecision.nullable(), replacedBy: quoteReplacement.nullable(),
