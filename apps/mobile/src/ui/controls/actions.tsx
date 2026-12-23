@@ -152,12 +152,14 @@ export type DockProps = {
   primary: ControlAction & { live?: boolean; destructive?: boolean; glyph?: string };
   secondary?: ControlAction & { glyph?: string; iconOnly?: boolean };
   context?: string;
+  /** The context is an answer the person must notice, such as a refusal. */
+  contextAlert?: boolean;
   /** A choice that changes what the primary action does, kept in view next to it. */
   option?: ReactNode;
 };
 
 // Use as Screen.dock or Sheet.dock so the footer stays outside the scrolling content.
-export function Dock({ primary: { live, destructive, ...primary }, secondary, context, option }: DockProps) {
+export function Dock({ primary: { live, destructive, ...primary }, secondary, context, contextAlert, option }: DockProps) {
   const { color, field, space, shadow } = useBeaconTheme();
   const { fontScale } = useWindowDimensions();
   const iconAction = secondary?.iconOnly && fontScale < 1.5;
@@ -175,7 +177,7 @@ export function Dock({ primary: { live, destructive, ...primary }, secondary, co
         gap: space.grid[2],
       },
     ]}>
-      {!!context && <Copy variant="supporting" style={{ color: color.muted, textAlign: "center" }}>{context}</Copy>}
+      {!!context && <Copy variant="supporting" accessibilityRole={contextAlert ? "alert" : undefined} style={{ color: color.muted, textAlign: "center" }}>{context}</Copy>}
       {option}
       {iconAction && secondary ? <View style={{ flexDirection: "row", alignItems: "center", gap: controlMetrics(field).controlGap }}>
         <View style={{ flex: 1, minWidth: 0 }}>{primaryButton}</View>

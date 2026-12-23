@@ -11,7 +11,7 @@ import { approvedInvoice, customerBillReader, invoiceLines, paymentHead } from "
 import { visibleThreadFor } from "../chat/links";
 import { routedReviewer } from "../commercial/policy";
 import { crewDepartedAt } from "../field/customer-visit";
-import { customerJobVisitOpeningSql } from "../field/live";
+import { customerJobVisitOpeningSql, latestStamp } from "../field/live";
 import { readyAttachmentSql } from "../media/policy";
 import { unreadCounts } from "../notifications/unread";
 import type { UnreadCounts } from "../notifications/unread";
@@ -30,9 +30,11 @@ import { openRequestIds } from "./open-requests";
 
 const pageSize = 50;
 const visitDayMargin = 26 * 60 * 60 * 1000;
-// The customer-side departure fact is read once per statement into `departures`; readers join it as `dep` on the visit.
-const departedAt = "dep.at";
-const joinDepartures = "LEFT JOIN departures dep ON dep.visit_id = v.id";
+// What the customer may be told about a visit under way (the crew set off, someone checked in) is read once per statement
+// into `visit_state`; readers join it as `vs` on the visit.
+const liveState = `CASE WHEN vs.status IS NOT NULL THEN json_object('status', vs.status, 'at', vs.at) END`;
+const departedAt = `CASE WHEN vs.status = 'on_the_way' THEN vs.at END`;
+const joinVisitState = "LEFT JOIN visit_state vs ON vs.visit_id = v.id";
 // Eligibility ends on a site calendar date, which can fall an hour short of 30 days. Stop asking a day before it.
 const ratingPromptMs = (AFTERCARE_TARGETS.ratingCalendarDays - 1) * 24 * 60 * 60 * 1000;
 const casesShown = 20;
@@ -230,14 +232,14 @@ const handoffPreview = `(WITH eligible_foremen AS MATERIALIZED (
   FROM deadlines WHERE deadlines.standard IS NOT NULL OR deadlines.urgent IS NOT NULL)`;
 
 const todayVisits = (linked: boolean, whole: boolean) => {
-  const visit = visitJson("v", "booked", departedAt);
+  const visit = visitJson("v", "booked", liveState);
   const staff = whole ? linked ? "s.role = 'foreman' AND (SELECT visit_id FROM input) IS NOT NULL" : "0" : "s.role = 'foreman'";
   const customer = whole ? `WHEN s.role = 'customer' THEN json_set(${visit},
     '$.opening', json(${customerJobVisitOpeningSql("s", "b.public_name", placeZone, departedAt)}))` : "";
   const staffing = staff === "0" ? "" : `WHEN ${staff} THEN json_set(${visit},
     '$.shifts', json(${shiftSlots("v")}), '$.vacantSlotId', ${vacantSlot})`;
   const packet = `CASE ${customer} ${staffing} ELSE ${visit} END`;
-  return jsonRows(packet, `FROM visits v JOIN visit_windows booked ON booked.visit_id = v.id AND booked.state = 'confirmed' ${joinDepartures}
+  return jsonRows(packet, `FROM visits v JOIN visit_windows booked ON booked.visit_id = v.id AND booked.state = 'confirmed' ${joinVisitState}
   WHERE v.job_id = j.id AND v.state IN ('booked', 'finished') AND booked.confirmed_at <= ${at}
     AND (${linked ? "v.id = (SELECT visit_id FROM input) OR ((SELECT visit_id FROM input) IS NULL AND " : ""}
       (booked.starts_at < ${at} + ${visitDayMargin} AND booked.ends_at > ${at} - ${visitDayMargin})${linked ? ")" : ""})
@@ -251,7 +253,7 @@ function jobPacket(mode: ReadMode, linked = false): string {
   return `json_object(${headingSql("j", placeZone)}, ${journeySql("j", at)},
     'position', ${position("j")}, 'revision', j.revision, 'place', json_object('placeId', p.id, 'alias', j.site_alias),
     'providerName', b.public_name, 'customerName', CASE WHEN s.role = 'foreman' THEN ${displayName("customer")} END,
-    'next', json(CASE WHEN w.id IS NOT NULL THEN ${visitJson("v", "w", departedAt)} END),
+    'next', json(CASE WHEN w.id IS NOT NULL THEN ${visitJson("v", "w", liveState)} END),
     'finalAt', CASE WHEN j.state <> 'open' THEN (SELECT max(cancelled_at) FROM visits WHERE job_id = j.id) END,
     'foreman', json(${memberJson("j.accountable_foreman_membership_id")}),
     'handoff', json(CASE WHEN s.role = 'provider_admin' AND h.offered_at <= ${at} THEN ${handoffJson("h", at)} END),
@@ -343,7 +345,7 @@ const openRowFrom = "JOIN open_requests o ON o.id = k.resource_id JOIN places p 
 
 const jobRowFrom = `JOIN reader s ON 1 ${jobFrom}
   LEFT JOIN request_rows r ON r.job_id = j.id
-  LEFT JOIN visit_windows w ON w.id = j.window_id LEFT JOIN visits v ON v.id = w.visit_id ${joinDepartures}
+  LEFT JOIN visit_windows w ON w.id = j.window_id LEFT JOIN visits v ON v.id = w.visit_id ${joinVisitState}
   LEFT JOIN quote_versions q ON q.id = j.quote_id LEFT JOIN change_versions ch ON ch.id = j.change_id
   LEFT JOIN visit_windows offered ON offered.id = j.proposal_id LEFT JOIN job_handoffs h ON h.id = j.handoff_id`;
 const intakeRowFrom = `JOIN job_handoffs h ON h.id = k.id JOIN jobs j ON j.id = h.job_id ${jobFrom}`;
@@ -482,11 +484,14 @@ function read(access: SessionAccess, mode: ReadMode, options: {
       FROM reader s JOIN job_places p ON s.role = 'customer' JOIN open_requests j ON j.place_id = p.id
       WHERE (${jobFilter}) AND (j.requester_id = s.account_id OR j.submitted_at >= p.history_from)
     ),
-    departures AS MATERIALIZED (SELECT * FROM (
-      SELECT v.id AS visit_id, ${crewDepartedAt("v", "booked")} AS at FROM visible_jobs j CROSS JOIN reader s
-      JOIN visits v ON v.job_id = j.id AND v.state = 'booked' JOIN visit_windows booked ON booked.visit_id = v.id AND booked.state = 'confirmed'
-      WHERE s.role = 'customer' AND j.state = 'open' AND ${at} >= booked.starts_at - ${VISIT_TRIP_LEAD_MS} AND ${at} < booked.ends_at + ${VISIT_TRIP_LATE_MS}
-    ) WHERE at IS NOT NULL),
+    visit_state AS MATERIALIZED (SELECT visit_id, CASE WHEN step IN ('on_site', 'working') THEN step ELSE 'on_the_way' END AS status,
+      CASE WHEN step IN ('on_site', 'working') THEN step_at ELSE departed_at END AS at FROM (
+      SELECT v.id AS visit_id, ${crewDepartedAt("v", "booked")} AS departed_at, stamp.kind AS step, coalesce(stamp.occurred_at, stamp.recorded_at) AS step_at
+      FROM visible_jobs j CROSS JOIN reader s JOIN visits v ON v.job_id = j.id AND v.state = 'booked'
+      JOIN visit_windows booked ON booked.visit_id = v.id AND booked.state = 'confirmed'
+      LEFT JOIN customer_updates stamp ON stamp.id = ${latestStamp("'on_site', 'working', 'finished'")}
+      WHERE s.role = 'customer' AND j.state = 'open' AND ${at} >= booked.starts_at - ${VISIT_TRIP_LEAD_MS}
+    ) WHERE step IN ('on_site', 'working') OR (departed_at IS NOT NULL AND coalesce(step, '') <> 'finished')),
     request_rows AS MATERIALIZED (
       SELECT r.job_id, r.original_text, r.original_language, r.arrival_arrangement, r.arrival_contact_name, r.safe_note, r.submitted_at
       FROM visible_jobs j JOIN requests r ON r.job_id = j.id WHERE j.business_id IS NOT NULL
@@ -571,7 +576,7 @@ function read(access: SessionAccess, mode: ReadMode, options: {
         'needsYou', (SELECT count(*) FROM sorted_jobs WHERE needs_you),
         'writeQuote', (SELECT count(*) FROM sorted_jobs WHERE state = 'open' AND write_quote)),
       'live', json(${mode !== "list" || (segment === "active" && cursor.rank < 0) ? "null" : `(SELECT ${jobPacket("list")} FROM sorted_jobs j ${jobRowFrom}
-        WHERE j.visit_starts <= ${at} OR dep.at IS NOT NULL ORDER BY j.visit_starts, j.id LIMIT 1)`}),
+        WHERE j.visit_starts <= ${at} OR vs.status IS NOT NULL ORDER BY j.visit_starts, j.id LIMIT 1)`}),
       'history', json(${history ? `CASE WHEN s.role ${mode === "whole" ? "IN ('customer', 'foreman')" : "= 'customer'"} THEN ${jsonRows(historyPacket,
         `FROM history e LEFT JOIN accounts a ON a.id = e.actor_id WHERE ${after("e")} ORDER BY e.time, e.id LIMIT ${pageSize + 1}`)} ELSE '[]' END` : "'[]'"}),
       'overview', json(${isOverview ? `CASE WHEN s.role = 'provider_admin' THEN ${overviewPacket} END` : "null"})
@@ -726,7 +731,7 @@ const overviewHeading = (job: Heading) => ({ ...heading(job), title: job.title ?
 const action = <Kind extends string>(kind: Kind, recordId: string | null = null, at: number | null = null, waitingOn: string | null = null) =>
   ({ kind, recordId, at, waitingOn });
 // A crew on the road counts as live before the booked start: the customer learns it from the same list.
-const isLive = (visit: VisitRow | null, now: number): boolean => !!visit && !visit.finished && (visit.departedAt !== null || (visit.startsAt <= now && now < visit.endsAt));
+const isLive = (visit: VisitRow | null, now: number): boolean => !!visit && !visit.finished && (visit.live !== null || (visit.startsAt <= now && now < visit.endsAt));
 const days = new Map<string, Intl.DateTimeFormat>();
 
 function onSiteDay(visit: VisitRow, siteZone: string, now: number): boolean {
@@ -741,8 +746,9 @@ function onSiteDay(visit: VisitRow, siteZone: string, now: number): boolean {
 }
 
 function projectBooking(row: VisitRow) {
-  // The customer learns that the crew set off, never who or when they arrive: no name, no arrival band.
-  if (row.departedAt !== null) return { ...booking(row), status: "on_the_way" as const, step: "on_the_way" as const, arrival: null, nextUpdateAt: null, source: { at: row.departedAt, by: null } };
+  // The customer learns that the crew set off and that somebody is there, never who or when they arrive: no name, no arrival band.
+  // An arrival under review leaves no stamp, so it never reaches here.
+  if (row.live) return { ...booking(row), status: row.live.status, step: row.live.status, arrival: null, nextUpdateAt: null, source: { at: row.live.at, by: null } };
   // A confirmed window supports the booking status, not a crew/attendance milestone.
   return { ...booking(row), status: "confirmed" as const, step: null, arrival: null, nextUpdateAt: null, source: { at: row.at, by: row.by } };
 }

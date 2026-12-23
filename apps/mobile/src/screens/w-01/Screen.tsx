@@ -5,6 +5,7 @@ import { useRemote, type CachedRead } from "../../api";
 import { useFormat, useT } from "../../i18n";
 import { useOutbox, useProjection } from "../../repository/hooks";
 import { useSession } from "../../session";
+import { useSync } from "../../sync";
 import { Badge, Button, Card, Dock, IdentityChip, ListRow, Screen, StatusBanner } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
 import { HoldBanner } from "../../ui/live/HoldBanner";
@@ -51,11 +52,12 @@ export default function NowScreen() {
   const hostOffers = useRefreshable(hostOffersRead);
   const router = useRouter(); const { bootstrap } = useSession(); const { entries } = useOutbox(); const data = home.data?.audience === "worker" ? home.data : null;
   const now = useClock();
+  const sync = useSync();
   const fieldShift = useProjection("worker_field_shift", todayShift(data, agenda.data, now).assignmentId ?? "");
   return <NowView data={data} status={home.status} lastConfirmedAt={home.lastConfirmedAt} agenda={agenda.data}
     hostOffers={hostOffers.status === "ready" ? hostOffers.data.offers : undefined} progress={nowProgress(fieldShift)}
     pendingCount={entries.filter(entry => entry.status === "queued").length} name={bootstrap?.account.displayName ?? ""} now={now}
-    onRetry={() => void home.refresh()} onRefresh={() => Promise.all([home.refresh(), agenda.refresh(), hostOffers.refresh()])} onNavigate={path => router.push(path as Href)} />;
+    onRetry={() => void home.refresh()} onRefresh={() => Promise.all([home.refresh(), agenda.refresh(), hostOffers.refresh(), sync.refresh()])} onNavigate={path => router.push(path as Href)} />;
 }
 export function NowView(p: { data: Home | CachedHome | null; status: Status; lastConfirmedAt: number | null; agenda: Agenda | null; hostOffers?: readonly WorkerSessionHostOffer[]; progress: NowProgress; pendingCount?: number; name: string; now: number; onRetry: () => void; onRefresh?: () => Promise<unknown>; onNavigate: (path: string) => void }) {
   const t = useT(); const format = useFormat(); const { color, field, radius, space } = useBeaconTheme(); const d = p.data; const zone = d?.siteZone;

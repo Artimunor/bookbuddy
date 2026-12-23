@@ -98,19 +98,19 @@ export function journey({ state, quoted, booked, reached, signedOff, paymentMatc
 }
 
 interface VisitWindow { visitId: string; startsAt: number; endsAt: number }
-export interface VisitRow extends VisitWindow { at: number; by: string; finished: number; departedAt: number | null }
+export interface VisitRow extends VisitWindow { at: number; by: string; finished: number; live: { status: "on_the_way" | "on_site" | "working"; at: number } | null }
 
-/** `departedAt` is SQL for the moment the crew set off, for the readers who may be told; NULL for everyone else. */
-export function visitJson(visit: string, window: string, departedAt = "NULL"): string {
+/** `live` is SQL for what the reader may be told about a visit under way, as a JSON object; NULL for everyone else. */
+export function visitJson(visit: string, window: string, live = "NULL"): string {
   return `json_object('visitId', ${visit}.id, 'startsAt', ${window}.starts_at, 'endsAt', ${window}.ends_at,
     'at', ${window}.confirmed_at, 'by', (SELECT ${displayName("a")} FROM accounts a WHERE a.id = ${window}.confirmed_by),
-    'finished', ${visit}.state = 'finished', 'departedAt', ${departedAt})`;
+    'finished', ${visit}.state = 'finished', 'live', json(${live}))`;
 }
 
-/** `onTheRoad` keeps a visit past its booked end while a crew that set off late has not arrived; it needs the `departures` CTE. */
+/** `onTheRoad` keeps a visit past its booked end while somebody is on the way or there; it needs the `visit_state` CTE. */
 export function nextVisitId(job: string, now: string, onTheRoad = false): string {
-  return `SELECT w.id FROM visits v JOIN visit_windows w ON w.visit_id = v.id AND w.state = 'confirmed'${onTheRoad ? " LEFT JOIN departures dep ON dep.visit_id = v.id" : ""}
-    WHERE v.job_id = ${job}.id AND ${job}.state = 'open' AND v.state = 'booked' AND w.confirmed_at <= ${now} AND (w.ends_at > ${now}${onTheRoad ? " OR dep.at IS NOT NULL" : ""})
+  return `SELECT w.id FROM visits v JOIN visit_windows w ON w.visit_id = v.id AND w.state = 'confirmed'${onTheRoad ? " LEFT JOIN visit_state vs ON vs.visit_id = v.id" : ""}
+    WHERE v.job_id = ${job}.id AND ${job}.state = 'open' AND v.state = 'booked' AND w.confirmed_at <= ${now} AND (w.ends_at > ${now}${onTheRoad ? " OR vs.status IS NOT NULL" : ""})
     ORDER BY w.starts_at, v.id LIMIT 1`;
 }
 

@@ -103,7 +103,7 @@ export function DepartSheet({ data, offline, arrived, departure, share, shareRef
     {shareRefused && <Copy accessibilityRole="alert">{t("mobile.liveMap.permissionError")}</Copy>}
     {shareRefused && Platform.OS !== "web" && <Button variant="quiet" label={t("mobile.media.openSettings")} onPress={() => { void Linking.openSettings(); }} />}
   </Card> : undefined;
-  return <Sheet visible title={t("mobile.briefing.depart")} closeLabel={t("mobile.liveShift.close")} onClose={onClose} dock={<Dock context={offline && !unanswered && !sent ? t("mobile.briefing.notSent") : undefined} option={shareOption} primary={sent ? { label: t("mobile.liveShift.backToShift"), onPress: onClose } : unanswered ? { label: t("mobile.liveShift.retry"), onPress: onRetry, disabled: offline, live: true } : { label: action, onPress: () => { if (band) onSend(band, starts); }, disabled: !eligible, busy, live: true }} />}>
+  return <Sheet visible title={t("mobile.briefing.depart")} closeLabel={t("mobile.liveShift.close")} onClose={onClose} dock={<Dock context={unanswered ? t("mobile.briefing.unanswered") : departure?.state === "refused" ? t("mobile.briefing.failed") : receipt ? t("mobile.briefing.sent", { time: format.lines(receipt.at, zone)?.site ?? "" }) : offline ? t("mobile.briefing.notSent") : undefined} contextAlert={unanswered || departure?.state === "refused"} option={shareOption} primary={sent ? { label: t("mobile.liveShift.backToShift"), onPress: onClose } : unanswered ? { label: t("mobile.liveShift.retry"), onPress: onRetry, disabled: offline, live: true } : { label: action, onPress: () => { if (band) onSend(band, starts); }, disabled: !eligible, busy, live: true }} />}>
     {!data && <Copy>{t("mobile.liveShift.unavailable")}</Copy>}
     {tooLate && !arrived && !sent && <Copy>{t("mobile.liveShift.notEligible")}</Copy>}
     {data && <>
@@ -142,6 +142,5 @@ export function DepartSheet({ data, offline, arrived, departure, share, shareRef
       <Button variant="quiet" label={t("mobile.media.openSettings")} onPress={() => { void Linking.openSettings(); }} />
     </Card>}
     <View style={{ backgroundColor: color.successSoft, borderRadius: radius.input, padding: space.grid[3] }}><Copy variant="supporting" style={{ color: color.successInk }}>{t("mobile.briefing.noLocation")}</Copy></View></>}
-    {unanswered && <Copy accessibilityRole="alert">{t("mobile.briefing.unanswered")}</Copy>}{departure?.state === "refused" && <Copy>{t("mobile.briefing.failed")}</Copy>}{receipt && <Copy>{t("mobile.briefing.sent", { time: format.lines(receipt.at, zone)?.site ?? "" })}</Copy>}
   </Sheet>;
 }

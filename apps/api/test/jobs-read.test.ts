@@ -937,3 +937,71 @@ test("a crew that set off late stays on the way in every customer read until any
     expect(await home()).toMatchObject({ data: { liveVisits: [] } });
   } finally { f.db.close(); date.mockRestore(); }
 });
+
+test("every state of a visit reads the same for its customer in Now, bookings, the today view and the job", async () => {
+  const date = spyOn(Date, "now").mockReturnValue(now);
+  const f = await fixture();
+  try {
+    const start = now + 5 * minute, end = now + 45 * minute, trip = 3 * 60 * minute;
+    await f.db.batch([
+      f.db.prepare(`INSERT INTO shifts (id, visit_id, starts_at, ends_at, skill, briefing_language, state) VALUES ('shift', 'visit', ?, ?, 'carpentry', 'es', 'planned')`).bind(start, end),
+      f.db.prepare("INSERT INTO shift_slots (id, shift_id, number, is_lead) VALUES ('lead', 'shift', 1, 0)"),
+      f.db.prepare(`INSERT INTO assignments (id, slot_id, worker_membership_id, source, state, confirmed_by, confirmed_at, starts_at, ends_at)
+        VALUES ('assignment', 'lead', 'worker-member', 'ordinary', 'confirmed', 'foreman', 3, ?, ?)`).bind(start, end),
+    ]);
+    const get = async (path: string) => (await f.request(path, "owner")).body as any;
+    // [Now, bookings list, today view, job page]: where the visit is and what it says.
+    const read = async () => {
+      const job = await get("/jobs/mine");
+      const home = resultSchema(getHomeRoute.output).parse((await f.request("/home?placeId=place", "owner")).body).data;
+      const live = home.liveVisits[0]?.visit;
+      return {
+        now: live ? live.status : home.upcoming.length ? "upcoming" : "absent",
+        list: (await get("/jobs")).data.live?.visit.status ?? "absent",
+        today: (await get("/jobs/mine?view=today")).data?.job?.visit?.status ?? "absent",
+        job: (() => { const visit = (job as any).data.job.visit; return visit ? visit.status ?? "none" : "absent"; })(),
+      };
+    };
+    const all = (now: string, list: string, today: string, job: string) => ({ now, list, today, job });
+    const off = (id: string, at: number) => f.db.prepare(`INSERT INTO visit_activity_events (id, visit_id, assignment_id, actor_id, kind, at, band_start, band_end)
+      VALUES (?, 'visit', 'assignment', 'worker', 'setting_off', ?, ?, ?)`).bind(id, at, at, at + 10 * minute).run();
+    const arrive = (id: string, at: number, state: string) => f.db.prepare(`INSERT INTO attendance_events (id, assignment_id, actor_id, kind, source, actual_at, captured_at, received_at, review_state, reason_code)
+      VALUES (?, 'assignment', 'worker', 'arrival', 'self', ?, ?, ?, ?, ?)`).bind(id, at, at, at, state, state === "accepted" ? null : "out_of_window").run();
+    const stamp = (id: string, kind: string, at: number) => f.db.prepare(kind === "on_site"
+      ? "INSERT INTO customer_updates (id, visit_id, kind, occurred_at, recorded_at) VALUES (?, 'visit', ?, ?, ?)"
+      : "INSERT INTO customer_updates (id, visit_id, actor_id, kind, recorded_at) VALUES (?, 'visit', 'foreman', ?, ?)").bind(...(kind === "on_site" ? [id, kind, at, at] : [id, kind, at])).run();
+
+    // Confirmed: the visit is booked and nobody has moved. Early tap: a departure from before the trip counts for nothing.
+    expect(await read()).toMatchObject(all("upcoming", "absent", "confirmed", "none"));
+    await off("early", start - trip - minute);
+    expect(await read()).toMatchObject(all("upcoming", "absent", "confirmed", "none"));
+
+    // On the way, whether or not anybody shares a position.
+    await off("off", now - minute);
+    expect(await read()).toMatchObject(all("on_the_way", "on_the_way", "on_the_way", "on_the_way"));
+
+    // Check-in under review: nobody is told that somebody has arrived, and nobody is on the way any more either.
+    await arrive("flagged", now, "needs_review");
+    expect(await read()).toMatchObject(all("upcoming", "absent", "confirmed", "none"));
+
+    // Checked in early, before the booked start: live and on site at once.
+    await arrive("arrival", now, "accepted");
+    await stamp("on-site", "on_site", now);
+    expect(await read()).toMatchObject(all("on_site", "on_site", "on_site", "on_site"));
+
+    // Checked in on time, and the work under way, long after the booked end.
+    date.mockReturnValue(end + 90 * minute);
+    expect(await read()).toMatchObject(all("on_site", "on_site", "on_site", "on_site"));
+    await stamp("working", "working", end + 60 * minute);
+    expect(await read()).toMatchObject(all("working", "working", "working", "working"));
+
+    // Finished: no longer live anywhere.
+    await stamp("finished", "finished", end + 80 * minute);
+    await f.db.prepare("UPDATE visits SET state = 'finished' WHERE id = 'visit'").run();
+    expect(await read()).toMatchObject({ now: "absent", list: "absent" });
+
+    // Cancelled: no longer live anywhere either.
+    await f.db.prepare("UPDATE visits SET state = 'cancelled', cancelled_at = ?, cancelled_by = 'owner' WHERE id = 'visit'").bind(now).run();
+    expect(await read()).toMatchObject({ now: "absent", list: "absent" });
+  } finally { f.db.close(); date.mockRestore(); }
+});

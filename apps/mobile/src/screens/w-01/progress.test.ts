@@ -31,3 +31,18 @@ test("a shift nobody checked into does not hide a later shift that has started o
   expect(urgentShift([missed, later], 200)?.id).toBe("missed");
   expect(urgentShift([later], 200)).toBeUndefined();
 });
+
+test("the worker's Now follows every state of the visit", () => {
+  const afterEnd = bookedWindow.endsAt + 60_000;
+  const arrived = { arrival: { actualAt: 5 }, departure: null };
+  expect(nowProgress(shift())).toBe(0); // confirmed
+  expect(nowProgress(shift({ estimate: { at: opens - 1 } }))).toBe(0); // early tap
+  expect(nowProgress(shift({ estimate: { at: opens } }))).toBe(1); // on the way
+  expect(nowProgress(shift({ estimate: { at: afterEnd } }))).toBe(1); // late on the way
+  expect(nowProgress(shift({ estimate: { at: opens }, attendance: arrived }))).toBe(2); // checked in, early or on time
+  // An arrival under review is not an accepted arrival: the shift holds only the accepted one.
+  expect(nowProgress(shift({ estimate: { at: opens } }))).toBe(1);
+  expect(nowProgress(shift())).toBe(0);
+  expect(nowProgress(shift({ estimate: { at: opens }, attendance: { arrival: { actualAt: 5 }, departure: { actualAt: 9 } } }))).toBe(4); // finished
+  expect(nowProgress(shift({ estimate: { at: opens }, state: "released" }))).toBe(0); // cancelled
+});
