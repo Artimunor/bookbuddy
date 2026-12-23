@@ -131,7 +131,7 @@ export async function dispatchDocuments(env: Bindings, jobs: readonly ClaimedEff
   for (let from = 0; from < stored.length;) {
     let to = from, characters = 0;
     do characters += stored[to++]!.length; while (to < stored.length && characters + stored[to]!.length <= maxStoredCharacters);
-    // ON CONFLICT would still reach the table's own abort trigger. A request withdrawn meanwhile must stay deleted.
+    // ON CONFLICT would still reach the table's own abort trigger. A request withdrawn meanwhile gets no stored translation.
     statements.push(env.DB.prepare(`INSERT INTO document_translations
         (subject_kind, subject_id, target_locale, source_locale, content, provider, model, produced_at)
       SELECT work.kind, work.id, work.target, work.source, work.content, ?, ?, ? FROM (

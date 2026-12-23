@@ -5,6 +5,7 @@ import {
 } from "@plannearby/api-contract";
 import { MAX_REQUESTS_PER_REQUESTER_PER_DAY } from "@plannearby/domain";
 import { createApp } from "../src/app";
+import { sweepMediaRetention } from "../src/modules/media/retention";
 import type { Bindings } from "../src/bindings";
 import { runEffectBatch } from "../src/effects";
 import { randomToken } from "../src/modules/auth/crypto";
@@ -373,7 +374,7 @@ test("of two seats claiming at once exactly one takes the job; the other writes 
   } finally { f.db.close(); clock.mockRestore(); }
 });
 
-test("the requester withdraws an unclaimed request once and its offers and files go; a claimed request stays", async () => {
+test("the requester withdraws an unclaimed request once and its offers and files are released; its translation and a claimed request stay", async () => {
   const clock = spyOn(Date, "now").mockReturnValue(friday);
   const f = await fixture();
   try {
@@ -383,6 +384,7 @@ test("the requester withdraws an unclaimed request once and its offers and files
     for (const { jobId } of [open, taken]) await f.translate(jobId, "pt-PT", "A porta precisa de arranjo");
     const translated = async () => (await f.db.prepare("SELECT subject_id FROM document_translations").all()).results;
     const withdrawPath = `/requests/${open.jobId}/withdraw`;
+    expect((await f.call(`/requests/${open.jobId}`, "first")).status).toBe(200);
     for (const actor of ["other", "first"] as const) expect((await f.call(withdrawPath, actor, command("intruder"))).status).toBe(404);
     expect(await translated()).toHaveLength(2);
     const withdrawn = await f.call(withdrawPath, "customer", command("withdraw-open"));
@@ -393,9 +395,18 @@ test("the requester withdraws an unclaimed request once and its offers and files
       (SELECT delete_after FROM attachments WHERE id = 'photo') AS deleteAfter,
       (SELECT count(*) FROM notifications WHERE event_key = 'job_request_offered:' || ?1 AND read_at IS NULL) AS unread`)
       .bind(open.jobId).first()).toEqual({ open: 0, files: 0, deleteAfter: friday, unread: 0 });
-    expect(await translated()).toEqual([{ subject_id: taken.jobId }]);
+    const deleted: string[] = [];
+    await sweepMediaRetention({ DB: f.db, EVIDENCE: { delete: async (keys: string[]) => { deleted.push(...keys); } } as unknown as R2Bucket }, friday);
+    expect(await f.db.prepare("SELECT state FROM attachments WHERE id = 'photo'").first("state")).toBe("expired");
+    expect(deleted).toHaveLength(1);
+    // Records are kept: the withdrawn request's translation stays stored, but nothing reaches it any more.
+    expect((await translated()).map(({ subject_id }) => subject_id).sort()).toEqual([open.jobId, taken.jobId].sort());
     expect((await f.call(`/requests/${open.jobId}/claim`, "first", command("claim-open"))).status).toBe(404);
-    expect((await f.call(`/requests/${open.jobId}`, "first")).status).toBe(404);
+    for (const actor of ["customer", "other", "admin", "peer", "first", "second", "third", "rival"] as const) {
+      for (const path of [`/requests/${open.jobId}`, `/jobs/${open.jobId}`, `/jobs/${open.jobId}/request`]) {
+        expect({ actor, path, status: (await f.call(path, actor)).status }).toEqual({ actor, path, status: 404 });
+      }
+    }
     expect(f.notices).toHaveLength(2);
 
     expect((await f.call(`/requests/${taken.jobId}/claim`, "first", command("claim-taken"))).status).toBe(200);

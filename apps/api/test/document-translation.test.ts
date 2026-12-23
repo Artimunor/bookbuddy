@@ -243,7 +243,7 @@ test("a claimed request is still wanted by its foreman and by an offered recipie
   expect(f.calls.token).toBe(1);
 });
 
-test("a request withdrawn while the provider answers stays deleted", async () => {
+test("a request withdrawn while the provider answers gets no stored translation", async () => {
   const f = await fixture();
   await f.request("open", "Gotea el grifo");
   const id = await f.enqueue("request", "open", "foreman");
