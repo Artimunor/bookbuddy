@@ -32,7 +32,7 @@ export function VisitSummaryCard({ item, to, t, locale, viewerZone, bookedWindow
       : live ? t("web.portal.schedule.live") : t("web.portal.schedule.todayVisit");
   const kind = !status || status === "cover_arranging" || status === "no_crew_available" ? "quiet"
     : status === "finished" ? "finished" : status === "paused" ? "paused" : "live";
-  const booked = expired ? null : homeVisit ? homeVisit.arrival ?? (status === "confirmed" ? homeVisit.window : null) : bookedWindow;
+  const booked = expired ? null : homeVisit ? homeVisit.arrival ?? (status === "confirmed" || status === "on_the_way" ? homeVisit.window : null) : bookedWindow;
   const clocks = (wholeVisit
     ? window && status === "on_the_way" && formatPortalClock(window.start, window.siteZone, locale, viewerZone, window.end, true)
     : booked && formatPortalClock(booked.startsAt, siteZone, locale, viewerZone, booked.endsAt, true)) || undefined;

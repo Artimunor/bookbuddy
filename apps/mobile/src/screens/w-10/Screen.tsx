@@ -130,7 +130,7 @@ export function DepartSheet({ data, offline, arrived, commandState, receipt, sha
         {booked && <Copy variant="supporting" style={{ color: color.muted }}>{booked.zone}</Copy>}
       </View>
     {other && <><TextField label={t("mobile.briefing.enterTime")} value={custom} onChangeText={setCustom} /><NativePicker label={t("mobile.briefing.enterTime")} mode="time" date={date} time={custom} zone={zone} onChange={setCustom} />{(!customAt || customAt <= now) && <Copy>{t("mobile.briefing.invalidTime")}</Copy>}</>}
-    {estimate && <Card dense><Copy>{data.isLead ? t("mobile.briefing.customer", { name: data.foremanName, band: `${estimate.time} · ${estimate.zone}` }) : shareable ? t("mobile.briefing.internal", { name: data.foremanName }) : t("mobile.briefing.internalQuiet", { name: data.foremanName })}</Copy>{estimate.viewer && <Copy variant="supporting">{estimate.viewer}</Copy>}</Card>}
+    {estimate && <Card dense><Copy>{!shareable ? t("mobile.briefing.internalQuiet", { name: data.foremanName }) : data.isLead ? t("mobile.briefing.customer", { name: data.foremanName, band: `${estimate.time} · ${estimate.zone}` }) : t("mobile.briefing.internal", { name: data.foremanName })}</Copy>{estimate.viewer && <Copy variant="supporting">{estimate.viewer}</Copy>}</Card>}
     {shareable && !sharing && <Copy variant="supporting" style={{ color: color.muted }}>{notificationsOff ? t("mobile.liveMap.shareToggleHint") : `${t("mobile.liveMap.shareToggleHint")} ${offScreenNote}`}</Copy>}
     {notificationsOff && (starts || sharing) && <Card dense>
       <Copy accessibilityRole="alert">{t("mobile.trip.notificationsOff")}</Copy>

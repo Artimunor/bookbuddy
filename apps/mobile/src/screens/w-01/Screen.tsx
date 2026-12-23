@@ -13,6 +13,7 @@ import { useBeaconTheme } from "../../ui/theme";
 import { siteWindow } from "../c-01/clock";
 import { useRefreshable } from "../c-01/refreshable";
 import { MarketEntry } from "../market/Entry";
+import { nowProgress, type NowProgress } from "./progress";
 import { readingLanguageLabel } from "../s-12/language";
 import { useSessionHostOffers } from "../w-03/SessionOffer";
 import { Deadline, useClock } from "../w-03/Screen";
@@ -33,6 +34,7 @@ function sameDay(a: number, b: number, zone: string) {
     return false;
   }
 }
+const capsuleStates = { 0: "crewConfirmed", 1: "onTheWay", 2: "onSite", 4: "finished" } as const satisfies Record<NowProgress, string>;
 type Agenda = ShiftAgenda | CachedRead<"shift_agenda">;
 function todayShift(home: Home | CachedHome | null, agenda: Agenda | null, now: number) {
   const current = home?.assignment && home.assignment.assignment.state === "confirmed" && sameDay(home.assignment.assignment.window.startsAt, now, home.assignment.siteZone) ? home.assignment : null;
@@ -51,17 +53,15 @@ export default function NowScreen() {
   const now = useClock();
   const fieldShift = useProjection("worker_field_shift", todayShift(data, agenda.data, now).assignmentId ?? "");
   return <NowView data={data} status={home.status} lastConfirmedAt={home.lastConfirmedAt} agenda={agenda.data}
-    hostOffers={hostOffers.status === "ready" ? hostOffers.data.offers : undefined} arrivalAccepted={!!fieldShift?.attendance.arrival}
+    hostOffers={hostOffers.status === "ready" ? hostOffers.data.offers : undefined} progress={nowProgress(fieldShift)}
     pendingCount={entries.filter(entry => entry.status === "queued").length} name={bootstrap?.account.displayName ?? ""} now={now}
     onRetry={() => void home.refresh()} onRefresh={() => Promise.all([home.refresh(), agenda.refresh(), hostOffers.refresh()])} onNavigate={path => router.push(path as Href)} />;
 }
-export function NowView(p: { data: Home | CachedHome | null; status: Status; lastConfirmedAt: number | null; agenda: Agenda | null; hostOffers?: readonly WorkerSessionHostOffer[]; arrivalAccepted: boolean; pendingCount?: number; name: string; now: number; onRetry: () => void; onRefresh?: () => Promise<unknown>; onNavigate: (path: string) => void }) {
+export function NowView(p: { data: Home | CachedHome | null; status: Status; lastConfirmedAt: number | null; agenda: Agenda | null; hostOffers?: readonly WorkerSessionHostOffer[]; progress: NowProgress; pendingCount?: number; name: string; now: number; onRetry: () => void; onRefresh?: () => Promise<unknown>; onNavigate: (path: string) => void }) {
   const t = useT(); const format = useFormat(); const { color, field, radius, space } = useBeaconTheme(); const d = p.data; const zone = d?.siteZone;
   const { current, offer, shift, assignmentId } = todayShift(d, p.agenda, p.now);
   const hostOffers = p.hostOffers?.filter(item => item.cover.expiresAt > p.now);
   const shiftId = current?.assignment.shiftId ?? shift?.shift.id; const next = current?.assignment.nextStep ?? shift?.nextAction;
-  // Check-out is also the next action after a flagged arrival, which does not put the worker on site.
-  const onSite = next === "check_out" && p.arrivalAccepted;
   const shiftAction = next === "travel" || next === "depart" ? { label: t("mobile.workerOffer.onWay"), path: "depart" } : next === "check_in" ? { label: t("mobile.workerOffer.checkIn"), path: "attendance" } : next === "check_out" ? { label: t("mobile.workerOffer.checkOut"), path: "attendance" } : next === "open_briefing" || next === "check_briefing" ? { label: t("mobile.workerOffer.openBriefing"), path: "briefing" } : { label: t("mobile.workerOffer.openShift"), path: "" };
   const assignmentQuery = assignmentId ? `?assignmentId=${encodeURIComponent(assignmentId)}` : "";
   const shiftPath = `/w/shifts/${shiftId}${shiftAction.path ? `/${shiftAction.path}` : ""}${assignmentQuery}`;
@@ -82,7 +82,7 @@ export function NowView(p: { data: Home | CachedHome | null; status: Status; las
   const showShiftAction = () => p.onNavigate(p.status === "offline" && shiftAction.path === "depart" ? `/w/shifts/${shiftId}${assignmentQuery}` : shiftPath);
   const coverUntil = d?.openToCoverUntil ? format.lines(d.openToCoverUntil, d.siteZone)?.site : null;
   const steps: [string, string, string, string, string] = [t("mobile.liveShift.confirmed"), t("mobile.liveShift.onWay"), t("mobile.liveShift.onSite"), t("mobile.liveShift.working"), t("mobile.liveShift.departed")];
-  const step = onSite ? 2 : next === "check_in" ? 1 : 0;
+  const step = p.progress;
   const offerDeadlineAt = offer ? offer.awaitingConfirmationUntil ?? offer.replyBy : 0;
   const offerWindowSpan = offer?.awaitingConfirmationUntil ? 10 * 60_000 : offer?.kind === "cover" ? 10 * 60_000 : 60 * 60_000;
   const dock = offer && p.status === "ready" ? <Dock
@@ -118,7 +118,7 @@ export function NowView(p: { data: Home | CachedHome | null; status: Status; las
       <Copy variant="supporting" style={{ color: offerInk }}>{offerEffect}</Copy>
     </Pressable>}
     {shiftId && <>
-      <LiveCapsule size="hero" state={p.status === "offline" ? "quiet" : onSite ? "onSite" : "crewConfirmed"} stateLabel={steps[step]} source={title} reference={current?.reference ?? shift?.shift.job.reference}
+      <LiveCapsule size="hero" state={p.status === "offline" ? "quiet" : capsuleStates[step]} stateLabel={steps[step]} source={title} reference={current?.reference ?? shift?.shift.job.reference}
         time={when?.time} zoneLine={[when?.date, when?.zone].filter(Boolean).join(" · ")} provenance={t("mobile.liveShift.confirmedSource")}
         line={{ kind: "visit", steps, current: step, accessibilityLabel: t("mobile.liveVisit.step", { step: step + 1, stage: steps[step] }) }}
         accessibilityLabel={[title, when?.time, when?.zone, steps[step]].filter(Boolean).join(" · ")} onPress={() => p.onNavigate(`/w/shifts/${shiftId}${assignmentQuery}`)} />

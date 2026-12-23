@@ -78,7 +78,7 @@ export function Live({ item, onPress, quiet = false, pill = false, twoClock = fa
   const time = clocks ? `${clocks.time} ${clocks.zone}` : undefined;
   const at = format.siteTime(item.visit.source.at, item.siteZone);
   const sourceTime = at.kind === "available" ? `${at.site.time} ${format.zoneLabel(item.siteZone, at.site)}` : null;
-  const provenance = !sourceTime ? "" : item.visit.source.by ? t("mobile.customerHome.shared", { name: item.visit.source.by, time: sourceTime }) : t("mobile.customerHome.confirmedAt", { time: sourceTime });
+  const provenance = !sourceTime ? "" : item.visit.source.by ? t("mobile.customerHome.shared", { name: item.visit.source.by, time: sourceTime }) : status === "confirmed" ? t("mobile.customerHome.confirmedAt", { time: sourceTime }) : "";
   const steps = [t("mobile.liveVisit.stepConfirmed"), t("mobile.liveVisit.stepWay"), t("mobile.liveVisit.stepSite"), t("mobile.liveVisit.working"), t("mobile.liveVisit.stepFinished")] as const;
   const step = item.visit.step;
   const current = step === "on_the_way" ? 1 : step === "on_site" ? 2 : step === "working" ? 3 : step === "finished" ? 4 : 0;
