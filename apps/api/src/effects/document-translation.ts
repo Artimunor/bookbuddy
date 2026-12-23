@@ -6,7 +6,7 @@ import type { CommercialKind } from "../modules/commercial/policy";
 import { foremanScope } from "../modules/jobs/handoff-policy";
 import { claimSeat } from "../modules/jobs/open-requests";
 import { documentPairs, documentTranslationEffectKind } from "../modules/translation/documents";
-import { knownTerms, protectField, restoreField } from "../providers/protect";
+import { assignsSecret, knownTerms, protectField, restoreField } from "../providers/protect";
 import type { KnownParts, ProtectedField } from "../providers/protect";
 import { language, translationMaxCharacters, translationModel, translationProvider } from "../providers/translate";
 import type { LanguagePair, TranslationProvider } from "../providers/translate";
@@ -32,10 +32,15 @@ const requestReaders = `EXISTS (SELECT 1 FROM open_requests o JOIN places p ON p
     AND ${reads("m.account_id")}`, "1")})`;
 
 const list = (select: string) => `json((SELECT json_group_array(value) FROM (${select})))`;
-// Free text can name anyone at the place or in the businesses that work there.
+// Free text can name anyone at the place, in the businesses that work there, or meeting the crew. Terms belong to the
+// business and no request, so they know only its people.
 const known = (businesses: string, place: boolean) => `'people', ${list(`SELECT a.display_name AS value FROM accounts a
     WHERE a.display_name IS NOT NULL AND a.id IN (SELECT m.account_id FROM memberships m WHERE m.business_id IN (${businesses})
-      ${place ? "UNION SELECT pp.account_id FROM place_people pp WHERE pp.place_id = p.id" : ""})`)},
+      ${place ? "UNION SELECT pp.account_id FROM place_people pp WHERE pp.place_id = p.id" : ""})${place ? `
+    UNION SELECT met.arrival_contact_name FROM jobs near JOIN requests met ON met.job_id = near.id
+      WHERE near.place_id = p.id AND met.arrival_contact_name IS NOT NULL
+    UNION SELECT waiting.arrival_contact_name FROM open_requests waiting
+      WHERE waiting.place_id = p.id AND waiting.arrival_contact_name IS NOT NULL` : ""}`)},
   'names', ${list(`SELECT b.public_name AS value FROM businesses b WHERE b.id IN (${businesses})
     UNION SELECT b.legal_name FROM businesses b WHERE b.id IN (${businesses})${place ? " UNION SELECT p.alias" : ""}`)},
   'address', ${place ? "p.normalized_address" : "NULL"}`;
@@ -54,9 +59,9 @@ export const documentTranslationEffect = {
   scrub: "resource_ref", // The reference holds only the kind, ID and target, never the text.
   claimResource: `json_set(CASE (${subjectKind})
     WHEN 'request' THEN (SELECT json_object('source', o.original_language, 'fields', json_array(json_array('text', o.original_text)),
-        'contact', o.arrival_contact_name, ${known("SELECT near.business_id FROM jobs near WHERE near.place_id = p.id", true)})
-      FROM (SELECT original_text, original_language, arrival_contact_name, place_id FROM open_requests WHERE id = ${subjectId}
-        UNION ALL SELECT r.original_text, r.original_language, r.arrival_contact_name, j.place_id
+        ${known("SELECT near.business_id FROM jobs near WHERE near.place_id = p.id", true)})
+      FROM (SELECT original_text, original_language, place_id FROM open_requests WHERE id = ${subjectId}
+        UNION ALL SELECT r.original_text, r.original_language, j.place_id
         FROM requests r JOIN jobs j ON j.id = r.job_id WHERE r.job_id = ${subjectId}) o JOIN places p ON p.id = o.place_id)
     WHEN 'quote' THEN (${version("quote", "json_array('scope', v.scope), json_array('exclusions', v.exclusions)")})
     WHEN 'change' THEN (${version("change", `json_array('text', v.original_text), json_array('timing', v.timing),
@@ -67,7 +72,7 @@ export const documentTranslationEffect = {
 };
 
 type TextField = [name: string, text: string | null];
-interface DocumentInput extends KnownParts { target: string; source: string | null; fields: TextField[]; items?: TextField[]; contact?: string | null }
+interface DocumentInput extends KnownParts { target: string; source: string | null; fields: TextField[]; items?: TextField[] }
 interface Subject { id: string; source: string; fields: (readonly [name: string, field: ProtectedField])[]; html: string[]; texts: number; characters: number; bytes: number }
 export interface DocumentOutcome { id: string; state: EffectOutcome["state"] | "retryable" }
 
@@ -88,8 +93,8 @@ export async function dispatchDocuments(env: Bindings, jobs: readonly ClaimedEff
     const pair = source && pairs.find(([from, to]) => language(from) === language(source) && to.toLowerCase() === input.target.toLowerCase());
     if (!pair) { outcomes.push({ id, state: "skipped" }); continue; }
     const written = [...input.fields, ...input.items ?? []].filter((field): field is [string, string] => Boolean(field[1]));
-    if (written.some(([, text]) => looksLikeAccessCode(text, "label-only"))) { outcomes.push({ id, state: "skipped" }); continue; }
-    const terms = knownTerms({ ...input, people: input.contact ? [...input.people, input.contact] : input.people });
+    if (written.some(([, text]) => looksLikeAccessCode(text, "label-only") || assignsSecret(text))) { outcomes.push({ id, state: "skipped" }); continue; }
+    const terms = knownTerms(input, language(source));
     const fields = written.flatMap(([name, text]) => {
       const field = protectField(text, terms);
       return field ? [[name, field] as const] : [];
@@ -97,8 +102,7 @@ export async function dispatchDocuments(env: Bindings, jobs: readonly ClaimedEff
     const html = fields.flatMap(([, field]) => field.html);
     const characters = html.reduce((sum, text) => sum + text.length, 0);
     if (!html.length || html.length > maxTexts || characters > translationMaxCharacters) { outcomes.push({ id, state: "skipped" }); continue; }
-    // Documents may be processed only in the EU.
-    if (!provider?.regional) { outcomes.push({ id, state: "failed" }); continue; }
+    if (!provider) { outcomes.push({ id, state: "failed" }); continue; }
     const subject = { id, source, fields, html, texts: html.length, characters, bytes: 0 };
     const group = groups.get(pair);
     if (group) group.push(subject); else groups.set(pair, [subject]);

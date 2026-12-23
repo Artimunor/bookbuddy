@@ -1,11 +1,13 @@
 import { afterEach, expect, setSystemTime, spyOn, test } from "bun:test";
+import { looksLikeAccessCode } from "@plannearby/domain";
 import type { Bindings } from "../src/bindings";
 import type { CommandStatement } from "../src/db/commit";
 import { recordEffectIntents } from "../src/db/operations";
 import { runEffectBatch } from "../src/effects";
 import { documentIntents, documentPairs, termsIntents } from "../src/modules/translation/documents";
 import type { DocumentKind } from "../src/modules/translation/documents";
-import { knownTerms, protectField, restoreField } from "../src/providers/protect";
+import { assignsSecret, knownTerms, protectField, restoreField } from "../src/providers/protect";
+import { decodeHtml } from "../src/providers/translate";
 import type { TranslationFetch } from "../src/providers/translate";
 import { createTestD1 } from "./d1";
 import type { TestD1 } from "./d1";
@@ -299,6 +301,123 @@ test("what is hidden and what the model may see", () => {
     .toEqual(['<span translate="no">{1}</span> deja la casa; <span translate="no">{2}</span> cerrada']);
 });
 
+const household = { people: ["Claire Martin", "Łukasz Wójcik", "Søren Đorđević", "Jörg Großmann", "Lucía Prado"], names: ["Casa Norte", "Casa"],
+  address: "Calle Mayor 12, 28013 Madrid" };
+// What the provider would receive, without the markup that is ours.
+const outgoing = (text: string, terms = knownTerms(household)) =>
+  decodeHtml((protectField(text, terms)?.html ?? []).join("\n").replace(/<span translate="no">([^<]*)<\/span>/g, "$1").replace(/\{\d+\}/g, "▮"));
+
+test("identity numbers are hidden however they are written, and measures are not", () => {
+  for (const id of ["12345678A", "12345678a", "12345678V", "12345678 W", "12345678-L", "12.345.678-Z", "12.345.678 m", "12 345 678 H", "12-345-678-k",
+    "1234567L", "X1234567L", "x1234567l", "Y-1234567-W", "z 1234567 a", "X-1.234.567-V", "Y 1 234 567 T", "12345678\u2011S", "12345678.G", "B12345678", "B-12345678",
+    "B 1234567 4", "１２３４５６７８Ａ"]) {
+    expect({ id, sent: outgoing(`Titular con DNI ${id}, propietaria`) }).toEqual({ id, sent: "Titular con DNI ▮, propietaria" });
+  }
+  for (const measure of ["16 A", "230 V", "3 kW", "25 mm", "1.200 W", "120 L", "12.500,00 €", "12/03/2027"]) {
+    expect({ measure, sent: outgoing(`Instalar ${measure} aquí`) }).toEqual({ measure, sent: `Instalar ${measure} aquí` });
+  }
+});
+
+test("phone numbers are hidden across any short separator, script or line", () => {
+  for (const phone of ["06\u201112\u201134\u201156\u201178", "06·12·34·56·78", "06_12_34_56_78", "60, 01, 23, 45", "60 / 01 / 23 / 45", "60 – 01 – 23 – 45",
+    "+34 (600) 12-34-56", "6 0 0 1 2 3 4 5 6", "60\u00a001\u202f23\u200945", "60.01.23.45", "60\n01\n23\n45", "60...01...23", "٦٠ ٠١ ٢٣ ٤٥", "६०-०१-२३", "⁶⁰⁰¹²³",
+    "⑥⓪⓪①②③", "6\ufe0f\u20e30\ufe0f\u20e30\ufe0f\u20e3", "60\ue00001\ue00023", "600123 m", "60+01+23"]) {
+    expect({ phone, sent: outgoing(`Llamar al ${phone} por la tarde`) }).toEqual({ phone, sent: expect.not.stringMatching(/\p{N}/u) });
+  }
+});
+
+test("known names and addresses are hidden in every spelling", () => {
+  const hidden: [text: string, language: string, gone: RegExp][] = [
+    ["Preguntar por Lukasz mañana", "es", /luk/i], ["Preguntar por ŁUKASZ Wojcik", "es", /ukasz|jcik/i], ["Ask for Soren Dordevic", "en", /ren|evic/i],
+    ["Ask for Soeren", "en", /ren/i], ["Herr Joerg Grossmann kommt", "de", /rg|mann/i], ["Herr Jorg GROSSMANN kommt", "de", /rg|mann/i], ["Lukasz' Schlüssel", "de", /luk/i],
+    ["Claires Küche", "de", /claire/i], ["Umówić się z Łukaszem albo z Lucią", "pl", /ukasz|luc/i], ["Klucze u Łukasza Wójcika", "pl", /ukasz|jcik/i],
+    ["Luci\u0301a y Lu\u00adcía", "es", /luc|cía/i], ["Claire_Martin y Claire/Martin", "es", /claire|martin/i],
+    ["Ir a C/ Mayor 12", "es", /mayor|12/i], ["Ir a c. Mayor, nº 12", "es", /mayor|12/i], ["Ir a Mayor 12", "es", /mayor|12/i], ["Ir a la calle Mayor", "es", /mayor/i],
+    ["Ir a Calle\nMayor 12\n28013 Madrid", "es", /mayor|12|28013|madrid/i], ["Ir a Calle Mayor\n12", "es", /mayor|12/i], ["Ir a calle de Mayor, número 12", "es", /mayor|12/i],
+  ];
+  for (const [text, language, gone] of hidden) expect({ text, sent: outgoing(text, knownTerms(household, language)) }).toEqual({ text, sent: expect.not.stringMatching(gone) });
+  const at = (address: string) => knownTerms({ people: [], names: [], address });
+  expect(outgoing("Ir a Hauptstr. 5 en coche", at("Hauptstraße 5, 10115 Berlin"))).toBe("Ir a ▮ en coche");
+  expect(outgoing("Come to 10 Example St, please", at("10 Example Street, London"))).toBe("Come to ▮ St, please");
+  expect(outgoing("Ir a Cervantes 5", at("Calle de Miguel de Cervantes 5"))).toBe("Ir a ▮");
+  // The street's name is also an ordinary word.
+  expect(outgoing("Una llave de mayor tamaño")).toBe("Una llave de mayor tamaño");
+});
+
+test("a mark that newly touches or leaves a number rejects the field", () => {
+  const token = (value: string) => `<span translate="no">${value}</span>`;
+  const changed: [text: string, output: string][] = [
+    ["Mantener a 5 °C", `Keep at -${token("5 °C")}`], ["Mantener a 5 °C", `Keep at − ${token("5 °C")}`], ["Mantener a 5 °C", `Keep at \u2011${token("5 °C")}`],
+    ["Mantener a 5 °C", `Keep at &gt;${token("5 °C")}`], ["Mantener a 5 °C", `Keep at +${token("5 °C")}`],
+    ["Corte de 5 mm", `Cut of .${token("5 mm")}`], ["Corte de 5 mm", `Cut of ,${token("5 mm")}`],
+    ["Entre 10 y 30 €", `Between ${token("10")},${token("30 €")}`], ["Entre 10 y 30 €", `Between ${token("10")}.${token("30 €")}`],
+    ["Entre 10 y 30 €", `Between ${token("10")} - ${token("30 €")}`], ["Pagar 10 € / 30 €", `Pay ${token("10 €")} + ${token("30 €")}`],
+    ["Entre 10 y 30 €", `Between ${token("10")}'${token("30 €")}`], ["Cocina – 5 puertas", `Kitchen ${token("5")} doors`],
+    ["Ref 4821 lista", `Ref -${token("{1}")} ready`],
+  ];
+  for (const [text, output] of changed) expect({ text, output, kept: restoreField(protectField(text, nobody)!, [output]) }).toEqual({ text, output, kept: null });
+  const kept: [text: string, output: string, result: string][] = [
+    ["Mantener a -5 °C", `Keep at ${token("-5 °C")}`, "Keep at -5 °C"], ["Cocina – 5 puertas", `Kitchen - ${token("5")} doors`, "Kitchen - 5 doors"],
+    ["El 3 de marzo", `Am ${token("3")}. März`, "Am 3. März"], ["Garantía de 2 años", `A ${token("2")}-year warranty`, "A 2-year warranty"],
+    ["Pagar 10 € / 30 €", `Pay ${token("10 €")}/${token("30 €")} now`, "Pay 10 €/30 € now"],
+  ];
+  for (const [text, output, result] of kept) expect({ text, kept: restoreField(protectField(text, nobody)!, [output]) }).toEqual({ text, kept: result });
+});
+
+test("an assigned code or password stops the subject, also when it is only letters", () => {
+  for (const text of ["Clave: lunaNueva", "clave : lunanueva", "La clave es lunaNueva", "La clave es luna nueva.", "Clave lunanueva", "Clave\nlunanueva", "Clave = luna", "Clave → luna",
+    "clave «luna nueva»", "La clave \"luna\" abre", "clave - luna", "Código: azul", "El código del trastero: azul", "Código nuevo: azul", "El código de la puerta es azul", "código wifi luna",
+    "usa la clave luna", "Entrar con clave luna nueva", "lunaNueva es la clave", "CLAVE: LUNA", "Código\u200b: azul", "Contraseña: luna", "contraseña luna nueva", "Password is moonrise",
+    "password moonrise", "PIN: cuatro ocho", "Code: bluesky", "The code is BlueSky", "Gate code BlueSky", "Use code bluesky", "Türcode: Mondlicht", "Der Code ist Mondlicht.", "Passwort Mondlicht",
+    "Kod: ksiezyc", "Kod do bramy to ksiezyc", "Hasło: księżyc", "hasło księżyc", "Senha: lua", "Código A12B", "clave del wifi 48213"]) {
+    expect({ text, refused: assignsSecret(text) }).toEqual({ text, refused: true });
+  }
+});
+
+const trade: Record<string, string[]> = {
+  es: ["Pintar 3 habitaciones y el pasillo con pintura plástica blanca mate.", "El código postal es 28013 y la obra empieza el 12/03/2027.", "Cambiar el diferencial de 40 A y dos magnetotérmicos de 16 A.",
+    "Sustituir la caldera: muestra el código de error E4 al arrancar.", "Instalar un termo de 80 L y una toma de 230 V.", "La clave está en preparar bien la superficie antes de pintar.",
+    "Alicatar 12 m² de baño con azulejo de 20 x 20 cm.", "El cliente dará el código de la puerta el día de la visita.", "No incluye la retirada de escombros ni el permiso municipal.",
+    "Presupuesto cerrado de 1.200,50 €, IVA del 21 % incluido.", "Cumple el código técnico de la edificación.", "Cambiar la cerradura de la puerta principal y entregar 3 llaves."],
+  en: ["Paint 3 bedrooms and the hallway in matt white.", "All wiring follows the building code and is tested before handover.", "Replace the 32 A breaker and fit a 230 V socket.",
+    "The boiler shows fault code F28 when it starts.", "Tile 12 m² of bathroom wall, colour code RAL 9010.", "Fit a 40 mm worktop; delivery takes 5 days.",
+    "The price is €1,250.00 and is valid until 30/04/2027.", "Not included: scaffolding, skip hire and parking.", "Keep the room above 5 °C while the plaster dries.",
+    "Please confirm the postal code before we order materials.", "Change the front door lock and supply 3 keys.", "The customer will share the gate code on the day."],
+  de: ["Drei Zimmer und den Flur weiß streichen.", "Die Heizung zeigt den Fehlercode F28 an.", "Leitungsschutzschalter mit 16 A und Steckdose mit 230 V einbauen.",
+    "Bad mit 12 m² Fliesen im Format 30 x 60 cm belegen.", "Farbcode RAL 9010, seidenmatt.", "Der Festpreis beträgt 1.200,50 € inklusive 19 % Steuer.",
+    "Beginn am 12.03.2027, Dauer etwa 5 Tage.", "Nicht enthalten: Gerüst, Entsorgung und Parkgebühren.", "Das Schloss der Haustür tauschen und 3 Schlüssel übergeben.",
+    "Den Code für das Tor geben wir vor Ort weiter.", "Die Wand muss vor dem Streichen trocken sein.", "Arbeitsplatte 40 mm stark, Kante geölt."],
+  pl: ["Pomalować 3 pokoje i korytarz na biało.", "Kocioł pokazuje kod błędu E12 przy starcie.", "Wymienić wyłącznik 16 A i gniazdo 230 V.",
+    "Ułożyć 12 m² płytek 30 x 60 cm w łazience.", "Kod pocztowy podamy przed dostawą.", "Cena wynosi 1200 zł i obejmuje materiały.",
+    "Początek prac 12.03.2027, czas trwania około 5 dni.", "Cena nie obejmuje rusztowania ani wywozu gruzu.", "Wymienić zamek w drzwiach i przekazać 3 klucze.",
+    "Kod do bramy klient poda w dniu wizyty.", "Ściana musi być sucha przed malowaniem.", "Kod koloru RAL 9010, półmat."],
+};
+test("ordinary trade sentences still translate with their words in view", () => {
+  const failures: string[] = [];
+  let total = 0;
+  for (const [language, sentences] of Object.entries(trade)) for (const text of sentences) {
+    total++;
+    const field = looksLikeAccessCode(text, "label-only") || assignsSecret(text) ? null : protectField(text, knownTerms(household, language));
+    const line = field?.lines[0];
+    const buried = !line || typeof line === "string" ? "refused" : line.tokens.find(({ sent, value }) => sent !== value && /\p{L}{3,}/u.test(value))?.value;
+    if (buried !== undefined) failures.push(`${language}: ${text} [${buried}]`);
+    else if (restoreField(field!, field!.html.map((html) => `Tłum ${html}`)) !== `Tłum ${text}`) failures.push(`${language}: ${text} [not restored]`);
+  }
+  expect({ total, failures }).toEqual({ total: 48, failures: [] });
+});
+
+test("arrival contacts at the place are known names outside requests too", async () => {
+  const f = await fixture();
+  await f.db.prepare(`INSERT INTO requests (job_id, original_text, original_language, arrival_arrangement, arrival_contact_name, submitted_at)
+    VALUES ('job', 'Gotea', 'es', 'someone_else', 'Łucja Prado', 1)`).run();
+  await f.terms("terms");
+  await f.quote("q1", { scope: "Quedar con Lucja y con Vera", items: ["Llaves de Prado"] });
+  await f.request("open", "Gotea el grifo");
+  await f.db.prepare("UPDATE open_requests SET arrival_contact_name = 'Vera Lou'").run();
+  await f.run([await f.enqueue("quote", "q1")]);
+  expect(f.sent[0]!.contents).toEqual(['Quedar con <span translate="no">{1}</span> y con <span translate="no">{2}</span>', 'Llaves de <span translate="no">{1}</span>']);
+});
+
 test("a rejected field is omitted, and nothing is stored when every field is rejected", async () => {
   const f = await fixture();
   await f.terms("terms");
@@ -383,9 +502,9 @@ test("a later quote retries terms after a timeout, but not while an attempt is o
   expect(await f.enqueueTerms("terms", "q4")).toBeUndefined();
 });
 
-test("a missing or unusable credential, and the non-EU mode, fail without a call", async () => {
+test("a missing or unusable credential fails without a call", async () => {
   for (const over of [{ GOOGLE_TRANSLATION_CREDENTIAL: undefined }, { GOOGLE_TRANSLATION_CREDENTIAL: "not-json" },
-    { GOOGLE_TRANSLATION_PROJECT: undefined }, { GOOGLE_TRANSLATION_MODE: "v2" as const }]) {
+    { GOOGLE_TRANSLATION_PROJECT: undefined }]) {
     const f = await fixture(over);
     await f.request("open", "Gotea el grifo");
     const id = await f.enqueue("request", "open", "foreman");
