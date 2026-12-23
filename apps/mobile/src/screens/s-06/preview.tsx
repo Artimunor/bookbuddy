@@ -17,7 +17,7 @@ export function YouFixture({ state = "multi-role" }: { state?: "single-role" | "
     account={multi ? { displayName: "Mateo Ruiz", email: "mateo@example.com" } : { displayName: "Claire Martin", email: "claire@example.com" }}
     active={multi ? providerChoices[0] : customer} contexts={multi ? providerChoices : [customer]} readingLocale={multi ? "es" : "en"}
     place={multi ? undefined : "Villa Mar · Xàbia"} namedApprover={!multi} pending={state === "pending-work" ? { drafts: 1, waiting: 2, checking: 1, media: 1 } : undefined}
-    canEdit onBack={noop} onEdit={noop} onSwitch={noop} onPlaces={noop} onDisplay={noop} onPrivacy={noop} onHelp={noop} onSignOut={noop} />;
+    canEdit onBack={noop} onEdit={noop} onSwitch={noop} onPlaces={noop} onDisplay={noop} onPrivacy={noop} onHistory={noop} onHelp={noop} onSignOut={noop} />;
 }
 
 export const previews: ScreenPreview[] = [

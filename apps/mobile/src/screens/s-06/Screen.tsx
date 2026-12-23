@@ -70,7 +70,7 @@ export default function YouScreen() {
         setPlacesContext(active.contextId);
         void places.refresh();
       }} onDisplay={() => router.push("/display")}
-      onPrivacy={() => router.push("/live-privacy" as Href)} onHelp={() => router.push("/help")}
+      onPrivacy={() => router.push("/live-privacy" as Href)} onHistory={() => router.push("/delete-history" as Href)} onHelp={() => router.push("/help")}
       onSwitch={() => { openedSwitch.current = true; router.push("/switch-role"); }} onBack={() => {
         if (router.canGoBack()) router.back();
         else router.replace(active ? roleRoots[active.role] : "/help");
@@ -81,7 +81,7 @@ export default function YouScreen() {
 }
 
 export function YouView({ account, active, contexts, readingLocale, place, namedApprover, pending, loading, canEdit, openingPlaces,
-  signOutTrigger, editTrigger, switchTrigger, onBack, onEdit, onSwitch, onPlaces, onDisplay, onPrivacy, onHelp, onSignOut, onRetry }: {
+  signOutTrigger, editTrigger, switchTrigger, onBack, onEdit, onSwitch, onPlaces, onDisplay, onPrivacy, onHistory, onHelp, onSignOut, onRetry }: {
   account?: AccountIdentity;
   active?: RoleChoice;
   contexts?: readonly RoleChoice[];
@@ -101,6 +101,7 @@ export function YouView({ account, active, contexts, readingLocale, place, named
   onPlaces: () => void;
   onDisplay: () => void;
   onPrivacy: () => void;
+  onHistory: () => void;
   onHelp: () => void;
   onSignOut: () => void;
   onRetry?: () => void;
@@ -169,6 +170,7 @@ export function YouView({ account, active, contexts, readingLocale, place, named
         description={openingPlaces ? t("mobile.places.loading") : place ? isolated(place) : t("mobile.you.placesHint")} onPress={onPlaces} disabled={openingPlaces} />}
       <ListRow glyph="globe" label={t("mobile.display.title")} description={languageSummary} onPress={onDisplay} />
       <ListRow glyph="shield" label={t("mobile.you.privacy")} description={t("mobile.you.privacyHint")} onPress={onPrivacy} />
+      <ListRow glyph="clock" label={t("shared.history.title")} description={t("shared.history.hint")} onPress={onHistory} />
       <ListRow glyph="help" label={t("mobile.you.help")} description={t("mobile.you.helpHint")} onPress={onHelp} />
     </Card>
     {lines.length > 0 && <Card>

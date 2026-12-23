@@ -1,0 +1,42 @@
+import { accountHistorySchema, type AccountHistory } from "@plannearby/api-contract";
+import type { HistoryState } from "@plannearby/api-client";
+import type { ScreenPreview } from "../../preview/screens/types";
+import { DeleteHistoryView, type DeleteHistoryViewProps } from "./Screen";
+
+const ids = (name: string, count: number) => Array.from({ length: count }, (_, index) => `${name}_${index}`);
+const history = accountHistorySchema.parse({
+  asOf: Date.parse("2026-12-23T10:00:00Z"), hiddenBefore: null, kept: { jobs: 14, attendance: 52, messages: 310, ratings: 3 },
+  groups: { places: ids("place", 1), notices: ids("notice", 2_000), posts: ids("post", 2), uploads: ids("upload", 4), availability: ids("hours", 23),
+    live_location: ids("visit", 1), check_in_locations: ids("event", 6) },
+});
+const nothing: AccountHistory = { ...history, kept: { jobs: 0, attendance: 0, messages: 0, ratings: 0 },
+  groups: { places: [], notices: [], posts: [], uploads: [], availability: [], live_location: [], check_in_locations: [] } };
+const choose: HistoryState = { step: "choose", busy: null, history, chosen: ["notices", "posts"], code: null, problem: null, visibilityProblem: null, deleted: [] };
+const code: HistoryState = { ...choose, step: "code", chosen: ["notices", "uploads"], code: { expiresAt: Date.now() + 600_000, resendAt: Date.now() + 45_000 } };
+const noop = () => {};
+
+const states: Record<string, { state: HistoryState | null } & Partial<DeleteHistoryViewProps>> = {
+  choose: { state: choose },
+  empty: { state: { ...choose, history: nothing, chosen: [] } },
+  hidden: { state: { ...choose, history: { ...history, hiddenBefore: history.asOf } } },
+  "hide-failed": { state: { ...choose, visibilityProblem: "failed" } },
+  "uploads-needed": { state: choose, uploadsNeeded: true },
+  "code-unconfirmed": { state: { ...choose, problem: { kind: "unconfirmed", request: "code" } } },
+  loading: { state: { ...choose, history: null, busy: "load" } },
+  "load-failed": { state: { ...choose, history: null, problem: { kind: "failed" } } },
+  offline: { state: null, offline: true },
+  "offline-loaded": { state: choose, offline: true },
+  code: { state: code, initialCode: "482913" },
+  "code-uploads-needed": { state: code, initialCode: "482913", uploadsNeeded: true },
+  "wrong-code": { state: { ...code, problem: { kind: "wrong_code", triesLeft: 3 } } },
+  expired: { state: { ...code, code: { expiresAt: 1, resendAt: 1 }, problem: { kind: "expired" } } },
+  "code-unusable": { state: { ...code, code: null, problem: { kind: "code_unusable" } } },
+  locked: { state: { ...code, code: { expiresAt: Date.now() + 600_000, resendAt: 1 }, problem: { kind: "wait", request: "deletion", until: Date.now() + 900_000 } } },
+  "code-limit": { state: { ...code, code: { expiresAt: Date.now() + 600_000, resendAt: 1 }, problem: { kind: "wait", request: "code", until: Date.now() + 900_000 } }, initialCode: "482913" },
+  "delete-failed": { state: { ...code, problem: { kind: "failed" } }, initialCode: "482913" },
+  unconfirmed: { state: { ...code, problem: { kind: "unconfirmed", request: "deletion" } } },
+  done: { state: { ...choose, step: "done", history: { ...history, groups: { ...history.groups, notices: [], uploads: [] } }, chosen: [], deleted: ["notices", "uploads"] } },
+};
+
+export const previews: ScreenPreview[] = Object.entries(states).map(([state, props]) => ({ id: "S-20", state, render: () =>
+  <DeleteHistoryView offline={false} email="claire@example.com" uploadsNeeded={false} canHide onRetry={noop} onLeave={noop} onSavedLocations={noop} {...props} /> }));
