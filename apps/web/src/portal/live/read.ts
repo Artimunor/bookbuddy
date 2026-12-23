@@ -70,7 +70,7 @@ export function createLiveVisitRead(api: ApiClient, jobId: string, visitId: stri
       : cursor ? { ...page, moments: [...previous.moments, ...page.moments] }
       : previous.moments.length > headSize ? reconcileHead(page, previous) : page;
     if (!cursor) headSize = page?.moments.length ?? 0;
-    if (read.visit) live.adopt(read.visit.arrivalMap ?? null, read.serverTime, Object.values(visitTripRange(read.visit.window)));
+    if (read.visit) live.adopt(read.visit.arrivalMap ?? null, read.serverTime, visitTripRange(read.visit.window));
     else live.clear();
     publish({ visit, failed: !visit, loading: false, canSubscribe: !!visit });
     if (queued && visit) void load();

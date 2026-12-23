@@ -100,7 +100,7 @@ export function useLiveMap(visitId: string | null, visit: { arrivalMap?: Arrival
   const live = useMemo(() => createLiveMap(visitId, { reread: () => latest.current(), nextChange: nextLivePointChange }), [visitId]);
   // While the visit is read again or cannot be read, `map` stays and `readAt` is null: there is nothing new to take over.
   useLayoutEffect(() => {
-    if (readAt !== null) live.adopt(map, readAt, booked && Object.values(visitTripRange(booked)));
+    if (readAt !== null) live.adopt(map, readAt, booked && visitTripRange(booked));
     else if (!map) live.clear();
   }, [live, map, booked, readAt]);
   useWhileVisible(live.run);

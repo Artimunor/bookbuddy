@@ -98,7 +98,7 @@ test("time passes on the map without frames, by the server's clock, and only whi
 test("while someone looks, the clock moves on exactly at each time the screen depends on, also without a map", () => {
   const { live } = setup(null);
   const stop = live.run();
-  live.adopt(null, start, [start + 1_000, start + 40 * 86_400_000]);
+  live.adopt(null, start, { opensAt: start + 1_000, closesAt: start + 40 * 86_400_000 });
   jest.advanceTimersByTime(999);
   expect(live.snapshot().now).toBe(start);
   jest.advanceTimersByTime(1);
@@ -106,4 +106,30 @@ test("while someone looks, the clock moves on exactly at each time the screen de
   jest.advanceTimersByTime(40 * 86_400_000 - 1_000);
   expect(live.snapshot().now).toBe(start + 40 * 86_400_000);
   stop();
+});
+
+test("an open map drops its markers when the trip window closes, and no late frame or read brings them back", () => {
+  const { live, marker } = setup();
+  const closesAt = start + 60_000;
+  const trip = { opensAt: start - 3_600_000, closesAt };
+  const stop = live.run();
+  live.adopt(map(crew), start, trip);
+  jest.advanceTimersByTime(5_000);
+  live.receive(frame());
+  jest.advanceTimersByTime(54_999);
+  expect(marker()).toMatchObject({ updatedAt: start + 5_000 });
+  jest.advanceTimersByTime(1);
+  expect(live.snapshot()).toEqual({ map: null, now: closesAt });
+  live.receive(frame({ updatedAt: closesAt + 1_000 }));
+  live.adopt(map(crew), closesAt + 2_000, trip);
+  expect(live.snapshot().map).toBeNull();
+  stop();
+});
+
+test("a map that was out of sight at the closing time shows no marker on return", () => {
+  const { live } = setup();
+  live.adopt(map(crew), start, { opensAt: start - 3_600_000, closesAt: start + 60_000 });
+  jest.advanceTimersByTime(120_000);
+  live.run()();
+  expect(live.snapshot().map).toBeNull();
 });
