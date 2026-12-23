@@ -7,6 +7,7 @@ import type { SyncResult } from "../sync/runner";
 import type { AttendanceStatus } from "./attendance";
 import { draftExpiresAfter, snapshotWindow } from "./cache";
 import type { CachedProjections, ProjectionKind } from "./cache";
+import type { NeededGroups, NeededIds } from "./history";
 import type { RemoteCacheKind } from "./remote-cache";
 import type { Draft, DraftKey, DraftValue, NewOperation, OutboxEntry, PendingDraft, ProgressReceipt, ProjectionQuery, RepositoryTopic, Scope, ScopedRepository } from "./repository";
 
@@ -170,10 +171,11 @@ export function useStagedMediaCount() {
 }
 
 /** Null until this phone has looked. A phone that cannot tell answers yes. */
-export function useUploadsNeeded(uploadIds: readonly string[]): boolean | null {
+export function useNeededGroups(shown: NeededIds | null): NeededGroups | null {
   const drafts = useRevision("drafts");
   const outbox = useRevision("outbox");
-  return useRead("media", useCallback((repo: ScopedRepository) => repo.needsUploads(new Set(uploadIds)).catch(() => true), [uploadIds, drafts, outbox]));
+  return useRead("media", useCallback((repo: ScopedRepository) => shown ? repo.neededGroups(shown).catch(() => ({ places: true, uploads: true }))
+    : Promise.resolve(null), [shown, drafts, outbox]));
 }
 
 export function useDraft<Value extends DraftValue = DraftValue>(key: DraftKey | null): {

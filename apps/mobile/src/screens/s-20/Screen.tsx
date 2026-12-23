@@ -7,7 +7,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExter
 import { View } from "react-native";
 import { useApiAccess } from "../../api/provider";
 import { useFormat, useLocale, useT } from "../../i18n";
-import { useRepository, useUploadsNeeded } from "../../repository/hooks";
+import { useRepository, useNeededGroups } from "../../repository/hooks";
+import type { NeededGroups } from "../../repository/history";
 import type { SessionAccess } from "../../session/provider";
 import { trips } from "../../system/trip/runtime";
 import { Button, Card, CodeField, EmptyState, ListRow, Screen, StatusBanner, SwitchRow } from "../../ui/controls";
@@ -19,7 +20,6 @@ import { createPhoneHistory } from "./history";
 
 type AuthClient = NonNullable<ReturnType<typeof useAuthClient>>;
 type Contexts = NonNullable<SessionAccess["bootstrap"]>["contexts"];
-const noIds: readonly string[] = [];
 
 export default function DeleteHistoryScreen() {
   const router = useRouter();
@@ -43,7 +43,7 @@ export default function DeleteHistoryScreen() {
   if (session && auth && known) {
     return <History key={session.sessionId} auth={auth} {...known} offline={offline} onLeave={leave} onSavedLocations={onSavedLocations} />;
   }
-  return <DeleteHistoryView state={null} unavailable={failed || (!loading && !bootstrap)} offline={offline} email="" uploadsNeeded={null} canHide={false}
+  return <DeleteHistoryView state={null} unavailable={failed || (!loading && !bootstrap)} offline={offline} email="" needed={null} canHide={false}
     onRetry={() => { retry(); setTries((count) => count + 1); }} onLeave={leave} onSavedLocations={onSavedLocations} />;
 }
 
@@ -60,7 +60,7 @@ function History({ auth, device, contexts, offline, onLeave, onSavedLocations }:
   }));
   const state = useSyncExternalStore(controller.subscribe, controller.getState, controller.getState);
   const { step, history, chosen } = state;
-  const uploadsNeeded = useUploadsNeeded(history?.groups.uploads ?? noIds);
+  const needed = useNeededGroups(history?.groups ?? null);
   const visitedLocations = useRef(false);
 
   useEffect(() => { if (!offline && !controller.getState().history) void controller.load(); }, [controller, offline]);
@@ -69,10 +69,10 @@ function History({ auth, device, contexts, offline, onLeave, onSavedLocations }:
     if (visitedLocations.current && !isOffline()) { visitedLocations.current = false; void controller.load(); }
   }, [controller, isOffline]));
   useEffect(() => {
-    if (step === "choose" && uploadsNeeded && chosen.includes("uploads")) controller.choose("uploads", false);
-  }, [controller, step, uploadsNeeded, chosen]);
+    if (step === "choose") for (const group of chosen) if (guarded(group) && needed?.[group]) controller.choose(group, false);
+  }, [controller, step, needed, chosen]);
 
-  return <DeleteHistoryView state={state} offline={offline} email={device.email} uploadsNeeded={uploadsNeeded}
+  return <DeleteHistoryView state={state} offline={offline} email={device.email} needed={needed}
     canHide={contexts.some(({ role }) => role === "customer" || role === "worker")}
     onChoose={controller.choose} onRetry={() => { void controller.load(); }} onRequestCode={() => { void controller.requestCode(); }}
     onResend={() => { void controller.resend(); }} onConfirm={(code) => { void controller.confirm(code); }}
@@ -88,7 +88,7 @@ export type DeleteHistoryViewProps = {
   offline: boolean;
   email: string;
   /** Null until this phone has looked. */
-  uploadsNeeded: boolean | null;
+  needed: NeededGroups | null;
   canHide: boolean;
   initialCode?: string;
   onChoose?: (group: HistoryGroup, on: boolean) => void;
@@ -127,6 +127,13 @@ export function DeleteHistoryView(props: DeleteHistoryViewProps) {
 
 type StepProps = DeleteHistoryViewProps & { state: HistoryState; history: AccountHistory };
 
+const guarded = (group: HistoryGroup): group is keyof NeededGroups => group === "places" || group === "uploads";
+
+function useReasons(): Record<keyof NeededGroups, string> {
+  const t = useT();
+  return { places: t("shared.history.placesNeeded"), uploads: t("shared.history.uploadsNeeded") };
+}
+
 function useGroups(history: AccountHistory) {
   const t = useT();
   const { locale } = useLocale();
@@ -147,11 +154,12 @@ function useGroups(history: AccountHistory) {
   };
 }
 
-function Choose({ state, history, offline, uploadsNeeded, canHide, onChoose, onRequestCode, onHide, onSavedLocations }: StepProps) {
+function Choose({ state, history, offline, needed, canHide, onChoose, onRequestCode, onHide, onSavedLocations }: StepProps) {
   const t = useT();
   const format = useFormat();
   const { color, space } = useBeaconTheme();
   const describe = useGroups(history);
+  const reasons = useReasons();
   const { problem, busy, chosen, visibilityProblem } = state;
   const filled = HISTORY_GROUPS.filter((group) => history.groups[group].length > 0);
   const waitUntil = problem?.kind === "wait" ? problem.until : null;
@@ -164,10 +172,10 @@ function Choose({ state, history, offline, uploadsNeeded, canHide, onChoose, onR
     {filled.length === 0 ? <EmptyState glyph="check" title={t("shared.history.empty")} description={t("shared.history.emptyDetail")} /> : <Card dense>
       {filled.map((group) => {
         const { detail, counted, limit } = describe(group);
-        const blocked = group === "uploads" && uploadsNeeded !== false;
+        const reason = guarded(group) && needed?.[group] ? reasons[group] : null;
         return <SwitchRow key={group} label={counted}
-          description={blocked && uploadsNeeded ? t("shared.history.uploadsNeeded") : limit ? `${detail} ${limit}` : detail}
-          value={chosen.includes(group)} disabled={offline || busy !== null || blocked} onValueChange={(on) => onChoose?.(group, on)} />;
+          description={reason ?? (limit ? `${detail} ${limit}` : detail)}
+          value={chosen.includes(group)} disabled={offline || busy !== null || (guarded(group) && needed?.[group] !== false)} onValueChange={(on) => onChoose?.(group, on)} />;
       })}
     </Card>}
     <Stays history={history} />
@@ -222,10 +230,11 @@ function useCodeIssue(problem: HistoryState["problem"], waiting: boolean): strin
   }
 }
 
-function Confirm({ state, history, offline, email, uploadsNeeded, initialCode = "", onConfirm, onResend, onCheckDeletion, onStepBack }: StepProps) {
+function Confirm({ state, history, offline, email, needed, initialCode = "", onConfirm, onResend, onCheckDeletion, onStepBack }: StepProps) {
   const t = useT();
   const { color, space } = useBeaconTheme();
   const describe = useGroups(history);
+  const reasons = useReasons();
   const [code, setCode] = useState(initialCode);
   const { problem, busy, chosen } = state;
   const wrong = problem?.kind === "wrong_code" ? problem : null;
@@ -246,7 +255,8 @@ function Confirm({ state, history, offline, email, uploadsNeeded, initialCode = 
 
   const usable = !expired && (!problem || problem.kind === "wrong_code" || problem.kind === "failed" || (problem.kind === "wait" && problem.request === "code"));
   const resendLabel = problem?.kind === "unconfirmed" ? t("mobile.auth.common.check") : t("mobile.auth.verify.resend");
-  const uploadsBlocked = chosen.includes("uploads") && uploadsNeeded !== false;
+  const held = chosen.filter(guarded).filter((group) => needed?.[group] !== false);
+  const reason = held.find((group) => needed?.[group]);
   return <>
     <View style={{ gap: space.grid[2] }}>
       <Copy variant="pageTitle" accessibilityRole="header">{t("shared.history.codeTitle")}</Copy>
@@ -277,8 +287,8 @@ function Confirm({ state, history, offline, email, uploadsNeeded, initialCode = 
       <Stays history={history} />
       <View style={{ gap: space.grid[3] }}>
         <Copy variant="label">{t("shared.history.final")}</Copy>
-        <Button variant="destructive" label={t("shared.history.delete")} busy={busy === "deletion"} disabled={code.length !== 6 || busy !== null || uploadsBlocked}
-          disabledReason={offlineReason ?? (uploadsBlocked && uploadsNeeded ? t("shared.history.uploadsNeeded") : undefined)} onPress={() => onConfirm?.(code)} />
+        <Button variant="destructive" label={t("shared.history.delete")} busy={busy === "deletion"} disabled={code.length !== 6 || busy !== null || held.length > 0}
+          disabledReason={offlineReason ?? (reason && reasons[reason])} onPress={() => onConfirm?.(code)} />
       </View>
     </>}
     <Button variant="quiet" label={t("shared.history.change")} disabled={busy !== null} onPress={() => onStepBack?.()} />

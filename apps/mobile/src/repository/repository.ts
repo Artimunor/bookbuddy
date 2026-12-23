@@ -12,8 +12,8 @@ import type { CachedProjections, CachedWorkerFieldShift, ProjectionKind } from "
 import { cachePolicy, withVolatileCache } from "./cache-policy";
 import { legacyRequestMarker, mediaOmittedFromDraft, operationUploads, ownedMediaStages } from "./draft-media";
 import type { Executor, Rows } from "./executor";
-import { cachedRowRemoval, uploadsNeeded } from "./history";
-import type { HistoryChange } from "./history";
+import { cachedRowRemoval, groupsNeeded } from "./history";
+import type { HistoryChange, NeededGroups, NeededIds } from "./history";
 import { decodeTransfer, encodeTransfer } from "./media-transfers";
 import { createMemoryExecutor } from "./memory";
 import { pendingAge, pendingHoldAfter, pendingReviewAfter } from "./pending-work";
@@ -521,8 +521,8 @@ export class ScopedRepository {
     });
   }
 
-  needsUploads(ids: ReadonlySet<string>): Promise<boolean> {
-    return this.db.read((db) => uploadsNeeded(db, this.scope.accountId, ids, this.now()));
+  neededGroups(shown: NeededIds): Promise<NeededGroups> {
+    return this.db.read((db) => groupsNeeded(db, this.scope.accountId, shown, this.now()));
   }
 
   async saveDraft(key: DraftKey, value: DraftValue) {

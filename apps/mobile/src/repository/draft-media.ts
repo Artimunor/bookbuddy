@@ -18,6 +18,12 @@ export function mediaOmittedFromDraft(value: DraftValue) {
   return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [];
 }
 
+/** The place it is for, and the one its photos were taken for, which may be another. */
+export function draftPlaces(key: string, value: DraftValue): readonly (DraftValue | undefined)[] {
+  const saved = key.startsWith("request:") ? record(value) : undefined;
+  return [saved?.placeId, saved?.mediaPlaceId];
+}
+
 export function operationUploads(operation: SyncOp): readonly string[] {
   if (operation.kind === "attachment_link") return operation.payload.photos.map(({ attachmentId }) => attachmentId);
   return operation.kind === "chat_append" ? operation.payload.attachmentIds ?? [] : [];

@@ -8,6 +8,7 @@ const history = accountHistorySchema.parse({
   asOf: Date.parse("2026-12-23T10:00:00Z"), hiddenBefore: null, kept: { jobs: 14, attendance: 52, messages: 310, ratings: 3 },
   groups: { places: ids("place", 1), notices: ids("notice", 2_000), posts: ids("post", 2), uploads: ids("upload", 4), availability: ids("hours", 23),
     live_location: ids("visit", 1), check_in_locations: ids("event", 6) },
+  names: { place_0: "Casa de mis padres, junto al faro de Sant Antoni", post_0: "Garden maintenance", post_1: "Fliesen- und Mosaikverlegearbeiten" },
 });
 const nothing: AccountHistory = { ...history, kept: { jobs: 0, attendance: 0, messages: 0, ratings: 0 },
   groups: { places: [], notices: [], posts: [], uploads: [], availability: [], live_location: [], check_in_locations: [] } };
@@ -20,14 +21,14 @@ const states: Record<string, { state: HistoryState | null } & Partial<DeleteHist
   empty: { state: { ...choose, history: nothing, chosen: [] } },
   hidden: { state: { ...choose, history: { ...history, hiddenBefore: history.asOf } } },
   "hide-failed": { state: { ...choose, visibilityProblem: "failed" } },
-  "uploads-needed": { state: choose, uploadsNeeded: true },
+  needed: { state: choose, needed: { places: true, uploads: true } },
   "code-unconfirmed": { state: { ...choose, problem: { kind: "unconfirmed", request: "code" } } },
   loading: { state: { ...choose, history: null, busy: "load" } },
   "load-failed": { state: { ...choose, history: null, problem: { kind: "failed" } } },
   offline: { state: null, offline: true },
   "offline-loaded": { state: choose, offline: true },
   code: { state: code, initialCode: "482913" },
-  "code-uploads-needed": { state: code, initialCode: "482913", uploadsNeeded: true },
+  "code-needed": { state: code, initialCode: "482913", needed: { places: false, uploads: true } },
   "wrong-code": { state: { ...code, problem: { kind: "wrong_code", triesLeft: 3 } } },
   expired: { state: { ...code, code: { expiresAt: 1, resendAt: 1 }, problem: { kind: "expired" } } },
   "code-unusable": { state: { ...code, code: null, problem: { kind: "code_unusable" } } },
@@ -39,4 +40,4 @@ const states: Record<string, { state: HistoryState | null } & Partial<DeleteHist
 };
 
 export const previews: ScreenPreview[] = Object.entries(states).map(([state, props]) => ({ id: "S-20", state, render: () =>
-  <DeleteHistoryView offline={false} email="claire@example.com" uploadsNeeded={false} canHide onRetry={noop} onLeave={noop} onSavedLocations={noop} {...props} /> }));
+  <DeleteHistoryView offline={false} email="claire@example.com" needed={{ places: false, uploads: false }} canHide onRetry={noop} onLeave={noop} onSavedLocations={noop} {...props} /> }));

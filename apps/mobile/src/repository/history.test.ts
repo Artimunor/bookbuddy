@@ -146,7 +146,7 @@ async function attach(repo: ScopedRepository, name: string, caller: MediaCaller,
   return attachmentId;
 }
 
-const uploads = new Set(["upload"]);
+const upload = { places: [], uploads: ["upload"] };
 
 test("an upload is needed while any kind of unsent draft holds it, in any role", async () => {
   const kinds: [MediaCaller, DraftKey, DraftValue][] = [
@@ -164,13 +164,13 @@ test("an upload is needed while any kind of unsent draft holds it, in any role",
     try {
       const author = mobile.openScope({ accountId, contextId: "another-role" });
       await attach(author, "upload", caller, "stage");
-      expect(await repository.needsUploads(uploads)).toBe(false);
+      expect((await repository.neededGroups(upload)).uploads).toBe(false);
       await author.saveDraft(key, value);
-      expect(await repository.needsUploads(uploads)).toBe(true);
-      expect(await repository.needsUploads(new Set(["unrelated"]))).toBe(false);
-      expect(await mobile.openScope({ accountId: "someone-else", contextId: "another-role" }).needsUploads(uploads)).toBe(false);
+      expect((await repository.neededGroups(upload)).uploads).toBe(true);
+      expect((await repository.neededGroups({ places: [], uploads: ["unrelated"] })).uploads).toBe(false);
+      expect((await mobile.openScope({ accountId: "someone-else", contextId: "another-role" }).neededGroups(upload)).uploads).toBe(false);
       clock.now += draftExpiresAfter;
-      expect(await repository.needsUploads(uploads)).toBe(false);
+      expect((await repository.neededGroups(upload)).uploads).toBe(false);
     } finally { database.close(); }
   }
 });
@@ -180,7 +180,7 @@ test("a photo taken out of its draft is no longer needed", async () => {
   try {
     await attach(repository, "upload", "request", "stage");
     await repository.saveDraft("request:draft", { mediaStages: ["stage"], omittedMedia: ["upload"] });
-    expect(await repository.needsUploads(uploads)).toBe(false);
+    expect((await repository.neededGroups(upload)).uploads).toBe(false);
   } finally { database.close(); }
 });
 
@@ -188,20 +188,20 @@ test("an upload is needed while it is still being sent, or while queued work or 
   const { database, repository } = await testRepository();
   try {
     const sending = await attach(repository, "sending", "chat", "stage", "queued");
-    expect(await repository.needsUploads(new Set([sending]))).toBe(true);
+    expect((await repository.neededGroups({ places: [], uploads: [sending] })).uploads).toBe(true);
 
     const operationId = await repository.enqueueOperation({ kind: "attachment_link", payload: { assignmentId: "assignment",
       photos: [{ activityId: "event", attachmentId: "upload", capturedAt: 1 }] } } as NewOperation);
-    expect(await repository.needsUploads(uploads)).toBe(true);
+    expect((await repository.neededGroups(upload)).uploads).toBe(true);
     await repository.prepareSyncBatch();
-    expect(await repository.needsUploads(uploads)).toBe(true);
+    expect((await repository.neededGroups(upload)).uploads).toBe(true);
     await repository.removeUnsentOperation(operationId);
-    expect(await repository.needsUploads(uploads)).toBe(false);
+    expect((await repository.neededGroups(upload)).uploads).toBe(false);
 
     await repository.saveDraft("request:draft", { description: "" });
     await repository.beginRequestReconciliation("request:draft", submitRequestRoute.input.parse({ body: { operationId: "submit", expectedRevision: 0,
       payload: { placeId: "place", attachmentIds: ["upload"], arrivalArrangement: "requester" } } }).body);
-    expect(await repository.needsUploads(uploads)).toBe(true);
+    expect((await repository.neededGroups(upload)).uploads).toBe(true);
   } finally { database.close(); }
 });
 
@@ -209,8 +209,48 @@ test("a finished progress photo counts before the photos screen has written its 
   const { database, repository, clock } = await testRepository();
   try {
     await attach(repository, "upload", "progress", "assignment", "ready", "assignment");
-    expect(await repository.needsUploads(uploads)).toBe(true);
+    expect((await repository.neededGroups(upload)).uploads).toBe(true);
     clock.now += draftExpiresAfter;
-    expect(await repository.needsUploads(uploads)).toBe(false);
+    expect((await repository.neededGroups(upload)).uploads).toBe(false);
+  } finally { database.close(); }
+});
+
+test("a place is needed by a draft, a photo still being sent or a request in doubt of another role, and by nothing else", async () => {
+  const shown = { places: ["home", "unused"], uploads: [] };
+  type Case = [name: string, make: (author: ScopedRepository) => Promise<unknown>];
+  const cases: Case[] = [
+    ["draft", (author) => author.saveDraft("request:draft", { placeId: "home" })],
+    ["draft whose photos are for another place", (author) => author.saveDraft("request:draft", { placeId: "elsewhere", mediaPlaceId: "home" })],
+    ["photo being sent", (author) => attach(author, "photo", "request", "stage", "queued", "home")],
+    ["request in doubt", async (author) => {
+      await author.saveDraft("request:draft", { description: "" });
+      await author.beginRequestReconciliation("request:draft", submitRequestRoute.input.parse({ body: { operationId: "submit", expectedRevision: 0,
+        payload: { placeId: "home", originalText: "Leak", arrivalArrangement: "requester" } } }).body);
+    }],
+  ];
+  for (const [name, make] of cases) {
+    const { database, repository, mobile } = await testRepository();
+    try {
+      expect(await repository.neededGroups(shown)).toEqual({ places: false, uploads: false });
+      await make(mobile.openScope({ accountId, contextId: "another-role" }, "customer"));
+      expect([name, await repository.neededGroups(shown)]).toEqual([name, { places: true, uploads: false }]);
+      expect((await repository.neededGroups({ places: ["unused"], uploads: [] })).places).toBe(false);
+      expect((await mobile.openScope({ accountId: "someone-else", contextId: "another-role" }).neededGroups(shown)).places).toBe(false);
+    } finally { database.close(); }
+  }
+});
+
+test("a request in doubt holds its place however old it is, an expired draft or a sent photo does not", async () => {
+  const { database, repository, clock } = await testRepository();
+  const shown = { places: ["home"], uploads: [] };
+  try {
+    await attach(repository, "photo", "request", "stage", "ready", "home");
+    await repository.saveDraft("request:draft", { placeId: "home" });
+    clock.now += draftExpiresAfter;
+    expect((await repository.neededGroups(shown)).places).toBe(false);
+    // Older versions kept an unconfirmed request in the draft itself.
+    await repository.saveDraft("request:legacy", { placeId: "home", pendingOperation: { id: "submit", revision: 0 } });
+    clock.now += draftExpiresAfter;
+    expect((await repository.neededGroups(shown)).places).toBe(true);
   } finally { database.close(); }
 });

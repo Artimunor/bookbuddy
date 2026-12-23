@@ -8,7 +8,7 @@ import { createPhoneHistory } from "./history";
 const now = Date.now();
 const token = (letter: string) => `${letter.repeat(42)}A`;
 const none = { places: [], notices: [], posts: [], uploads: [], availability: [], live_location: [], check_in_locations: [] };
-const shown = accountHistorySchema.parse({ asOf: now, hiddenBefore: null, kept: { jobs: 1, attendance: 0, messages: 0, ratings: 0 },
+const shown = accountHistorySchema.parse({ asOf: now, hiddenBefore: null, kept: { jobs: 1, attendance: 0, messages: 0, ratings: 0 }, names: {},
   groups: { ...none, notices: ["gone"], live_location: ["visit"] } });
 const left = { ...shown, groups: { ...none, live_location: ["visit"] } };
 const attempt = { attemptId: token("a"), generation: 1, state: "pending", delivery: "accepted", expiresAt: now + 600_000, resendAt: now, retryAt: null, triesLeft: 5 };
