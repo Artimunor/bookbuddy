@@ -83,12 +83,16 @@ function readVisitLog(session: SessionAccess, now: number, { params, query }: Lo
     FROM log_scope l JOIN customer_updates u ON u.visit_id = l.visit_id AND ${publishedCustomerUpdate("u")}
     WHERE u.kind <> 'photo' OR EXISTS (SELECT 1 FROM update_attachments link WHERE link.update_id = u.id)`;
   const photoReady = readyPhotoSql("media");
-  const privateRows = `
-    SELECT e.actual_at AS at, 'attendance' AS source, e.id, json_patch(json_object('kind', 'attendance', 'at', e.actual_at,
+  const attendanceEntry = `json_object('kind', 'attendance', 'at', e.actual_at,
       'actorName', ${displayName("actor")}, 'customerUpdateId', (SELECT id FROM on_site_origin WHERE event_id = e.id),
-      'event', ${attendanceEventValue("e", displayName("actor"))}), ${sharedLocationPatch("location")}) AS value
+      'event', ${attendanceEventValue("e", displayName("actor"))})`;
+  const withLocations = query.locations === "1";
+  const privateRows = `
+    SELECT e.actual_at AS at, 'attendance' AS source, e.id,
+      ${withLocations ? `json_patch(${attendanceEntry}, ${sharedLocationPatch("location")})` : attendanceEntry} AS value
     FROM log_assignments a JOIN attendance_events e ON e.assignment_id = a.id AND e.received_at <= ${at}
-    JOIN accounts actor ON actor.id = e.actor_id LEFT JOIN attendance_locations location ON location.event_id = e.id
+    JOIN accounts actor ON actor.id = e.actor_id
+    ${withLocations ? "LEFT JOIN attendance_locations location ON location.event_id = e.id" : ""}
     UNION ALL SELECT r.requested_at, 'correction_request', r.id, json_object('kind', 'correction_request', 'at', r.requested_at,
       'actorName', ${displayName("actor")}, 'customerUpdateId', NULL, 'request', ${correctionValue("r", displayName("actor"))})
     FROM log_assignments a JOIN attendance_correction_requests r ON r.assignment_id = a.id AND r.requested_at <= ${at}

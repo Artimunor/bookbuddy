@@ -39,13 +39,19 @@ export const attendanceSyncOperation = syncOperation("attendance", async ({ acce
   return plan;
 });
 
-/** Merges into a site-log entry. Installed apps refuse unknown keys, and an absent key looks the same whatever the reason. */
+// One exact distance, or two of them from a pin that moved, could help to work out where the worker was. Ten metres near
+// the site and a hundred from a kilometre on still tell whether they were there. The column holds whole metres, so `/` drops the rest.
+const sharedDistance = (l: string) => `CASE WHEN ${l}.distance_meters < 1000 THEN (${l}.distance_meters + 5) / 10 * 10
+  ELSE (${l}.distance_meters + 50) / 100 * 100 END`;
+
+/** Merges into a site-log entry. An absent key looks the same whatever the reason. */
 export const sharedLocationPatch = (l: string) => `CASE WHEN ${l}.shared_at IS NOT NULL THEN json_object('sharedLocation', json_object(
-  'distanceMeters', ${l}.distance_meters, 'accuracyMeters', ${l}.accuracy_meters, 'fixedAt', ${l}.fixed_at, 'sharedAt', ${l}.shared_at)) ELSE '{}' END`;
+  'distanceMeters', ${sharedDistance(l)}, 'accuracyMeters', ${l}.accuracy_meters, 'fixedAt', ${l}.fixed_at, 'sharedAt', ${l}.shared_at)) ELSE '{}' END`;
 
 const savedLocation = `json_object('id', e.id, 'kind', e.kind, 'actualAt', e.actual_at, 'jobReference', j.reference, 'siteZone', j.site_zone,
   'point', json(CASE WHEN l.latitude IS NOT NULL THEN json_object('latitude', l.latitude, 'longitude', l.longitude) END),
-  'distanceMeters', l.distance_meters, 'accuracyMeters', l.accuracy_meters, 'fixedAt', l.fixed_at, 'sharedAt', l.shared_at)`;
+  'distanceMeters', l.distance_meters, 'sharedDistanceMeters', ${sharedDistance("l")}, 'accuracyMeters', l.accuracy_meters,
+  'fixedAt', l.fixed_at, 'sharedAt', l.shared_at)`;
 // The account alone decides, so a worker keeps this after leaving the business.
 const own = "account_id = (SELECT account_id FROM acting_session)";
 const savedLocationOf = `(SELECT ${savedLocation} ${eventJobs} JOIN attendance_locations l ON l.event_id = e.id WHERE e.id = ? AND l.${own})`;
@@ -81,9 +87,8 @@ export async function shareAttendanceLocation(ctx: Clock, session: SessionAccess
 export async function removeAttendanceLocation(ctx: Clock, session: SessionAccess, { params: { id }, body }: CommandInput) {
   const plan = await planOperation(ctx, {
     access: session, operationId: body.operationId, command: "attendance_location_remove", input: { id }, resultRef: id,
-    authorize: { sql: ownEvent, params: [id] },
-    eligible: { sql: `EXISTS (SELECT 1 FROM attendance_locations WHERE event_id = ? AND ${own} AND latitude IS NOT NULL)`, params: [id] },
-    unchanged: { sql: "1" }, // Without a point left there is nothing to remove, which is what was asked for.
+    // Without a point there is nothing to remove, yet it commits too: a receipt only for real removals would record that one existed.
+    authorize: { sql: ownEvent, params: [id] }, eligible: { sql: "1" },
     writes: (guard) => ({ statements: [
       { sql: `DELETE FROM attendance_locations WHERE event_id = ? AND shared_at IS NULL AND ${guard.sql}`, params: [id, ...guard.params ?? []] },
       { sql: `UPDATE attendance_locations SET latitude = NULL, longitude = NULL

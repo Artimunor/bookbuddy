@@ -229,6 +229,7 @@ const privateLogFields = { at: timestampSchema, actorName: displayText, customer
 const logEntry = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("attendance"), ...privateLogFields, event: attendanceEventSchema,
+    // Sent only where the query asks with locations=1: apps installed before it refuse the whole log over an unknown key.
     // Absent alike when no location was saved, when it is still private and when it was removed before sharing.
     sharedLocation: z.strictObject({ ...locationMeasure, sharedAt: timestampSchema }).optional(),
   }),
@@ -256,6 +257,8 @@ export const attendanceLocationInputSchema = geoPointSchema.extend({ accuracyMet
 export const savedAttendanceLocationSchema = z.strictObject({
   id: attendanceEventId, kind: z.enum(ATTENDANCE_KINDS), actualAt: timestampSchema, jobReference: jobHeading.shape.reference, siteZone,
   point: geoPointSchema.nullable(), ...locationMeasure, sharedAt: timestampSchema.nullable(),
+  // The coarser distance that the foreman reads once this is shared.
+  sharedDistanceMeters: locationMeasure.distanceMeters,
 });
 const attendanceLocationCommand = z.object({ params: z.object({ id: attendanceEventId }), body: commandInputSchema(z.strictObject({})) });
 
@@ -309,7 +312,7 @@ export const getVisitLiveRoute = defineRoute({
 export const getVisitLogRoute = defineRoute({
   method: "GET", path: "/visits/:id/log", auth: "context",
   input: z.object({ params: visitParams, query: paginationInputSchema.extend({
-    shiftId: shiftId.optional(), view: z.enum(["all", "customer"]).default("all"),
+    shiftId: shiftId.optional(), view: z.enum(["all", "customer"]).default("all"), locations: z.literal("1").optional(),
   }).prefault({}) }), output: visitLogSchema,
 });
 export const departAssignmentRoute = defineRoute({

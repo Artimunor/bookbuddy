@@ -12,7 +12,7 @@ export function createFieldClient(api: ApiClient) {
     getVisitLive: (id: string, query?: RouteRequest<typeof getVisitLiveRoute.input>["query"], options?: RequestOptions) =>
       api.request(getVisitLiveRoute, { params: { id }, query }, options),
     getVisitLog: (id: string, query?: RouteRequest<typeof getVisitLogRoute.input>["query"], options?: RequestOptions) =>
-      api.request(getVisitLogRoute, { params: { id }, query }, options),
+      api.request(getVisitLogRoute, { params: { id }, query: { ...query, locations: "1" } }, options),
     getWorkerFieldShift: (id: string, options?: RequestOptions) => api.request(getWorkerFieldShiftRoute, { params: { id } }, options),
     departAssignment: (id: string, body: RouteRequest<typeof departAssignmentRoute.input>["body"], options?: RequestOptions) =>
       api.request(departAssignmentRoute, { params: { id }, body }, options),

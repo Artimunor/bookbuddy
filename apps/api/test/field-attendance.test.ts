@@ -556,8 +556,8 @@ async function presenceFixture() {
       `/account/attendance-locations${cursor ? `?cursor=${cursor}` : ""}`, "GET"), listAttendanceLocationsRoute.output),
     decide: (action: "share" | "remove", id: string, person: Person = "worker", operationId = `${action}-${id}`) =>
       f.batchRequest(person, `/account/attendance-locations/${id}/${action}`, { operationId, payload: {} }, operationId),
-    async log() {
-      const log = await data(await f.request("foreman", "/visits/visit/log", "GET"), getVisitLogRoute.output);
+    async log(flag = "?locations=1") {
+      const log = await data(await f.request("foreman", `/visits/visit/log${flag}`, "GET"), getVisitLogRoute.output);
       if (log.view !== "all") throw new Error("Expected private log");
       return log.stamps.filter((stamp) => stamp.kind === "attendance");
     },
@@ -571,10 +571,11 @@ test("a saved location is the worker's alone: the site log is the same for none,
     expect(await f.statuses([f.operation("in", "arrival", f.startsAt, f.at(f.startsAt))])).toEqual(["committed"]);
     expect(await f.statuses([f.operation("lead-in", "arrival", f.startsAt, undefined, "lead-assignment")], "lead")).toEqual(["committed"]);
     const saved = { id: "in", kind: "arrival", actualAt: f.startsAt, jobReference: "BB-1042", siteZone: "Europe/Madrid", point: near,
-      distanceMeters: Math.round(haversineMeters(near, { latitude: 0, longitude: 0 })), accuracyMeters: 12.5, fixedAt: f.startsAt + 1_000, sharedAt: null };
+      distanceMeters: Math.round(haversineMeters(near, { latitude: 0, longitude: 0 })), sharedDistanceMeters: 60, accuracyMeters: 12.5,
+      fixedAt: f.startsAt + 1_000, sharedAt: null };
     expect(await f.list()).toEqual({ locations: [saved], page: { cursor: null, hasMore: false } } as never);
 
-    const read = async () => (await (await f.request("foreman", "/visits/visit/log", "GET")).json() as { data: unknown }).data;
+    const read = async () => (await (await f.request("foreman", "/visits/visit/log?locations=1", "GET")).json() as { data: unknown }).data;
     const unshared = await read();
     const [first, second] = await f.log();
     expect(Object.keys(first!)).toEqual(Object.keys(second!));
@@ -590,6 +591,10 @@ test("a saved location is the worker's alone: the site log is the same for none,
     expect(await f.statuses([f.operation("in", "arrival", f.startsAt, f.at(f.startsAt))])).toEqual(["replayed"]);
     expect(await f.points()).toEqual([]);
     expect((await f.decide("share", "in")).status).toBe(404);
+    // The stored receipt does not tell either whether there was a point to remove.
+    await data(await f.decide("remove", "lead-in", "lead"), removeAttendanceLocationRoute.output);
+    expect((await f.db.prepare("SELECT account_id FROM operation_receipts WHERE command = 'attendance_location_remove' ORDER BY 1").all()).results)
+      .toEqual([{ account_id: "lead" }, { account_id: "worker" }]);
   } finally { f.db.close(); }
 });
 
@@ -602,11 +607,15 @@ test("sharing gives the foreman the distance and never the point; erasing the po
     expect(shared).toMatchObject({ id: "in", point: near, sharedAt: expect.any(Number) });
     expect(f.hints.slice(hints)).toEqual(["provider-job:job"]);
     expect(await data(await f.decide("share", "in", "worker", "share-again"), shareAttendanceLocationRoute.output)).toEqual(shared);
+    const unflagged = await f.log("");
+    expect(unflagged).toHaveLength(1);
+    expect(unflagged[0]).not.toHaveProperty("sharedLocation");
     const [entry] = await f.log();
-    expect(entry).toMatchObject({ customerUpdateId: expect.any(String), sharedLocation: {
-      distanceMeters: shared.distanceMeters, accuracyMeters: 12.5, fixedAt: shared.fixedAt, sharedAt: shared.sharedAt } });
+    expect(shared).toMatchObject({ distanceMeters: 56, sharedDistanceMeters: 60 });
+    expect(entry).toEqual({ ...unflagged[0]!, sharedLocation: {
+      distanceMeters: 60, accuracyMeters: 12.5, fixedAt: shared.fixedAt, sharedAt: shared.sharedAt! } } as never);
     expect(JSON.stringify(entry)).not.toMatch(/latitude|longitude|0\.000/);
-    const customer = await (await f.request("foreman", "/visits/visit/log?view=customer", "GET")).text();
+    const customer = await (await f.request("foreman", "/visits/visit/log?view=customer&locations=1", "GET")).text();
     expect(customer).not.toMatch(/ocation|istance/);
 
     expect(await data(await f.decide("remove", "in"), removeAttendanceLocationRoute.output)).toEqual({ id: "in", location: { ...shared, point: null } });
@@ -719,6 +728,25 @@ test("saved locations are read fifty at a time, newest first", async () => {
     expect(page.locations.map(({ id }) => String(id))).toEqual(Array.from({ length: 50 }, (_, index) => `e-${150 - index}`));
     expect(page.page.hasMore).toBe(true);
     expect(await f.list("worker", page.page.cursor!)).toMatchObject({ locations: [{ id: "e-100" }], page: { hasMore: false, cursor: null } });
+  } finally { f.db.close(); }
+});
+
+test("a shared distance is rounded to ten metres below a kilometre and to a hundred from there", async () => {
+  const f = await presenceFixture();
+  try {
+    const rounded = [[0, 0], [4, 0], [5, 10], [994, 990], [995, 1000], [999, 1000], [1000, 1000], [1049, 1000], [1050, 1100], [123_456, 123_500]] as const;
+    await f.db.batch([
+      ...rounded.flatMap(([exact], index) => [
+        f.db.prepare(`INSERT INTO attendance_events (id, assignment_id, actor_id, kind, source, actual_at, captured_at, received_at, review_state, reason_code)
+          VALUES (?, 'assignment', 'worker', 'arrival', 'self', ?, 1, 1, 'needs_review', 'duplicate_event')`).bind(`e-${index}`, 100 - index),
+        f.db.prepare(`INSERT INTO attendance_locations (event_id, account_id, latitude, longitude, accuracy_meters, fixed_at, distance_meters)
+          VALUES (?, 'worker', 0, 0, 1, ?, ?)`).bind(`e-${index}`, 100 - index, exact),
+      ]),
+      f.db.prepare("UPDATE attendance_locations SET shared_at = 200"),
+    ]);
+    expect((await f.list()).locations.map(({ distanceMeters, sharedDistanceMeters }) => [distanceMeters, sharedDistanceMeters]))
+      .toEqual(rounded.map((pair) => [...pair]));
+    expect((await f.log()).map(({ sharedLocation }) => sharedLocation?.distanceMeters)).toEqual(rounded.map(([, shown]) => shown));
   } finally { f.db.close(); }
 });
 
