@@ -1374,7 +1374,7 @@
   "mobile.liveShift.holdEffect": "Töö ja edenemise jäädvustamine peavad ootama ohutusjuhendamist.",
   "mobile.liveShift.holdNotCleared": "Kohalolek ei tühista peatust. Sinu töödejuhataja peab sinu selgituse kinnitama ja sina pead juhendi võrgus kinnitama.",
   "mobile.liveShift.loading": "Vahetuse laadimine…",
-  "mobile.liveShift.locationAdded": "Asukoht lisatud. Seda näed ainult sina.",
+  "mobile.liveShift.locationAdded": "Sinu asukoht saadetakse koos sinu kohalolekuga. Seda näed ainult sina. Jaotises „Salvestatud asukohad“ on näha, mis alles jäi.",
   "mobile.liveShift.locationAdding": "Sinu asukohta lisatakse…",
   "mobile.liveShift.locationMissed": "Asukohta ei lisatud. Sinu kohalolek on salvestatud.",
   "mobile.liveShift.needsReview": "Kohalolek vajab ülevaatamist · võta ühendust töödejuhatajaga",

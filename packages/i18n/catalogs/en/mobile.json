@@ -1374,7 +1374,7 @@
   "mobile.liveShift.holdEffect": "Work and progress capture must wait for the safety briefing.",
   "mobile.liveShift.holdNotCleared": "Attendance does not clear the hold. Your foreman must verify your explanation and you must acknowledge the instruction online.",
   "mobile.liveShift.loading": "Loading your shift…",
-  "mobile.liveShift.locationAdded": "Location added. Only you can see it.",
+  "mobile.liveShift.locationAdded": "Your location will be sent with your attendance. Only you can see it. Saved locations shows what was kept.",
   "mobile.liveShift.locationAdding": "Adding your location…",
   "mobile.liveShift.locationMissed": "Location wasn’t added. Your attendance is saved.",
   "mobile.liveShift.needsReview": "Attendance needs review · contact your foreman",

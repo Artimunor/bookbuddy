@@ -1374,7 +1374,7 @@
   "mobile.liveShift.holdEffect": "Work blocked during hold.",
   "mobile.liveShift.holdNotCleared": "Attendance never clears safety hold.",
   "mobile.liveShift.loading": "Loading state.",
-  "mobile.liveShift.locationAdded": "The location was added to the check-in or check-out.",
+  "mobile.liveShift.locationAdded": "A location was added to the check-in or check-out on this phone. The server may still keep none, for example when the place has no map pin or the check-in is refused, so do not say it was saved. Names the screen in mobile.savedLocations.title.",
   "mobile.liveShift.locationAdding": "Shown for a few seconds after the check-in or check-out was recorded, while its location is measured.",
   "mobile.liveShift.locationMissed": "No good enough position came in time. The check-in or check-out itself is recorded.",
   "mobile.liveShift.needsReview": "Rejected, conflicting or review-required attendance.",

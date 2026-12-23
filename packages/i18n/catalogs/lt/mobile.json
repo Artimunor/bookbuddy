@@ -1374,7 +1374,7 @@
   "mobile.liveShift.holdEffect": "Darbai ir eigos fiksavimas turi palaukti saugos instruktažo.",
   "mobile.liveShift.holdNotCleared": "Lankomumo žyma nepanaikina sustabdymo. Brigadininkas turi patvirtinti jūsų paaiškinimą, o jūs turite patvirtinti instrukciją prisijungę.",
   "mobile.liveShift.loading": "Įkeliama jūsų pamaina…",
-  "mobile.liveShift.locationAdded": "Vieta pridėta. Ją matote tik jūs.",
+  "mobile.liveShift.locationAdded": "Jūsų vieta bus išsiųsta kartu su jūsų lankomumu. Ją matote tik jūs. Skiltyje „Išsaugotos vietos“ matyti, kas buvo išsaugota.",
   "mobile.liveShift.locationAdding": "Pridedama jūsų vieta…",
   "mobile.liveShift.locationMissed": "Vieta nepridėta. Jūsų lankomumas išsaugotas.",
   "mobile.liveShift.needsReview": "Lankomumą reikia peržiūrėti · susisiekite su brigadininku",

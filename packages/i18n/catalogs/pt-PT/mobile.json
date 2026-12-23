@@ -1374,7 +1374,7 @@
   "mobile.liveShift.holdEffect": "O trabalho e o registo do progresso têm de aguardar pela instrução de segurança.",
   "mobile.liveShift.holdNotCleared": "A presença não termina a suspensão. O encarregado tem de verificar a sua explicação e deve confirmar a instrução online.",
   "mobile.liveShift.loading": "A carregar o seu turno…",
-  "mobile.liveShift.locationAdded": "Localização adicionada. Só você a pode ver.",
+  "mobile.liveShift.locationAdded": "A sua localização será enviada com a sua presença. Só você a pode ver. Em «Localizações guardadas» pode ver o que foi guardado.",
   "mobile.liveShift.locationAdding": "A adicionar a sua localização…",
   "mobile.liveShift.locationMissed": "A localização não foi adicionada. A sua presença está guardada.",
   "mobile.liveShift.needsReview": "A presença requer revisão · contacte o encarregado",

@@ -1374,7 +1374,7 @@
   "mobile.liveShift.holdEffect": "Werk en voortgangsregistratie moeten wachten op de veiligheidsbriefing.",
   "mobile.liveShift.holdNotCleared": "Aanwezigheid heft de blokkade niet op. Je voorman moet je toelichting verifiëren en jij moet de instructie online bevestigen.",
   "mobile.liveShift.loading": "Je dienst laden…",
-  "mobile.liveShift.locationAdded": "Locatie toegevoegd. Alleen jij kunt die zien.",
+  "mobile.liveShift.locationAdded": "Je locatie wordt met je aanwezigheid meegestuurd. Alleen jij kunt die zien. Onder ‘Opgeslagen locaties’ zie je wat er is bewaard.",
   "mobile.liveShift.locationAdding": "Je locatie wordt toegevoegd…",
   "mobile.liveShift.locationMissed": "De locatie is niet toegevoegd. Je aanwezigheid is opgeslagen.",
   "mobile.liveShift.needsReview": "Aanwezigheid moet worden gecontroleerd · neem contact op met je voorman",

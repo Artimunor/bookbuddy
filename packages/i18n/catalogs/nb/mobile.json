@@ -1374,7 +1374,7 @@
   "mobile.liveShift.holdEffect": "Arbeid og fremdriftsregistrering må vente til etter sikkerhetsbriefingen.",
   "mobile.liveShift.holdNotCleared": "Oppmøte opphever ikke sperren. Arbeidslederen din må godkjenne forklaringen din, og du må bekrefte instruksen på nett.",
   "mobile.liveShift.loading": "Laster inn vakten din…",
-  "mobile.liveShift.locationAdded": "Posisjonen er lagt til. Bare du kan se den.",
+  "mobile.liveShift.locationAdded": "Posisjonen din blir sendt sammen med oppmøtet ditt. Bare du kan se den. Under «Lagrede posisjoner» ser du hva som ble lagret.",
   "mobile.liveShift.locationAdding": "Legger til posisjonen din…",
   "mobile.liveShift.locationMissed": "Posisjonen ble ikke lagt til. Oppmøtet ditt er lagret.",
   "mobile.liveShift.needsReview": "Oppmøtet må gjennomgås · kontakt arbeidslederen din",

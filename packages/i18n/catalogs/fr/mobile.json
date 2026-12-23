@@ -1374,7 +1374,7 @@
   "mobile.liveShift.holdEffect": "Les travaux et la saisie de l’avancement doivent attendre le briefing sécurité.",
   "mobile.liveShift.holdNotCleared": "La présence ne lève pas le blocage. Votre chef d’équipe doit vérifier votre explication et vous devez valider la consigne en ligne.",
   "mobile.liveShift.loading": "Chargement de votre poste…",
-  "mobile.liveShift.locationAdded": "Position ajoutée. Vous seul pouvez la voir.",
+  "mobile.liveShift.locationAdded": "Votre position sera envoyée avec votre pointage. Vous seul pouvez la voir. « Positions enregistrées » montre ce qui a été conservé.",
   "mobile.liveShift.locationAdding": "Ajout de votre position…",
   "mobile.liveShift.locationMissed": "La position n’a pas été ajoutée. Votre pointage est enregistré.",
   "mobile.liveShift.needsReview": "Présence à vérifier · contactez votre chef d’équipe",

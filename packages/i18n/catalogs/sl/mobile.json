@@ -1374,7 +1374,7 @@
   "mobile.liveShift.holdEffect": "Delo in beleženje napredka morata počakati na varnostna navodila.",
   "mobile.liveShift.holdNotCleared": "Prisotnost ne odpravi zaustavitve. Vaš delovodja mora preveriti vaše pojasnilo, vi pa morate na spletu potrditi seznanitev z navodili.",
   "mobile.liveShift.loading": "Nalaganje vaše izmene …",
-  "mobile.liveShift.locationAdded": "Lokacija je dodana. Vidite jo samo vi.",
+  "mobile.liveShift.locationAdded": "Vaša lokacija bo poslana skupaj z vašo prisotnostjo. Vidite jo samo vi. V razdelku »Shranjene lokacije« je vidno, kaj je bilo ohranjeno.",
   "mobile.liveShift.locationAdding": "Dodajanje vaše lokacije …",
   "mobile.liveShift.locationMissed": "Lokacija ni bila dodana. Vaša prisotnost je shranjena.",
   "mobile.liveShift.needsReview": "Prisotnost zahteva pregled · obrnite se na svojega delovodjo",

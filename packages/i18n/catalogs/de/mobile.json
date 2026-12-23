@@ -1374,7 +1374,7 @@
   "mobile.liveShift.holdEffect": "Arbeit und Fortschrittserfassung müssen auf die Sicherheitsunterweisung warten.",
   "mobile.liveShift.holdNotCleared": "Anwesenheit hebt die Sperre nicht auf. Ihr Vorarbeiter muss Ihre Erklärung prüfen und Sie müssen die Anweisung online bestätigen.",
   "mobile.liveShift.loading": "Schicht wird geladen…",
-  "mobile.liveShift.locationAdded": "Standort hinzugefügt. Nur du kannst ihn sehen.",
+  "mobile.liveShift.locationAdded": "Dein Standort wird mit deiner Anwesenheit gesendet. Nur du kannst ihn sehen. Unter „Gespeicherte Standorte“ siehst du, was gespeichert wurde.",
   "mobile.liveShift.locationAdding": "Dein Standort wird hinzugefügt…",
   "mobile.liveShift.locationMissed": "Der Standort wurde nicht hinzugefügt. Deine Anwesenheit ist gespeichert.",
   "mobile.liveShift.needsReview": "Anwesenheit muss geprüft werden · Vorarbeiter kontaktieren",

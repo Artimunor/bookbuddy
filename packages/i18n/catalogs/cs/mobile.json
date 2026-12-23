@@ -1374,7 +1374,7 @@
   "mobile.liveShift.holdEffect": "Práce a záznam postupu musí počkat na bezpečnostní instruktáž.",
   "mobile.liveShift.holdNotCleared": "Samotná docházka pozastavení neruší. Předák musí ověřit vaše vysvětlení a vy musíte pokyn potvrdit online.",
   "mobile.liveShift.loading": "Načítání směny…",
-  "mobile.liveShift.locationAdded": "Poloha přidána. Vidíte ji jen vy.",
+  "mobile.liveShift.locationAdded": "Vaše poloha se odešle s vaší docházkou. Vidíte ji jen vy. Co se uchovalo, najdete v části „Uložené polohy“.",
   "mobile.liveShift.locationAdding": "Přidává se vaše poloha…",
   "mobile.liveShift.locationMissed": "Poloha se nepřidala. Vaše docházka je uložena.",
   "mobile.liveShift.needsReview": "Docházka vyžaduje kontrolu · kontaktujte předáka",

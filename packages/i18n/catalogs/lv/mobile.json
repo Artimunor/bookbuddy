@@ -1374,7 +1374,7 @@
   "mobile.liveShift.holdEffect": "Darbam un progresa fiksēšanai jāsagaida drošības instruktāža.",
   "mobile.liveShift.holdNotCleared": "Apmeklējums nenoņem aizturi. Brigadirim ir jāpārbauda jūsu paskaidrojums, un jums tiešsaistē jāapstiprina instrukcija.",
   "mobile.liveShift.loading": "Ielādē jūsu maiņu…",
-  "mobile.liveShift.locationAdded": "Atrašanās vieta pievienota. To redzat tikai jūs.",
+  "mobile.liveShift.locationAdded": "Jūsu atrašanās vieta tiks nosūtīta kopā ar jūsu apmeklējumu. To redzat tikai jūs. Sadaļā “Saglabātās atrašanās vietas” redzams, kas tika saglabāts.",
   "mobile.liveShift.locationAdding": "Tiek pievienota jūsu atrašanās vieta…",
   "mobile.liveShift.locationMissed": "Atrašanās vieta netika pievienota. Jūsu apmeklējums ir saglabāts.",
   "mobile.liveShift.needsReview": "Apmeklējums jāpārbauda · sazinieties ar brigadieri",

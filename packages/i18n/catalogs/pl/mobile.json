@@ -1374,7 +1374,7 @@
   "mobile.liveShift.holdEffect": "Rozpoczęcie prac i rejestrowanie postępów muszą poczekać na instruktaż bezpieczeństwa.",
   "mobile.liveShift.holdNotCleared": "Obecność nie znosi blokady. Brygadzista musi zweryfikować Twoje wyjaśnienie, a Ty musisz potwierdzić instrukcję online.",
   "mobile.liveShift.loading": "Wczytywanie Twojej zmiany…",
-  "mobile.liveShift.locationAdded": "Dodano lokalizację. Widzisz ją tylko Ty.",
+  "mobile.liveShift.locationAdded": "Twoja lokalizacja zostanie wysłana razem z Twoją obecnością. Widzisz ją tylko Ty. W sekcji „Zapisane lokalizacje” widać, co zostało zachowane.",
   "mobile.liveShift.locationAdding": "Dodawanie Twojej lokalizacji…",
   "mobile.liveShift.locationMissed": "Nie dodano lokalizacji. Twoja obecność jest zapisana.",
   "mobile.liveShift.needsReview": "Obecność wymaga weryfikacji · skontaktuj się z brygadzistą",

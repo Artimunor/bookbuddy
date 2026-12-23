@@ -1374,7 +1374,7 @@
   "mobile.liveShift.holdEffect": "El trabajo y el registro de avances deben esperar a las instrucciones de seguridad.",
   "mobile.liveShift.holdNotCleared": "La asistencia no levanta la retención. Tu capataz debe verificar tu explicación y debes confirmar la instrucción en línea.",
   "mobile.liveShift.loading": "Cargando tu turno…",
-  "mobile.liveShift.locationAdded": "Ubicación añadida. Solo tú puedes verla.",
+  "mobile.liveShift.locationAdded": "Tu ubicación se enviará con tu asistencia. Solo tú puedes verla. En «Ubicaciones guardadas» puedes ver lo que se guardó.",
   "mobile.liveShift.locationAdding": "Añadiendo tu ubicación…",
   "mobile.liveShift.locationMissed": "No se añadió la ubicación. Tu asistencia está guardada.",
   "mobile.liveShift.needsReview": "La asistencia requiere revisión · contacta con tu capataz",

@@ -1374,7 +1374,7 @@
   "mobile.liveShift.holdEffect": "Il lavoro e l’acquisizione dell’avanzamento devono attendere il briefing sulla sicurezza.",
   "mobile.liveShift.holdNotCleared": "La presenza non rimuove il blocco. Il tuo caposquadra deve verificare la tua spiegazione e devi confermare la presa visione dell’istruzione online.",
   "mobile.liveShift.loading": "Caricamento del turno…",
-  "mobile.liveShift.locationAdded": "Posizione aggiunta. Solo tu puoi vederla.",
+  "mobile.liveShift.locationAdded": "La tua posizione verrà inviata con la tua presenza. Solo tu puoi vederla. In «Posizioni salvate» vedi che cosa è stato conservato.",
   "mobile.liveShift.locationAdding": "Aggiunta della tua posizione…",
   "mobile.liveShift.locationMissed": "La posizione non è stata aggiunta. La tua presenza è salvata.",
   "mobile.liveShift.needsReview": "Presenza da verificare · contatta il tuo caposquadra",

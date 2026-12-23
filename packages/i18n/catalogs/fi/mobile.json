@@ -1374,7 +1374,7 @@
   "mobile.liveShift.holdEffect": "Työn ja edistymisen kirjaamisen on odotettava turvallisuusperehdytystä.",
   "mobile.liveShift.holdNotCleared": "Läsnäolokirjaus ei poista estoa. Työnjohtajasi on vahvistettava selityksesi ja sinun on kuitattava ohje verkkoyhteydessä.",
   "mobile.liveShift.loading": "Ladataan työvuoroasi…",
-  "mobile.liveShift.locationAdded": "Sijainti lisätty. Vain sinä näet sen.",
+  "mobile.liveShift.locationAdded": "Sijaintisi lähetetään läsnäolosi mukana. Vain sinä näet sen. Kohdassa ”Tallennetut sijainnit” näet, mitä säilytettiin.",
   "mobile.liveShift.locationAdding": "Sijaintiasi lisätään…",
   "mobile.liveShift.locationMissed": "Sijaintia ei lisätty. Läsnäolosi on tallennettu.",
   "mobile.liveShift.needsReview": "Läsnäolo vaatii tarkistuksen · ota yhteyttä työnjohtajaasi",

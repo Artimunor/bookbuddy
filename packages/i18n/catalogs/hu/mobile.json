@@ -1374,7 +1374,7 @@
   "mobile.liveShift.holdEffect": "A munkavégzéssel és az előrehaladás rögzítésével meg kell várni a munkavédelmi eligazítást.",
   "mobile.liveShift.holdNotCleared": "A jelenlét nem oldja fel a zárolást. A munkavezetőjének ellenőriznie kell a magyarázatát, Önnek pedig online nyugtáznia kell az utasítást.",
   "mobile.liveShift.loading": "Műszak betöltése…",
-  "mobile.liveShift.locationAdded": "Helyzet hozzáadva. Csak te látod.",
+  "mobile.liveShift.locationAdded": "A helyzetedet a jelenléteddel együtt küldjük el. Csak te látod. A „Mentett helyzetek” részben látod, mi maradt meg.",
   "mobile.liveShift.locationAdding": "Helyzeted hozzáadása…",
   "mobile.liveShift.locationMissed": "A helyzet nem lett hozzáadva. A jelenléted mentve van.",
   "mobile.liveShift.needsReview": "A jelenlét felülvizsgálatra szorul · lépjen kapcsolatba a munkavezetőjével",

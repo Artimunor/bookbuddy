@@ -1374,7 +1374,7 @@
   "mobile.liveShift.holdEffect": "Arbete och lägesdokumentation måste vänta på säkerhetsgenomgången.",
   "mobile.liveShift.holdNotCleared": "Närvaro häver inte spärren. Din arbetsledare måste verifiera din förklaring och du måste bekräfta instruktionen online.",
   "mobile.liveShift.loading": "Läser in ditt pass…",
-  "mobile.liveShift.locationAdded": "Platsen har lagts till. Bara du kan se den.",
+  "mobile.liveShift.locationAdded": "Din plats skickas med din närvaro. Bara du kan se den. Under ”Sparade platser” ser du vad som sparades.",
   "mobile.liveShift.locationAdding": "Lägger till din plats…",
   "mobile.liveShift.locationMissed": "Platsen lades inte till. Din närvaro är sparad.",
   "mobile.liveShift.needsReview": "Närvaron behöver granskas · kontakta din arbetsledare",

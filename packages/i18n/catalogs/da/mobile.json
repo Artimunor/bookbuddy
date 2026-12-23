@@ -1374,7 +1374,7 @@
   "mobile.liveShift.holdEffect": "Arbejde og fremdriftsregistrering skal afvente sikkerhedsbriefingen.",
   "mobile.liveShift.holdNotCleared": "Fremmøde ophæver ikke spærringen. Din formand skal bekræfte din forklaring, og du skal bekræfte instruktionen online.",
   "mobile.liveShift.loading": "Indlæser din vagt…",
-  "mobile.liveShift.locationAdded": "Placeringen er tilføjet. Kun du kan se den.",
+  "mobile.liveShift.locationAdded": "Din placering sendes sammen med dit fremmøde. Kun du kan se den. Under “Gemte placeringer” kan du se, hvad der blev gemt.",
   "mobile.liveShift.locationAdding": "Tilføjer din placering…",
   "mobile.liveShift.locationMissed": "Placeringen blev ikke tilføjet. Dit fremmøde er gemt.",
   "mobile.liveShift.needsReview": "Fremmøde skal gennemgås · kontakt din formand",

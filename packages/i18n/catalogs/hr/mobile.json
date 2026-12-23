@@ -1374,7 +1374,7 @@
   "mobile.liveShift.holdEffect": "Rad i bilježenje napretka moraju pričekati sigurnosne upute.",
   "mobile.liveShift.holdNotCleared": "Prijava prisutnosti ne uklanja zadršku. Vaš predradnik mora provjeriti vaše objašnjenje, a vi morate potvrditi uputu na mreži.",
   "mobile.liveShift.loading": "Učitavanje vaše smjene…",
-  "mobile.liveShift.locationAdded": "Lokacija je dodana. Vidite je samo vi.",
+  "mobile.liveShift.locationAdded": "Vaša lokacija bit će poslana s vašom prisutnošću. Vidite je samo vi. U odjeljku „Spremljene lokacije“ vidi se što je sačuvano.",
   "mobile.liveShift.locationAdding": "Dodavanje vaše lokacije…",
   "mobile.liveShift.locationMissed": "Lokacija nije dodana. Vaša je prisutnost spremljena.",
   "mobile.liveShift.needsReview": "Prisutnost zahtijeva provjeru · obratite se predradniku",
