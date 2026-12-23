@@ -525,28 +525,51 @@ test("the visit, its map and the crew's pages follow a corrected name and pin un
   } finally { clock.mockRestore(); f.db.close(); }
 });
 
-test("nobody shares or sees a position earlier than three hours before the booked start, or from its end", async () => {
+test("nobody shares or sees a position earlier than three hours before the booked start, or from three hours after its end", async () => {
   const f = await fixture();
   const clock = spyOn(Date, "now").mockReturnValue(now);
   const sharers = ["foreman", "worker", "customer"] as const;
   try {
-    const opens = start - 180 * minute;
-    await f.db.batch([
-      f.db.prepare("UPDATE sessions SET expires_at = ?").bind(end + 60 * minute),
-      f.db.prepare("UPDATE shifts SET ends_at = ?").bind(end + 60 * minute),
-      f.db.prepare("UPDATE assignments SET ends_at = ? WHERE state = 'confirmed'").bind(end + 60 * minute),
-    ]);
+    const opens = start - 180 * minute, closes = end + 180 * minute;
+    await f.db.prepare("UPDATE sessions SET expires_at = ?").bind(closes + 60 * minute).run();
     clock.mockReturnValue(opens - minute);
     await f.setOff("worker", "assignment", "crew_and_customer");
     const pings = async () => [await f.ping("foreman"), await f.ping("worker"), await f.ping("customer")].map(({ status }) => status);
     const seen = async () => [(await f.map("customer"))?.travelers.length ?? 0, (await f.map("foreman"))?.travelers.length ?? 0];
-    for (const [moment, open] of [[opens - 1, false], [opens, true], [opens + 1, true], [end - 1, true], [end, false], [end + 1, false]] as const) {
+    for (const [moment, open] of [[opens - 1, false], [opens, true], [opens + 1, true], [end, true], [closes - 1, true], [closes, false], [closes + 1, false]] as const) {
       clock.mockReturnValue(moment);
       expect({ moment, statuses: await pings() }).toEqual({ moment, statuses: sharers.map(() => open ? 200 : 404) });
       expect({ moment, seen: await seen() }).toEqual({ moment, seen: open ? [2, 3] : [0, 0] });
     }
     // Hidden, not deleted: the stored points have not even expired yet.
     expect(await f.rows()).toEqual(["customer", "foreman", "worker"]);
+  } finally { clock.mockRestore(); f.db.close(); }
+});
+
+test("a worker who sets off after the booked end tells the customer and shares, until a check-in or cancellation", async () => {
+  const f = await fixture();
+  const late = end + 30 * minute;
+  const clock = spyOn(Date, "now").mockReturnValue(late);
+  try {
+    await f.db.prepare("UPDATE sessions SET expires_at = ?").bind(late + 60 * minute).run();
+    await f.setOff("helper", "second-assignment", "crew_only");
+    expect((await f.db.prepare("SELECT context_id, kind FROM notifications").all()).results)
+      .toEqual([{ context_id: "customer-context", kind: "crew_departed" }]);
+    await f.setOff("worker", "assignment", "crew_and_customer");
+    expect((await f.ping("worker")).deliveries).toHaveLength(2);
+    expect((await f.ping("helper")).status).toBe(200);
+    expect((await f.map("customer"))?.travelers).toMatchObject([{ id: "crew:visit" }]);
+    expect((await f.map("foreman"))?.travelers).toHaveLength(2);
+
+    // This late, a check-in waits for review. It ends the worker's own trip all the same.
+    const checkIn = await f.rawCall("worker", "POST", "/assignments/assignment/attendance", { operationId: "late-check-in",
+      payload: { id: "late-check-in", kind: "arrival", source: "self", actualAt: late, capturedAt: late } }, "late-check-in");
+    expect(checkIn.body.data.event).toMatchObject({ reviewState: "needs_review" });
+    expect((await f.ping("worker")).status).toBe(404);
+    expect((await f.map("foreman"))?.travelers.map(({ id }) => id)).toEqual(["worker:helper"]);
+    await f.db.prepare("UPDATE jobs SET state = 'cancelled' WHERE id = 'job'").run();
+    expect((await f.ping("helper")).status).toBe(404);
+    for (const actor of ["customer", "foreman"] as const) expect((await f.rawCall(actor, "GET", livePath)).status).toBe(404);
   } finally { clock.mockRestore(); f.db.close(); }
 });
 

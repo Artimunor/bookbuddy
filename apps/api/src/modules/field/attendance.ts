@@ -3,7 +3,7 @@ import type {
   departAssignmentRoute, ErrorBody, OperationId, ProgressPhotoOutcome, recordAssignmentProgressRoute, recordAttendanceRoute,
   requestAttendanceCorrectionRoute, RouteResponse, SyncProgressPhoto,
 } from "@plannearby/api-contract";
-import { ATTENDANCE_REVIEW_POLICY } from "@plannearby/domain";
+import { ATTENDANCE_REVIEW_POLICY, VISIT_TRIP_LATE_MS } from "@plannearby/domain";
 import type { CommandInput, CommandStatement } from "../../db/commit";
 import { planOperation } from "../../db/operations";
 import type { OperationResult, OperationSpec } from "../../db/operations";
@@ -211,7 +211,7 @@ export async function departAssignment(ctx: Clock, session: SessionAccess, { par
   const publicEstimate = expectedAudience === "crew_and_customer";
   const updateId = publicEstimate ? crypto.randomUUID() : null;
   const eligible: OperationSpec["eligible"] = { sql: `EXISTS (SELECT 1 FROM field_actor f WHERE f.state = 'confirmed'
-    AND f.shift_state IN ('planned', 'active') AND f.visit_state = 'booked' AND f.ends_at > ${at} AND ? > ${at}
+    AND f.shift_state IN ('planned', 'active') AND f.visit_state = 'booked' AND f.ends_at + ${VISIT_TRIP_LATE_MS} > ${at} AND ? > ${at}
     AND f.job_state = 'open'
     AND (${estimateAudience("f")}) = ? AND NOT EXISTS (SELECT 1 ${acceptedEvent("f.id", "arrival")})
     AND NOT EXISTS (SELECT 1 FROM visit_activity_events e WHERE e.id = ?)

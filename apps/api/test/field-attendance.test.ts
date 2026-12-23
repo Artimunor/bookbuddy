@@ -412,29 +412,29 @@ test.each(["worker", "lead"] as const)("the %s setting off first gives the custo
   } finally { f.db.close(); }
 });
 
-test("only a departure from three hours before the booked start until its end tells the customer, or counts as the first", async () => {
+test("only a departure from three hours before the booked start until three hours after its end tells the customer, or counts as the first", async () => {
   const f = await fieldFixture();
   const clock = spyOn(Date, "now");
   try {
-    const opens = f.startsAt - 3 * 60 * minute;
-    // The shift outlasts the booking here, so that a departure after the booked end is still recorded.
+    const opens = f.startsAt - 3 * 60 * minute, closes = f.endsAt + 3 * 60 * minute;
     await f.db.batch([
       f.db.prepare("UPDATE visit_windows SET proposed_at = 1, confirmed_at = ?").bind(opens - 60 * minute),
-      f.db.prepare("UPDATE assignments SET confirmed_at = ?, ends_at = ends_at + 3600000").bind(opens - 60 * minute),
-      f.db.prepare("UPDATE shifts SET ends_at = ends_at + 3600000"),
-      f.db.prepare("UPDATE sessions SET expires_at = expires_at + 3600000"),
+      f.db.prepare("UPDATE assignments SET confirmed_at = ?").bind(opens - 60 * minute),
+      f.db.prepare("UPDATE sessions SET expires_at = ?").bind(closes + 60 * minute),
     ]);
-    const departAt = async (id: string, moment: number) => {
+    const depart = (id: string, moment: number) => {
       clock.mockReturnValue(moment);
-      const receipt = await data(await f.command("depart", `${id}-op`, { id, band: { startsAt: moment + minute, endsAt: moment + 10 * minute },
-        expectedAudience: "crew_only" }), departAssignmentRoute.output);
+      return f.command("depart", `${id}-op`, { id, band: { startsAt: moment + minute, endsAt: moment + 10 * minute }, expectedAudience: "crew_only" });
+    };
+    const departAt = async (id: string, moment: number) => {
+      const receipt = await data(await depart(id, moment), departAssignmentRoute.output);
       expect(receipt).toMatchObject({ at: moment });
       return (await notices(f)).length;
     };
     expect(await departAt("early", opens - 1)).toBe(0);
-    expect(await departAt("ended", f.endsAt)).toBe(0);
-    expect(await departAt("after", f.endsAt + 1)).toBe(0);
-    expect(await departAt("last", f.endsAt - 1)).toBe(1);
+    for (const moment of [closes, closes + 1]) expect((await depart(`refused-${moment}`, moment)).status).toBe(409);
+    expect(await notices(f)).toEqual([]);
+    expect(await departAt("last", closes - 1)).toBe(1);
     // Recorded out of order above; the opening moment is first again once the later one is gone.
     await f.db.batch([
       f.db.prepare("DELETE FROM effect_outbox"), f.db.prepare("DELETE FROM notifications"),

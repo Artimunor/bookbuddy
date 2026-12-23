@@ -4,6 +4,8 @@ import type { VisitState, VisitWindowState } from "./states";
 export const DIRECT_RESCHEDULE_NOTICE_MS = DAY_MS;
 /** How long before the booked start a visit can be followed on its way there: the longest trip a phone shares. */
 export const VISIT_TRIP_LEAD_MS = 3 * HOUR_MS;
+/** How long after the booked end a worker who is running late can still set off, share the trip and be followed. */
+export const VISIT_TRIP_LATE_MS = 3 * HOUR_MS;
 
 /** Pass the earlier of the booked start and a confirmed actual start. Not statutory withdrawal. */
 export function canCancelFeeFree(nowMs: number, visitStartsAtMs: number, workAlreadyPerformed: boolean): boolean {
