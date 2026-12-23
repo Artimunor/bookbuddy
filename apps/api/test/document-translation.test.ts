@@ -1,8 +1,9 @@
 import { afterEach, expect, setSystemTime, spyOn, test } from "bun:test";
 import type { Bindings } from "../src/bindings";
+import type { CommandStatement } from "../src/db/commit";
 import { recordEffectIntents } from "../src/db/operations";
 import { runEffectBatch } from "../src/effects";
-import { documentIntents, documentPairs } from "../src/modules/translation/documents";
+import { documentIntents, documentPairs, termsIntents } from "../src/modules/translation/documents";
 import type { DocumentKind } from "../src/modules/translation/documents";
 import { knownTerms, protectField, restoreField } from "../src/providers/protect";
 import type { TranslationFetch } from "../src/providers/translate";
@@ -78,12 +79,15 @@ async function fixture(over: Partial<Bindings> = {}) {
       original_text, original_language, arrival_arrangement, arrival_contact_name, safe_note, submitted_at)
     VALUES (?, ?, 'place', 'customer', ?, ?, 'es', 'someone_else', 'Lucía Prado', 'Perro en el patio', 1)`)
     .bind(id, `BB-${id.toUpperCase()}`, id, text).run();
-  async function enqueue(kind: DocumentKind, id: string, reader = "customer") {
-    const intent = recordEffectIntents({ sql: "1" }, documentIntents(kind, { sql: "?", params: [id] }, { sql: "'es-ES'" },
-      { sql: "SELECT ? AS account_id", params: [reader] }, documentPairs({ DOCUMENT_TRANSLATION_PAIRS: pairs }), now));
-    const row = await db.prepare(intent.sql).bind(...intent.params!).first<{ id: string }>();
-    return row!.id;
+  async function record(select: CommandStatement) {
+    const intent = recordEffectIntents({ sql: "1" }, select);
+    return (await db.prepare(intent.sql).bind(...intent.params!).first<{ id: string }>())?.id;
   }
+  const enqueueTerms = (id: string, issue: string) => record(termsIntents({ sql: "?", params: [id] }, { sql: "'es-ES'" },
+    { sql: "SELECT 'customer' AS account_id" }, documentPairs({ DOCUMENT_TRANSLATION_PAIRS: pairs }), now, issue));
+  const enqueue = async (kind: DocumentKind, id: string, reader = "customer") => (kind === "terms" ? await enqueueTerms(id, "issue")
+    : await record(documentIntents(kind, { sql: "?", params: [id] }, { sql: "'es-ES'" },
+      { sql: "SELECT ? AS account_id", params: [reader] }, documentPairs({ DOCUMENT_TRANSLATION_PAIRS: pairs }), now)))!;
 
   const sent: Sent[] = [];
   const calls = { token: 0, translate: 0 };
@@ -108,7 +112,7 @@ async function fixture(over: Partial<Bindings> = {}) {
     const row = await db.prepare("SELECT content FROM document_translations WHERE subject_kind = ? AND subject_id = ?").bind(kind, id).first<{ content: string }>();
     return row && JSON.parse(row.content) as Record<string, string>;
   }
-  return { db, env, now, credential, terms, quote, request, enqueue, run, state, stored, sent, calls, provider };
+  return { db, env, now, credential, terms, quote, request, enqueue, enqueueTerms, run, state, stored, sent, calls, provider };
 }
 
 test("one call carries a quote and its terms, sends only permitted text, and is not repeated on redelivery", async () => {
@@ -358,6 +362,25 @@ test("only a refusal that translated nothing is tried again, at most three times
     expect({ name, state: await f.state(id), calls: f.calls.translate }).toEqual({ name, state: "unknown", calls: 1 });
     expect(await f.stored("request", "open")).toBeNull();
   }
+});
+
+test("a later quote retries terms after a timeout, but not while an attempt is open or once they are stored", async () => {
+  const f = await fixture();
+  await f.terms("terms");
+  await f.quote("q1");
+  const first = (await f.enqueueTerms("terms", "q1"))!;
+  f.provider.reply = async () => { throw new DOMException("timed out", "TimeoutError"); };
+  await f.run([first]);
+  await f.run([first], Date.now() + 70_000);
+  expect([await f.state(first), f.calls.translate]).toEqual(["unknown", 1]);
+
+  const second = (await f.enqueueTerms("terms", "q2"))!;
+  expect(await f.enqueueTerms("terms", "q3")).toBeUndefined();
+  f.provider.reply = translated;
+  await f.run([second]);
+  expect([await f.state(first), await f.state(second), f.calls.translate]).toEqual(["unknown", "delivered", 2]);
+  expect(await f.stored("terms", "terms")).toHaveProperty("consent");
+  expect(await f.enqueueTerms("terms", "q4")).toBeUndefined();
 });
 
 test("a missing or unusable credential, and the non-EU mode, fail without a call", async () => {

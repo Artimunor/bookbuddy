@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { customerChangeVersionSchema, customerQuoteVersionSchema, getOpenRequestRoute, staffQuoteVersionSchema } from "@plannearby/api-contract";
 import { recordEffectIntents } from "../src/db/operations";
-import { documentIntents, documentPairs, documentTranslation } from "../src/modules/translation/documents";
+import { documentIntents, documentPairs, documentTranslation, termsIntents } from "../src/modules/translation/documents";
 import type { DocumentKind } from "../src/modules/translation/documents";
 import { createTestD1 } from "./d1";
 import type { TestD1 } from "./d1";
@@ -45,7 +45,7 @@ async function read(kind: DocumentKind, id: string, account: string, clock = now
   return JSON.parse(row!.value).translation;
 }
 const pairs = documentPairs({ DOCUMENT_TRANSLATION_PAIRS: '[["es","pt-PT"],["es-ES","pt-PT"],["es","en-GB"]]' });
-async function enqueue(kind: DocumentKind, id: string, source: string | null, readers: string[], allowed = pairs) {
+async function enqueue(kind: Exclude<DocumentKind, "terms">, id: string, source: string | null, readers: string[], allowed = pairs) {
   const intent = recordEffectIntents({ sql: "1" }, documentIntents(kind, { sql: "?", params: [id] }, { sql: "?", params: [source] },
     { sql: "SELECT value AS account_id FROM json_each(?)", params: [JSON.stringify(readers)] }, allowed, now));
   await db.prepare(intent.sql).bind(...intent.params!).run();
@@ -150,10 +150,34 @@ test("pairs match the source by primary language and the target by full tag", as
 });
 
 test("one key covers every reader, overlapping pair and later event for a subject and target", async () => {
-  await enqueue("terms", "once", "es-ES", ["lisbon", "porto"]);
-  await db.prepare("UPDATE effect_outbox SET state = 'failed' WHERE dedupe_key = 'document-translation:terms:once:pt-pt'").run();
-  expect(await enqueue("terms", "once", "es-ES", ["porto"])).toMatchObject([{ state: "failed" }]);
+  await enqueue("request", "once", "es-ES", ["lisbon", "porto"]);
+  await db.prepare("UPDATE effect_outbox SET state = 'failed' WHERE dedupe_key = 'document-translation:request:once:pt-pt'").run();
+  expect(await enqueue("request", "once", "es-ES", ["porto"])).toMatchObject([{ state: "failed" }]);
   expect(await enqueue("quote", "once", "es-ES", ["porto"])).toHaveLength(1);
+});
+
+test("each issued version may retry its terms once, and the reader sees the newest attempt", async () => {
+  const issue = async (version: string, terms = "general") => {
+    const intent = recordEffectIntents({ sql: "1" }, termsIntents({ sql: "?", params: [terms] }, { sql: "'es-ES'" },
+      { sql: "SELECT 'lisbon' AS account_id" }, pairs, now, version));
+    return (await db.prepare(intent.sql).bind(...intent.params!).all()).results.length;
+  };
+  const settle = (version: string, state: string) => db.prepare("UPDATE effect_outbox SET state = ? WHERE dedupe_key = ?")
+    .bind(state, `document-translation:terms:general:pt-pt:${version}`).run();
+  expect(await issue("z1")).toBe(1);
+  expect(await issue("a2")).toBe(0);
+  await settle("z1", "claimed");
+  expect(await issue("a2")).toBe(0);
+  await settle("z1", "unknown");
+  expect(await read("terms", "general", "lisbon")).toEqual({ status: "unavailable" });
+  expect(await issue("z1")).toBe(0);
+  expect(await issue("a2")).toBe(1);
+  expect(await read("terms", "general", "lisbon")).toEqual({ status: "pending" });
+  await settle("a2", "failed");
+  expect(await issue("neighbour", "general-2")).toBe(1);
+  expect(await read("terms", "general", "lisbon")).toEqual({ status: "unavailable" });
+  await insert({ subject_kind: "terms", subject_id: "general" });
+  expect(await issue("a3")).toBe(0);
 });
 
 test("document pairs have their own setting and drop equal languages and malformed input", () => {

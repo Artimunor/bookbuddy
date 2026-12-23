@@ -411,7 +411,7 @@ test("machine translations start only when a quote is issued, once per version a
     expect(issued.status).toBe(200);
     expect(await queued(f.db)).toEqual([
       { dedupe_key: "document-translation:quote:q1:en", resource_ref: '["quote","q1","en"]', state: "pending" },
-      { dedupe_key: "document-translation:terms:terms-v1:en", resource_ref: '["terms","terms-v1","en"]', state: "pending" },
+      { dedupe_key: "document-translation:terms:terms-v1:en:q1", resource_ref: '["terms","terms-v1","en"]', state: "pending" },
     ]);
     expect(data(await f.request("/jobs/job/quotes/q1", "customer"))).toMatchObject({ translation: { status: "pending" }, termsTranslation: { status: "pending" } });
     for (const body of [issued.body as Body, (await f.request("/jobs/job/quotes/q1", "foreman")).body as Body,
@@ -434,9 +434,9 @@ test("machine translations start only when a quote is issued, once per version a
     expect((await f.submit("q2")).status).toBe(200);
     expect(await queued(f.db)).toHaveLength(2);
     expect((await f.issue("q2")).status).toBe(200);
-    // The terms version is queued once; the new quote version gets its own work and none of q1's text.
+    // Stored terms are not queued again; the new quote version gets its own work and none of q1's text.
     expect((await queued(f.db)).map((row) => row.dedupe_key)).toEqual([
-      "document-translation:quote:q1:en", "document-translation:quote:q2:en", "document-translation:terms:terms-v1:en",
+      "document-translation:quote:q1:en", "document-translation:quote:q2:en", "document-translation:terms:terms-v1:en:q1",
     ]);
     expect(data(await f.request("/jobs/job/quotes/q2", "customer"))).toMatchObject({
       translation: { status: "pending" }, termsTranslation: { status: "ready", language: "en" },
@@ -489,7 +489,7 @@ test("a change queues its own translation, shows the approved quote's, and keeps
     const issued = await f.request(`${f.change("ch1")}/issue`, "reviewer", "issue-ch1", terms);
     expect(issued.status).toBe(200);
     expect((await queued(f.db)).map((row) => row.dedupe_key)).toEqual([
-      "document-translation:change:ch1:en", "document-translation:quote:q1:en", "document-translation:terms:terms-v1:en",
+      "document-translation:change:ch1:en", "document-translation:quote:q1:en", "document-translation:terms:terms-v1:en:q1",
     ]);
     expect(data(await f.request("/jobs/job/changes/ch1", "customer"))).toMatchObject({
       translation: { status: "pending" }, termsTranslation: { status: "pending" },

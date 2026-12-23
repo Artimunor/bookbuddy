@@ -8,7 +8,7 @@ import type { LanguagePair } from "../../providers/translate";
 import { at, scopedStatement } from "../access/policy";
 import type { SessionAccess } from "../auth/session";
 import { linkTables, readyAttachmentSql, stagedAttachmentSql } from "../media/policy";
-import { documentIntents } from "../translation/documents";
+import { documentIntents, termsIntents } from "../translation/documents";
 import { withQuoteExpiry, withReviewDue } from "./deadlines";
 import {
   actionableDecision, approvedTotal, bookedWork, canPublish, canReturn, canSubmit, commercialAccess,
@@ -193,15 +193,14 @@ export function transitionVersion(ctx: RequestScope, session: SessionAccess, kin
         AND NOT EXISTS (SELECT 1 FROM ${linkTables[kind]} link JOIN attachments a ON a.id = link.attachment_id
           WHERE link.${spec.ref} = v.id AND NOT (${readyAttachmentSql("a")}))`;
       event = kind === "quote" ? "quote_ready" : "change_ready";
-      // Terms are keyed by their own id, so every version issued on them queues each language once.
       if (command.pairs.length) {
         const approver = { sql: "SELECT named_approver_id AS account_id FROM commercial_job" };
         const termsOf = `FROM terms_versions t JOIN ${spec.versions} v ON v.terms_id = t.id WHERE v.id = ?`;
         const parts = [
           documentIntents(kind, { sql: "?", params: [id] },
             { sql: `(SELECT original_locale FROM ${spec.versions} WHERE id = ?)`, params: [id] }, approver, command.pairs, ctx.now),
-          documentIntents("terms", { sql: `(SELECT t.id ${termsOf})`, params: [id] },
-            { sql: `(SELECT t.contract_locale ${termsOf})`, params: [id] }, approver, command.pairs, ctx.now),
+          termsIntents({ sql: `(SELECT t.id ${termsOf})`, params: [id] },
+            { sql: `(SELECT t.contract_locale ${termsOf})`, params: [id] }, approver, command.pairs, ctx.now, id),
         ];
         intents = { sql: parts.map(({ sql }) => sql).join(" UNION ALL "), params: parts.flatMap(({ params }) => params ?? []) };
       }
