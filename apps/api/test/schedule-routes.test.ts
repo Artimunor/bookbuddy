@@ -332,6 +332,36 @@ test("availability honors worker scope, stale bases, attributed correction and m
   } finally { f.db.close(); clock.mockRestore(); }
 });
 
+test("a day's saved hours can be changed until it ends at the business, and by nobody afterwards", async () => {
+  const f = await fixture();
+  // Madrid's 23 November ends at 23:00 UTC.
+  const end = Date.UTC(2026, 10, 23, 23);
+  const clock = spyOn(Date, "now").mockReturnValue(end - 1);
+  try {
+    const path = "/crew/crew-member/availability";
+    const unavailable = (date: string) => ({ date, kind: "unavailable", expectedConfirmedShifts: [] });
+    const edit = (actor: Actor, id: string, revision: number, payload: unknown) => f.call(actor, path, { method: "PATCH", body: write(id, revision, payload) });
+    const rows = async () => (await f.db.prepare("SELECT * FROM availability_intervals ORDER BY id").all()).results;
+    expect((await edit("crew", "last-moment", 0, unavailable("2026-11-23"))).status).toBe(200);
+    clock.mockReturnValue(end);
+    const before = await rows();
+    const hours = { ...unavailable("2026-11-23"), kind: "available", hours: [{ startsAt: at, endsAt: at + hour }], openToCover: false };
+    // A stale revision too, or the phone would read again and offer another try.
+    for (const [actor, revision] of [["crew", 1], ["provider", 1], ["crew", 0]] as const) {
+      const refused = await edit(actor, `late-${actor}-${revision}`, revision, hours);
+      expect(refused.status).toBe(422);
+      expect(refused.body).toMatchObject({ error: { code: "VALIDATION_FAILED", fieldErrors: [{ path: ["payload", "date"], code: "OUT_OF_RANGE" }] } });
+    }
+    expect((await edit("second", "stranger", 1, hours)).status).toBe(404);
+    // The answer to a change that was saved in time, asked for again.
+    expect((await edit("crew", "last-moment", 0, unavailable("2026-11-23"))).status).toBe(200);
+    expect(await rows()).toEqual(before);
+    for (const date of ["2026-11-24", "2026-12-24"]) expect((await edit("crew", `on-${date}`, 0, unavailable(date))).status).toBe(200);
+    expect((await edit("provider", "stale", 0, { ...hours, date: "2026-11-24", hours: [{ startsAt: at + 24 * hour, endsAt: at + 25 * hour }] })).body)
+      .toMatchObject({ error: { code: "STALE_REVISION" } });
+  } finally { f.db.close(); clock.mockRestore(); }
+});
+
 test("worker reads only their confirmed shift, their named offer, and an address-free sync agenda", async () => {
   const clock = spyOn(Date, "now").mockReturnValue(at);
   const f = await fixture();

@@ -40,6 +40,8 @@ export function editAvailability(ctx: RequestScope, session: SessionAccess, { pa
   const valid = `m.expected_revision = ${current} AND m.expected_revision < ${Number.MAX_SAFE_INTEGER}
     AND NOT EXISTS (SELECT 1 FROM availability_hours h WHERE h.begins < m.day_start OR h.ends > m.day_end)
     AND ${exactBasis}`;
+  // Once a day is over its hours are part of what the business relied on, for the worker and the foreman alike.
+  const ended = `m.day_end <= ${at}`;
   const same = `(SELECT count(*) FROM availability_intervals a WHERE a.membership_id = m.id AND ${datePreferences("m.date")})
       = (SELECT count(*) FROM availability_hours)
     AND NOT EXISTS (SELECT 1 FROM availability_hours h WHERE NOT EXISTS (SELECT 1 FROM availability_intervals a
@@ -51,7 +53,7 @@ export function editAvailability(ctx: RequestScope, session: SessionAccess, { pa
   return scheduleReceipt(ctx, edit, {
     command: "schedule.edit_availability", input: [member, body], operationId, resultRef: member,
     authorize: { sql: `EXISTS (SELECT 1 FROM availability_member m WHERE ${mayEditAvailability("scope", "m")})` },
-    eligible: { sql: `EXISTS (SELECT 1 FROM availability_edit m WHERE ${valid} AND NOT (${same}))` },
+    eligible: { sql: `EXISTS (SELECT 1 FROM availability_edit m WHERE ${valid} AND NOT (${ended}) AND NOT (${same}))` },
     unchanged: { sql: `EXISTS (SELECT 1 FROM availability_edit m WHERE ${valid} AND (${same}))` },
     writes(guard) {
       const pending = guard.params ?? [];
@@ -76,5 +78,8 @@ export function editAvailability(ctx: RequestScope, session: SessionAccess, { pa
     },
   }, { sql: `SELECT ${availabilityJson("m", "m.site_zone", at, dateBasisFilter(date), { start: "m.day_start", end: "m.day_end" })}
     FROM availability_edit m` },
-  { expected: expectedRevision, sql: `SELECT ${current} FROM availability_member m` });
+  { expected: expectedRevision, sql: `SELECT ${current} FROM availability_member m` },
+  // Not a conflict: a phone answers those by reading again and offering another try.
+  { sql: `SELECT ${ended} FROM availability_edit m`,
+    error: { code: "VALIDATION_FAILED", fieldErrors: [{ path: ["payload", "date"], code: "OUT_OF_RANGE" }] } });
 }

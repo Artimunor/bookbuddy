@@ -25,6 +25,7 @@ export function wallInstant(date: string, time: string, zone: string): number | 
 }
 function addDays(date: string, days: number) { const d = new Date(`${date}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); }
 function wallTime(at: number, zone: string) { return new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at); }
+const siteDate = (at: number, zone: string) => new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
 export default function AvailabilityScreen() {
   const { session } = useSession(); const context = session?.activeContext;
   const member = context && "membershipId" in context && typeof context.membershipId === "string" ? context.membershipId : "";
@@ -63,18 +64,19 @@ export default function AvailabilityScreen() {
     if (edit.kind === "available" && (start === null || end === null || start >= end || hours.some((h, i) => i > 0 && hours[i - 1]!.endsAt > h.startsAt))) { setInvalid(true); return; }
     const payload = edit.kind === "unavailable" ? { kind: "unavailable" as const, date: day.date, expectedConfirmedShifts: basis } : { kind: "available" as const, date: day.date, expectedConfirmedShifts: basis, hours, openToCover: edit.cover };
     const result = await command.run({ params: { member }, body: { expectedRevision: day.revision, payload } });
-    if (result.ok) setEdit(null);
+    // The day ended while it was being edited, and nothing the worker changes here can save it.
+    if (result.ok || result.error.code === "VALIDATION_FAILED") setEdit(null);
     if (result.ok || result.error.code === "STALE_REVISION" || result.error.code === "CONFLICT") {
       if (linked) { setRefreshAfterSave(true); setLinkConsumed(true); }
       else void remote.refresh();
     }
   }
-  return <AvailabilityView data={routeSettled ? data : null} day={routeSettled ? day ?? null : null} status={!member ? "error" : !routeSettled || refreshAfterSave ? "loading" : remote.status} lastConfirmedAt={remote.lastConfirmedAt} edit={edit} invalid={invalid} busy={busy} checking={command.state === "checking"} failed={command.state === "failed" || command.state === "conflict"} onBack={() => router.back()} onRetry={() => void remote.refresh()} onDay={date => { setSelected(date); setEdit(null); }} onWeek={delta => { if (data) { setLinkConsumed(true); setWeek(addDays(data.days[0]!.date, delta * 7)); setSelected(null); setEdit(null); } }} onBegin={begin} onEdit={setEdit} onSave={() => void save()} onShift={id => router.push(`/w/shifts/${id}` as Href)} />;
+  return <AvailabilityView over={!!day && !!data && day.date < siteDate(Date.now(), data.siteZone)} data={routeSettled ? data : null} day={routeSettled ? day ?? null : null} status={!member ? "error" : !routeSettled || refreshAfterSave ? "loading" : remote.status} lastConfirmedAt={remote.lastConfirmedAt} edit={edit} invalid={invalid} busy={busy} checking={command.state === "checking"} failed={command.state === "failed" || command.state === "conflict"} onBack={() => router.back()} onRetry={() => void remote.refresh()} onDay={date => { setSelected(date); setEdit(null); }} onWeek={delta => { if (data) { setLinkConsumed(true); setWeek(addDays(data.days[0]!.date, delta * 7)); setSelected(null); setEdit(null); } }} onBegin={begin} onEdit={setEdit} onSave={() => void save()} onShift={id => router.push(`/w/shifts/${id}` as Href)} />;
 }
 type Edit = { date: string; kind: "available" | "unavailable"; start: string; end: string; cover: boolean };
-export function AvailabilityView(p: { data: CrewAvailability | null; day: Day | null; status: Status; lastConfirmedAt: number | null; edit: Edit | null; invalid: boolean; busy: boolean; checking: boolean; failed: boolean; onBack: () => void; onRetry: () => void; onDay: (date: string) => void; onWeek: (delta: number) => void; onBegin: (day: Day, kind: "available" | "unavailable") => void; onEdit: (edit: Edit | null) => void; onSave: () => void; onShift: (id: string) => void }) {
+export function AvailabilityView(p: { over: boolean; data: CrewAvailability | null; day: Day | null; status: Status; lastConfirmedAt: number | null; edit: Edit | null; invalid: boolean; busy: boolean; checking: boolean; failed: boolean; onBack: () => void; onRetry: () => void; onDay: (date: string) => void; onWeek: (delta: number) => void; onBegin: (day: Day, kind: "available" | "unavailable") => void; onEdit: (edit: Edit | null) => void; onSave: () => void; onShift: (id: string) => void }) {
   const t = useT(); const format = useFormat(); const { locale } = useLocale(); const { color, space, radius } = useBeaconTheme(); const { fontScale } = useWindowDimensions();
-  const d = p.day; const e = p.edit; const zone = p.data?.siteZone;
+  const d = p.day; const e = p.over ? null : p.edit; const zone = p.data?.siteZone;
   const days = p.data?.days ?? [];
   const shortDate = new Intl.DateTimeFormat(locale, { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" });
   const weekDate = new Intl.DateTimeFormat(locale, { timeZone: "UTC", year: "numeric", month: "short", day: "numeric" });
@@ -125,9 +127,9 @@ export function AvailabilityView(p: { data: CrewAvailability | null; day: Day | 
           <Copy variant="sectionTitle">{shortDate.format(new Date(`${d.date}T12:00:00Z`))}</Copy>
           {pref?.kind !== "not_set" && <Badge label={pref?.kind === "available" ? t("mobile.crewSchedule.available") : t("mobile.crewSchedule.unavailable")} tone={pref?.kind === "available" ? "success" : "neutral"} />}
         </View>
-        <SegmentedControl<Day["preference"]["kind"]> label={t("mobile.crewSchedule.preference")} hideLabel value={e?.kind ?? d.preference.kind}
+        {p.over ? <Copy variant="supporting">{t("mobile.crewSchedule.dayOver")}</Copy> : <SegmentedControl<Day["preference"]["kind"]> label={t("mobile.crewSchedule.preference")} hideLabel value={e?.kind ?? d.preference.kind}
           onChange={kind => { if (kind !== "not_set") p.onBegin(d, kind); }}
-          options={[{ value: "available", label: t("mobile.crewSchedule.available") }, { value: "unavailable", label: t("mobile.crewSchedule.unavailable") }]} />
+          options={[{ value: "available", label: t("mobile.crewSchedule.available") }, { value: "unavailable", label: t("mobile.crewSchedule.unavailable") }]} />}
         {d.preference.kind === "not_set" && !e && <Copy>{t("mobile.crewSchedule.notSet")}</Copy>}
         {e?.kind === "available" && <>
           <TextField label={t("mobile.crewSchedule.start")} value={e.start} onChangeText={start => p.onEdit({ ...e, start })} helper={t("mobile.crewSchedule.timeHint")} />
@@ -140,10 +142,10 @@ export function AvailabilityView(p: { data: CrewAvailability | null; day: Day | 
         {e && <Button variant="quiet" label={t("mobile.crewSchedule.cancel")} onPress={() => p.onEdit(null)} />}
         {!e && d.preference.kind === "available" && <>
           <ListRow label={t("mobile.crewSchedule.hours")} description={d.preference.hours.map(h => siteWindow(format, h.startsAt, h.endsAt, zone)?.time).filter(Boolean).join(" · ")}
-            trailing={<Button label={t("mobile.crewSchedule.change")} variant="neutral" onPress={() => p.onBegin(d, "available")} />} />
+            trailing={p.over ? undefined : <Button label={t("mobile.crewSchedule.change")} variant="neutral" onPress={() => p.onBegin(d, "available")} />} />
           <Copy variant="supporting" style={{ color: color.muted }}>{d.preference.openToCover ? t("mobile.crewSchedule.coverOn") : t("mobile.crewSchedule.coverOff")}</Copy>
         </>}
-        {d.preference.kind === "unavailable" && !e && <Copy variant="supporting">{t("mobile.crewSchedule.coverUnavailable")}</Copy>}
+        {d.preference.kind === "unavailable" && !e && !p.over && <Copy variant="supporting">{t("mobile.crewSchedule.coverUnavailable")}</Copy>}
       </Card>
       {conflicts.length > 0 && <View style={{ backgroundColor: color.attentionSoft, borderRadius: radius.input, padding: space.grid[4], gap: space.grid[1] }}>
         <Copy variant="label" style={{ color: color.attentionInk }}>{t("mobile.crewSchedule.conflict")}</Copy>
@@ -158,6 +160,6 @@ export function AvailabilityView(p: { data: CrewAvailability | null; day: Day | 
         })}
       </Card>}
       {saved && <Copy variant="supporting" style={{ color: color.muted }}>{t("shared.status.lastConfirmed", { time: saved })}</Copy>}
-      <Copy>{t("mobile.crewSchedule.privacy")}</Copy>{p.checking && <Copy>{t("mobile.crewSchedule.checking")}</Copy>}{p.failed && <Copy>{t("mobile.crewSchedule.saveFailed")}</Copy>}</>}
+      <Copy>{t("mobile.crewSchedule.privacy")}</Copy>{p.checking && <Copy>{t("mobile.crewSchedule.checking")}</Copy>}{p.failed && !p.over && <Copy>{t("mobile.crewSchedule.saveFailed")}</Copy>}</>}
   </Screen>;
 }
