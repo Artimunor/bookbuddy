@@ -3,7 +3,7 @@ import type { AccountHistory, HistoryGroup } from "@plannearby/api-contract";
 import type { HistoryState } from "@plannearby/api-client";
 import { uuid } from "expo";
 import { useFocusEffect, useRouter, type Href } from "expo-router";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { View } from "react-native";
 import { useApiAccess } from "../../api/provider";
 import { useFormat, useLocale, useT } from "../../i18n";
@@ -154,6 +154,15 @@ function useGroups(history: AccountHistory) {
   };
 }
 
+/** Every place or ad by its own name: a number does not tell a new home from one that is no longer used. */
+const Names = memo(function Names({ history, group }: { history: AccountHistory; group: HistoryGroup }) {
+  const named = history.groups[group].filter((id) => history.names[id]);
+  const { space } = useBeaconTheme();
+  return named.length > 0 && <View style={{ gap: space.grid[1], paddingVertical: space.grid[1] }}>
+    {named.map((id) => <Copy key={id}>{`\u2068${history.names[id]}\u2069`}</Copy>)}
+  </View>;
+});
+
 function Choose({ state, history, offline, needed, canHide, onChoose, onRequestCode, onHide, onSavedLocations }: StepProps) {
   const t = useT();
   const format = useFormat();
@@ -169,15 +178,16 @@ function Choose({ state, history, offline, needed, canHide, onChoose, onRequestC
   const hidden = history.hiddenBefore === null ? null : format.siteTime(history.hiddenBefore, zone);
   return <>
     <Copy>{t("shared.history.intro")}</Copy>
-    {filled.length === 0 ? <EmptyState glyph="check" title={t("shared.history.empty")} description={t("shared.history.emptyDetail")} /> : <Card dense>
-      {filled.map((group) => {
+    {filled.length === 0 ? <EmptyState glyph="check" title={t("shared.history.empty")} description={t("shared.history.emptyDetail")} />
+      : filled.map((group) => {
         const { detail, counted, limit } = describe(group);
         const reason = guarded(group) && needed?.[group] ? reasons[group] : null;
-        return <SwitchRow key={group} label={counted}
-          description={reason ?? (limit ? `${detail} ${limit}` : detail)}
-          value={chosen.includes(group)} disabled={offline || busy !== null || (guarded(group) && needed?.[group] !== false)} onValueChange={(on) => onChoose?.(group, on)} />;
+        return <Card dense key={group}>
+          <SwitchRow label={counted} description={reason ?? (limit ? `${detail} ${limit}` : detail)} value={chosen.includes(group)}
+            disabled={offline || busy !== null || (guarded(group) && needed?.[group] !== false)} onValueChange={(on) => onChoose?.(group, on)} />
+          {(group === "places" || group === "posts") && <Names history={history} group={group} />}
+        </Card>;
       })}
-    </Card>}
     <Stays history={history} />
     {filled.length > 0 && <View style={{ gap: space.grid[3] }}>
       <Copy variant="label">{t("shared.history.final")}</Copy>
@@ -279,8 +289,9 @@ function Confirm({ state, history, offline, email, needed, initialCode = "", onC
         {chosen.map((group) => {
           const { counted, limit } = describe(group);
           return <View key={group}>
-            <Copy>{counted}</Copy>
+            <Copy variant="label">{counted}</Copy>
             {limit && <Copy variant="supporting" style={{ color: color.muted }}>{limit}</Copy>}
+            <Names history={history} group={group} />
           </View>;
         })}
       </Card>
