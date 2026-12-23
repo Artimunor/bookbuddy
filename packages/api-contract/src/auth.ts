@@ -15,6 +15,9 @@ export const signInEmailMaxLength = 254;
 export const signInEmailSchema = z.string().trim().max(signInEmailMaxLength).transform((value) => value.toLowerCase()).pipe(z.email());
 const transport = z.enum(["web", "native"]);
 const device = z.object({ email: signInEmailSchema, deviceId: idSchema, transport });
+// What a code may be used for. Omitted means sign-in; a code asked for one use does not exist for the other.
+export const emailPurposeSchema = z.enum(["delete_history"]);
+const emailRequest = device.extend({ purpose: emailPurposeSchema.optional() });
 const attemptParams = z.object({ attempt: authToken });
 const generation = revisionSchema.min(1);
 const triesLeft = z.int().min(0).max(5);
@@ -77,13 +80,13 @@ export const accountSettingsPatchSchema = z.strictObject({
 export const emailStartRoute = defineRoute({
   method: "POST", path: "/auth/email/start", auth: "public",
   // Supplying a securely preallocated attempt lets the caller check a lost start response.
-  input: z.object({ body: device.extend({ attemptId: authToken.optional() }) }),
+  input: z.object({ body: emailRequest.extend({ attemptId: authToken.optional() }) }),
   output: emailAttemptSchema,
 });
 
 export const emailResendRoute = defineRoute({
   method: "POST", path: "/auth/email/:attempt/resend", auth: "challenge", command: true,
-  input: z.object({ params: attemptParams, body: commandInputSchema(device).extend({ expectedRevision: generation }) }),
+  input: z.object({ params: attemptParams, body: commandInputSchema(emailRequest).extend({ expectedRevision: generation }) }),
   output: emailAttemptSchema,
 });
 
@@ -102,7 +105,7 @@ export const emailVerifyRoute = defineRoute({
 
 export const emailStatusRoute = defineRoute({
   method: "GET", path: "/auth/email/:attempt/status", auth: "challenge",
-  input: z.object({ params: attemptParams }), output: emailAttemptSchema,
+  input: z.object({ params: attemptParams, query: z.object({ purpose: emailPurposeSchema.optional() }).optional() }), output: emailAttemptSchema,
 });
 
 export const sessionContextRoute = defineRoute({
@@ -133,15 +136,20 @@ export const accountSettingsRoute = defineRoute({
 });
 
 export const HISTORY_GROUPS = ["places", "notices", "posts", "uploads", "availability", "live_location", "check_in_locations"] as const;
-export const historyGroupSchema = z.enum(HISTORY_GROUPS);
+export type HistoryGroup = (typeof HISTORY_GROUPS)[number];
+// A longer group is deleted in several rounds, each with its own preview.
+export const historyGroupLimit = 2_000;
+const shownIds = z.array(idSchema).max(historyGroupLimit);
+const historyGroups = {
+  places: shownIds, notices: shownIds, posts: shownIds, uploads: shownIds, availability: shownIds, live_location: shownIds,
+  check_in_locations: shownIds,
+} satisfies Record<HistoryGroup, typeof shownIds>;
 const count = z.int().min(0);
 
 export const accountHistorySchema = z.object({
-  // Send it back with the deletion: nothing newer than what this person was shown is deleted.
+  // Send both back with the deletion: nothing that this person was not shown is deleted.
   asOf: timestampSchema,
-  groups: z.object({
-    places: count, notices: count, posts: count, uploads: count, availability: count, live_location: count, check_in_locations: count,
-  } satisfies Record<(typeof HISTORY_GROUPS)[number], typeof count>),
+  groups: z.object(historyGroups),
   // Stays, because other people rely on it.
   kept: z.object({ jobs: count, attendance: count, messages: count, ratings: count }),
   hiddenBefore: timestampSchema.nullable(),
@@ -151,11 +159,12 @@ export const accountHistoryRoute = defineRoute({
   method: "GET", path: "/account/history", auth: "session", input: z.object({}), output: accountHistorySchema,
 });
 
-// The code comes from emailStartRoute, for the same address and device.
+// The code comes from emailStartRoute with the purpose delete_history, for the same address and device.
+// Whatever is named here but is not this person's, or can no longer be deleted, is kept without an error.
 export const deleteHistoryRoute = defineRoute({
   method: "POST", path: "/account/history/delete", auth: "session", command: true,
   input: z.object({ body: commandInputSchema(device.extend({
-    groups: z.array(historyGroupSchema).min(1).refine((groups) => new Set(groups).size === groups.length),
+    groups: z.strictObject(historyGroups).partial().refine((groups) => Object.values(groups).some((ids) => ids.length > 0)),
     asOf: timestampSchema, attempt: authToken, code: z.string().regex(/^\d{6}$/),
   })) }),
   output: z.discriminatedUnion("status", [
@@ -171,8 +180,8 @@ export const historyVisibilityRoute = defineRoute({
   output: z.object({ hiddenBefore: timestampSchema.nullable() }),
 });
 
-export type HistoryGroup = z.output<typeof historyGroupSchema>;
 export type AccountHistory = z.output<typeof accountHistorySchema>;
+export type EmailPurpose = z.output<typeof emailPurposeSchema>;
 export type EmailAttempt = z.output<typeof emailAttemptSchema>;
 export type AccountSettingsPatch = z.output<typeof accountSettingsPatchSchema>;
 export type SessionBootstrap = z.output<typeof sessionBootstrapSchema>;

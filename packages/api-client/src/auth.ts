@@ -13,7 +13,8 @@ export function createAuthClient(api: ApiClient) {
       api.request(emailResendRoute, { params: { attempt }, body }, options),
     verify: (attempt: string, body: RouteRequest<typeof emailVerifyRoute.input>["body"], options?: RequestOptions) =>
       api.request(emailVerifyRoute, { params: { attempt }, body }, options),
-    status: (attempt: string, options?: RequestOptions) => api.request(emailStatusRoute, { params: { attempt } }, options),
+    status: (attempt: string, query?: RouteRequest<typeof emailStatusRoute.input>["query"], options?: RequestOptions) =>
+      api.request(emailStatusRoute, { params: { attempt }, query }, options),
     getSession: (options?: RequestOptions) => api.request(sessionRoute, {}, options),
     switchContext: (body: RouteRequest<typeof sessionContextRoute.input>["body"], options?: RequestOptions) =>
       api.request(sessionContextRoute, { body }, options),
