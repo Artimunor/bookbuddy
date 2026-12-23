@@ -65,11 +65,14 @@ export function withHandoffClock(access: SessionAccess, now: number): SessionAcc
   return { sql: `${access.sql}, handoff_offsets(value) AS (VALUES (?))`, params: [...access.params, staffedOffsets(now)] };
 }
 
+// D1 binds the clock as REAL, so a bare quotient keeps the time of day and shifts every window by it.
+const today = `CAST(${at} / ${day} AS INTEGER)`;
+
 // The caller supplies one authorized calendar_area row (id and site_zone).
 function staffedElapsedSql(offsets: string): string {
   return `staffed_days(wall_ms) AS (
-      SELECT (${at} / ${day} - 1) * ${day}
-      UNION ALL SELECT wall_ms + ${day} FROM staffed_days WHERE wall_ms < (${at} / ${day} + ${clockWeeks * 7 + 1}) * ${day}
+      SELECT (${today} - 1) * ${day}
+      UNION ALL SELECT wall_ms + ${day} FROM staffed_days WHERE wall_ms < (${today} + ${clockWeeks * 7 + 1}) * ${day}
     ), staffed_windows AS (
       SELECT max(${at}, zone.value ->> '$[0]', d.wall_ms + ${minute} *
           CASE WHEN holiday.id IS NULL THEN weekday.opens_minute ELSE holiday.opens_minute END - (zone.value ->> '$[2]')) AS starts,
