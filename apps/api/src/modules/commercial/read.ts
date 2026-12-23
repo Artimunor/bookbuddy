@@ -3,6 +3,7 @@ import { scalar } from "../../db/subquery";
 import { at, displayName, scopedStatement } from "../access/policy";
 import type { SessionAccess } from "../auth/session";
 import { linkTables, readyAttachmentSql } from "../media/policy";
+import { documentTranslation } from "../translation/documents";
 import {
   actionableDecision, availableWindows, canPublish, canReturn, canSubmit, commercialAccess, customer, foreman,
   hasRouting, jobOpen, models, newest, noApproved, publicationCapacity, routedReviewer, routing, versionAudience,
@@ -33,15 +34,19 @@ const jobHeader = `json_object('jobId', j.id, 'reference', j.reference, 'jobTitl
 const decisionJson = `json_object('id', a.id, 'decision', a.decision, 'termsHash', a.terms_hash,
   'actorDisplayName', ${name("a.account_id")}, 'at', a.at)`;
 
-function content(kind: CommercialKind): string {
+// Machine text is for the named reader only. Staff keep the original, so their projection carries no translation key.
+function content(kind: CommercialKind, audience: "customer" | "staff"): string {
+  const machine = (subject: "quote" | "change" | "terms", id: string) =>
+    audience === "customer" ? `, '${subject === "terms" ? "termsTranslation" : "translation"}', ${documentTranslation(subject, id, "scope.account_id")}` : "";
   const field = kind === "quote" ? `'scope', v.scope, 'exclusions', v.exclusions, 'netMinor', v.net_minor, 'taxMinor', v.tax_minor`
     : `'originalText', v.original_text, 'timing', v.timing, 'affectedItems', v.affected_items,
       'approvedBase', json((SELECT json_object('id', q.id, 'no', q.no, 'totalMinor', q.total_minor,
         'currency', q.currency, 'originalLocale', q.original_locale, 'scope', q.scope, 'exclusions', q.exclusions,
-        'readingAid', ${readingAid("quote", "q")}, 'approval', ${decisionJson}) FROM change_proposals cp
+        'readingAid', ${readingAid("quote", "q")}${audience === "customer" ? `, 'translation', ${documentTranslation("quote", "q.id", "scope.account_id")}` : ""},
+        'approval', ${decisionJson}) FROM change_proposals cp
         JOIN quote_versions q ON q.id = cp.base_quote_version_id AND q.job_id = v.job_id
         JOIN approvals a ON a.quote_version_id = q.id AND a.decision = 'approve' WHERE cp.id = v.proposal_id))`;
-  return `${field}, 'originalLocale', v.original_locale, 'readingAid', ${readingAid(kind, "v")},
+  return `${field}, 'originalLocale', v.original_locale, 'readingAid', ${readingAid(kind, "v")}${machine(kind, "v.id")}${machine("terms", "v.terms_id")},
     'evidence', json((SELECT json_group_array(json_object('attachmentId', link.attachment_id))
       FROM ${linkTables[kind]} link JOIN attachments a ON a.id = link.attachment_id
       WHERE link.${models[kind].ref} = v.id AND ${readyAttachmentSql("a")})),
@@ -71,7 +76,7 @@ function detail(kind: CommercialKind, audience: "customer" | "staff"): string {
         'createRevision', ${bool(`${jobOpen} AND ${foreman("scope")} AND ${newest(kind)} AND ${noApproved(kind)}`)},
         'submitReview', ${bool(canSubmit(kind, "scope"))}, 'return', ${bool(canReturn("scope"))},
         'issue', ${bool(`${canPublish(kind, "scope")} AND ${publicationCapacity}`)})`;
-  return `json_object(${fields}, ${summary(kind)}, 'job', ${jobHeader}, ${content(kind)},
+  return `json_object(${fields}, ${summary(kind)}, 'job', ${jobHeader}, ${content(kind, audience)},
     'decision', json((SELECT ${decisionJson} FROM approvals a WHERE a.${spec.ref} = v.id)),
     'replacedBy', json(CASE WHEN v.state = 'superseded' THEN (SELECT json_object('id', next.id, 'no', next.no, 'issuedAt', next.issued_at)
       FROM ${spec.versions} next WHERE next.${spec.group} = v.${spec.group} AND next.no > v.no AND next.issued_at <= ${at}

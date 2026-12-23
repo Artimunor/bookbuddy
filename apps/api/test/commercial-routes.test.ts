@@ -11,6 +11,7 @@ import { hashSessionCredential } from "../src/modules/auth/session";
 import { commercialMailEffect } from "../src/modules/commercial/mail";
 import { loadDeliveryKey } from "../src/modules/auth/crypto";
 import { createTestD1 } from "./d1";
+import type { TestD1 } from "./d1";
 
 const start = Date.parse("2026-03-25T09:00:00.000Z");
 const expiry = Date.parse("2026-04-01T08:00:00.000Z"); // DST starts at the site in between.
@@ -21,13 +22,13 @@ const secret = "A".repeat(43);
 const viewers = ["customer", "guest", "stranger", "foreman", "reviewer", "backup", "admin"] as const;
 type Viewer = (typeof viewers)[number];
 
-async function fixture() {
+async function fixture(pairs?: string) {
   const db = await createTestD1();
   const app = createApp();
   // Keep SQLite failures observable while exercising the normal router mount.
   app.onError((error) => { throw error; });
   const wakes: string[][] = [];
-  const env = { DB: db, EFFECTS: { async send({ workKeys }: { workKeys: string[] }) { wakes.push(workKeys); } } } as unknown as Bindings;
+  const env = { DB: db, DOCUMENT_TRANSLATION_PAIRS: pairs, EFFECTS: { async send({ workKeys }: { workKeys: string[] }) { wakes.push(workKeys); } } } as unknown as Bindings;
   const execution = { waitUntil() {}, passThroughOnException() {} };
   const accounts = await Promise.all(viewers.map(async (id) => {
     const credential = randomToken();
@@ -385,4 +386,139 @@ test("early start and withdrawal require the exact reviewed contract and keep du
       { id: "mail", kind: commercialMailEffect.kind, ...copy! });
     expect(message?.text).toContain(withdrawalStatement.noticeText);
   } finally { clock.mockRestore(); f.db.close(); }
+});
+
+const english = '[["es","en"]]';
+const queued = (db: TestD1) => db.prepare(`SELECT dedupe_key, resource_ref, state FROM effect_outbox
+  WHERE kind = 'document_translation' ORDER BY dedupe_key`).all().then(({ results }) => results);
+const reads = (db: TestD1) => db.prepare("INSERT INTO account_preferences (account_id, reading_locale) VALUES ('customer', 'en')").run();
+const stored = (db: TestD1, kind: string, id: string, content: object) => db.prepare(`INSERT INTO document_translations
+  (subject_kind, subject_id, target_locale, source_locale, content, provider, model, produced_at) VALUES (?, ?, 'en', 'es', ?, 'google', 'nmt', ?)`)
+  .bind(kind, id, JSON.stringify(content), start).run();
+type Body = { data: Record<string, unknown> };
+const data = (response: { body: unknown }) => (response.body as Body).data;
+
+test("machine translations start only when a quote is issued, once per version and language, and never reach staff or approval", async () => {
+  const clock = spyOn(Date, "now").mockReturnValue(start);
+  const f = await fixture(english);
+  try {
+    await reads(f.db);
+    expect((await f.draft("q1")).status).toBe(200);
+    expect(await queued(f.db)).toEqual([]);
+    expect((await f.submit("q1")).status).toBe(200);
+    expect(await queued(f.db)).toEqual([]);
+    const issued = await f.issue("q1");
+    expect(issued.status).toBe(200);
+    expect(await queued(f.db)).toEqual([
+      { dedupe_key: "document-translation:quote:q1:en", resource_ref: '["quote","q1","en"]', state: "pending" },
+      { dedupe_key: "document-translation:terms:terms-v1:en", resource_ref: '["terms","terms-v1","en"]', state: "pending" },
+    ]);
+    expect(data(await f.request("/jobs/job/quotes/q1", "customer"))).toMatchObject({ translation: { status: "pending" }, termsTranslation: { status: "pending" } });
+    for (const body of [issued.body as Body, (await f.request("/jobs/job/quotes/q1", "foreman")).body as Body,
+      (await f.request("/jobs/job/quotes/q1", "reviewer")).body as Body]) {
+      expect(body.data).not.toHaveProperty("translation");
+      expect(body.data).not.toHaveProperty("termsTranslation");
+    }
+
+    await stored(f.db, "quote", "q1", { scope: "Change the rollers", exclusions: "Glass is not included", "item:1": "Rollers" });
+    await stored(f.db, "terms", "terms-v1", { text: "Exact original terms, in English", consent: "Exact contractual consent, in English" });
+    await f.reading("quote-aid", "quote", "q1", "Replace the rollers.");
+    expect(data(await f.request("/jobs/job/quotes/q1", "customer"))).toMatchObject({
+      translation: { status: "ready", language: "en", scope: "Change the rollers", exclusions: "Glass is not included", items: [{ lineNo: 1, label: "Rollers" }] },
+      termsTranslation: { status: "ready", language: "en", text: "Exact original terms, in English", consent: "Exact contractual consent, in English" },
+      readingAid: { status: "ready", ref: "quote-aid", scope: "Replace the rollers." },
+      scope: "Cambiar los rodillos", terms: { originalText: "Exact original terms" },
+    });
+
+    expect((await f.draft("q2")).status).toBe(200);
+    expect((await f.submit("q2")).status).toBe(200);
+    expect(await queued(f.db)).toHaveLength(2);
+    expect((await f.issue("q2")).status).toBe(200);
+    // The terms version is queued once; the new quote version gets its own work and none of q1's text.
+    expect((await queued(f.db)).map((row) => row.dedupe_key)).toEqual([
+      "document-translation:quote:q1:en", "document-translation:quote:q2:en", "document-translation:terms:terms-v1:en",
+    ]);
+    expect(data(await f.request("/jobs/job/quotes/q2", "customer"))).toMatchObject({
+      translation: { status: "pending" }, termsTranslation: { status: "ready", language: "en" },
+    });
+    expect(data(await f.request("/jobs/job/quotes/q1", "customer"))).toMatchObject({ state: "superseded", translation: { status: "ready", scope: "Change the rollers" } });
+
+    const before = await f.db.prepare("SELECT count(*) AS n FROM effect_outbox").first<{ n: number }>();
+    // Machine text has no reference to send: approval accepts only a reviewed artifact of this version.
+    expect(await f.request(`${f.quote("q2")}/approve`, "customer", "machine-ref", { ...terms, readingArtifactRef: "q2" })).toMatchObject(conflict);
+    expect(await f.request(`${f.quote("q2")}/approve`, "customer", "other-version-ref", { ...terms, readingArtifactRef: "quote-aid" })).toMatchObject(conflict);
+    expect((await f.approve("q2")).status).toBe(200);
+    expect(await f.db.prepare("SELECT quote_version_id, terms_hash, reading_artifact_ref, decision FROM approvals").all().then(({ results }) => results))
+      .toEqual([{ quote_version_id: "q2", terms_hash: terms.termsHash, reading_artifact_ref: null, decision: "approve" }]);
+    // Approval queues the receipt mail only: its single new outbox row is not a translation.
+    expect((await f.db.prepare("SELECT count(*) AS n FROM effect_outbox").first<{ n: number }>())!.n).toBeGreaterThan(before!.n);
+    expect(await queued(f.db)).toHaveLength(3);
+  } finally { clock.mockRestore(); f.db.close(); }
+});
+
+test("a quote approved with its reviewed reading aid records that artifact whether or not machine text exists", async () => {
+  const clock = spyOn(Date, "now").mockReturnValue(start);
+  const f = await fixture(english);
+  try {
+    await reads(f.db);
+    expect((await f.draft("q1")).status).toBe(200);
+    expect((await f.submit("q1")).status).toBe(200);
+    expect((await f.issue("q1")).status).toBe(200);
+    await stored(f.db, "quote", "q1", { scope: "Change the rollers" });
+    await f.reading("quote-aid", "quote", "q1", "Replace the rollers.");
+    expect((await f.request(`${f.quote("q1")}/approve`, "customer", "approve-q1", { ...terms, readingArtifactRef: "quote-aid" })).status).toBe(200);
+    expect(await f.db.prepare("SELECT reading_artifact_ref FROM approvals").first("reading_artifact_ref")).toBe("quote-aid");
+  } finally { clock.mockRestore(); f.db.close(); }
+});
+
+test("a change queues its own translation, shows the approved quote's, and keeps staff views untranslated", async () => {
+  const clock = spyOn(Date, "now").mockReturnValue(start);
+  const f = await fixture(english);
+  try {
+    await reads(f.db);
+    await f.db.prepare(`INSERT INTO business_grants(id,business_id,membership_id,capability,issuer_id,valid_from)
+      VALUES ('direct','business','foreman-member','publish_commercial','admin',1)`).run();
+    expect((await f.draft("q1")).status).toBe(200);
+    expect((await f.request(`${f.quote("q1")}/issue`, "foreman", "direct-issue", terms)).status).toBe(200);
+    expect((await f.approve("q1")).status).toBe(200);
+    await stored(f.db, "quote", "q1", { scope: "Change the rollers", "item:1": "Rollers" });
+    expect((await f.changeDraft("ch1")).status).toBe(200);
+    expect(await queued(f.db)).toHaveLength(2);
+    expect((await f.request(`${f.change("ch1")}/submit-review`, "foreman", "submit-ch1")).status).toBe(200);
+    expect(await queued(f.db)).toHaveLength(2);
+    const issued = await f.request(`${f.change("ch1")}/issue`, "reviewer", "issue-ch1", terms);
+    expect(issued.status).toBe(200);
+    expect((await queued(f.db)).map((row) => row.dedupe_key)).toEqual([
+      "document-translation:change:ch1:en", "document-translation:quote:q1:en", "document-translation:terms:terms-v1:en",
+    ]);
+    expect(data(await f.request("/jobs/job/changes/ch1", "customer"))).toMatchObject({
+      translation: { status: "pending" }, termsTranslation: { status: "pending" },
+      approvedBase: { id: "q1", translation: { status: "ready", language: "en", scope: "Change the rollers", items: [{ lineNo: 1, label: "Rollers" }] } },
+    });
+    await stored(f.db, "change", "ch1", { text: "Replace the track", timing: "Same visit if separately confirmed", affectedItems: "The track", "item:1": "Track" });
+    expect(data(await f.request("/jobs/job/changes/ch1", "customer"))).toMatchObject({
+      translation: { status: "ready", language: "en", text: "Replace the track", affectedItems: "The track", items: [{ lineNo: 1, label: "Track" }] },
+    });
+    for (const body of [issued.body as Body, (await f.request("/jobs/job/changes/ch1", "foreman")).body as Body]) {
+      expect(body.data).not.toHaveProperty("translation");
+      expect(body.data).not.toHaveProperty("termsTranslation");
+      expect(body.data.approvedBase).not.toHaveProperty("translation");
+    }
+  } finally { clock.mockRestore(); f.db.close(); }
+});
+
+test("nothing is queued or returned as translated when no pair is set or the approver has no matching reading language", async () => {
+  const clock = spyOn(Date, "now").mockReturnValue(start);
+  for (const [pairs, preference] of [[undefined, true], [english, false]] as const) {
+    const f = await fixture(pairs);
+    try {
+      if (preference) await reads(f.db);
+      expect((await f.draft("q1")).status).toBe(200);
+      expect((await f.submit("q1")).status).toBe(200);
+      expect((await f.issue("q1")).status).toBe(200);
+      expect(await queued(f.db)).toEqual([]);
+      expect(data(await f.request("/jobs/job/quotes/q1", "customer"))).toMatchObject({ translation: null, termsTranslation: null });
+    } finally { f.db.close(); }
+  }
+  clock.mockRestore();
 });

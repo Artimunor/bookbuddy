@@ -4,9 +4,11 @@ import type {
 import { changeExpiresAt } from "@plannearby/domain";
 import type { CommandStatement } from "../../db/commit";
 import type { RequestScope } from "../../db/scope";
+import type { LanguagePair } from "../../providers/translate";
 import { at, scopedStatement } from "../access/policy";
 import type { SessionAccess } from "../auth/session";
 import { linkTables, readyAttachmentSql, stagedAttachmentSql } from "../media/policy";
+import { documentIntents } from "../translation/documents";
 import { withQuoteExpiry, withReviewDue } from "./deadlines";
 import {
   actionableDecision, approvedTotal, bookedWork, canPublish, canReturn, canSubmit, commercialAccess,
@@ -31,7 +33,7 @@ type DecisionCommand = WireCommand<{ termsHash: string; readingArtifactRef?: str
 type VersionAction =
   | { action: "submit_review"; body: ReviewCommand }
   | { action: "return"; body: ReturnCommand }
-  | { action: "issue"; body: IssueCommand }
+  | { action: "issue"; body: IssueCommand; pairs: readonly LanguagePair[] }
   | { action: "approve" | "decline"; body: DecisionCommand };
 
 function itemTotals(items: QuoteDraft["payload"]["items"] | ChangeDraft["payload"]["items"]) {
@@ -148,7 +150,7 @@ export function transitionVersion(ctx: RequestScope, session: SessionAccess, kin
   let condition: string;
   let event: CommercialEvent;
   let mutation: (guard: CommandStatement) => readonly CommandStatement[];
-  let mail: CommandStatement | null = null;
+  let intents: CommandStatement | null = null;
   switch (command.action) {
     case "submit_review": {
       const reviewAccess = withReviewDue(access, ctx.now);
@@ -191,6 +193,18 @@ export function transitionVersion(ctx: RequestScope, session: SessionAccess, kin
         AND NOT EXISTS (SELECT 1 FROM ${linkTables[kind]} link JOIN attachments a ON a.id = link.attachment_id
           WHERE link.${spec.ref} = v.id AND NOT (${readyAttachmentSql("a")}))`;
       event = kind === "quote" ? "quote_ready" : "change_ready";
+      // Terms are keyed by their own id, so every version issued on them queues each language once.
+      if (command.pairs.length) {
+        const approver = { sql: "SELECT named_approver_id AS account_id FROM commercial_job" };
+        const termsOf = `FROM terms_versions t JOIN ${spec.versions} v ON v.terms_id = t.id WHERE v.id = ?`;
+        const parts = [
+          documentIntents(kind, { sql: "?", params: [id] },
+            { sql: `(SELECT original_locale FROM ${spec.versions} WHERE id = ?)`, params: [id] }, approver, command.pairs, ctx.now),
+          documentIntents("terms", { sql: `(SELECT t.id ${termsOf})`, params: [id] },
+            { sql: `(SELECT t.contract_locale ${termsOf})`, params: [id] }, approver, command.pairs, ctx.now),
+        ];
+        intents = { sql: parts.map(({ sql }) => sql).join(" UNION ALL "), params: parts.flatMap(({ params }) => params ?? []) };
+      }
       mutation = (guard) => [
         scopedStatement(access, `UPDATE ${spec.versions} SET state = 'superseded' WHERE state = 'issued'
           AND ${spec.group} = (SELECT ${spec.group} FROM ${spec.versions} WHERE id = ${candidate}) AND ${guard.sql}`,
@@ -218,7 +232,7 @@ export function transitionVersion(ctx: RequestScope, session: SessionAccess, kin
         idOfDecision, termsHash, readingArtifactRef ?? null, action, ...guard.params ?? []),
         versionUpdate(guard, "state = ?", action === "approve" ? "approved" : spec.declined),
       ];
-      if (action === "approve") mail = mailIntent(`decision:${idOfDecision}`, `decision:${idOfDecision}`);
+      if (action === "approve") intents = mailIntent(`decision:${idOfDecision}`, `decision:${idOfDecision}`);
       break;
     }
   }
@@ -226,7 +240,7 @@ export function transitionVersion(ctx: RequestScope, session: SessionAccess, kin
     access: commandAccess, scope: actorScope, operationId, command: `${kind}.${action}`, input: [id, body], resultRef: id,
     authorize: { sql: authorized }, eligible: { sql: scoped(condition), params: checks },
     writes: (guard) => {
-      const { notifications, changes, effects } = commercialSignals(access, guard, kind, id, event, mail);
+      const { notifications, changes, effects } = commercialSignals(access, guard, kind, id, event, intents);
       return { statements: [...mutation(guard), ...notifications], changes, effects };
     },
   }, versionProjection(kind, id), expectedRevision);

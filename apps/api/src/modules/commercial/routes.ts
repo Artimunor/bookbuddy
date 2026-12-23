@@ -16,6 +16,7 @@ import type { RequestScope } from "../../db/scope";
 import { resolveSession } from "../auth/session";
 import type { SessionAccess } from "../auth/session";
 import { boundedBody, scheduleOperationSignals, transportFailure, transportSuccess } from "../sync/http";
+import { documentPairs } from "../translation/documents";
 import { createVersion, transitionVersion } from "./commands";
 import { readContractNotices, recordContractNotice } from "./notices";
 import { decodeVersionList, readVersion, readVersionList } from "./read";
@@ -54,7 +55,7 @@ function get<Input>(route: Route<Input>, statement: (session: SessionAccess, tim
 }
 
 function post<Input extends { body: { operationId: string } }>(route: Route<Input>,
-  plan: (ctx: RequestScope, session: SessionAccess, input: Input) => Promise<CommandInput<CommercialResult>> | null,
+  plan: (ctx: RequestScope, session: SessionAccess, input: Input, env: ApiEnv["Bindings"]) => Promise<CommandInput<CommercialResult>> | null,
 ) {
   commercialRoutes.post(route.path, async (c) => {
     const input = route.input.safeParse({ params: c.req.param(), body: await boundedBody(c.req.raw) });
@@ -62,7 +63,7 @@ function post<Input extends { body: { operationId: string } }>(route: Route<Inpu
     const authorized = await authorize(c);
     if (!authorized) return transportFailure(c, "UNAUTHENTICATED");
     const { ctx, session } = authorized;
-    const command = await plan(ctx, session, input.data);
+    const command = await plan(ctx, session, input.data, c.env);
     if (!command) return transportFailure(c, "VALIDATION_FAILED");
     const { operation, error, value } = await commitCommand(ctx, prepareCommand(ctx, command));
     if (error) return transportFailure(c, error);
@@ -83,8 +84,10 @@ post(submitQuoteReviewRoute, (ctx, session, { params, body }) => transitionVersi
 post(submitChangeReviewRoute, (ctx, session, { params, body }) => transitionVersion(ctx, session, "change", params.id, { action: "submit_review", body }));
 post(returnQuoteVersionRoute, (ctx, session, { params, body }) => transitionVersion(ctx, session, "quote", params.id, { action: "return", body }));
 post(returnChangeVersionRoute, (ctx, session, { params, body }) => transitionVersion(ctx, session, "change", params.id, { action: "return", body }));
-post(issueQuoteVersionRoute, (ctx, session, { params, body }) => transitionVersion(ctx, session, "quote", params.id, { action: "issue", body }));
-post(issueChangeVersionRoute, (ctx, session, { params, body }) => transitionVersion(ctx, session, "change", params.id, { action: "issue", body }));
+post(issueQuoteVersionRoute, (ctx, session, { params, body }, env) =>
+  transitionVersion(ctx, session, "quote", params.id, { action: "issue", body, pairs: documentPairs(env) }));
+post(issueChangeVersionRoute, (ctx, session, { params, body }, env) =>
+  transitionVersion(ctx, session, "change", params.id, { action: "issue", body, pairs: documentPairs(env) }));
 post(approveQuoteVersionRoute, (ctx, session, { params, body }) => transitionVersion(ctx, session, "quote", params.id, { action: "approve", body }));
 post(approveChangeVersionRoute, (ctx, session, { params, body }) => transitionVersion(ctx, session, "change", params.id, { action: "approve", body }));
 post(declineQuoteVersionRoute, (ctx, session, { params, body }) => transitionVersion(ctx, session, "quote", params.id, { action: "decline", body }));
