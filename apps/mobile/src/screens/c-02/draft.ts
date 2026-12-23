@@ -11,6 +11,8 @@ export type RequestDraft = {
   step: "describe" | "place" | "review";
   description: string;
   language: string;
+  // Set once the person has picked, so an empty language then means "Not sure" instead of "not asked yet".
+  languageChosen?: boolean;
   placeId: string;
   arrivalArrangement: "nobody" | "requester" | "someone_else";
   arrivalContactName: string;
