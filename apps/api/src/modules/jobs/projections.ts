@@ -107,9 +107,10 @@ export function visitJson(visit: string, window: string, departedAt = "NULL"): s
     'finished', ${visit}.state = 'finished', 'departedAt', ${departedAt})`;
 }
 
-export function nextVisitId(job: string, now: string): string {
-  return `SELECT w.id FROM visits v JOIN visit_windows w ON w.visit_id = v.id AND w.state = 'confirmed'
-    WHERE v.job_id = ${job}.id AND ${job}.state = 'open' AND v.state = 'booked' AND w.confirmed_at <= ${now} AND w.ends_at > ${now}
+/** `onTheRoad` keeps a visit past its booked end while a crew that set off late has not arrived; it needs the `departures` CTE. */
+export function nextVisitId(job: string, now: string, onTheRoad = false): string {
+  return `SELECT w.id FROM visits v JOIN visit_windows w ON w.visit_id = v.id AND w.state = 'confirmed'${onTheRoad ? " LEFT JOIN departures dep ON dep.visit_id = v.id" : ""}
+    WHERE v.job_id = ${job}.id AND ${job}.state = 'open' AND v.state = 'booked' AND w.confirmed_at <= ${now} AND (w.ends_at > ${now}${onTheRoad ? " OR dep.at IS NOT NULL" : ""})
     ORDER BY w.starts_at, v.id LIMIT 1`;
 }
 

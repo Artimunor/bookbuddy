@@ -13,7 +13,7 @@ import { useBeaconTheme } from "../../ui/theme";
 import { siteWindow } from "../c-01/clock";
 import { useRefreshable } from "../c-01/refreshable";
 import { MarketEntry } from "../market/Entry";
-import { nowProgress, type NowProgress } from "./progress";
+import { nowProgress, urgentShift, type NowProgress } from "./progress";
 import { readingLanguageLabel } from "../s-12/language";
 import { useSessionHostOffers } from "../w-03/SessionOffer";
 import { Deadline, useClock } from "../w-03/Screen";
@@ -39,7 +39,7 @@ type Agenda = ShiftAgenda | CachedRead<"shift_agenda">;
 function todayShift(home: Home | CachedHome | null, agenda: Agenda | null, now: number) {
   const current = home?.assignment && home.assignment.assignment.state === "confirmed" && sameDay(home.assignment.assignment.window.startsAt, now, home.assignment.siteZone) ? home.assignment : null;
   const upcoming = !current && agenda?.segment === "upcoming" ? agenda.rows.filter(row => sameDay(row.shift.startsAt, now, row.shift.siteZone)) : [];
-  const urgent = upcoming.find(row => row.nextAction === "check_in" || row.nextAction === "check_out" || row.nextAction === "check_briefing");
+  const urgent = urgentShift(upcoming, now);
   const offer = !current && !urgent ? home?.offers[0] : null;
   const shift = urgent ?? (!offer ? upcoming[0] : null);
   return { current, offer, shift, assignmentId: current?.assignment.assignmentId ?? shift?.assignment.id };

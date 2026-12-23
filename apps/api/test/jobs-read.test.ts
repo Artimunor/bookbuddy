@@ -907,3 +907,33 @@ test("Now tells the customer the crew is on the way from the departure alone, un
     expect(await home("owner")).toMatchObject({ data: { liveVisits: [], upcoming: [{ jobId: "mine" }] } });
   } finally { f.db.close(); date.mockRestore(); }
 });
+
+test("a crew that set off late stays on the way in every customer read until anyone arrives or three hours after the booked end", async () => {
+  const date = spyOn(Date, "now").mockReturnValue(now);
+  const f = await fixture();
+  try {
+    const start = now + 5 * minute, end = now + 45 * minute;
+    await f.db.batch([
+      f.db.prepare(`INSERT INTO shifts (id, visit_id, starts_at, ends_at, skill, briefing_language, state) VALUES ('shift', 'visit', ?, ?, 'carpentry', 'es', 'planned')`).bind(start, end),
+      f.db.prepare("INSERT INTO shift_slots (id, shift_id, number, is_lead) VALUES ('lead', 'shift', 1, 0)"),
+      f.db.prepare(`INSERT INTO assignments (id, slot_id, worker_membership_id, source, state, confirmed_by, confirmed_at, starts_at, ends_at)
+        VALUES ('assignment', 'lead', 'worker-member', 'ordinary', 'confirmed', 'foreman', 3, ?, ?)`).bind(start, end),
+    ]);
+    const get = async (path: string) => (await f.request(path, "owner")).body as any;
+    const home = async () => resultSchema(getHomeRoute.output).parse((await f.request("/home?placeId=place", "owner")).body);
+    const departed = (visit: any) => expect(visit).toMatchObject({ status: "on_the_way", step: "on_the_way" });
+
+    date.mockReturnValue(end + 10 * minute);
+    expect(await home()).toMatchObject({ data: { liveVisits: [], upcoming: [] } });
+
+    await f.db.prepare(`INSERT INTO visit_activity_events (id, visit_id, assignment_id, actor_id, kind, at, band_start, band_end)
+      VALUES ('late', 'visit', 'assignment', 'worker', 'setting_off', ?, ?, ?)`).bind(end + 5 * minute, end + 5 * minute, end + 20 * minute).run();
+    departed((await home()).data.liveVisits[0]!.visit);
+    departed((await get("/jobs")).data.live.visit);
+    departed((await get("/jobs/mine?view=today")).data.job.visit);
+    departed((await get("/jobs/mine")).data.job.visit);
+
+    date.mockReturnValue(end + 3 * 60 * minute + minute);
+    expect(await home()).toMatchObject({ data: { liveVisits: [] } });
+  } finally { f.db.close(); date.mockRestore(); }
+});

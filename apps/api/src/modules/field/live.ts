@@ -9,7 +9,7 @@ import { currentMembership } from "../jobs/projections";
 import { confirmedWindow, currentNoCrewStamp, foreman, jobOpen, optedInCustomerZone, publishedCustomerUpdate } from "../schedule/policy";
 import { coverAllowsShortage } from "../staffing/cover";
 import { readyPhotoSql, workerFieldChangeRows } from "./attendance";
-import { customerVisitNotice, liveCustomer } from "./customer-visit";
+import { crewDepartedAt, customerVisitNotice, liveCustomer } from "./customer-visit";
 import { customerArrivalMapSql, foremanArrivalMapSql } from "./live-location";
 import {
   activeHold, attendanceSql, briefingReceiptSql, currentSafetyVersion, effectiveAttendance, estimateSql, fieldJobs, fieldPosition,
@@ -73,29 +73,36 @@ const confirmedNames = `(SELECT json_group_array(name) FROM (SELECT DISTINCT wor
   AND (a.state = 'confirmed' OR (v.state = 'finished' AND a.state = 'completed')) AND nullif(trim(worker.display_name), '') IS NOT NULL
   ORDER BY name COLLATE NOCASE, name))`;
 
-// Only published facts feed the customer capsule. Expiry quiets an estimate; it never suggests a check-in.
-const customerLiveSelection = (arrivalSql: string, projection: string) => scalar(`WITH stamps AS MATERIALIZED (
+// Only facts the customer may know feed the capsule: published stamps, and that the crew set off (the customer is told so).
+// Expiry quiets an estimate; it never suggests a check-in.
+const departed = "(stamps.shortage_id IS NULL AND step.id IS NULL AND arrival.id IS NULL AND stamps.departed_at IS NOT NULL)";
+const customerLiveSelection = (arrivalSql: string, projection: string, departedAt = crewDepartedAt("v", "booked")) => scalar(`WITH stamps AS MATERIALIZED (
   SELECT ${latestStamp("'on_site', 'working', 'finished'")} AS step_id,
     ${latestStamp(travelKinds)} AS arrival_id,
     ${latestStamp("'crew_confirmed', 'crew_updated', 'cover_arranging'")} AS crew_id,
     ${latestStamp("'on_site', 'working', 'paused', 'finished', 'cover_arranging'")} AS status_id,
-    ${currentNoCrewStamp("v.id", "booked")} AS shortage_id
+    ${currentNoCrewStamp("v.id", "booked")} AS shortage_id,
+    ${departedAt} AS departed_at
 ), basis AS (
   SELECT CASE WHEN stamps.shortage_id IS NOT NULL THEN NULL WHEN step.kind IS NOT NULL THEN step.kind
       WHEN arrival.kind IN ('on_the_way', 'arrival_revised') AND arrival.band_end > ${at} THEN 'on_the_way'
+      WHEN ${departed} THEN 'on_the_way'
       WHEN crew.kind IN ('crew_confirmed', 'crew_updated') THEN 'confirmed' END AS step,
     CASE WHEN stamps.shortage_id IS NOT NULL THEN 'no_crew_available' WHEN status.kind = 'paused' THEN 'paused' WHEN step.kind = 'finished' THEN 'finished'
       WHEN crew.kind = 'cover_arranging' AND (step.id IS NULL OR (crew.recorded_at, crew.rowid) > (step.recorded_at, step.rowid))
         AND (arrival.kind NOT IN ('on_the_way', 'arrival_revised') OR arrival.band_end <= ${at}) THEN 'cover_arranging'
       WHEN step.kind IS NOT NULL THEN step.kind
       WHEN arrival.kind IN ('on_the_way', 'arrival_revised') THEN CASE WHEN arrival.band_end > ${at} THEN 'on_the_way' END
+      WHEN ${departed} THEN 'on_the_way'
       WHEN crew.kind IN ('crew_confirmed', 'crew_updated') THEN 'confirmed' END AS status,
     CASE WHEN step.id IS NULL AND arrival.kind IN ('on_the_way', 'arrival_revised') AND arrival.band_end > ${at}
       THEN ${arrivalSql} END AS arrival,
     CASE WHEN stamps.shortage_id IS NOT NULL THEN stamps.shortage_id WHEN status.kind = 'paused' THEN status.id WHEN step.kind = 'finished' THEN step.id
       WHEN crew.kind = 'cover_arranging' AND (step.id IS NULL OR (crew.recorded_at, crew.rowid) > (step.recorded_at, step.rowid))
         AND (arrival.kind NOT IN ('on_the_way', 'arrival_revised') OR arrival.band_end <= ${at}) THEN crew.id
-      ELSE coalesce(step.id, CASE WHEN arrival.kind <> 'no_crew_available' THEN arrival.id END, crew.id) END AS source_id
+      WHEN ${departed} THEN NULL
+      ELSE coalesce(step.id, CASE WHEN arrival.kind <> 'no_crew_available' THEN arrival.id END, crew.id) END AS source_id,
+    CASE WHEN ${departed} THEN stamps.departed_at END AS departed_at
   FROM stamps LEFT JOIN customer_updates step ON step.id = stamps.step_id LEFT JOIN customer_updates arrival ON arrival.id = stamps.arrival_id
   LEFT JOIN customer_updates crew ON crew.id = stamps.crew_id LEFT JOIN customer_updates status ON status.id = stamps.status_id
 )
@@ -107,17 +114,18 @@ const liveSource = (providerName: string) => `CASE WHEN source.id IS NOT NULL TH
 
 const customerSummary = customerLiveSelection(customerStampSql("arrival", "j.provider_name"),
   `json_object('window', json(${windowSql("booked")}), 'confirmedCrewNames', json(${confirmedNames}), 'live',
-    json_object('step', basis.step, 'status', basis.status, 'since', coalesce(source.occurred_at, source.recorded_at),
+    json_object('step', basis.step, 'status', basis.status, 'since', coalesce(source.occurred_at, source.recorded_at, basis.departed_at),
       'source', json(${liveSource("j.provider_name")}), 'arrival', json(basis.arrival), 'nextUpdateAt', source.next_update_at))`);
 
 // Expects the C-09 visit/job/confirmed-window aliases (v, j, booked). The
 // exact opening is available to authorized viewers; only the requester gets a summary here.
-export function customerJobVisitOpeningSql(scope: string, providerName: string, siteZone: string): string {
+export function customerJobVisitOpeningSql(scope: string, providerName: string, siteZone: string, departedAt?: string): string {
   return `CASE WHEN ${visitReadable} AND ${liveCustomer(scope)} THEN json_object('summary',
     json(CASE WHEN j.requester_id = ${scope}.account_id THEN ${customerLiveSelection(
       `json_object('start', arrival.band_start, 'end', arrival.band_end, 'siteZone', ${siteZone})`,
       `json_object('status', basis.status, 'step', basis.step, 'arrivalWindow', json(basis.arrival),
         'source', json(${liveSource(providerName)}))`,
+      departedAt,
     )} END)) END`;
 }
 

@@ -55,3 +55,15 @@ test("an expired estimate does not announce a milestone without crew confirmatio
     }
   } finally { now.mockRestore(); }
 });
+
+test("a crew that set off without a published estimate reads on the way and keeps the booked time", () => {
+  const { t } = createWebTranslator("en");
+  const now = spyOn(Date, "now").mockReturnValue(at);
+  try {
+    const departed = { ...visit, live: { status: "on_the_way" as const, step: "on_the_way" as const, since: at, source: null, arrival: null, nextUpdateAt: null }, moments: [] };
+    const html = renderToStaticMarkup(createElement(VisitStatus, { visit: departed, t, locale: "en", viewer: undefined }));
+    expect(html).toContain('data-state="live"');
+    expect(html).toContain('aria-label="Step 2 of 5: On the way"');
+    expect(html).toContain("09:05");
+  } finally { now.mockRestore(); }
+});

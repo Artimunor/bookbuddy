@@ -1,5 +1,5 @@
 import type { HomeProjection, JobCaseSummary, JobCompletionSummary, JobDetail, JobRatingState, JobRequest, JobRequestText } from "@plannearby/api-contract";
-import { AFTERCARE_TARGETS, withinVisitTrip } from "@plannearby/domain";
+import { AFTERCARE_TARGETS, VISIT_TRIP_LATE_MS, VISIT_TRIP_LEAD_MS, withinVisitTrip } from "@plannearby/domain";
 import type { BillPaymentStatus, ChangeVersionState, QuoteVersionState } from "@plannearby/domain";
 import type { CommandStatement } from "../../db/commit";
 import { scalar } from "../../db/subquery";
@@ -30,6 +30,9 @@ import { openRequestIds } from "./open-requests";
 
 const pageSize = 50;
 const visitDayMargin = 26 * 60 * 60 * 1000;
+// The customer-side departure fact is read once per statement into `departures`; readers join it as `dep` on the visit.
+const departedAt = "dep.at";
+const joinDepartures = "LEFT JOIN departures dep ON dep.visit_id = v.id";
 // Eligibility ends on a site calendar date, which can fall an hour short of 30 days. Stop asking a day before it.
 const ratingPromptMs = (AFTERCARE_TARGETS.ratingCalendarDays - 1) * 24 * 60 * 60 * 1000;
 const casesShown = 20;
@@ -227,14 +230,14 @@ const handoffPreview = `(WITH eligible_foremen AS MATERIALIZED (
   FROM deadlines WHERE deadlines.standard IS NOT NULL OR deadlines.urgent IS NOT NULL)`;
 
 const todayVisits = (linked: boolean, whole: boolean) => {
-  const visit = visitJson("v", "booked");
+  const visit = visitJson("v", "booked", departedAt);
   const staff = whole ? linked ? "s.role = 'foreman' AND (SELECT visit_id FROM input) IS NOT NULL" : "0" : "s.role = 'foreman'";
   const customer = whole ? `WHEN s.role = 'customer' THEN json_set(${visit},
-    '$.opening', json(${customerJobVisitOpeningSql("s", "b.public_name", placeZone)}))` : "";
+    '$.opening', json(${customerJobVisitOpeningSql("s", "b.public_name", placeZone, departedAt)}))` : "";
   const staffing = staff === "0" ? "" : `WHEN ${staff} THEN json_set(${visit},
     '$.shifts', json(${shiftSlots("v")}), '$.vacantSlotId', ${vacantSlot})`;
   const packet = `CASE ${customer} ${staffing} ELSE ${visit} END`;
-  return jsonRows(packet, `FROM visits v JOIN visit_windows booked ON booked.visit_id = v.id AND booked.state = 'confirmed'
+  return jsonRows(packet, `FROM visits v JOIN visit_windows booked ON booked.visit_id = v.id AND booked.state = 'confirmed' ${joinDepartures}
   WHERE v.job_id = j.id AND v.state IN ('booked', 'finished') AND booked.confirmed_at <= ${at}
     AND (${linked ? "v.id = (SELECT visit_id FROM input) OR ((SELECT visit_id FROM input) IS NULL AND " : ""}
       (booked.starts_at < ${at} + ${visitDayMargin} AND booked.ends_at > ${at} - ${visitDayMargin})${linked ? ")" : ""})
@@ -248,7 +251,7 @@ function jobPacket(mode: ReadMode, linked = false): string {
   return `json_object(${headingSql("j", placeZone)}, ${journeySql("j", at)},
     'position', ${position("j")}, 'revision', j.revision, 'place', json_object('placeId', p.id, 'alias', j.site_alias),
     'providerName', b.public_name, 'customerName', CASE WHEN s.role = 'foreman' THEN ${displayName("customer")} END,
-    'next', json(CASE WHEN w.id IS NOT NULL THEN ${visitJson("v", "w", `CASE WHEN s.role = 'customer' THEN ${crewDepartedAt("v", "w")} END`)} END),
+    'next', json(CASE WHEN w.id IS NOT NULL THEN ${visitJson("v", "w", departedAt)} END),
     'finalAt', CASE WHEN j.state <> 'open' THEN (SELECT max(cancelled_at) FROM visits WHERE job_id = j.id) END,
     'foreman', json(${memberJson("j.accountable_foreman_membership_id")}),
     'handoff', json(CASE WHEN s.role = 'provider_admin' AND h.offered_at <= ${at} THEN ${handoffJson("h", at)} END),
@@ -340,7 +343,7 @@ const openRowFrom = "JOIN open_requests o ON o.id = k.resource_id JOIN places p 
 
 const jobRowFrom = `JOIN reader s ON 1 ${jobFrom}
   LEFT JOIN request_rows r ON r.job_id = j.id
-  LEFT JOIN visit_windows w ON w.id = j.window_id LEFT JOIN visits v ON v.id = w.visit_id
+  LEFT JOIN visit_windows w ON w.id = j.window_id LEFT JOIN visits v ON v.id = w.visit_id ${joinDepartures}
   LEFT JOIN quote_versions q ON q.id = j.quote_id LEFT JOIN change_versions ch ON ch.id = j.change_id
   LEFT JOIN visit_windows offered ON offered.id = j.proposal_id LEFT JOIN job_handoffs h ON h.id = j.handoff_id`;
 const intakeRowFrom = `JOIN job_handoffs h ON h.id = k.id JOIN jobs j ON j.id = h.job_id ${jobFrom}`;
@@ -479,6 +482,11 @@ function read(access: SessionAccess, mode: ReadMode, options: {
       FROM reader s JOIN job_places p ON s.role = 'customer' JOIN open_requests j ON j.place_id = p.id
       WHERE (${jobFilter}) AND (j.requester_id = s.account_id OR j.submitted_at >= p.history_from)
     ),
+    departures AS MATERIALIZED (SELECT * FROM (
+      SELECT v.id AS visit_id, ${crewDepartedAt("v", "booked")} AS at FROM visible_jobs j CROSS JOIN reader s
+      JOIN visits v ON v.job_id = j.id AND v.state = 'booked' JOIN visit_windows booked ON booked.visit_id = v.id AND booked.state = 'confirmed'
+      WHERE s.role = 'customer' AND j.state = 'open' AND ${at} >= booked.starts_at - ${VISIT_TRIP_LEAD_MS} AND ${at} < booked.ends_at + ${VISIT_TRIP_LATE_MS}
+    ) WHERE at IS NOT NULL),
     request_rows AS MATERIALIZED (
       SELECT r.job_id, r.original_text, r.original_language, r.arrival_arrangement, r.arrival_contact_name, r.safe_note, r.submitted_at
       FROM visible_jobs j JOIN requests r ON r.job_id = j.id WHERE j.business_id IS NOT NULL
@@ -499,8 +507,8 @@ function read(access: SessionAccess, mode: ReadMode, options: {
     job_keys AS MATERIALIZED (
       SELECT j.*, s.role AS audience, r.submitted_at,
         ${link ? `CASE WHEN (SELECT visit_id FROM input) IS NOT NULL THEN (SELECT id FROM visit_windows w
-          WHERE w.visit_id = (SELECT visit_id FROM input) AND w.state = 'confirmed') ELSE (${nextVisitId("j", at)}) END`
-          : `(${nextVisitId("j", at)})`} AS window_id,
+          WHERE w.visit_id = (SELECT visit_id FROM input) AND w.state = 'confirmed') ELSE (${nextVisitId("j", at, true)}) END`
+          : `(${nextVisitId("j", at, true)})`} AS window_id,
         CASE WHEN s.role = 'customer' THEN (${latestQuote}) END AS quote_id,
         CASE WHEN s.role = 'customer' THEN (${latestChange}) END AS change_id,
         CASE WHEN s.role = 'customer' AND j.state = 'open' THEN (${nextProposal}) END AS proposal_id,
@@ -563,7 +571,7 @@ function read(access: SessionAccess, mode: ReadMode, options: {
         'needsYou', (SELECT count(*) FROM sorted_jobs WHERE needs_you),
         'writeQuote', (SELECT count(*) FROM sorted_jobs WHERE state = 'open' AND write_quote)),
       'live', json(${mode !== "list" || (segment === "active" && cursor.rank < 0) ? "null" : `(SELECT ${jobPacket("list")} FROM sorted_jobs j ${jobRowFrom}
-        WHERE j.visit_starts <= ${at} ORDER BY j.visit_starts, j.id LIMIT 1)`}),
+        WHERE j.visit_starts <= ${at} OR dep.at IS NOT NULL ORDER BY j.visit_starts, j.id LIMIT 1)`}),
       'history', json(${history ? `CASE WHEN s.role ${mode === "whole" ? "IN ('customer', 'foreman')" : "= 'customer'"} THEN ${jsonRows(historyPacket,
         `FROM history e LEFT JOIN accounts a ON a.id = e.actor_id WHERE ${after("e")} ORDER BY e.time, e.id LIMIT ${pageSize + 1}`)} ELSE '[]' END` : "'[]'"}),
       'overview', json(${isOverview ? `CASE WHEN s.role = 'provider_admin' THEN ${overviewPacket} END` : "null"})

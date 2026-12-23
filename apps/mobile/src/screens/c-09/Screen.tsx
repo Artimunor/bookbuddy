@@ -117,7 +117,7 @@ export function LiveVisitView({ visit, status, lastConfirmed, twoClock = false, 
   const names = { confirmed: t("mobile.liveVisit.confirmed"), on_the_way: t("mobile.liveVisit.onWay"), on_site: t("mobile.liveVisit.onSite"), working: t("mobile.liveVisit.working"), finished: t("mobile.liveVisit.finished"), cover_arranging: t("mobile.liveVisit.cover"), no_crew_available: t("mobile.liveVisit.noCrew"), paused: t("mobile.liveVisit.paused") };
   const label = passed ? t("mobile.liveVisit.passed") : changed ? t("mobile.liveVisit.changed") : live?.status ? names[live.status] : t("mobile.liveVisit.quiet");
   const state = passed ? "noUpdateSince" : live?.status ? states[live.status] : "quiet";
-  const band = (live?.status === "on_the_way" || passed) && arrival ? arrival : live?.status === "confirmed" ? visit?.window : null;
+  const band = (live?.status === "on_the_way" || passed) && arrival ? arrival : live?.status === "confirmed" || live?.status === "on_the_way" ? visit?.window : null;
   const bandClock = band ? clocks(band.startsAt, band.endsAt) : null;
   const sinceClock = live?.since != null ? clocks(live.since) : null;
   const nextClock = live?.nextUpdateAt != null ? clocks(live.nextUpdateAt) : null;

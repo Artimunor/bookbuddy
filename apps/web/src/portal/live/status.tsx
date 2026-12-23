@@ -19,7 +19,7 @@ export function VisitStatus({ visit, t, locale, viewer }: { visit: CustomerLiveV
   const step = status === "estimate_passed" && live.step === "on_the_way"
     ? hasConfirmedCrew ? "confirmed" : null
     : live.step;
-  const band = status === "on_the_way" || status === "estimate_passed" ? arrival : status === "confirmed" ? visit.window : null;
+  const band = status === "on_the_way" || status === "estimate_passed" ? arrival ?? (status === "on_the_way" ? visit.window : null) : status === "confirmed" ? visit.window : null;
   const clocks = band ? formatPortalClock(band.startsAt, siteZone, locale, viewer, band.endsAt, true) ?? undefined : undefined;
   const source = live.source ? formatPortalTime(live.source.at, siteZone, locale, viewer)?.site ?? "" : "";
   const provenance = live.source?.sharedByName ? t("web.portal.schedule.shared", { name: live.source.sharedByName, time: source }) : source;
