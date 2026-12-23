@@ -6,7 +6,6 @@ import type { SessionAccess } from "../auth/session";
 import { customerStampSql } from "../field/live";
 import { activeHold, currentSafetyVersion, effectiveAttendance } from "../field/safety";
 import { currentMembership } from "../jobs/projections";
-import { mediaLinkAvailable } from "../media/deadlines";
 import { publishedCustomerUpdate } from "../schedule/policy";
 import type { SyncProjectionReader } from "../sync/registry";
 import { chatMediaAvailable, chatThreadKind, mediaKind, readingLocales, receiptFields, savedReadPosition } from "./commands";
@@ -59,7 +58,7 @@ export function readThreadList(session: SessionAccess, now: number, after: reado
         'preferredTranslation', json(${preferredTranslation("e", "pref.reading_locale", "mt", pairs, true)}),
         'author', json_object(${actorFields("person", "author", "t")}), 'receivedAt', e.received_at,
         'attachmentKind', (SELECT ${mediaKind("media")} FROM entry_attachments ea JOIN attachments media ON media.id = ea.attachment_id
-          WHERE ea.entry_id = e.id AND ${chatMediaAvailable("media")} AND ${mediaLinkAvailable("t.job_id", "media.id", "ordinary")}
+          WHERE ea.entry_id = e.id AND ${chatMediaAvailable("media")}
           ORDER BY media.id LIMIT 1))
         FROM chat_entries e ${authorJoins} ${bindTranslation("e", "pref.reading_locale")}
         WHERE ${entryVisible("t", "e")} ORDER BY e.position DESC LIMIT 1))) AS value
@@ -141,7 +140,7 @@ const threadEntriesSql = (initial: boolean, pairs: readonly LanguagePair[], incl
           'originalText', e.original_text, 'preferredTranslation', json(${preferredTranslation("e", "pref.reading_locale", "mt", pairs)}),
           'author', json_object(${actorFields("person", "author", "t")}), 'attachments', json(${items(`SELECT
             json_object('attachmentId', a.id, 'kind', ${mediaKind("a")},
-              'availability', CASE WHEN ${chatMediaAvailable("a")} AND ${mediaLinkAvailable("t.job_id", "a.id", "ordinary")}
+              'availability', CASE WHEN ${chatMediaAvailable("a")}
                 THEN 'available' ELSE 'unavailable' END) AS value
               FROM entry_attachments ea JOIN attachments a ON a.id = ea.attachment_id WHERE ea.entry_id = e.id ORDER BY a.id`)})) AS entry,
           author.context_id AS author_context,

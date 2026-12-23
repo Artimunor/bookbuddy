@@ -313,12 +313,14 @@ test("settle claims once even when two requests share the same clock", () => wit
   expect(f.r2.calls).toEqual(["head"]);
 }));
 
-test("retention expires unlinked reservations and deletes due objects in one batch, preserving links and holds", () => withFixture(async (f) => {
-  for (const id of ["unlinked", "kept", "due", "held"]) f.r2.put(await firstGrant(f, id));
-  await f.call("/settle", { stageId: "draft", files: ["unlinked", "kept", "due", "held"].map(settling) }, 2, ["head", "head", "head", "head"]);
+test("retention expires unattached uploads and a withdrawn request's released files, never a record's media or a held file", () => withFixture(async (f) => {
+  const ids = ["unlinked", "kept", "scheduled", "released", "held"];
+  for (const id of ids) f.r2.put(await firstGrant(f, id));
+  await f.call("/settle", { stageId: "draft", files: ids.map(settling) }, 2, ids.map(() => "head"));
   await f.db.batch([
-    f.db.prepare("INSERT INTO request_attachments VALUES ('job', 'kept'), ('job', 'due'), ('job', 'held')"),
-    f.db.prepare("UPDATE attachments SET delete_after = ? WHERE id IN ('due', 'held')").bind(now + expiry),
+    f.db.prepare("INSERT INTO request_attachments VALUES ('job', 'kept'), ('job', 'scheduled')"),
+    // A date on a linked row cannot come from any code now; the sweep must still leave the row alone.
+    f.db.prepare("UPDATE attachments SET delete_after = ? WHERE id IN ('scheduled', 'released', 'held')").bind(now + expiry),
     f.db.prepare("INSERT INTO retention_holds (id, record_kind, record_id, reason, review_at) VALUES ('hold', 'attachment', 'held', 'case', ?)").bind(now + expiry),
   ]);
   const before = { ...f.db.calls };
@@ -327,10 +329,10 @@ test("retention expires unlinked reservations and deletes due objects in one bat
   expect(f.db.calls.query - before.query).toBe(0);
   expect(f.r2.deletions).toHaveLength(1);
   expect(f.r2.deletions[0]).toHaveLength(2);
-  expect(f.r2.objects.size).toBe(2);
+  expect(f.r2.objects.size).toBe(3);
   const result = await f.db.prepare("SELECT id, state FROM attachments ORDER BY id").all();
-  expect(result.results).toEqual([{ id: "due", state: "expired" }, { id: "held", state: "ready" },
-    { id: "kept", state: "ready" }, { id: "unlinked", state: "expired" }]);
+  expect(result.results).toEqual([{ id: "held", state: "ready" }, { id: "kept", state: "ready" },
+    { id: "released", state: "expired" }, { id: "scheduled", state: "ready" }, { id: "unlinked", state: "expired" }]);
   const passes = f.db.calls.batch;
   await sweepMediaRetention(f.env, now + expiry);
   expect(f.db.calls.batch - passes).toBe(1);
@@ -350,61 +352,50 @@ test("without a bucket binding, grants, settle, recover and the sweep answer wit
   expect(f.db.calls).toEqual(before);
 }));
 
-test("job close schedules ordinary media and a hold preserves bytes without extending read access", () => withFixture(async (f) => {
-  const ordinaryDue = now + 180 * 86_400_000;
+test("closing a job schedules no deletion: the media stays readable and the sweep leaves it", () => withFixture(async (f) => {
+  const far = now + 400 * 86_400_000;
   f.r2.put(await firstGrant(f, "linked"));
   await f.call("/settle", { stageId: "draft", files: [settling("linked")] }, 2, ["head"]);
   await f.db.batch([
     f.db.prepare("INSERT INTO request_attachments VALUES ('job', 'linked')"),
     f.db.prepare("UPDATE attachments SET retention_class = 'ordinary' WHERE id = 'linked'"),
-    f.db.prepare("UPDATE sessions SET expires_at = ? WHERE id = 'owner-session'").bind(ordinaryDue + expiry),
-    f.db.prepare(`INSERT INTO retention_holds (id, record_kind, record_id, reason, review_at)
-      VALUES ('review', 'attachment', 'linked', 'Dispute', ?)`).bind(ordinaryDue),
+    f.db.prepare("UPDATE sessions SET expires_at = ? WHERE id = 'owner-session'").bind(far + expiry),
     f.db.prepare("UPDATE jobs SET state = 'closed', closed_at = ? WHERE id = 'job'").bind(now),
   ]);
-  expect(await f.db.prepare("SELECT delete_after FROM attachments WHERE id = 'linked'").first("delete_after")).toBe(ordinaryDue);
+  expect(await f.db.prepare("SELECT delete_after FROM attachments WHERE id = 'linked'").first("delete_after")).toBeNull();
   const read = () => f.call("/read-grants", { scope: { caller: "request", parentScopeId: "job" }, attachmentIds: ["linked"] }, 1);
-  f.clock.mockReturnValue(ordinaryDue - 2_000);
-  expect((await read()).json).toMatchObject({ data: { grants: [{ state: "ready", expiresAt: ordinaryDue }] } });
-  f.clock.mockReturnValue(ordinaryDue);
-  expect((await read()).json).toMatchObject({ data: { grants: [{ state: "unavailable" }] } });
+  f.clock.mockReturnValue(far);
+  expect((await read()).json).toMatchObject({ data: { grants: [{ state: "ready" }] } });
   await f.db.batch([f.db.prepare("UPDATE jobs SET state = 'open', closed_at = NULL WHERE id = 'job'")]);
-  expect((await read()).json).toMatchObject({ data: { grants: [{ state: "unavailable" }] } });
-  const before = { ...f.db.calls };
-  await sweepMediaRetention(f.env, ordinaryDue);
-  expect(f.db.calls.batch - before.batch).toBe(1);
-  expect(f.db.calls.query - before.query).toBe(0);
+  await f.db.batch([f.db.prepare("UPDATE jobs SET state = 'closed', closed_at = ? WHERE id = 'job'").bind(far)]);
+  expect(await f.db.prepare("SELECT delete_after FROM attachments WHERE id = 'linked'").first("delete_after")).toBeNull();
+  await sweepMediaRetention(f.env, far + 10 * 365 * 86_400_000);
   expect(f.r2.deletions).toEqual([]);
   expect(f.r2.objects.size).toBe(1);
+  expect(await f.db.prepare("SELECT state FROM attachments WHERE id = 'linked'").first("state")).toBe("ready");
 }));
 
-test("reusing a request attachment in another job does not extend the first link or delete the new link's bytes", () => withFixture(async (f) => {
-  const firstDue = now + 180 * 86_400_000;
-  const secondClose = now + 60_000;
+test("an attachment shared by two jobs keeps every link when both close", () => withFixture(async (f) => {
+  const far = now + 400 * 86_400_000;
   f.r2.put(await firstGrant(f, "reused"));
   await f.call("/settle", { stageId: "draft", files: [settling("reused")] }, 2, ["head"]);
   await f.db.batch([
     f.db.prepare("INSERT INTO request_attachments VALUES ('job', 'reused')"),
     f.db.prepare("UPDATE jobs SET state = 'closed', closed_at = ? WHERE id = 'job'").bind(now),
     f.db.prepare("INSERT INTO request_attachments VALUES ('other-job', 'reused')"),
+    f.db.prepare("UPDATE jobs SET state = 'closed', closed_at = ? WHERE id = 'other-job'").bind(now + 60_000),
+    f.db.prepare("UPDATE sessions SET expires_at = ? WHERE id = 'owner-session'").bind(far + expiry),
   ]);
-  expect(await f.db.prepare("SELECT delete_after FROM attachments WHERE id = 'reused'").first()).toEqual({ delete_after: null });
-  await f.db.batch([
-    f.db.prepare("UPDATE jobs SET state = 'closed', closed_at = ? WHERE id = 'other-job'").bind(secondClose),
-    f.db.prepare("UPDATE sessions SET expires_at = ? WHERE id = 'owner-session'").bind(firstDue + expiry),
-  ]);
-  expect(await f.db.prepare("SELECT delete_after FROM attachments WHERE id = 'reused'").first())
-    .toEqual({ delete_after: firstDue + secondClose - now });
-  f.clock.mockReturnValue(firstDue);
-  for (const [parentScopeId, state] of [["job", "unavailable"], ["other-job", "ready"]]) {
+  expect(await f.db.prepare("SELECT delete_after FROM attachments WHERE id = 'reused'").first("delete_after")).toBeNull();
+  f.clock.mockReturnValue(far);
+  for (const parentScopeId of ["job", "other-job"]) {
     expect((await f.call("/read-grants", { scope: { caller: "request", parentScopeId }, attachmentIds: ["reused"] }, 1)).json)
-      .toMatchObject({ data: { grants: [{ state }] } });
+      .toMatchObject({ data: { grants: [{ state: "ready" }] } });
   }
 }));
 
-test("sharing progress media keeps the object for the ordinary link but not the 90-day progress authorization", () => withFixture(async (f) => {
-  const progressDue = now + 90 * 86_400_000;
-  const ordinaryDue = now + 180 * 86_400_000;
+test("closing a job keeps progress media and the update photo that shares it", () => withFixture(async (f) => {
+  const far = now + 400 * 86_400_000;
   await f.db.batch([
     f.db.prepare("INSERT INTO memberships (id, business_id, account_id, state) VALUES ('foreman', 'provider', 'visitor', 'active')"),
     f.db.prepare(`INSERT INTO membership_roles (id, membership_id, business_id, account_id, role, granted_at)
@@ -412,7 +403,7 @@ test("sharing progress media keeps the object for the ordinary link but not the 
     f.db.prepare(`INSERT INTO account_contexts (id, account_id, role, business_id, role_grant_id)
       VALUES ('foreman-context', 'visitor', 'foreman', 'provider', 'role')`),
     f.db.prepare("UPDATE sessions SET active_context_id = 'foreman-context' WHERE id = 'visitor-session'"),
-    f.db.prepare("UPDATE sessions SET expires_at = ?").bind(ordinaryDue + expiry),
+    f.db.prepare("UPDATE sessions SET expires_at = ?").bind(far + expiry),
     f.db.prepare("UPDATE jobs SET accountable_foreman_membership_id = 'foreman' WHERE id = 'job'"),
     f.db.prepare("INSERT INTO visits (id, job_id, kind, state) VALUES ('visit', 'job', 'work', 'booked')"),
     f.db.prepare(`INSERT INTO visit_windows (id, visit_id, starts_at, ends_at, expires_at, provider_authorized, proposed_at,
@@ -436,17 +427,11 @@ test("sharing progress media keeps the object for the ordinary link but not the 
     f.db.prepare("UPDATE jobs SET state = 'closed', closed_at = ? WHERE id = 'job'").bind(now),
   ]);
   expect((await f.db.prepare("SELECT id, delete_after FROM attachments ORDER BY id").all()).results)
-    .toEqual([{ id: "shared", delete_after: ordinaryDue }, { id: "solo", delete_after: progressDue }]);
+    .toEqual([{ id: "shared", delete_after: null }, { id: "solo", delete_after: null }]);
   const readProgress = () => f.call("/read-grants", { scope: { caller: "progress", parentScopeId: "shift" }, attachmentIds: ["shared", "solo"] },
     1, [], "visitor");
-  f.clock.mockReturnValue(progressDue - 2_000);
-  expect((await readProgress()).json).toMatchObject({
-    data: { grants: [{ state: "ready", expiresAt: progressDue }, { state: "ready", expiresAt: progressDue }] },
-  });
-  f.clock.mockReturnValue(progressDue);
-  expect((await readProgress()).json).toMatchObject({
-    data: { grants: [{ state: "unavailable", attachmentId: "shared" }, { state: "unavailable", attachmentId: "solo" }] },
-  });
+  f.clock.mockReturnValue(far);
+  expect((await readProgress()).json).toMatchObject({ data: { grants: [{ state: "ready" }, { state: "ready" }] } });
   expect((await f.call("/read-grants", { scope: { caller: "update", parentScopeId: "update" }, attachmentIds: ["shared"] }, 1)).json)
     .toMatchObject({ data: { grants: [{ state: "ready", attachmentId: "shared" }] } });
 }));

@@ -10,7 +10,7 @@ import { currentMembership, scopedIntakeIds } from "../jobs/projections";
 import { currentPerson, placeCapability } from "../places/policy";
 import { confirmedWindow, foreman, jobOpen, provider } from "../schedule/policy";
 import { sessionsCustomerPlace } from "../sessions/policy";
-import { mediaLinkDeadline, noMediaDeadline } from "./deadlines";
+import { noMediaDeadline } from "./deadlines";
 
 const photoMimes = mediaFileSchema.options[0].shape.mime.options;
 const voiceMimes = mediaFileSchema.options[1].shape.mime.options;
@@ -125,27 +125,26 @@ const chatRead = `CASE WHEN scope.role <> 'customer' THEN ${noMediaDeadline}
     FROM place_people pp JOIN places p ON p.id = pp.place_id
     WHERE ${sessionsCustomerPlace("p", "pp", "scope.account_id")}) END`;
 
-const linkRow = (authorization: string, jobId?: string, purpose: "progress" | "ordinary" = "ordinary") =>
-  `SELECT l.attachment_id, ${jobId ? `min((${authorization}), ${mediaLinkDeadline(jobId, "l.attachment_id", purpose)})` : authorization}
-    AS authorized_through FROM media_actor scope CROSS JOIN`;
+const linkRow = (authorization: string) =>
+  `SELECT l.attachment_id, ${authorization} AS authorized_through FROM media_actor scope CROSS JOIN`;
 
 const readers = {
   request: (id: string) => `${linkRow(later(customerRead, foremanRead,
-    `CASE WHEN ${provider("scope")} THEN ${noMediaDeadline} END`, intakeRead), "j.id")}
+    `CASE WHEN ${provider("scope")} THEN ${noMediaDeadline} END`, intakeRead))}
     request_attachments l JOIN ${job} j ON j.id = l.job_id WHERE l.job_id = ${id}
     UNION ALL
     ${linkRow(later(customerRead, `CASE WHEN EXISTS (${openRequestIds("media_actor", "o.id = l.request_id")}) THEN ${noMediaDeadline} END`))}
     open_request_attachments l JOIN ${openRequest} j ON j.id = l.request_id WHERE l.request_id = ${id}`,
-  chat: (id: string) => `${linkRow(chatRead, "t.job_id")}
+  chat: (id: string) => `${linkRow(chatRead)}
     entry_attachments l JOIN chat_entries e ON e.id = l.entry_id
     JOIN chat_scope t ON t.context_id = scope.context_id AND ${entryVisible("t", "e")} WHERE l.entry_id = ${id}`,
-  progress: (id: string) => `${linkRow(later(foremanRead, `CASE WHEN ${ownAssignment} THEN ${noMediaDeadline} END`), "j.id", "progress")}
+  progress: (id: string) => `${linkRow(later(foremanRead, `CASE WHEN ${ownAssignment} THEN ${noMediaDeadline} END`))}
     shift_evidence l JOIN visit_activity_events e ON e.id = l.activity_event_id
     JOIN assignments a ON a.id = e.assignment_id JOIN shifts sh ON sh.id = l.shift_id
     JOIN visits v ON v.id = sh.visit_id JOIN ${job} j ON j.id = v.job_id WHERE l.shift_id = ${id}
       AND j.place_state <> 'restricted' AND j.state <> 'cancelled' AND v.state IN ('booked', 'finished') AND sh.state <> 'cancelled'
       AND e.at <= ${at}`,
-  update: (id: string) => `${linkRow(later(foremanRead, `CASE WHEN j.place_state = 'active' THEN ${customerRead} END`), "j.id")}
+  update: (id: string) => `${linkRow(later(foremanRead, `CASE WHEN j.place_state = 'active' THEN ${customerRead} END`))}
     update_attachments l JOIN customer_updates u ON u.id = l.update_id
     JOIN visits v ON v.id = u.visit_id JOIN ${job} j ON j.id = v.job_id ${confirmedWindow("v")}
     WHERE l.update_id = ${id} AND u.kind = 'photo' AND u.recorded_at <= ${at} AND ${liveVisit}`,

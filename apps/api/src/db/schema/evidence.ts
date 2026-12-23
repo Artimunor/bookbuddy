@@ -124,7 +124,7 @@ export const caseAttachments = sqliteTable("case_attachments", {
   index("case_attachments_attachment").on(t.attachmentId),
 ]);
 
-// The purpose view and the close/share trigger logic live in 0011_evidence.sql.
+// History of the 90- and 180-day dates the old close trigger computed. 0021_keep_job_media.sql removed the trigger and the readers; nothing writes or reads this table.
 export const jobMediaDeadlines = sqliteTable("job_media_deadlines", {
   jobId: text("job_id").notNull().references(() => jobs.id),
   attachmentId: text("attachment_id").notNull().references(() => attachments.id),

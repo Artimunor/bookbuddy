@@ -12,7 +12,6 @@ import { openRequestScope } from "../../db/scope";
 import { at, displayName, scopedStatement } from "../access/policy";
 import { resolveSession } from "../auth/session";
 import type { SessionAccess } from "../auth/session";
-import { mediaLinkAvailable } from "../media/deadlines";
 import { foreman, publishedCustomerUpdate, scheduleAccess, targetId } from "../schedule/policy";
 import { boundedBody, scheduleOperationSignals, transportFailure, transportSuccess } from "../sync/http";
 import { attendanceEventValue, correctionValue, departAssignment, estimateValue, readWorkerFieldShift, readyPhotoSql,
@@ -81,7 +80,7 @@ function readVisitLog(session: SessionAccess, now: number, { params, query }: Lo
     ${customerOnly ? published : `json_object('kind', 'customer_update', 'update', json(${published}))`} AS value
     FROM log_scope l JOIN customer_updates u ON u.visit_id = l.visit_id AND ${publishedCustomerUpdate("u")}
     WHERE u.kind <> 'photo' OR EXISTS (SELECT 1 FROM update_attachments link WHERE link.update_id = u.id)`;
-  const photoReady = `${readyPhotoSql("media")} AND ${mediaLinkAvailable("l.job_id", "media.id", "progress")}`;
+  const photoReady = readyPhotoSql("media");
   const privateRows = `
     SELECT e.actual_at AS at, 'attendance' AS source, e.id, json_object('kind', 'attendance', 'at', e.actual_at,
       'actorName', ${displayName("actor")}, 'customerUpdateId', (SELECT id FROM on_site_origin WHERE event_id = e.id),

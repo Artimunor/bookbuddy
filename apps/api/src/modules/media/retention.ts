@@ -6,6 +6,8 @@ const deleteClaimMs = 120_000;
 
 interface DueAttachment { id: string; object_key: string | null }
 
+// A record's media is never expired here, whatever delete_after says: only an upload attached to nothing, or one a
+// withdrawn request released, is due. A row already expired is let through so a failed object deletion is retried.
 export async function sweepMediaRetention(env: Pick<Bindings, "DB" | "EVIDENCE">, now = Date.now()): Promise<void> {
   const bucket = env.EVIDENCE;
   if (!bucket) return;
@@ -14,7 +16,7 @@ export async function sweepMediaRetention(env: Pick<Bindings, "DB" | "EVIDENCE">
   const [batch] = await db.batch<DueAttachment>([db.prepare(`WITH clock(now, claim) AS (VALUES (?, ?)),
     candidates AS (
       SELECT a.id, a.delete_after AS due FROM attachments a
-      WHERE a.delete_after <= (SELECT now FROM clock)
+      WHERE a.delete_after <= (SELECT now FROM clock) AND (a.state = 'expired' OR NOT ${attachmentHasLink("a.id")})
       UNION ALL
       SELECT a.id, s.expires_at FROM media_stages s JOIN attachments a ON a.stage_id = s.id
       WHERE s.expires_at <= (SELECT now FROM clock) AND a.delete_after IS NULL AND a.state <> 'expired'

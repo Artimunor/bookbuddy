@@ -11,7 +11,6 @@ import { approvedInvoice, customerBillReader, invoiceLines, paymentHead } from "
 import { visibleThreadFor } from "../chat/links";
 import { routedReviewer } from "../commercial/policy";
 import { customerJobVisitOpeningSql } from "../field/live";
-import { mediaLinkAvailable } from "../media/deadlines";
 import { readyAttachmentSql } from "../media/policy";
 import { unreadCounts } from "../notifications/unread";
 import type { UnreadCounts } from "../notifications/unread";
@@ -270,7 +269,7 @@ function jobPacket(mode: ReadMode, linked = false): string {
     ${mode === "whole" ? `, 'attachmentIds', json(CASE WHEN s.role = 'customer' THEN (
       SELECT json_group_array(attachment_id) FROM (SELECT attachment_id FROM (
         SELECT link.attachment_id FROM request_attachments link JOIN attachments a ON a.id = link.attachment_id
-        WHERE link.job_id = j.id AND ${readyAttachmentSql("a")} AND ${mediaLinkAvailable("j.id", "a.id", "ordinary")}
+        WHERE link.job_id = j.id AND ${readyAttachmentSql("a")}
         UNION ALL
         SELECT link.attachment_id FROM open_request_attachments link JOIN attachments a ON a.id = link.attachment_id
         WHERE link.request_id = j.id AND ${readyAttachmentSql("a")}
@@ -306,7 +305,7 @@ const jobRequestPacket = `json_object(
   'originalText', r.original_text, 'originalLanguage', r.original_language,
   'translation', ${documentTranslation("request", "j.id", "s.account_id")},
   'attachments', json(${jsonRows(`json_object('attachmentId', a.id, 'durationMs', a.duration_ms,
-    'availability', CASE WHEN ${readyAttachmentSql("a")} AND ${mediaLinkAvailable("j.id", "a.id", "ordinary")}
+    'availability', CASE WHEN ${readyAttachmentSql("a")}
       THEN 'available' ELSE 'unavailable' END)`,
   `FROM request_attachments link JOIN attachments a ON a.id = link.attachment_id
     WHERE link.job_id = j.id ORDER BY link.attachment_id`)}))`;

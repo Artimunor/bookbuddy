@@ -7,7 +7,6 @@ import { accessClock, at, displayName, scopedStatement } from "../access/policy"
 import type { SessionAccess } from "../auth/session";
 import { currentMembership } from "../jobs/projections";
 import { createLinkTarget, linkTokenFor } from "../links";
-import { mediaLinkAvailable } from "../media/deadlines";
 import { placeCapability } from "../places/policy";
 import { confirmedWindow, currentNoCrewStamp, customer, foreman, jobOpen, optedInCustomerZone, publishedCustomerUpdate } from "../schedule/policy";
 import { coverAllowsShortage } from "../staffing/cover";
@@ -53,7 +52,6 @@ export function customerStampSql(stamp: string, providerName: string): string {
         WHEN 'cover_arranging' THEN json_set(value, '$.nextUpdateAt', ${stamp}.next_update_at)
         WHEN 'photo' THEN ${scalar(`SELECT json_set(stamp_base.value, '$.photo',
           json_object('attachmentId', media.id, 'availability', CASE WHEN ${readyPhotoSql("media")}
-            AND ${mediaLinkAvailable(`(SELECT job_id FROM visits WHERE id = ${stamp}.visit_id)`, "media.id", "ordinary")}
             THEN 'available' ELSE 'unavailable' END),
           '$.caption', json(CASE WHEN ${stamp}.caption IS NOT NULL THEN json_object('original',
             json_object('language', ${stamp}.caption_language, 'text', ${stamp}.caption), 'reading', NULL) END))
@@ -298,7 +296,7 @@ export function publishUpdate(ctx: RequestScope, session: SessionAccess, { param
   const band = "band" in payload ? payload.band : undefined;
   const nextUpdateAt = pause ? payload.nextUpdateAt ?? null : null;
   const photoSource = photo?.progressEventId !== undefined
-    ? `stage.caller = 'progress' AND ${mediaLinkAvailable("j.id", "media.id", "progress")}
+    ? `stage.caller = 'progress'
       AND EXISTS (SELECT 1 FROM shift_evidence link JOIN shifts sh ON sh.id = link.shift_id
       JOIN visit_activity_events e ON e.id = link.activity_event_id WHERE link.attachment_id = media.id AND e.id = ?
       AND e.visit_id = v.id AND sh.visit_id = v.id AND e.kind = 'progress_photo' AND e.at <= ${at})`
