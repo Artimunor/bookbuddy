@@ -1,7 +1,7 @@
 import { native } from "@plannearby/design-tokens";
 import { useContext, useEffect, useId, useRef, type ComponentRef, type ReactNode, type RefObject } from "react";
 import { AccessibilityInfo, Keyboard, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBeaconTheme } from "../theme";
 import { Button, type ButtonVariant, type ControlAction } from "./actions";
 import { ScreenNoticeContext } from "./screen";
@@ -63,6 +63,7 @@ function Overlay({ visible, title, subtitle, closeLabel, onClose, children, retu
   // Let even the footer scroll on a short display or with very large text.
   const scrollFooter = height < 520 || fontScale >= 1.5;
   const notice = useContext(ScreenNoticeContext);
+  const insets = useSafeAreaInsets();
   const titleId = useId();
   const titleRef = useRef<ComponentRef<typeof View>>(null);
   const wasVisible = useRef(false);
@@ -103,9 +104,10 @@ function Overlay({ visible, title, subtitle, closeLabel, onClose, children, retu
         if (Platform.OS !== "web" && titleRef.current) AccessibilityInfo.sendAccessibilityEvent(titleRef.current, "focus");
       }}
     >
-      <SafeAreaView style={[styles.fill, { backgroundColor: native.scrim[scheme] }]}>
+      <SafeAreaView edges={sheet ? ["top", "left", "right"] : undefined} style={[styles.fill, { backgroundColor: native.scrim[scheme] }]}>
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : undefined}
+          keyboardVerticalOffset={sheet ? -insets.bottom : 0}
           style={[styles.fill, sheet ? styles.sheetPosition : styles.dialogPosition, !sheet && { padding: space.grid[4] }]}
         >
           <View
@@ -140,6 +142,7 @@ function Overlay({ visible, title, subtitle, closeLabel, onClose, children, retu
             </ScrollView>
             {sheet && notice}
             {!scrollFooter && footer}
+            {sheet && <SafeAreaView edges={["bottom"]} style={{ backgroundColor: footer ? color.surface : color.raised }} />}
           </View>
         </KeyboardAvoidingView>
       </SafeAreaView>

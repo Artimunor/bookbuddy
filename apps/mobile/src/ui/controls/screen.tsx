@@ -1,7 +1,7 @@
 import { native } from "@plannearby/design-tokens";
 import { createContext, useContext, type ReactNode } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBeaconTheme } from "../theme";
 import { Button, type ControlAction } from "./actions";
 import { usePullRefresh } from "./pull-refresh";
@@ -88,6 +88,7 @@ export function Screen({ children, dock, scroll = true, loading = false, onRefre
     gap: controlMetrics(field).controlGap,
   };
   const notice = useContext(ScreenNoticeContext);
+  const insets = useSafeAreaInsets();
   const refreshControl = usePullRefresh(scroll ? onRefresh : undefined);
   const skeleton = scroll && loading && <ScreenSkeleton />;
   const scrollDock = scroll && (height < 520 || fontScale >= 1.5);
@@ -99,7 +100,8 @@ export function Screen({ children, dock, scroll = true, loading = false, onRefre
   return (
     <SafeAreaView edges={["top", "left", "right"]} style={[styles.fill, { backgroundColor: color.canvas }, lighting.canvas]}>
       {notice}
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.fill}>
+      {/* The space for the home indicator goes behind the keyboard, which covers the indicator anyway. */}
+      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={-insets.bottom} style={styles.fill}>
         {scroll ? (
           <ScrollView style={styles.fill} keyboardShouldPersistTaps="handled" refreshControl={refreshControl}>
             <ScreenHeader {...header} />
