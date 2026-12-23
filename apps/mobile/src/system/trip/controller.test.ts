@@ -1,15 +1,17 @@
 import { expect, test } from "bun:test";
-import { createTripController, lateSendMs, pointLifeMs, rateLimitedMs, tripLimitMs, type Fix, type SendOutcome, type TripLink } from "./controller";
+import { createShareChoice } from "./choice";
+import { createTripController, lateSendMs, pointLifeMs, rateLimitedMs, requestLimitMs, tripLimitMs, type Fix, type SendOutcome, type TripLink } from "./controller";
 
 const second = 1_000;
 const minute = 60 * second;
 
-function phone() {
+function phone(background = false) {
   const world = {
     clock: 1_800_000_000_000,
     stored: null as string | null,
     access: true,
-    answer: (_request: string): SendOutcome | Promise<SendOutcome> => "ok",
+    offline: false,
+    answer: (_request: string, _signal: AbortSignal): SendOutcome | Promise<SendOutcome> => "ok",
     requests: [] as string[],
     watches: new Set<{ onFix: (fix: Fix) => void; onEnd: (reason: "refused" | "lost") => void }>(),
   };
@@ -21,7 +23,9 @@ function phone() {
       remove: async () => { world.stored = null; },
     },
     capture: {
+      background,
       request: async () => world.access,
+      access: async () => world.access ? "granted" : "refused",
       watch: async (onFix, onEnd) => {
         if (!world.access) return null;
         const watch = { onFix, onEnd };
@@ -30,10 +34,12 @@ function phone() {
       },
     },
   });
-  const request = async (name: string) => { world.requests.push(name); return world.answer(name); };
+  const request = async (name: string, signal: AbortSignal) => { world.requests.push(name); return world.answer(name, signal); };
   const link = (accountId = "worker", contextId = "crew"): TripLink => ({
-    accountId, contextId, send: (visitId) => request(`send ${visitId}`), remove: (visitId) => request(`remove ${visitId}`),
+    accountId, contextId, offline: () => world.offline,
+    send: (visitId, _fix, signal) => request(`send ${visitId}`, signal), remove: (visitId, signal) => request(`remove ${visitId}`, signal),
   });
+  const connect = (trips: { setOnline: (online: boolean) => void }, online: boolean) => { world.offline = !online; trips.setOnline(online); };
   /** 0.001 degrees of latitude is about 111 m. */
   const move = async (steps: number, fix: Partial<Fix> = {}) => {
     for (const { onFix } of [...world.watches]) {
@@ -41,13 +47,13 @@ function phone() {
     }
     await settle();
   };
-  return { world, launch, link, move };
+  return { world, launch, link, move, connect };
 }
 
 const settle = () => new Promise<void>((resolve) => { setTimeout(resolve, 0); });
 
-async function sharing() {
-  const kit = phone();
+async function sharing(background = false) {
+  const kit = phone(background);
   const trips = kit.launch();
   trips.setLink(kit.link());
   expect(await trips.start({ visitId: "visit", assignmentId: "assignment" })).toBe("started");
@@ -107,7 +113,7 @@ test("a restart resumes the trip from identifiers alone", async () => {
   expect(reopened.getSnapshot().state).toBe("sharing");
 });
 
-test("a return from the background, and an unlock, resume capture and send at once", async () => {
+test("without background capture, a return resumes capture and sends at once, before the unlock too", async () => {
   const { world, trips, link, move } = await sharing();
   trips.setForeground(false);
   expect(world.watches.size).toBe(0);
@@ -117,14 +123,19 @@ test("a return from the background, and an unlock, resume capture and send at on
   await move(0);
   expect(world.requests).toEqual(["send visit"]);
 
+  trips.setForeground(false);
   trips.setLink(null);
   expect(world.watches.size).toBe(0);
-  expect(trips.getSnapshot().trip).toBeNull();
   world.clock += second;
-  trips.setLink(link());
+  trips.setForeground(true);
   await settle();
   await move(0);
+  expect(trips.getSnapshot().trip).toBeNull();
   expect(world.requests).toEqual(["send visit", "send visit"]);
+  trips.setLink(link());
+  await settle();
+  expect(world.watches.size).toBe(1);
+  expect(trips.getSnapshot().state).toBe("sharing");
 });
 
 test("a stop during a send waits for it, removes the point and lets no later position out", async () => {
@@ -150,51 +161,51 @@ test("a stop during a send waits for it, removes the point and lets no later pos
 });
 
 test("a stop made offline survives a restart and is delivered on reconnecting, once", async () => {
-  const { world, trips, launch, link } = await sharing();
-  trips.setOnline(false);
+  const { world, trips, launch, link, connect } = await sharing();
+  connect(trips, false);
   await trips.stop();
   expect(world.requests).toEqual([]);
   expect(JSON.parse(world.stored!)).toEqual({ trip: null, stops: [{ visitId: "visit", accountId: "worker", visibleUntil: world.clock + pointLifeMs, doubtUntil: 0, asked: false }] });
   const reopened = launch();
-  reopened.setOnline(false);
+  connect(reopened, false);
   reopened.setLink(link());
   await settle();
   expect(reopened.getSnapshot().trip).toBeNull();
-  reopened.setOnline(true);
+  connect(reopened, true);
   await settle();
-  reopened.setOnline(true);
+  connect(reopened, true);
   await settle();
   expect(world.requests).toEqual(["remove visit"]);
   expect(world.stored).toBeNull();
 });
 
 test("after an offline stop the last point is reported until its removal is confirmed", async () => {
-  const { world, trips, move } = await sharing();
-  trips.setOnline(false);
+  const { world, trips, move, connect } = await sharing();
+  connect(trips, false);
   await trips.stop();
   expect(trips.getSnapshot()).toMatchObject({ trip: null, state: "removing" });
   world.answer = () => "failed";
-  trips.setOnline(true);
+  connect(trips, true);
   await settle();
   expect(trips.getSnapshot().state).toBe("removing");
   await move(3);
   expect(world.watches.size).toBe(0);
   world.answer = () => "ok";
-  trips.setOnline(true);
+  connect(trips, true);
   await settle();
   expect(trips.getSnapshot()).toEqual({ trip: null, state: "off", checkAt: null });
   expect(world.requests).toEqual(["remove visit", "remove visit"]);
 });
 
 test("after an offline stop the last point is reported until it expires, 15 minutes after the last accepted send", async () => {
-  const { world, trips, launch, link } = await sharing();
+  const { world, trips, launch, link, connect } = await sharing();
   const expiresAt = world.clock + pointLifeMs;
   world.clock += 4 * minute;
-  trips.setOnline(false);
+  connect(trips, false);
   await trips.stop();
   expect(trips.getSnapshot()).toEqual({ trip: null, state: "removing", checkAt: expiresAt });
   const reopened = launch();
-  reopened.setOnline(false);
+  connect(reopened, false);
   reopened.setLink(link());
   await settle();
   world.clock = expiresAt - 1;
@@ -204,13 +215,13 @@ test("after an offline stop the last point is reported until it expires, 15 minu
   reopened.check();
   expect(reopened.getSnapshot().state).toBe("off");
   expect(world.watches.size).toBe(0);
-  reopened.setOnline(true);
+  connect(reopened, true);
   await settle();
   expect(world.requests).toEqual(["remove visit"]);
 });
 
 test("a stop after an uncertain send removes the point again once that send can no longer arrive", async () => {
-  const { world, trips, move } = await sharing();
+  const { world, trips, move, connect } = await sharing();
   world.answer = (name) => name.startsWith("send") ? "uncertain" : "ok";
   world.clock += 20 * second;
   await move(1);
@@ -223,7 +234,7 @@ test("a stop after an uncertain send removes the point again once that send can 
   await trips.stop();
   expect(world.requests).toEqual(["remove visit"]);
   expect(trips.getSnapshot()).toEqual({ trip: null, state: "removing", checkAt: doubtUntil });
-  trips.setOnline(true);
+  connect(trips, true);
   world.clock = doubtUntil - 1;
   trips.check();
   await settle();
@@ -343,14 +354,14 @@ test("a 401 ends the trip and keeps the stop for the account's next session", as
 });
 
 test("checking in stops the trip while its record is still offline", async () => {
-  const { world, trips, move } = await sharing();
-  trips.setOnline(false);
+  const { world, trips, move, connect } = await sharing();
+  connect(trips, false);
   // w-06 calls stop() on the tap, before the attendance record is even saved.
   void trips.stop();
   expect(world.watches.size).toBe(0);
   expect(trips.getSnapshot().trip).toBeNull();
   await move(4);
-  trips.setOnline(true);
+  connect(trips, true);
   await settle();
   expect(world.requests).toEqual(["remove visit"]);
 });
@@ -405,16 +416,16 @@ test("withdrawn access ends a running trip, and refused access starts none", asy
 });
 
 test("another visit replaces the trip, and the same visit restarted cancels its waiting stop", async () => {
-  const { world, trips } = await sharing();
+  const { world, trips, connect } = await sharing();
   await trips.start({ visitId: "next" });
   await settle();
   expect(trips.getSnapshot().trip?.visitId).toBe("next");
   expect(world.watches.size).toBe(1);
   expect(world.requests).toEqual(["remove visit"]);
-  trips.setOnline(false);
+  connect(trips, false);
   await trips.stop();
   await trips.start({ visitId: "next" });
-  trips.setOnline(true);
+  connect(trips, true);
   await settle();
   expect(world.requests).toEqual(["remove visit"]);
 });
@@ -427,4 +438,142 @@ test("without fresh positions the trip shows that it waits for a signal", async 
   world.clock += 1;
   trips.check();
   expect(trips.getSnapshot().state).toBe("waiting");
+});
+
+test("locked or behind another app, the same watch keeps sending and shows nothing", async () => {
+  const { world, trips, link, move } = await sharing(true);
+  const watch = [...world.watches][0];
+  trips.setForeground(false);
+  trips.setLink(null);
+  expect(trips.getSnapshot()).toMatchObject({ trip: null, state: "off" });
+  world.clock += 20 * second;
+  await move(1);
+  world.clock += 20 * second;
+  await move(2);
+  expect(world.requests).toEqual(["send visit", "send visit"]);
+  trips.setForeground(true);
+  trips.setLink(link());
+  await settle();
+  expect([...world.watches]).toEqual([watch!]);
+  expect(trips.getSnapshot()).toMatchObject({ trip: { visitId: "visit" }, state: "sharing" });
+  expect(world.requests).toHaveLength(2);
+});
+
+test("a watch lost off screen begins again only on screen", async () => {
+  const { world, trips, move } = await sharing(true);
+  trips.setForeground(false);
+  const watch = [...world.watches][0]!;
+  world.watches.clear();
+  watch.onEnd("lost");
+  await settle();
+  trips.check();
+  expect(world.watches.size).toBe(0);
+  world.clock += second;
+  trips.setForeground(true);
+  await settle();
+  await move(0);
+  expect(world.requests).toEqual(["send visit"]);
+});
+
+test("a 404 while locked ends capture at once, removes the point and drops the credential", async () => {
+  const { world, trips, link, move } = await sharing(true);
+  trips.setForeground(false);
+  trips.setLink(null);
+  world.answer = (name) => name.startsWith("send") ? "not_found" : "failed";
+  world.clock += 20 * second;
+  await move(1);
+  expect(world.watches.size).toBe(0);
+  expect(world.requests).toEqual(["send visit", "remove visit"]);
+  world.answer = () => "ok";
+  trips.setOnline(true);
+  trips.setForeground(true);
+  await settle();
+  expect(world.requests).toEqual(["send visit", "remove visit"]);
+  trips.setLink(link());
+  await settle();
+  expect(world.requests).toEqual(["send visit", "remove visit", "remove visit"]);
+});
+
+test("three hours end a locked trip on the next position", async () => {
+  const { world, trips, move } = await sharing(true);
+  trips.setForeground(false);
+  trips.setLink(null);
+  world.clock += tripLimitMs;
+  await move(1);
+  expect(world.watches.size).toBe(0);
+  expect(world.requests).toEqual(["remove visit"]);
+});
+
+test("signing out drops the credential, even with a stop undelivered", async () => {
+  const { world, trips, connect } = await sharing(true);
+  connect(trips, false);
+  await trips.stop();
+  trips.setLink(null);
+  connect(trips, true);
+  trips.check();
+  await settle();
+  expect(world.requests).toEqual([]);
+
+  const slow = await sharing(true);
+  let answer = (_outcome: SendOutcome) => {};
+  slow.world.answer = () => new Promise((resolve) => { answer = resolve; });
+  const stopped = slow.trips.stop();
+  await settle();
+  // Signing out does not wait for a slow removal for ever.
+  slow.trips.setLink(null);
+  answer("uncertain");
+  await stopped;
+  slow.trips.setOnline(true);
+  await settle();
+  expect(slow.world.requests).toEqual(["remove visit"]);
+});
+
+test("a switch of role while locked stops the trip and its credential with it", async () => {
+  const { world, trips, link, move } = await sharing(true);
+  trips.setLink(null);
+  trips.setLink(link("worker", "foreman"));
+  await settle();
+  expect(world.watches.size).toBe(0);
+  trips.setLink(null);
+  world.clock += 20 * second;
+  await move(1);
+  trips.check();
+  await settle();
+  expect(world.requests).toEqual(["remove visit"]);
+});
+
+test("with timers paused, the next position gives up on a send that hangs", async () => {
+  const { world, trips, move } = await sharing(true);
+  trips.setForeground(false);
+  world.answer = (_name, signal) => new Promise((resolve) => { signal.addEventListener("abort", () => resolve("uncertain")); });
+  world.clock += 20 * second;
+  await move(1);
+  world.clock += requestLimitMs - 1;
+  await move(2);
+  expect(world.requests).toEqual(["send visit"]);
+  world.clock += second;
+  world.answer = () => "ok";
+  await move(3);
+  expect(world.requests).toEqual(["send visit", "send visit"]);
+});
+
+test("access withdrawn in Settings ends a trip whose watch went on", async () => {
+  const { world, trips } = await sharing(true);
+  trips.setForeground(false);
+  world.access = false;
+  trips.setForeground(true);
+  await settle();
+  expect(trips.getSnapshot().trip).toBeNull();
+  expect(world.watches.size).toBe(0);
+  expect(world.requests).toEqual(["remove visit"]);
+});
+
+test("each account keeps its own last answer to sharing", async () => {
+  const saved = new Map<string, string>();
+  const choice = createShareChoice({ read: async (key) => saved.get(key) ?? null, write: async (key, value) => { saved.set(key, value); } });
+  await choice.write("worker", false);
+  expect(await choice.read("worker")).toBe(false);
+  expect(await choice.read("somebody")).toBeNull();
+  await choice.write("worker", true);
+  expect(await choice.read("worker")).toBe(true);
 });

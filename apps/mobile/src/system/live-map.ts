@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { useFormat, useT } from "../i18n";
 import type { LiveArrivalMapCopy } from "../ui/live";
-import { useTrip } from "./trip";
+import { useOffScreenNote, useTrip } from "./trip";
 
 /** Starts and ends the phone's one trip from a visit's map. Leaving the screen does not end it. */
 export function useVisitSharing(visitId: string | undefined) {
@@ -20,6 +20,7 @@ export function useVisitSharing(visitId: string | undefined) {
 
 export function useLiveMapCopy(siteZone: string | undefined): LiveArrivalMapCopy {
   const t = useT();
+  const offScreenNote = useOffScreenNote();
   const format = useFormat();
   const clock = (at: number) => {
     const time = format.siteTime(at, siteZone);
@@ -36,7 +37,7 @@ export function useLiveMapCopy(siteZone: string | undefined): LiveArrivalMapCopy
     share: t("mobile.liveMap.shareAction"),
     sharing: t("mobile.liveMap.sharingLabel"),
     stop: t("mobile.liveMap.stopAction"),
-    privacyNote: t("mobile.liveMap.privacyNote"),
+    privacyNote: `${t("mobile.liveMap.privacyNote")} ${offScreenNote}`,
     zoomIn: t("mobile.media.zoomIn"),
     zoomOut: t("mobile.media.zoomOut"),
     recenter: t("shared.liveMap.recenter"),

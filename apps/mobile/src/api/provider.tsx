@@ -9,6 +9,8 @@ import type { NetworkState } from "expo-network";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Platform } from "react-native";
+import type { TripRequests } from "../system/trip/controller";
+import { createTripRequests } from "../system/trip/requests";
 import { initialReadConnection, observeReadConnection, RequestBook } from "./requests";
 import type { ReadConnection } from "./requests";
 
@@ -23,6 +25,8 @@ interface ApiAccess {
   isOffline: () => boolean;
   bindSession: (credential: string | null, sessionId: string | null, uiLocale: string | null, contextId: string | null) => void;
   setRequestLocale: (locale: LocaleTag) => void;
+  /** A shared trip outlives the app's lock, so its two requests keep the credential of the session they were made in. */
+  holdTripRequests: () => TripRequests | null;
 }
 const ApiContext = createContext<ApiAccess | null>(null);
 
@@ -67,11 +71,19 @@ export function ApiProvider({ children, baseUrl, fetch }: { children: ReactNode;
     explicitHeader.current = locale;
     setEffectiveLocale(locale);
   }, []);
+  const getLocale = useCallback(() => explicitHeader.current ?? fallbackHeader.current, []);
   const client = useMemo(() => url ? createApiClient({
-    baseUrl: url, getSession: () => credential.current, getLocale: () => explicitHeader.current ?? fallbackHeader.current, fetch,
+    baseUrl: url, getSession: () => credential.current, getLocale, fetch,
     getExpectedCookieIdentity: () => cookieSession && sessionId.current
       ? { sessionId: sessionId.current, contextId: contextId.current } : null,
-  }) : null, [url, fetch, cookieSession]);
+  }) : null, [url, fetch, cookieSession, getLocale]);
+  const holdTripRequests = useCallback(() => {
+    const id = sessionId.current;
+    if (!url || !id) return null;
+    const token = credential.current;
+    const identity = cookieSession ? { sessionId: id, contextId: contextId.current } : null;
+    return createTripRequests({ baseUrl: url, getSession: () => token, getLocale, fetch, getExpectedCookieIdentity: () => identity });
+  }, [url, fetch, cookieSession, getLocale]);
   const bindSession = useCallback((token: string | null, id: string | null, preferred: string | null, context: string | null) => {
     contextId.current = context;
     if (sessionId.current !== id || credential.current !== token) {
@@ -84,8 +96,8 @@ export function ApiProvider({ children, baseUrl, fetch }: { children: ReactNode;
     setPreference(preferred);
   }, []);
   const locale = effectiveLocale ?? fallbackLocale;
-  const access = useMemo<ApiAccess>(() => ({ client, cookieSession, locale, requests, connection, offline: connection.offline, getConnection, isOffline, bindSession, setRequestLocale }),
-    [client, cookieSession, locale, requests, connection, getConnection, isOffline, bindSession, setRequestLocale]);
+  const access = useMemo<ApiAccess>(() => ({ client, cookieSession, locale, requests, connection, offline: connection.offline, getConnection, isOffline, bindSession, setRequestLocale, holdTripRequests }),
+    [client, cookieSession, locale, requests, connection, getConnection, isOffline, bindSession, setRequestLocale, holdTripRequests]);
   return <ApiContext.Provider value={access}>{children}</ApiContext.Provider>;
 }
 

@@ -1,6 +1,15 @@
 import type { ConfigContext, ExpoConfig } from "expo/config";
 import { readBuildInputs } from "./config-inputs.cjs";
 
+/** What iOS shows when it asks for access, in every language of the app. */
+function locationPrompts(locale: string) {
+  const messages: Record<string, string | undefined> = require(`../../packages/i18n/catalogs/${locale}/mobile.json`);
+  const whenInUse = messages["mobile.trip.permission"];
+  const precise = messages["mobile.trip.precisePermission"];
+  if (!whenInUse || !precise) throw new Error(`The location prompts are missing in ${locale}`);
+  return { whenInUse, precise };
+}
+
 export default function configureApp({ projectRoot }: ConfigContext): ExpoConfig {
   const { linkHost, supportedLocales, supportsRTL } = readBuildInputs(projectRoot);
   const freeLocalSigning = process.env.PLANNEARBY_LOCAL_FREE_SIGNING === "1";
@@ -9,6 +18,7 @@ export default function configureApp({ projectRoot }: ConfigContext): ExpoConfig
   const appleTeamId = process.env.PLANNEARBY_APPLE_TEAM_ID || undefined;
   const apiBaseUrl = process.env.PLANNEARBY_API_BASE_URL
     ?? (process.env.APP_ENV === "local" ? "http://localhost:8787/api/v1" : undefined);
+  const prompts = locationPrompts("en");
   const cartoBasemapsKey = process.env.PLANNEARBY_CARTO_BASEMAPS_KEY;
 
   const plugins: NonNullable<ExpoConfig["plugins"]> = [
@@ -30,13 +40,15 @@ export default function configureApp({ projectRoot }: ConfigContext): ExpoConfig
       enableBackgroundRecording: false, enableBackgroundPlayback: false,
     }],
     ["expo-location", {
-      locationWhenInUsePermission: "Allow Plan Nearby to share your live arrival location only while you opt in on the way.",
+      locationWhenInUsePermission: prompts.whenInUse,
+      locationFullAccuracyPermission: prompts.precise,
       locationAlwaysAndWhenInUsePermission: false,
       locationAlwaysPermission: false,
       motionUsagePermission: false,
-      isIosBackgroundLocationEnabled: false,
+      // A shared trip goes on off screen under "while using", shown by the system's own indicator.
+      isIosBackgroundLocationEnabled: true,
+      isAndroidForegroundServiceEnabled: true,
       isAndroidBackgroundLocationEnabled: false,
-      isAndroidForegroundServiceEnabled: false,
       isAndroidMotionActivityEnabled: false,
     }],
     ["expo-localization", { supportedLocales, supportsRTL }],
@@ -92,6 +104,11 @@ export default function configureApp({ projectRoot }: ConfigContext): ExpoConfig
         ],
       }),
     },
+    locales: Object.fromEntries(supportedLocales.map((locale) => {
+      const { whenInUse, precise } = locationPrompts(locale);
+      // iOS looks up the reason for exact location by its own key, not by the dictionary that holds it.
+      return [locale, { ios: { NSLocationWhenInUseUsageDescription: whenInUse, ExpoLocationFullAccuracy: precise } }];
+    })),
     web: { bundler: "metro", output: "single", favicon: "./assets/icons/favicon.png" },
     extra: {
       apiBaseUrl,

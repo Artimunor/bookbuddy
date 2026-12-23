@@ -1,4 +1,4 @@
-import type { TripCapture } from "./controller";
+import type { TripCapture, TripNotice } from "./controller";
 
 type Position = { coords: { latitude: number; longitude: number; heading: number | null; accuracy: number }; timestamp: number };
 type PositionError = { code: number };
@@ -9,15 +9,26 @@ interface Geolocation {
 }
 
 const permissionDenied = 1;
-const browser = globalThis as typeof globalThis & { navigator?: { geolocation?: Geolocation } };
+const browser = globalThis as typeof globalThis & { navigator?: {
+  geolocation?: Geolocation;
+  permissions?: { query: (descriptor: { name: "geolocation" }) => Promise<{ state: "granted" | "denied" | "prompt" }> };
+} };
+
+/** A browser shows its own indicator. */
+export function describeTrip(_notice: TripNotice) {}
 
 /** Positions arrive only while the tab is visible. */
 export const capture: TripCapture = {
+  background: false,
   request: () => new Promise((resolve) => {
     const geolocation = browser.navigator?.geolocation;
     if (!geolocation) { resolve(false); return; }
     geolocation.getCurrentPosition(() => resolve(true), ({ code }) => resolve(code !== permissionDenied), { timeout: 15_000, maximumAge: 60_000 });
   }),
+  async access() {
+    const permission = await browser.navigator?.permissions?.query({ name: "geolocation" });
+    return permission?.state === "granted" ? "granted" : permission?.state === "denied" ? "refused" : "undecided";
+  },
   async watch(onFix, onEnd) {
     const geolocation = browser.navigator?.geolocation;
     if (!geolocation) return null;

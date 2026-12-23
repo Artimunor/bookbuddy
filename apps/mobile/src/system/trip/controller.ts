@@ -8,6 +8,7 @@ const maxFixAgeMs = 30_000;
 const maxAccuracyMeters = 200;
 const liveForMs = 90_000;
 const clockSlackMs = 60_000;
+export const requestLimitMs = 15_000;
 /** How long the server shows a point that nothing replaces. */
 export const pointLifeMs = 15 * 60_000;
 /** An abandoned send can still be written this long after: twice the 30 s D1 allows one query. */
@@ -25,16 +26,25 @@ export type TripSnapshot = { trip: Trip | null; state: TripState; checkAt: numbe
 
 /** "uncertain": no usable answer came back, so the request may still be carried out. */
 export type SendOutcome = "ok" | "not_found" | "unauthenticated" | "rate_limited" | "failed" | "uncertain";
-/** The signed-in identity a trip belongs to, with the only two requests a trip makes. */
-export interface TripLink {
+/** The only two requests a trip makes. */
+export interface TripRequests {
+  send: (visitId: string, fix: Fix, signal: AbortSignal) => Promise<SendOutcome>;
+  remove: (visitId: string, signal: AbortSignal) => Promise<SendOutcome>;
+}
+/** The signed-in identity a trip belongs to. Its requests carry the credential of the session they were made in. */
+export interface TripLink extends TripRequests {
   accountId: string;
   contextId: string;
-  send: (visitId: string, fix: Fix) => Promise<SendOutcome>;
-  remove: (visitId: string) => Promise<SendOutcome>;
+  offline: () => boolean;
 }
+/** What Android's permanent notification says. */
+export type TripNotice = { notificationTitle?: string; notificationBody?: string };
 export interface TripCapture {
+  /** Whether a watch that began on screen goes on with the phone locked or another app in front. */
+  readonly background: boolean;
   /** Ask the person for access. Call it only for something they just did. */
   request: () => Promise<boolean>;
+  access: () => Promise<"granted" | "undecided" | "refused">;
   /** Resolves to null when access is refused. `onEnd` means no further position will come from this watch. */
   watch: (onFix: (fix: Fix) => void, onEnd: (reason: "refused" | "lost") => void) => Promise<(() => void) | null>;
 }
@@ -98,7 +108,8 @@ export function createTripController({ capture, storage, now = Date.now }: {
   let writes: Promise<void> = Promise.resolve();
 
   let link: TripLink | null = null;
-  let online = true;
+  /** Kept while the app is locked, for this trip alone, and never written anywhere. */
+  let held: TripLink | null = null;
   let foreground = true;
   let release: (() => void) | null = null;
 
@@ -110,6 +121,7 @@ export function createTripController({ capture, storage, now = Date.now }: {
   let visibleUntil = 0;
   let doubtUntil = 0;
   let stopsDue = false;
+  let asking: { abort: AbortController; at: number } | null = null;
   let busy = false;
   let lane: Promise<void> = Promise.resolve();
 
@@ -133,7 +145,7 @@ export function createTripController({ capture, storage, now = Date.now }: {
     const goneAt = link && !shown ? Math.max(0, ...stops.map((stop) => stop.visibleUntil)) : 0;
     const removing = goneAt > now();
     const repeats = link ? stops.filter((stop) => stop.asked && stop.doubtUntil > now()).map((stop) => stop.doubtUntil) : [];
-    const checkAt = Math.min(...repeats, shown ? shown.startedAt + tripLimitMs : Infinity, freshUntil ?? Infinity, removing ? goneAt : Infinity);
+    const checkAt = Math.min(...repeats, trip && (link ?? held) ? trip.startedAt + tripLimitMs : Infinity, freshUntil ?? Infinity, removing ? goneAt : Infinity);
     const next: TripSnapshot = {
       trip: shown,
       state: shown ? freshUntil === null ? "waiting" : "sharing" : removing ? "removing" : "off",
@@ -178,8 +190,23 @@ export function createTripController({ capture, storage, now = Date.now }: {
     publish();
   }
 
+  /** Android pauses timers in the background and sets no network timeout, so any event has to give up on a request that hangs. */
+  function giveUpOverdue() {
+    if (asking && !within(asking.at, requestLimitMs)) asking.abort.abort();
+  }
+
+  async function ask(request: (signal: AbortSignal) => Promise<SendOutcome>): Promise<SendOutcome> {
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), requestLimitMs);
+    asking = { abort, at: now() };
+    try { return await request(abort.signal); }
+    catch { return "uncertain"; }
+    finally { clearTimeout(timer); asking = null; }
+  }
+
   function take(fix: Fix) {
     if (!trip) return;
+    giveUpOverdue();
     if (expired(trip)) end();
     else if (now() - fix.at <= maxFixAgeMs && (fix.accuracyMeters === null || fix.accuracyMeters <= maxAccuracyMeters)) latest = fix;
     else return;
@@ -187,14 +214,15 @@ export function createTripController({ capture, storage, now = Date.now }: {
   }
 
   function follow() {
-    if (!trip || !link || !foreground) {
+    if (!trip || !(link ?? held) || !(foreground || capture.background)) {
       release?.();
       release = null;
       latest = null;
       reached = false;
       return;
     }
-    if (release) return;
+    // Phones let a watch go on off screen only if it began on screen.
+    if (release || !foreground) return;
     let active = true;
     let remove: (() => void) | null = null;
     const current = () => { active = false; remove?.(); };
@@ -229,7 +257,7 @@ export function createTripController({ capture, storage, now = Date.now }: {
   async function send(via: TripLink, current: SavedTrip, fix: Fix) {
     attemptedAt = now();
     latest = null;
-    const outcome = await via.send(current.visitId, fix).catch(() => "uncertain" as const);
+    const outcome = await ask((signal) => via.send(current.visitId, fix, signal));
     if (outcome === "rate_limited") limitedAt = now();
     // A send that seems to have failed may still have arrived.
     if (outcome === "ok" || outcome === "failed" || outcome === "uncertain") {
@@ -256,17 +284,17 @@ export function createTripController({ capture, storage, now = Date.now }: {
 
   async function remove(via: TripLink, stop: PendingStop) {
     const settled = now() >= stop.doubtUntil;
-    const outcome = await via.remove(stop.visitId).catch(() => "uncertain" as const);
+    const outcome = await ask((signal) => via.remove(stop.visitId, signal));
     if (outcome === "ok" || outcome === "not_found") {
       stops = settled ? stops.filter((item) => item !== stop) : stops.map((item) => item === stop ? { ...stop, asked: true } : item);
       save();
       publish();
-    } else if (link === via) stopsDue = false;
+    } else if ((link ?? held) === via) stopsDue = false;
   }
 
   function nextRequest(): (() => Promise<void>) | null {
-    const via = link;
-    if (!via || !online) return null;
+    const via = link ?? held;
+    if (!via || via.offline()) return null;
     const stop = stopsDue ? stops.find((item) => !item.asked || now() >= item.doubtUntil) : undefined;
     if (stop) return () => remove(via, stop);
     const current = trip;
@@ -282,7 +310,10 @@ export function createTripController({ capture, storage, now = Date.now }: {
     return lane = (async () => {
       try {
         for (let request = nextRequest(); request; request = nextRequest()) await request();
-      } finally { busy = false; }
+      } finally {
+        busy = false;
+        if (!trip) held = null;
+      }
     })();
   }
 
@@ -294,9 +325,11 @@ export function createTripController({ capture, storage, now = Date.now }: {
       if (stops.some((stop) => stop.accountId !== accountId)) stops = stops.filter((stop) => stop.accountId === accountId);
       if (trip && trip.accountId !== accountId) trip = null;
       if (trip && (trip.contextId !== contextId || expired(trip))) end();
+      if (trip) held = link;
       stopsDue = true;
       save();
     }
+    giveUpOverdue();
     follow();
     void pump();
     publish();
@@ -316,6 +349,7 @@ export function createTripController({ capture, storage, now = Date.now }: {
     if (!link) return "unavailable";
     if (trip?.visitId === target.visitId) return "started";
     end();
+    held = link;
     const earlier = stops.find((item) => item.visitId === target.visitId);
     visibleUntil = earlier?.visibleUntil ?? 0;
     doubtUntil = earlier?.doubtUntil ?? 0;
@@ -339,20 +373,29 @@ export function createTripController({ capture, storage, now = Date.now }: {
     unsettled: () => !ready || trip !== null || stops.length > 0,
     setLink(next: TripLink | null) {
       link = next;
+      // The lock leaves a running trip its credential; signing out has stopped the trip before it gets here.
+      if (!trip) held = null;
       if (ready) settle();
       else void load();
     },
     setOnline(next: boolean) {
-      online = next;
       if (next) { attemptedAt = null; settle(); }
       else { reached = false; publish(); }
     },
     setForeground(next: boolean) {
       if (next === foreground) return;
       foreground = next;
+      const current = trip;
+      if (next && release) {
+        // Access can be withdrawn in Settings without the running watch reporting it.
+        void capture.access().catch(() => "granted" as const).then((access) => {
+          if (access !== "granted" && trip && trip === current) { end(); void pump(); }
+        });
+      }
       settle();
     },
     check() {
+      giveUpOverdue();
       if (trip && expired(trip)) end();
       stopsDue = true;
       void pump();

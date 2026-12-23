@@ -1,60 +1,42 @@
-import { shareVisitLocationRoute, stopVisitLocationRoute } from "@plannearby/api-contract";
-import type { ApiClient, ApiResult } from "@plannearby/api-client";
 import { useEffect, useLayoutEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { AppState, View, useWindowDimensions } from "react-native";
 import { useApiAccess } from "../../api/provider";
-import type { RequestBook } from "../../api/requests";
 import { useT } from "../../i18n";
 import { useSession } from "../../session";
 import { Button, ScreenNoticeContext } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
 import { useBeaconTheme } from "../../ui/theme";
-import type { SendOutcome, TripLink } from "./controller";
-import { trips } from "./runtime";
+import type { TripLink } from "./controller";
+import { describeTrip, sharesOffScreen, trips } from "./runtime";
 
-export { requestLocationAccess } from "./runtime";
-
-const requestLimitMs = 15_000;
-const maxReportedAccuracyMeters = 5_000;
+export { initialShare, rememberShare, requestLocationAccess } from "./runtime";
 
 export function useTrip() {
   const { trip, state } = useSyncExternalStore(trips.subscribe, trips.getSnapshot, trips.getSnapshot);
   return { trip, state, start: trips.start, stop: trips.stop };
 }
 
-function tripRequests(client: ApiClient, requests: RequestBook): Pick<TripLink, "send" | "remove"> {
-  async function deliver(call: (signal: AbortSignal) => Promise<ApiResult<unknown>>): Promise<SendOutcome> {
-    if (!requests.active) return "failed";
-    // The next request waits for this one, so a connection that hangs must not hold back a stop.
-    const abort = new AbortController();
-    const timeout = setTimeout(() => abort.abort(), requestLimitMs);
-    try {
-      const result = await call(abort.signal);
-      if (result.ok) return "ok";
-      if ("delivery" in result.error) return result.error.delivery === "unknown" ? "uncertain" : "failed";
-      if (result.error.code === "NOT_FOUND") return "not_found";
-      if (result.error.code === "RATE_LIMITED") return "rate_limited";
-      // A relock drops the credential before React removes this link; that refusal says nothing about the trip.
-      return result.error.code === "UNAUTHENTICATED" && requests.active ? "unauthenticated" : "failed";
-    } finally { clearTimeout(timeout); }
-  }
-  return {
-    send: (id, { latitude, longitude, heading, accuracyMeters }) => deliver((signal) => client.request(shareVisitLocationRoute, {
-      params: { id },
-      body: { latitude, longitude, heading: heading === null ? null : heading % 360,
-        accuracyMeters: accuracyMeters === null ? null : Math.min(maxReportedAccuracyMeters, accuracyMeters) },
-    }, { signal })),
-    remove: (id) => deliver((signal) => client.request(stopVisitLocationRoute, { params: { id } }, { signal })),
-  };
+/** Says what this device really does with a shared trip once the app leaves the screen. */
+export function useOffScreenNote() {
+  const t = useT();
+  return sharesOffScreen ? t("mobile.trip.continuesOffScreen") : t("mobile.trip.pausesOffScreen");
 }
 
 export function TripHost({ children }: { children: ReactNode }) {
-  const { client, requests, connection } = useApiAccess();
+  const { holdTripRequests, requests, connection, isOffline } = useApiAccess();
   const { session } = useSession();
+  const t = useT();
+  const notificationTitle = t("mobile.trip.sharing");
+  const notificationBody = t("mobile.trip.notificationBody");
   const accountId = session?.accountId;
   const contextId = session?.activeContext?.contextId;
-  const link = useMemo<TripLink | null>(() => client && accountId && contextId
-    ? { accountId, contextId, ...tripRequests(client, requests) } : null, [client, requests, accountId, contextId]);
+  const link = useMemo<TripLink | null>(() => {
+    const held = accountId && contextId ? holdTripRequests() : null;
+    return held && accountId && contextId ? { ...held, accountId, contextId, offline: isOffline } : null;
+    // A new request book means a new credential.
+  }, [holdTripRequests, requests, isOffline, accountId, contextId]);
+  // Locking must not change the notification to the language of a signed-out phone.
+  useLayoutEffect(() => { if (link) describeTrip({ notificationTitle, notificationBody }); }, [link, notificationTitle, notificationBody]);
   useLayoutEffect(() => { trips.setLink(link); }, [link]);
   useEffect(() => { trips.setOnline(!connection.offline); }, [connection]);
   useEffect(() => {
@@ -95,7 +77,7 @@ function TripBar() {
       borderBottomWidth: 1,
     }}>
       <Copy variant="label" style={{ color: sharing ? color.successInk : color.attentionInk, ...(!stacked && { flex: 1 }) }}>
-        {!trip ? t("mobile.trip.removing") : sharing ? t("mobile.trip.sharing") : t("mobile.trip.waiting")}
+        {!trip ? t("mobile.trip.removing") : !sharing ? t("mobile.trip.waiting") : sharesOffScreen ? t("mobile.trip.sharing") : t("mobile.trip.sharingOnScreen")}
       </Copy>
       {trip && <Button variant="quiet" label={t("mobile.trip.stop")} accessibilityLabel={t("mobile.liveMap.stopAction")} onPress={() => { void stop(); }} />}
     </View>

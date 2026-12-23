@@ -6,6 +6,7 @@ import { useT } from "../../i18n";
 import { useSession } from "../../session";
 import { defaultPushSettings, enablePush, loadPushSettings, pushEnabledForSession, revokePush, savePushSettings, type PushSettings } from "../../system/push";
 import { useStatusCards } from "../../system/status-cards";
+import { useOffScreenNote } from "../../system/trip";
 import { Button, Card, Screen, SwitchRow } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
 import { useBeaconTheme } from "../../ui/theme";
@@ -56,7 +57,7 @@ export function PrivacyView({ role, settings, busy = false, error = null, cardCo
   preview?: { hideDetails: boolean };
   onChange: (patch: Partial<PushSettings>) => void; onBack: () => void; onSettings: () => void;
 }) {
-  const t = useT(); const worker = role === "worker"; const { color, radius, space, scheme } = useBeaconTheme();
+  const t = useT(); const offScreenNote = useOffScreenNote(); const worker = role === "worker"; const { color, radius, space, scheme } = useBeaconTheme();
   const sample = preview?.hideDetails ? worker ? t("mobile.privacy.workerHidden") : t("mobile.privacy.customerHidden")
     : worker ? t("mobile.privacy.workerDetailed") : t("mobile.privacy.customerDetailed");
   return <Screen title={t("mobile.privacy.title")} navigation={{ kind: "back", label: t("mobile.privacy.back"), onPress: onBack }}>
@@ -80,7 +81,7 @@ export function PrivacyView({ role, settings, busy = false, error = null, cardCo
     </Card>
     <View style={{ borderRadius: radius.input, backgroundColor: color.successSoft, padding: space.grid[4], gap: space.grid[1] }}>
       <Copy variant="label" style={{ color: color.successInk }}>{t("mobile.privacy.noLocation")}</Copy>
-      <Copy variant="supporting" style={{ color: color.successInk }}>{t("mobile.privacy.noLocationDescription")}</Copy>
+      <Copy variant="supporting" style={{ color: color.successInk }}>{t("mobile.privacy.noLocationDescription")} {offScreenNote}</Copy>
     </View>
   </Screen>;
 }
