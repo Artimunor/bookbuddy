@@ -111,6 +111,26 @@ export const readingArtifacts = sqliteTable("reading_artifacts", {
   index("reading_artifacts_reviewer").on(t.reviewedByContextId),
 ]);
 
+// Update and replace guards are in 0020_document_translations.sql.
+export const documentTranslations = sqliteTable("document_translations", {
+  subjectKind: text("subject_kind", { enum: ["request", "quote", "change", "terms"] }).notNull(),
+  subjectId: text("subject_id").notNull(),
+  targetLocale: text("target_locale").notNull(),
+  sourceLocale: text("source_locale").notNull(),
+  content: text().notNull(),
+  provider: text().notNull(),
+  model: text().notNull(),
+  producedAt: integer("produced_at").notNull(),
+}, (t) => [
+  check("document_translations_kind", sql`${t.subjectKind} IN ('request', 'quote', 'change', 'terms')`),
+  check("document_translations_provider", sql`length(${t.provider}) > 0`),
+  check("document_translations_model", sql`length(${t.model}) > 0`),
+  check("document_translations_produced_at", sql`typeof(${t.producedAt}) = 'integer'`),
+  check("document_translations_locales", sql`length(${t.sourceLocale}) > 0 AND length(${t.targetLocale}) > 0 AND ${t.sourceLocale} <> ${t.targetLocale}`),
+  check("document_translations_content", sql`CASE WHEN json_valid(${t.content}) THEN json_type(${t.content}) = 'object' AND ${t.content} <> '{}' ELSE 0 END`),
+  primaryKey({ columns: [t.subjectKind, t.subjectId, t.targetLocale] }),
+]);
+
 export const threadReads = sqliteTable("thread_reads", {
   threadId: text("thread_id").notNull(),
   contextId: text("context_id").notNull(),
