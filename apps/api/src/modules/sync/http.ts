@@ -22,8 +22,14 @@ export function transportSuccess<T>(c: Context<ApiEnv>, data: T, now: number) {
   return c.json(response);
 }
 
-export async function boundedBody(request: Request, maxBytes: number = syncLimits.requestBytes): Promise<unknown> {
-  if (!request.body || Number(request.headers.get("Content-Length")) > maxBytes) return undefined;
+// A route whose bodies can be larger decides who may send one, before more than the usual size is read.
+export async function boundedBody(request: Request, larger?: { maxBytes: number; admit: () => Promise<boolean> }): Promise<unknown> {
+  let maxBytes: number = syncLimits.requestBytes;
+  const tooLarge = async (bytes: number) => {
+    if (larger && bytes > maxBytes && bytes <= larger.maxBytes && await larger.admit()) maxBytes = larger.maxBytes;
+    return bytes > maxBytes;
+  };
+  if (!request.body || await tooLarge(Number(request.headers.get("Content-Length")))) return undefined;
   const reader = request.body.getReader();
   const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: false });
   let size = 0, body = "";
@@ -32,7 +38,7 @@ export async function boundedBody(request: Request, maxBytes: number = syncLimit
       const { done, value } = await reader.read();
       if (done) return JSON.parse(body + decoder.decode());
       size += value.byteLength;
-      if (size > maxBytes) {
+      if (await tooLarge(size)) {
         await reader.cancel();
         return undefined;
       }

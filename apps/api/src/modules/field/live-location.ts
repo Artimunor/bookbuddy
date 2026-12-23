@@ -5,7 +5,7 @@ import type { CommandStatement } from "../../db/commit";
 import type { RequestScope } from "../../db/scope";
 import { exists, scalar } from "../../db/subquery";
 import { accessClock, at, displayName, scopedStatement } from "../access/policy";
-import { liveContextAt } from "../auth/session";
+import { isSignedIn, liveContextAt } from "../auth/session";
 import type { SessionAccess } from "../auth/session";
 import { currentMembership } from "../jobs/projections";
 import { confirmedWindow, foreman } from "../schedule/policy";
@@ -143,11 +143,6 @@ export function foremanArrivalMapSql(scope = "scope"): string {
 }
 
 // Only a write that changed no row has to ask whether the session itself has ended.
-async function isSignedIn(ctx: RequestScope, session: SessionAccess): Promise<boolean> {
-  const { sql, params } = scopedStatement(session, "SELECT 1 FROM acting_session");
-  return await ctx.binding.prepare(sql).bind(...params ?? []).first() !== null;
-}
-
 const point = "visit_live_locations";
 const viewers = (contextIds: string, mayReadMap: string) => `(SELECT json_group_array(viewer.context_id)
   FROM (${contexts(`c.id IN (${contextIds})`)}) viewer WHERE ${mayReadMap})`;

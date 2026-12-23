@@ -2,15 +2,19 @@ import {
   accountHistoryRoute, accountSettingsRoute, deleteHistoryRoute, emailResendRoute, emailStartRoute, emailStatusRoute,
   emailVerifyRoute, historyVisibilityRoute, sessionContextRoute, sessionEndRoute, sessionRevokeRoute, sessionRoute,
 } from "@plannearby/api-contract";
-import type { RouteRequest } from "@plannearby/api-contract";
+import type { EmailPurpose, RouteRequest } from "@plannearby/api-contract";
 import type { ApiClient, RequestOptions } from "./client";
+
+// These routes are for people without a session, so the client sends none; a code for a signed-in purpose is refused without it.
+const forPurpose = <Route extends typeof emailStartRoute | typeof emailResendRoute>(route: Route, purpose: EmailPurpose | undefined) =>
+  purpose ? { ...route, auth: "session" as const } : route;
 
 export function createAuthClient(api: ApiClient) {
   return {
     start: (body: RouteRequest<typeof emailStartRoute.input>["body"], options?: RequestOptions) =>
-      api.request(emailStartRoute, { body }, options),
+      api.request(forPurpose(emailStartRoute, body.purpose), { body }, options),
     resend: (attempt: string, body: RouteRequest<typeof emailResendRoute.input>["body"], options?: RequestOptions) =>
-      api.request(emailResendRoute, { params: { attempt }, body }, options),
+      api.request(forPurpose(emailResendRoute, body.payload.purpose), { params: { attempt }, body }, options),
     verify: (attempt: string, body: RouteRequest<typeof emailVerifyRoute.input>["body"], options?: RequestOptions) =>
       api.request(emailVerifyRoute, { params: { attempt }, body }, options),
     status: (attempt: string, query?: RouteRequest<typeof emailStatusRoute.input>["query"], options?: RequestOptions) =>

@@ -2,7 +2,7 @@ import {
   accountSettingsRoute, emailResendRoute, emailStartRoute, emailStatusRoute, emailVerifyRoute,
   sessionContextRoute, sessionEndRoute, sessionRevokeRoute, sessionRoute,
 } from "@plannearby/api-contract";
-import type { ErrorBody, ErrorEnvelope, SuccessEnvelope } from "@plannearby/api-contract";
+import type { EmailPurpose, ErrorBody, ErrorEnvelope, SuccessEnvelope } from "@plannearby/api-contract";
 import { enabledLocales } from "@plannearby/i18n/locales";
 import { Hono } from "hono";
 import type { Context } from "hono";
@@ -65,9 +65,11 @@ function allowsChallengeTransport(req: Request, mode: "web" | "native"): boolean
   return !req.headers.has("Origin") && !req.headers.has("Sec-Fetch-Site");
 }
 
-function deliveryOptions(c: Context<ApiEnv>) {
+async function deliveryOptions(c: Context<ApiEnv>, { purpose }: { purpose?: EmailPurpose }, now: number) {
   const { hostname } = new URL(c.req.url);
   return {
+    // Signing in never looks at a session that comes along with it.
+    session: purpose && await resolveSession(c.req.raw, null, now, undefined, "account") || undefined,
     bindings: c.env, source: c.req.header("CF-Connecting-IP") ?? null,
     language: c.req.header("Accept-Language"), local: ["localhost", "127.0.0.1", "[::1]"].includes(hostname),
   };
@@ -89,6 +91,7 @@ async function sendResponse(c: Context<ApiEnv>, result: SendResult, now: number)
   if (result.kind === "locked") return fail(c, { code: "RATE_LIMITED", retryAt: result.retryAt });
   if (result.kind === "unavailable") return fail(c, { code: "UNAVAILABLE" });
   if (result.kind === "missing") return fail(c, { code: "NOT_FOUND" });
+  if (result.kind === "unauthenticated") return fail(c, { code: "UNAUTHENTICATED" });
   if (result.kind !== "ok") return fail(c, { code: "CONFLICT" });
   await wake(c, result.workKey);
   return ok(c, result.attempt, now);
@@ -102,7 +105,7 @@ authRoutes.post(emailStartRoute.path, async (c) => {
   const key = await loadOtpKey(c.env.OTP_HMAC_KEY);
   if (!key) return fail(c, { code: "UNAVAILABLE" });
   const ctx = openRequestScope(c.env.DB, c.var.requestId);
-  return sendResponse(c, await sendOtp(ctx, key, payload, deliveryOptions(c)), ctx.now);
+  return sendResponse(c, await sendOtp(ctx, key, payload, await deliveryOptions(c, payload, ctx.now)), ctx.now);
 });
 
 authRoutes.post(emailResendRoute.path, async (c) => {
@@ -113,7 +116,7 @@ authRoutes.post(emailResendRoute.path, async (c) => {
   const key = await loadOtpKey(c.env.OTP_HMAC_KEY);
   if (!key) return fail(c, { code: "UNAVAILABLE" });
   const ctx = openRequestScope(c.env.DB, c.var.requestId);
-  return sendResponse(c, await sendOtp(ctx, key, payload, deliveryOptions(c), { token: attempt, revision: expectedRevision, operationId }), ctx.now);
+  return sendResponse(c, await sendOtp(ctx, key, payload, await deliveryOptions(c, payload, ctx.now), { token: attempt, revision: expectedRevision, operationId }), ctx.now);
 });
 
 authRoutes.get(emailStatusRoute.path, async (c) => {

@@ -3,10 +3,11 @@ import {
   commandInputSchema,
   defineRoute,
   evidenceReferenceSchema,
+  expectedSessionHeader,
   operationIdHeader,
   paginationInputSchema,
 } from "@plannearby/api-contract";
-import { createApiClient } from "../src";
+import { createApiClient, createAuthClient } from "../src";
 
 const read = defineRoute({
   method: "GET", path: "/evidence", auth: "context",
@@ -119,4 +120,23 @@ test("does not send invalid input or accept invalid projections and contradictor
     });
   }
   expect(calls).toBe(2);
+});
+
+test.each([
+  ["a phone", { getSession: () => "native-secret" }, { authorization: "Bearer native-secret", session: null }],
+  ["a browser", { getSession: () => null, getExpectedCookieIdentity: () => ({ sessionId: "session-1", contextId: "ctx-1" }) }, { authorization: null, session: "session-1" }],
+] as const)("%s sends its session with a request for a deletion code and never with one for signing in", async (_name, session, expected) => {
+  const sent: { authorization: string | null; session: string | null }[] = [];
+  const auth = createAuthClient(createApiClient({ baseUrl: "/api/v1", getLocale: () => "en", ...session, fetch: async (_url, init) => {
+    const headers = new Headers(init.headers);
+    sent.push({ authorization: headers.get("Authorization"), session: headers.get(expectedSessionHeader) });
+    throw new Error("disconnected");
+  } }));
+  const device = { email: "claire@example.test", deviceId: "device", transport: "native" } as const, attempt = "A".repeat(43);
+  for (const purpose of ["delete_history", undefined] as const) {
+    await auth.start({ ...device, purpose });
+    await auth.resend(attempt, { operationId: "again", expectedRevision: 1, payload: { ...device, purpose } });
+  }
+  const none = { authorization: null, session: null };
+  expect(sent).toEqual([expected, expected, none, none]);
 });

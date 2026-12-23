@@ -145,7 +145,7 @@ async function fixture(onWorkerd?: Pick<TestD1, "prepare" | "batch" | "calls" | 
   }
   const device = (person: Person) => ({ email: `${person}@example.test`, deviceId: "install", transport: "native" as const });
   async function mailed(person: Person, purpose?: EmailPurpose, language = "en") {
-    const { attemptId } = await data(await request(null, emailStartRoute.path, { ...device(person), purpose }, { "Accept-Language": language }), emailStartRoute.output);
+    const { attemptId } = await data(await request(null, emailStartRoute.path, { ...device(person), purpose }, { "Accept-Language": language, ...purpose ? headers(person) : {} }), emailStartRoute.output);
     const job = await run("SELECT id, kind, resource_ref FROM effect_outbox WHERE id = ?", wakes.at(-1)).first<{ id: string; kind: string; resource_ref: string }>();
     const mail = await otpEmailEffect.prepareMail((await loadDeliveryKey(env.EFFECTS_ENCRYPTION_KEY))!, job!);
     return { mail: mail!, proof: { attempt: attemptId, code: /\b\d{6}\b/.exec(mail!.text)![0] } };
@@ -282,6 +282,7 @@ test("a wrong, expired, locked or foreign code deletes nothing", async () => {
   expect((await f.erase("claire", foreign, seen)).status).toBe(404);
   expect((await f.erase("claire", foreign, seen, all, "erase", { email: "sam@example.test" })).status).toBe(404);
   expect((await f.erase("claire", { ...foreign, code: "123456" }, seen, all, "erase", { email: "sam@example.test" })).status).toBe(404);
+  expect((await f.erase("claire", proof, seen, all, "erase", { deviceId: "another" })).status).toBe(404);
   expect(await f.run("SELECT count(*) AS n FROM otp_attempts WHERE state = 'consumed'").first("n")).toBe(0);
   expect(await f.run("SELECT count(*) AS n FROM otp_events WHERE kind = 'verify_failed'").first("n")).toBe(3);
   expect((await f.request(null, deleteHistoryRoute.path, { operationId: "erase", payload: { email: "claire@example.test", deviceId: "install",
@@ -443,6 +444,54 @@ test("hiding sets one time for all of the account's own lists, a retry keeps it 
   expect(await f.run("SELECT count(*) AS n FROM history_visibility").first("n")).toBe(0);
 });
 
+test("only the mailbox's own signed-in account can have a deletion code sent", async () => {
+  const f = await fixture();
+  const { attempt } = await f.code("claire"), before = await dump(f.db);
+  now += minute;
+  const start = async (person: Person | null, extra?: Record<string, string>, change = {}) => (await f.request(person, emailStartRoute.path,
+    { ...f.device("claire"), purpose: "delete_history", ...change }, extra)).status;
+  const resend = async (person: Person | null, extra?: Record<string, string>) => (await f.request(person, `/auth/email/${attempt}/resend`,
+    { operationId: "again", expectedRevision: 1, payload: { ...f.device("claire"), purpose: "delete_history" } }, extra)).status;
+  expect([await start(null), await resend(null), await start("sam"), await resend("sam")]).toEqual([401, 401, 404, 404]);
+  // A purpose never lets a mailbox without an account in either.
+  expect(await start("claire", undefined, { email: "nobody@example.test" })).toBe(404);
+  const cookie = { Cookie: `${sessionCookieName}=${f.tokens.claire}`, Origin: origin };
+  const shown = { ...cookie, [expectedSessionHeader]: "claire-session", [expectedContextHeader]: people.claire.context };
+  expect(await start("claire", cookie, { transport: "web" })).toBe(409);
+  await f.run("UPDATE sessions SET revoked_at = 1 WHERE id = 'claire-session'").run();
+  expect([await start("claire"), await resend("claire"), await start("claire", shown, { transport: "web" })]).toEqual([401, 401, 401]);
+  await f.run("UPDATE sessions SET revoked_at = NULL WHERE id = 'claire-session'").run();
+  expect(difference(before, await dump(f.db))).toEqual({});
+  expect(await f.run("SELECT count(*) AS n FROM otp_events").first("n")).toBe(3);
+
+  expect(await resend("claire")).toBe(200);
+  now += minute;
+  expect(await start("claire", shown, { transport: "web" })).toBe(200);
+});
+
+test("a deletion over the usual body size is read only for a live session, and needs no extra read below it", async () => {
+  const f = await fixture();
+  const proof = await f.code("claire");
+  const send = async (headers: Record<string, string>) => {
+    let read = 0;
+    const body = new ReadableStream<Uint8Array>({ pull(controller) {
+      if ((read += 65_536) > 1024 * 1024) controller.close(); else controller.enqueue(new Uint8Array(65_536).fill(32));
+    } }, { highWaterMark: 0 });
+    const { query, batch } = f.db.calls;
+    const response = await createApp().fetch(new Request(`${origin}/api/v1${deleteHistoryRoute.path}`, { method: "POST", body, headers }), f.env);
+    return { status: response.status, read, reads: f.db.calls.query - query + f.db.calls.batch - batch };
+  };
+  const live = { Authorization: `Bearer ${f.tokens.claire}` };
+  expect(await send({})).toEqual({ status: 401, read: 0, reads: 0 });
+  expect(await send({ Authorization: `Bearer ${randomToken()}` })).toEqual({ status: 401, read: 5 * 65_536, reads: 1 });
+  expect(await send({ Authorization: `Bearer ${randomToken()}`, "Content-Length": String(1024 * 1024) })).toEqual({ status: 401, read: 0, reads: 1 });
+  expect(await send({ ...live, "Content-Length": String(1024 * 1024 + 1) })).toEqual({ status: 422, read: 0, reads: 0 });
+  expect(await send(live)).toEqual({ status: 422, read: 17 * 65_536, reads: 1 });
+  const seen = await f.history("claire"), { query } = f.db.calls;
+  expect((await f.erase("claire", proof, seen)).status).toBe(200);
+  expect(f.db.calls.query).toBe(query);
+});
+
 test("a cookie deletion needs the same origin and the session it was shown to", async () => {
   const f = await fixture();
   const seen = await f.history("claire");
@@ -456,7 +505,7 @@ test("a cookie deletion needs the same origin and the session it was shown to", 
 
 // Production D1 has refused statements that SQLite here accepts, for their size, depth or memory.
 describe("on workerd", () => {
-  const cases = 7;
+  const cases = 8;
   const free: D1Database[] = [];
   let dispose: (() => Promise<void>) | undefined;
   beforeAll(async () => {
@@ -579,6 +628,21 @@ describe("on workerd", () => {
     expect(await f.run("SELECT count(*) AS n FROM notifications WHERE context_id = ?", people.sam.context).first("n")).toBe(3);
   }, 30_000);
 
+  test("a request close to the size limit deletes what it names, and naming a row twice changes nothing", async () => {
+    const f = await workerd();
+    const seen = await f.history("claire");
+    const groups = Object.fromEntries(all.map((group) => {
+      const twice = [...seen.groups[group], ...seen.groups[group]];
+      return [group, [...twice, ...Array.from({ length: historyGroupLimit - twice.length }, (_, index) => `${group}-${index}-`.padEnd(71, "x"))]];
+    })) as AccountHistory["groups"];
+    const size = JSON.stringify(groups).length;
+    expect(size).toBeGreaterThan(1_030_000);
+    expect(size).toBeLessThan(1024 * 1024 - 1_000);
+    const { changed, left } = await erased(f, "claire", { ...seen, groups });
+    expect(changed).toEqual({ ...ownRows("claire"), notifications: { "claire-read": "gone", "read-message": "gone" } });
+    expect(sizes({ groups: left })).toEqual(Object.fromEntries(all.map((group) => [group, 0])));
+  }, 30_000);
+
   const verify = (f: Fixture, person: Person, { attempt, code }: { attempt: string; code: string }) =>
     f.request(null, emailVerifyRoute.path.replace(":attempt", attempt), { operationId: "enter", payload: { ...f.device(person), code } });
 
@@ -586,7 +650,7 @@ describe("on workerd", () => {
     const f = await workerd();
     const seen = await f.history("claire");
     const status = async (attempt: string, query = "") => (await f.request(null, `/auth/email/${attempt}/status${query}`)).status;
-    const resend = async (attempt: string, purpose?: EmailPurpose) => (await f.request(null, `/auth/email/${attempt}/resend`,
+    const resend = async (attempt: string, purpose?: EmailPurpose) => (await f.request(purpose ? "claire" : null, `/auth/email/${attempt}/resend`,
       { operationId: "again", expectedRevision: 1, payload: { ...f.device("claire"), purpose } })).status;
     const before = await dump(f.db), sessions = before.sessions!.length;
 

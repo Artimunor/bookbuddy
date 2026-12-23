@@ -1,6 +1,7 @@
 import { expectedContextHeader, expectedSessionHeader, idSchema, noExpectedContext, sessionBootstrapSchema } from "@plannearby/api-contract";
 import type { SessionBootstrap } from "@plannearby/api-contract";
 import type { CommandStatement } from "../../db/commit";
+import type { RequestScope } from "../../db/scope";
 import { at } from "../access/policy";
 import { sessionsBusinessEnabled, sessionsCustomerPlace, sessionsMarketEnabled } from "../sessions/policy";
 import { requestSessionCredential, sessionCookieName } from "./credential";
@@ -93,6 +94,11 @@ export async function resolveSession(
       sql: prefix(" AND s.id = ?"), params: [hash, now, fence.sessionId, ...scopeParams],
     } } : {}),
   } : { sql: prefix(""), params: [hash, now, ...scopeParams] };
+}
+
+// For a refusal that must tell a dead session apart, or work that must not start without a live one.
+export async function isSignedIn(ctx: Pick<RequestScope, "binding">, { sql, params }: SessionAccess): Promise<boolean> {
+  return await ctx.binding.prepare(`${sql} SELECT 1 FROM acting_session`).bind(...params).first() !== null;
 }
 
 const contextOrder = `ORDER BY c.role <> 'customer', c.role, c.business_id, c.id`;

@@ -25,11 +25,12 @@ interface Proof { id: string; email: string; device: string; source: string }
 type AttemptRow = {
   id: string | null; generation: number; expires_at: number; state: EmailAttempt["state"];
   delivery: string | null; resend_at: number; lock_until: number | null; wrong: number; send_proof: string | null;
+  owner: 0 | 1 | null;
 };
 
 export type SendResult = { kind: "ok"; attempt: EmailAttempt; workKey?: string }
   | { kind: "locked"; retryAt: number }
-  | { kind: "missing" | "stale" | "unavailable" };
+  | { kind: "missing" | "stale" | "unavailable" | "unauthenticated" };
 
 export type CodeRefusal = { kind: "wrong_code"; triesLeft: number }
   | { kind: "locked"; retryAt: number }
@@ -51,14 +52,15 @@ async function proofFor(key: CryptoKey, token: string, device: Start, source: st
 
 // Count all sends and wrong checks in independent keyed mailbox/device/source
 // buckets. Missing Cloudflare source metadata shares a single conservative bucket.
-// With `owner` the attempt counts only for the live session of the account that has this mailbox.
+// With `owner` the attempt counts only for the live session of the account that has this mailbox. mailbox_owner has no row
+// without a live session.
 function otpPrefix(now: number, id: string, source: string, proof?: Proof, owner?: { session: SessionAccess; email: string }): CommandStatement {
-  const ownerSql = ` AND EXISTS (SELECT 1 FROM acting_session s JOIN accounts a ON a.id = s.account_id WHERE a.email_normalized = ?)`;
   return {
-    params: [...owner?.session.params ?? [], now, id, ...proof ? [proof.email, proof.device] : [], ...owner ? [owner.email] : [],
+    params: [...owner ? [...owner.session.params, owner.email] : [], now, id, ...proof ? [proof.email, proof.device] : [],
       ...proof ? [proof.email, proof.device] : [], source],
-    sql: `${owner ? `${owner.session.sql},` : "WITH"} clock(now) AS (VALUES (?)),
-      challenge AS MATERIALIZED (SELECT * FROM otp_attempts WHERE id = ?${proof ? " AND email_key = ? AND device_key = ?" : ""}${owner ? ownerSql : ""}),
+    sql: `${owner ? `${owner.session.sql}, mailbox_owner(owns) AS MATERIALIZED (
+        SELECT a.email_normalized = ? FROM acting_session s JOIN accounts a ON a.id = s.account_id),` : "WITH"} clock(now) AS (VALUES (?)),
+      challenge AS MATERIALIZED (SELECT * FROM otp_attempts WHERE id = ?${proof ? " AND email_key = ? AND device_key = ?" : ""}${owner ? " AND (SELECT owns FROM mailbox_owner)" : ""}),
       buckets(kind, key, sends, checks) AS (VALUES
         ('email', ${proof ? "?" : "(SELECT email_key FROM challenge)"}, 3, 5),
         ('device', ${proof ? "?" : "(SELECT device_key FROM challenge)"}, 10, 10),
@@ -88,12 +90,13 @@ const wrongCount = `(SELECT count(*) FROM otp_events e JOIN buckets b
     AND e.at > ${nowSql} - ${windowMs})`;
 const workKeySql = "'otp_email:' || a.id || ':' || a.generation";
 
-function selectAttempt(prefix: CommandStatement): CommandStatement {
+function selectAttempt(prefix: CommandStatement, owned = false): CommandStatement {
   return {
     params: prefix.params,
     sql: `${prefix.sql}${sendGate}
       SELECT a.id, a.generation, a.expires_at, a.state, e.state AS delivery, substr(e.resource_ref, 45, 43) AS send_proof,
-             (SELECT at FROM send_gate) AS resend_at, (SELECT until FROM active_lock) AS lock_until, ${wrongCount} AS wrong
+             (SELECT at FROM send_gate) AS resend_at, (SELECT until FROM active_lock) AS lock_until, ${wrongCount} AS wrong,
+             ${owned ? "(SELECT owns FROM mailbox_owner)" : "1"} AS owner
       FROM clock LEFT JOIN challenge a ON 1 LEFT JOIN effect_outbox e ON e.dedupe_key = ${workKeySql}`,
   };
 }
@@ -117,11 +120,17 @@ Promise<EmailAttempt | null> {
   return row?.id ? projectAttempt(row, token, ctx.now) : null;
 }
 
-interface DeliveryOptions { source: string | null; language?: string; local: boolean; bindings: AuthBindings }
+interface DeliveryOptions {
+  source: string | null; language?: string; local: boolean; bindings: AuthBindings;
+  // Required for every purpose but signing in: only the mailbox's own signed-in account may have its code sent.
+  session?: SessionAccess;
+}
 
 export async function sendOtp(ctx: RequestScope, key: CryptoKey, input: Start, options: DeliveryOptions, reissue?: {
   token: string; revision: number; operationId: string;
 }): Promise<SendResult> {
+  const { session } = options;
+  if (input.purpose && !session) return { kind: "unauthenticated" };
   if (!canSendMail(options.bindings)) return { kind: "unavailable" };
   const deliveryKey = await loadDeliveryKey(options.bindings.EFFECTS_ENCRYPTION_KEY);
   if (!deliveryKey) return { kind: "unavailable" };
@@ -148,7 +157,7 @@ export async function sendOtp(ctx: RequestScope, key: CryptoKey, input: Start, o
     reissue ? codeMac(fallback) : null, reissue ? seal(fallback) : null,
   ]);
   const resource = `${proof.id}.${sendProof}.`;
-  const prefix = otpPrefix(now, proof.id, proof.source, proof);
+  const prefix = otpPrefix(now, proof.id, proof.source, proof, session && { session, email: input.email });
   const effects = reissue ? {
     sql: `${prefix.sql}${sendGate}
       INSERT INTO effect_outbox (id, kind, dedupe_key, resource_ref, due_at, state, expires_at)
@@ -161,7 +170,7 @@ export async function sendOtp(ctx: RequestScope, key: CryptoKey, input: Start, o
     sql: `${prefix.sql}${sendGate}
       INSERT INTO effect_outbox (id, kind, dedupe_key, resource_ref, due_at, state, expires_at)
       SELECT ?, ?, ?, ?, ${nowSql}, 'pending', ${nowSql} + ${lifetime}
-      WHERE NOT EXISTS (SELECT 1 FROM otp_attempts WHERE id = ?) AND (SELECT at FROM send_gate) = ${nowSql}
+      WHERE ${session ? "(SELECT owns FROM mailbox_owner) AND " : ""}NOT EXISTS (SELECT 1 FROM otp_attempts WHERE id = ?) AND (SELECT at FROM send_gate) = ${nowSql}
       ON CONFLICT (dedupe_key) DO NOTHING RETURNING id`,
     params: [...prefix.params ?? [], effectId, otpEmailEffectKind, dedupeKey, resource + encrypted, proof.id],
   };
@@ -187,9 +196,11 @@ export async function sendOtp(ctx: RequestScope, key: CryptoKey, input: Start, o
     params: [...prefix.params ?? [], effectId, effectId],
   };
   return commitCommand(ctx, prepareCommand<SendResult>(ctx, {
-    statements: [effects, mark, ...invalidate, sent, selectAttempt(prefix)],
+    statements: [effects, mark, ...invalidate, sent, selectAttempt(prefix, session !== undefined)],
     decode(results) {
       const row = results.at(-1)?.results[0] as AttemptRow;
+      if (row.owner === null) return { kind: "unauthenticated" };
+      if (!row.owner) return { kind: "missing" };
       if (!row.id) {
         if (reissue) return { kind: "missing" };
         return row.resend_at > now ? { kind: "locked", retryAt: row.resend_at } : { kind: "stale" };

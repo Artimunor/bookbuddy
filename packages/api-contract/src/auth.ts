@@ -16,6 +16,7 @@ export const signInEmailSchema = z.string().trim().max(signInEmailMaxLength).tra
 const transport = z.enum(["web", "native"]);
 const device = z.object({ email: signInEmailSchema, deviceId: idSchema, transport });
 // What a code may be used for. Omitted means sign-in; a code asked for one use does not exist for the other.
+// A purpose needs the live session of the account that has the mailbox, which signing in cannot have.
 export const emailPurposeSchema = z.enum(["delete_history"]);
 const emailRequest = device.extend({ purpose: emailPurposeSchema.optional() });
 const attemptParams = z.object({ attempt: authToken });

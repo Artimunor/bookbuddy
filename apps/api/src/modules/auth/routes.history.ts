@@ -7,7 +7,7 @@ import { openRequestScope } from "../../db/scope";
 import { boundedBody, scheduleOperationSignals, transportFailure, transportSuccess } from "../sync/http";
 import { loadOtpKey } from "./crypto";
 import { decodeHistory, deleteHistory, readHistory, setHistoryVisibility } from "./history";
-import { resolveSession } from "./session";
+import { isSignedIn, resolveSession } from "./session";
 
 export const historyRoutes = new Hono<ApiEnv>();
 
@@ -24,15 +24,19 @@ historyRoutes.get(accountHistoryRoute.path, async (c) => {
 });
 
 historyRoutes.post(deleteHistoryRoute.path, async (c) => {
-  const input = deleteHistoryRoute.input.safeParse({ body: await boundedBody(c.req.raw, deletionBytes) });
   const ctx = openRequestScope(c.env.DB, c.var.requestId);
+  const session = await resolveSession(c.req.raw, null, ctx.now, undefined, "account");
+  if (!session) return transportFailure(c, "UNAUTHENTICATED");
+  // The deletion itself checks the session in its batch, so only a body of unusual size costs a read.
+  let signedIn = true;
+  const body = await boundedBody(c.req.raw, { maxBytes: deletionBytes, admit: async () => signedIn = await isSignedIn(ctx, session) });
+  if (!signedIn) return transportFailure(c, "UNAUTHENTICATED");
+  const input = deleteHistoryRoute.input.safeParse({ body });
   if (!input.success || input.data.body.operationId !== c.req.header(operationIdHeader) || input.data.body.payload.asOf > ctx.now) {
     return transportFailure(c, "VALIDATION_FAILED");
   }
   const key = await loadOtpKey(c.env.OTP_HMAC_KEY);
   if (!key) return transportFailure(c, "UNAVAILABLE");
-  const session = await resolveSession(c.req.raw, null, ctx.now, undefined, "account");
-  if (!session) return transportFailure(c, "UNAUTHENTICATED");
   const command = await deleteHistory(ctx, key, session, input.data.body, c.req.header("CF-Connecting-IP") ?? null);
   const result = await commitCommand(ctx, prepareCommand(ctx, command));
   const answer = (data: RouteResponse<typeof deleteHistoryRoute.output>) => transportSuccess(c, data, ctx.now);
