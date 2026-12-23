@@ -491,7 +491,7 @@ test("2-way live arrival map enforces foreman-represents-crew visibility, auto-p
   } finally { clock.mockRestore(); f.db.close(); }
 });
 
-test("the visit, its map and the crew's pages follow a corrected name and pin until the job's site is fixed", async () => {
+test("the visit, its map and the crew's pages follow a corrected name and pin; a reopened job keeps its name and follows only the pin of its own address", async () => {
   const f = await fixture();
   const clock = spyOn(Date, "now").mockReturnValue(now);
   try {
@@ -521,7 +521,63 @@ test("the visit, its map and the crew's pages follow a corrected name and pin un
     await f.db.batch([f.db.prepare("UPDATE jobs SET state = 'closed', closed_at = ? WHERE id = 'job'").bind(now),
       f.db.prepare("UPDATE jobs SET state = 'open', closed_at = NULL WHERE id = 'job'")]);
     await correct("Later owner's villa", 13);
+    expect(await shown()).toEqual(at("Villa Sol", 13));
+
+    await f.db.batch([f.db.prepare("UPDATE place_grants SET revoked_at = ? WHERE place_id = 'place'").bind(now),
+      f.db.prepare("UPDATE places SET normalized_address = 'New address', address_revision = 1 WHERE id = 'place'")]);
+    await correct("Later owner's villa", 50);
     expect(await shown()).toEqual(at("Villa Sol", 12.5));
+  } finally { clock.mockRestore(); f.db.close(); }
+});
+
+test("a job reopened by a payment correction before 0022 has a map for its visit until the place moves", async () => {
+  const db = await createTestD1(undefined, { before: "0022" });
+  const f = await fixture(db);
+  const clock = spyOn(Date, "now").mockReturnValue(now);
+  try {
+    await db.batch([
+      `INSERT INTO business_grants (id, business_id, membership_id, capability, issuer_id, valid_from)
+        VALUES ('paid', 'business', 'admin-member', 'record_paid', 'foreman', 1)`,
+      `INSERT INTO place_grants (id, place_id, account_id, capability, issuer_id, valid_from)
+        VALUES ('sign-off', 'place', 'customer', 'sign_off', 'customer', 1)`,
+      "INSERT INTO terms_versions VALUES ('terms', 'business', 1, 'Provider', 'Terms', 'es', 'Consent', 'hash')",
+      "INSERT INTO quotes VALUES ('quote', 'job')",
+      `INSERT INTO quote_versions (id, quote_id, job_id, business_id, no, author_id, terms_id, original_locale, scope, exclusions,
+        net_minor, tax_minor, total_minor, currency, state) VALUES ('version', 'quote', 'job', 'business', 1, 'foreman', 'terms', 'es', 'Work', '', 100, 0, 100, 'EUR', 'draft')`,
+      "INSERT INTO quote_items VALUES ('version', 1, 'Work', 1, 100, 0, 'Photo', NULL)",
+      "UPDATE quote_versions SET state = 'issued', publisher_id = 'admin', issued_at = 11, expires_at = 99",
+      `INSERT INTO approvals (id, quote_version_id, account_id, grant_id, terms_hash, decision, at)
+        VALUES ('approval', 'version', 'customer', 'approved', 'hash', 'approve', 12)`,
+      "UPDATE quote_versions SET state = 'approved'",
+      `INSERT INTO completions (id, job_id, base_quote_version_id, no, submitter_id, finished_at, submitted_at, state)
+        VALUES ('completion', 'job', 'version', 1, 'foreman', 20, 21, 'submitted')`,
+      `INSERT INTO completion_items (id, completion_id, quote_version_id, line_no, outcome, original_language, result_note)
+        VALUES ('item', 'completion', 'version', 1, 'done', 'es', 'Done')`,
+      "INSERT INTO sign_offs VALUES ('signed', 'job', 'completion', 'customer', 'sign-off', 'hash', 30)",
+      `INSERT INTO bills (id, job_id, business_id, number, version, net_minor, tax_minor, total_minor, currency, line_items, issued_at, due_at, state)
+        VALUES ('bill', 'job', 'business', 'N-1', 1, 100, 0, 100, 'EUR', '[1]', 31, 99, 'issued')`,
+      `INSERT INTO paid_records (id, bill_id, actor_id, kind, amount_minor, verified_reference, at)
+        VALUES ('matched', 'bill', 'admin', 'matched', 100, 'bank', 40)`,
+      "UPDATE jobs SET state = 'closed', closed_at = 40 WHERE id = 'job'",
+      `INSERT INTO paid_records (id, bill_id, actor_id, kind, prior_id, reason, at)
+        VALUES ('corrected', 'bill', 'admin', 'corrected', 'matched', 'Wrong transfer', 50)`,
+      "UPDATE jobs SET state = 'open', closed_at = NULL WHERE id = 'job'",
+    ].map((sql) => db.prepare(sql)));
+    db.applyHeldMigrations();
+    expect(await db.prepare("SELECT site_pin, site_fixed_at FROM jobs WHERE id = 'job'").first()).toEqual({ site_pin: null, site_fixed_at: 40 });
+    await f.setOff("worker", "assignment", "crew_and_customer");
+    expect((await f.ping("worker")).status).toBe(200);
+    const destinations = async () => [(await f.map("customer"))?.destination, (await f.map("foreman"))?.destination];
+    const at = (latitude: number) => Array(2).fill({ latitude, longitude: 34, label: "Villa" });
+    expect(await destinations()).toEqual(at(12));
+    await db.prepare(`UPDATE places SET pin = '{"latitude":12.5,"longitude":34}' WHERE id = 'place'`).run();
+    expect(await destinations()).toEqual(at(12.5));
+
+    await db.batch([db.prepare("UPDATE place_grants SET revoked_at = ? WHERE place_id = 'place'").bind(now),
+      db.prepare(`UPDATE places SET normalized_address = 'New address', address_revision = 1, pin = '{"latitude":50,"longitude":34}' WHERE id = 'place'`)]);
+    expect(await destinations()).toEqual([undefined, undefined]);
+    const briefing = await f.rawCall("worker", "GET", briefingPath);
+    expect(briefing.body.data.site.address).toBe("Private address");
   } finally { clock.mockRestore(); f.db.close(); }
 });
 

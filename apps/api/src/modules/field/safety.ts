@@ -14,8 +14,10 @@ import { confirmedWindow, foreman, jobOpen } from "../schedule/policy";
 import type { SyncProjectionReader } from "../sync/registry";
 import { assignmentBriefingKind, workerFieldChangeRows, workerFieldShiftValue } from "./attendance";
 
+// A payment correction reopens a job whose own pin is fixed, or missing if it ended before 0022. A crew sent there
+// again needs the owner's current pin, unless the place has moved: the new site is not this job's.
 export const fieldJobs = `SELECT j.*, p.owner_id, p.named_approver_id, p.state AS place_state,
-  j.site_alias AS alias, j.site_pin AS place_pin,
+  j.site_alias AS alias, CASE WHEN j.site_address = p.normalized_address THEN p.pin ELSE j.site_pin END AS place_pin,
   area.site_zone, b.public_name AS provider_name, b.state AS business_state,
   r.submitted_at, nullif(trim(lead.display_name), '') AS foreman_name, ${displayName("requester")} AS customer_name
   FROM jobs j JOIN places p ON p.id = j.place_id JOIN businesses b ON b.id = j.business_id
