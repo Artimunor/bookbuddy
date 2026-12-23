@@ -91,9 +91,6 @@ export function Repairs() {
             <Link to="/portal/new/describe" className="pn-btn pn-btn--primary pn-btn--lg">
               {t("web.public.book.ctaStart")}
             </Link>
-            <Link to={localizedPath(locale.tag, "/deck")} className="pn-btn pn-btn--secondary pn-btn--lg">
-              {t("web.public.nav.deck")}
-            </Link>
           </div>
         </div>
       </section>

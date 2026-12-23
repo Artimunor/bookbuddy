@@ -43,13 +43,6 @@ export function Home() {
     { title: t("web.public.home.p4Title"), body: t("web.public.home.p4Body") },
   ];
 
-  const deckKpis = [
-    { val: t("web.public.home.deckKpi1Val"), label: t("web.public.home.deckKpi1Label") },
-    { val: t("web.public.home.deckKpi2Val"), label: t("web.public.home.deckKpi2Label") },
-    { val: t("web.public.home.deckKpi3Val"), label: t("web.public.home.deckKpi3Label") },
-    { val: t("web.public.home.deckKpi4Val"), label: t("web.public.home.deckKpi4Label") },
-  ];
-
   return (
     <>
       <section className="pn-hero">
@@ -67,9 +60,6 @@ export function Home() {
               <div className="pn-hero-actions">
                 <Link to="/portal/register" className="pn-btn pn-btn--primary pn-btn--lg">
                   {t("web.public.home.ctaPrimary")}
-                </Link>
-                <Link to={localizedPath(locale.tag, "/deck")} className="pn-btn pn-btn--secondary pn-btn--lg">
-                  {t("web.public.home.ctaDeck")}
                 </Link>
               </div>
 
@@ -188,38 +178,6 @@ export function Home() {
                 </Link>
               </div>
             </article>
-          </div>
-        </div>
-      </section>
-
-      <section className="pn-section">
-        <div className="pn-container">
-          <div className="pn-deck-banner">
-            <div className="space-y-4">
-              <span className="pn-eyebrow pn-eyebrow--night">
-                <span className="pn-live-dot" aria-hidden="true" />
-                {t("web.public.home.deckEyebrow")}
-              </span>
-              <h2 className="pn-h2">{t("web.public.home.deckTitle")}</h2>
-              <p className="leading-relaxed" style={{ color: "#C4DDD3" }}>{t("web.public.home.deckBody")}</p>
-              <div className="flex flex-wrap gap-3 pt-2">
-                <Link to={localizedPath(locale.tag, "/deck")} className="pn-btn pn-btn--live pn-btn--lg">
-                  {t("web.public.home.deckCta")}
-                </Link>
-                <Link to="/portal/sign-in" className="pn-btn pn-btn--on-night pn-btn--lg">
-                  {t("web.public.nav.openApp")}
-                </Link>
-              </div>
-            </div>
-
-            <div className="pn-deck-kpi-strip">
-              {deckKpis.map((kpi) => (
-                <div key={kpi.val} className="pn-deck-kpi">
-                  <span className="pn-deck-kpi-val">{kpi.val}</span>
-                  <span className="pn-deck-kpi-label">{kpi.label}</span>
-                </div>
-              ))}
-            </div>
           </div>
         </div>
       </section>

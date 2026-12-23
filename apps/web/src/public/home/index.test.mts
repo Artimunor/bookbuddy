@@ -13,16 +13,16 @@ async function renderPath(pathname: string): Promise<string> {
   return renderToString(createElement(StaticRouterProvider, { router, context, hydrate: false }));
 }
 
-test("localized landing pages render full hero, live preview, deck link, and auth CTAs", async () => {
+test("localized landing pages render full hero, live preview, and auth CTAs without a deck link", async () => {
   const enHtml = await renderPath("/en/");
   expect(enHtml).toContain("Local repairs, coordinated live");
-  expect(enHtml).toContain('href="/en/deck"');
+  expect(enHtml).not.toContain('href="/en/deck"');
   expect(enHtml).toContain('href="/portal/register"');
   expect(enHtml).toContain('href="/portal/sign-in"');
   expect(enHtml).toContain("BB-1042");
 
   const ptHtml = await renderPath("/pt-PT/");
   expect(ptHtml).toContain("Reparações locais, coordenadas em direto");
-  expect(ptHtml).toContain('href="/pt-PT/deck"');
+  expect(ptHtml).not.toContain('href="/pt-PT/deck"');
   expect(ptHtml).toContain('href="/portal/register"');
 });
