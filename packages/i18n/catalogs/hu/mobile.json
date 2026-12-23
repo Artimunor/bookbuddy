@@ -196,7 +196,7 @@
   "mobile.briefing.hazard": "A dolgozó ismertette a veszélyt",
   "mobile.briefing.hold": "Biztonsági stop · {version}. verzió",
   "mobile.briefing.instructionText": "Utasítás szövege",
-  "mobile.briefing.internal": "{name} látja a becslésedet. Az ügyfél nem lát új információt.",
+  "mobile.briefing.internal": "{name} látja a becslésedet. Az ügyfél értesül arról, hogy a céged úton van, de ezt a becslést nem látja.",
   "mobile.briefing.invalidTime": "Adj meg érvényes, mai jövőbeli időpontot. Kétértelmű óraátállítási időpont nem választható.",
   "mobile.briefing.issue": "Új verzió kiadása",
   "mobile.briefing.issueEffect": "Az új verzió felülírja ezt az utasítást, és újranyitja a biztonsági stopot.",

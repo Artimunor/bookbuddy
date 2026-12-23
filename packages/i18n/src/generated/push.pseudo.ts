@@ -4,12 +4,14 @@ import type { Catalogs } from "../translator";
 export default {
   "ar-XB": {
     "push.coverOffer.body": [{"type":0,"value":"\u202eYou have a cover offer. Open Plan Nearby to review it.\u202c"}],
+    "push.crewDeparted.body": [{"type":0,"value":"\u202eThe crew is on the way. Open Plan Nearby to follow the visit.\u202c"}],
     "push.generic.body": [{"type":0,"value":"\u202eYou have an update.\u202c"}],
     "push.generic.title": [{"type":0,"value":"\u202ePlan Nearby\u202c"}],
     "push.placeInvite.body": [{"type":0,"value":"\u202eYou have an invitation. Open Plan Nearby to review it.\u202c"}],
   },
   "en-XA": {
     "push.coverOffer.body": [{"type":0,"value":"Ÿôü ħáṽë á çôṽëř ôƒƒëř. Ôþëñ Þľáñ Ñëářƀÿ ţô řëṽïëŵ ïţ.~~~~~~~~~~~~~~~~~~~~~~"}],
+    "push.crewDeparted.body": [{"type":0,"value":"Ţħë çřëŵ ïš ôñ ţħë ŵáÿ. Ôþëñ Þľáñ Ñëářƀÿ ţô ƒôľľôŵ ţħë ṽïšïţ.~~~~~~~~~~~~~~~~~~~~~~~~"}],
     "push.generic.body": [{"type":0,"value":"Ÿôü ħáṽë áñ üþďáţë.~~~~~~~~"}],
     "push.generic.title": [{"type":0,"value":"Þľáñ Ñëářƀÿ~~~~"}],
     "push.placeInvite.body": [{"type":0,"value":"Ÿôü ħáṽë áñ ïñṽïţáţïôñ. Ôþëñ Þľáñ Ñëářƀÿ ţô řëṽïëŵ ïţ.~~~~~~~~~~~~~~~~~~~~~~"}],

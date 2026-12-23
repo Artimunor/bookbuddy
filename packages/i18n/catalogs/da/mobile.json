@@ -196,7 +196,7 @@
   "mobile.briefing.hazard": "Medarbejderen forklarede faren",
   "mobile.briefing.hold": "Sikkerhedsstop · version {version}",
   "mobile.briefing.instructionText": "Instrukstekst",
-  "mobile.briefing.internal": "{name} ser dit estimat. Kunden ser intet nyt.",
+  "mobile.briefing.internal": "{name} ser dit estimat. Kunden får at vide, at dit firma er på vej, men ser ikke estimatet.",
   "mobile.briefing.invalidTime": "Indtast et gyldigt fremtidigt tidspunkt i dag. Tvetydige tidsskift kan ikke vælges.",
   "mobile.briefing.issue": "Udsted en ny version",
   "mobile.briefing.issueEffect": "Den nye version erstatter denne instruks og genåbner stoppet.",

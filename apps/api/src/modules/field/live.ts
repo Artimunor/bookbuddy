@@ -6,11 +6,10 @@ import { exists, scalar } from "../../db/subquery";
 import { accessClock, at, displayName, scopedStatement } from "../access/policy";
 import type { SessionAccess } from "../auth/session";
 import { currentMembership } from "../jobs/projections";
-import { createLinkTarget, linkTokenFor } from "../links";
-import { placeCapability } from "../places/policy";
-import { confirmedWindow, currentNoCrewStamp, customer, foreman, jobOpen, optedInCustomerZone, publishedCustomerUpdate } from "../schedule/policy";
+import { confirmedWindow, currentNoCrewStamp, foreman, jobOpen, optedInCustomerZone, publishedCustomerUpdate } from "../schedule/policy";
 import { coverAllowsShortage } from "../staffing/cover";
 import { readyPhotoSql, workerFieldChangeRows } from "./attendance";
+import { customerVisitNotice, liveCustomer } from "./customer-visit";
 import { customerArrivalMapSql, foremanArrivalMapSql } from "./live-location";
 import {
   activeHold, attendanceSql, briefingReceiptSql, currentSafetyVersion, effectiveAttendance, estimateSql, fieldJobs, fieldPosition,
@@ -19,8 +18,6 @@ import {
 
 const visitFrom = `FROM visits v JOIN (${fieldJobs}) j ON j.id = v.job_id ${confirmedWindow("v")}`;
 const visitReadable = "booked.id IS NOT NULL AND v.state IN ('booked', 'finished') AND j.state <> 'cancelled' AND j.place_state <> 'restricted'";
-const liveCustomer = (scope: string) => `(${customer(scope)} AND (j.owner_id = ${scope}.account_id
-  OR ${placeCapability("j.place_id", `${scope}.account_id`, "view")}))`;
 const assignedCrew = `sh.visit_id = v.id AND member.business_id = j.business_id AND a.confirmed_at <= ${at}`;
 const roster = `${assignedCrew} AND a.state = 'confirmed' AND sh.state IN ('planned', 'active')`;
 const leadAssignment = (scope: string) => `(SELECT a.id ${visitAssignments} WHERE ${roster}
@@ -204,39 +201,17 @@ const revisionSql = `SELECT v.revision FROM visits v WHERE v.id = ${visitId}`;
 const workKind = `(SELECT kind FROM (${workRows("v.id")}))`;
 const missingActivity = `NOT EXISTS (SELECT 1 FROM visit_activity_events e WHERE e.id = ${stampId})`;
 
-const linkKind = "'visit_live'";
-const day = 86_400_000;
-const linkMinExpiry = `${at} + ${day / 24}`;
-const linkExpiry = `max(booked.ends_at, ${at}) + ${day}`;
 const eventKey = `'field_live:' || ${stampId}`;
 
 function visitSignals(access: SessionAccess, guard: CommandStatement, visit: string, workChange: "shift" | "both" | null): OperationWrites {
-  const audience: SessionAccess = { ...access, sql: `${access.sql}, live_audience AS MATERIALIZED (
-    SELECT scope.context_id, v.id AS resource_id, ${linkExpiry} AS expires_at ${visitFrom}
-    JOIN place_people person ON person.place_id = j.place_id
-    JOIN accounts viewer ON viewer.id = person.account_id AND viewer.state = 'active'
-    JOIN (SELECT id AS context_id, account_id, role, business_id FROM account_contexts WHERE role = 'customer') scope
-      ON scope.account_id = viewer.id
-    WHERE v.id = ${visitId} AND ${visitReadable} AND ${liveCustomer("scope")}
-  )` };
+  const notice = customerVisitNotice(access, guard, { visit: visitId, eventKey, kind: "visit_live" });
   return {
-    statements: [
-      createLinkTarget(scopedStatement(audience, `SELECT ${linkKind} AS kind, r.resource_id, r.context_id AS required_scope, r.expires_at
-        FROM live_audience r WHERE ${linkTokenFor(linkKind, "r.resource_id", "r.context_id", linkMinExpiry)} IS NULL`), guard),
-      scopedStatement(audience, `INSERT INTO notifications (id, context_id, event_key, kind, link_token, created_at)
-        SELECT lower(hex(randomblob(16))), r.context_id, ${eventKey}, ${linkKind},
-          ${linkTokenFor(linkKind, "r.resource_id", "r.context_id", linkMinExpiry)}, ${at}
-        FROM live_audience r WHERE ${guard.sql}`, ...guard.params ?? []),
-    ],
-    // The only persistent customer sync value is its inbox row. Live content stays online-only.
-    changes: scopedStatement(access, `SELECT 'notification' AS kind, n.id AS resource_id, n.context_id AS partition_key,
-      'upsert' AS op, ${at} AS at FROM notifications n WHERE n.event_key = ${eventKey}${workChange ? ` UNION ALL ${
-        workerFieldChangeRows(`SELECT a.id ${visitAssignments} WHERE sh.visit_id = ${visitId}
-          AND a.state = 'confirmed' AND sh.state <> 'cancelled' AND a.confirmed_at <= ${at}`, workChange)
-      }` : ""}`),
-    effects: scopedStatement(access, `SELECT lower(hex(randomblob(16))) AS id, 'notification_push' AS kind,
-      'notification_push:' || n.id AS dedupe_key, n.id AS resource_ref, ${at} AS due_at, ${at} + ${day} AS expires_at
-      FROM notifications n WHERE n.event_key = ${eventKey}`),
+    statements: notice.statements,
+    changes: scopedStatement(access, `${notice.changeRows}${workChange ? ` UNION ALL ${
+      workerFieldChangeRows(`SELECT a.id ${visitAssignments} WHERE sh.visit_id = ${visitId}
+        AND a.state = 'confirmed' AND sh.state <> 'cancelled' AND a.confirmed_at <= ${at}`, workChange)
+    }` : ""}`),
+    effects: notice.effects,
     topics: [{ kind: "customer-visit", opaqueId: visit }],
     topicChanges: { sql: `SELECT 'provider-job' AS kind, job_id AS opaque_id, NULL AS revoked_scope_id FROM visits WHERE id = ?`,
       params: [visit] },

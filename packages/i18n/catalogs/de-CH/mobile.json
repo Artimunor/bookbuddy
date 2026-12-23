@@ -196,7 +196,7 @@
   "mobile.briefing.hazard": "Fachkraft hat die Gefahr erklärt",
   "mobile.briefing.hold": "Sicherheitsstopp · Version {version}",
   "mobile.briefing.instructionText": "Anweisungstext",
-  "mobile.briefing.internal": "{name} sieht deine Schätzung. Die Kundschaft sieht nichts Neues.",
+  "mobile.briefing.internal": "{name} sieht deine Schätzung. Die Kundschaft erfährt, dass deine Firma unterwegs ist, sieht diese Schätzung aber nicht.",
   "mobile.briefing.invalidTime": "Gib eine gültige künftige Uhrzeit für heute ein. Mehrdeutige Zeitumstellungen können nicht gewählt werden.",
   "mobile.briefing.issue": "Neue Version herausgeben",
   "mobile.briefing.issueEffect": "Die neue Version ersetzt diese Anweisung und öffnet den Sicherheitsstopp erneut.",

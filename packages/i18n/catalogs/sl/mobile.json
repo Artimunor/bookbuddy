@@ -196,7 +196,7 @@
   "mobile.briefing.hazard": "Delavec je pojasnil nevarnost",
   "mobile.briefing.hold": "Varnostno zadržanje · različica {version}",
   "mobile.briefing.instructionText": "Besedilo navodila",
-  "mobile.briefing.internal": "{name} vidi vašo oceno. Stranka ne vidi ničesar novega.",
+  "mobile.briefing.internal": "{name} vidi vašo oceno. Stranka izve, da je vaše podjetje na poti, te ocene pa ne vidi.",
   "mobile.briefing.invalidTime": "Vnesite veljaven prihodnji čas za danes. Dvoumnih sprememb ure ni mogoče izbrati.",
   "mobile.briefing.issue": "Izdaj novo različico",
   "mobile.briefing.issueEffect": "Nova različica nadomesti to navodilo in znova odpre zadržanje.",

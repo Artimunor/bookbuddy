@@ -196,7 +196,7 @@
   "mobile.briefing.hazard": "Radnik je objasnio opasnost",
   "mobile.briefing.hold": "Sigurnosna obustava · verzija {version}",
   "mobile.briefing.instructionText": "Tekst upute",
-  "mobile.briefing.internal": "{name} vidi vašu procjenu. Klijent ne vidi ništa novo.",
+  "mobile.briefing.internal": "{name} vidi vašu procjenu. Klijent saznaje da je vaša tvrtka na putu, ali ne vidi ovu procjenu.",
   "mobile.briefing.invalidTime": "Unesite valjano buduće vrijeme danas. Nejasne promjene sata ne mogu se odabrati.",
   "mobile.briefing.issue": "Izdaj novu verziju",
   "mobile.briefing.issueEffect": "Nova verzija zamjenjuje ovu uputu i ponovno otvara obustavu.",

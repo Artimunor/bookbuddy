@@ -122,6 +122,7 @@
   "shared.notice.completionReady": "Travaux prêts à valider",
   "shared.notice.coverAccepted": "Remplacement accepté",
   "shared.notice.coverOffer": "Créneau de remplacement proposé",
+  "shared.notice.crewDeparted": "L’équipe est en route",
   "shared.notice.generic": "Mise à jour",
   "shared.notice.invitation": "Invitation",
   "shared.notice.jobHandoffAccepted": "Transfert accepté",

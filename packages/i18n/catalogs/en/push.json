@@ -1,5 +1,6 @@
 {
   "push.coverOffer.body": "You have a cover offer. Open Plan Nearby to review it.",
+  "push.crewDeparted.body": "The crew is on the way. Open Plan Nearby to follow the visit.",
   "push.generic.body": "You have an update.",
   "push.generic.title": "Plan Nearby",
   "push.placeInvite.body": "You have an invitation. Open Plan Nearby to review it."

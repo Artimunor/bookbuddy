@@ -8,8 +8,8 @@ import { accessClock, at, displayName, scopedStatement } from "../access/policy"
 import { liveContextAt } from "../auth/session";
 import type { SessionAccess } from "../auth/session";
 import { currentMembership } from "../jobs/projections";
-import { placeCapability } from "../places/policy";
-import { confirmedWindow, customer, foreman } from "../schedule/policy";
+import { confirmedWindow, foreman } from "../schedule/policy";
+import { crewUnderway, liveCustomer } from "./customer-visit";
 import { fieldJobs, visitAssignments } from "./safety";
 
 /** Ephemeral live location expires automatically after 15 minutes without a fresh ping. */
@@ -19,8 +19,6 @@ const crewPointFreshMs = 5 * 60_000;
 
 const visitFrom = `FROM visits v JOIN (${fieldJobs}) j ON j.id = v.job_id ${confirmedWindow("v")}`;
 const activeVisit = "booked.id IS NOT NULL AND v.state = 'booked' AND j.state <> 'cancelled' AND j.place_state <> 'restricted'";
-const liveCustomer = (scope: string) => `(${customer(scope)} AND (j.owner_id = ${scope}.account_id
-  OR ${placeCapability("j.place_id", `${scope}.account_id`, "view")}))`;
 // The check-in and the departure are compared with each other, never with the request clock: a point that waited while
 // the worker checked in would carry an older clock and bring the deleted row back. A check-in still under review ends
 // the trip as well, until the worker sets off again.
@@ -33,11 +31,6 @@ const travellingWorker = (scope: string) => scalar(`SELECT max(slot.is_lead) ${v
       AND NOT EXISTS (SELECT 1 FROM attendance_events arrival WHERE arrival.assignment_id = a.id AND arrival.kind = 'arrival'
         AND (arrival.review_state = 'accepted' OR arrival.received_at >= departed.at))`)}`);
 
-// The customer follows one crew marker until anyone checks in. Like the write above, this ignores the clock.
-const crewUnderway = (visit: string) => `(NOT EXISTS (SELECT 1 FROM customer_updates cu WHERE cu.visit_id = ${visit}
-    AND cu.kind IN ('on_site', 'working', 'finished'))
-  AND NOT EXISTS (SELECT 1 ${visitAssignments} JOIN attendance_events arrival ON arrival.assignment_id = a.id
-    WHERE sh.visit_id = ${visit} AND arrival.kind = 'arrival' AND arrival.review_state = 'accepted'))`;
 /** 1 for a lead or foreman, 0 for anyone else who may share on this visit now, NULL for everybody else. */
 const sharesAsLead = (scope: string) => `CASE WHEN ${foreman(scope)} THEN 1 WHEN ${liveCustomer(scope)} THEN 0
   ELSE ${travellingWorker(scope)} END`;

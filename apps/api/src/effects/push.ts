@@ -91,6 +91,7 @@ export async function dispatchPush(env: Bindings, jobs: readonly ClaimedEffect[]
     const { t } = createPushTranslator(locale);
     const title = t("push.generic.title");
     const body = kind === "cover_offer" ? t("push.coverOffer.body")
+      : kind === "crew_departed" ? t("push.crewDeparted.body")
       : kind === "place_invite" || kind === "place_transfer" || kind === "invitation" ? t("push.placeInvite.body") : t("push.generic.body");
     const data = { url };
     for (const installation of installations) {

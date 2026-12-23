@@ -196,7 +196,7 @@
   "mobile.briefing.hazard": "Pracovník vysvetlil riziko",
   "mobile.briefing.hold": "Bezpečnostné pozastavenie · verzia {version}",
   "mobile.briefing.instructionText": "Text pokynu",
-  "mobile.briefing.internal": "{name} uvidí váš odhad. Zákazník neuvidí nič nové.",
+  "mobile.briefing.internal": "{name} uvidí váš odhad. Zákazník sa dozvie, že vaša firma je na ceste, ale tento odhad neuvidí.",
   "mobile.briefing.invalidTime": "Zadajte platný budúci čas dnes. Nejednoznačné zmeny času nie je možné vybrať.",
   "mobile.briefing.issue": "Vydať novú verziu",
   "mobile.briefing.issueEffect": "Nová verzia nahradí tento pokyn a znova otvorí pozastavenie.",

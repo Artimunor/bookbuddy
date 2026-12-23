@@ -196,7 +196,7 @@
   "mobile.briefing.hazard": "Töötaja selgitas ohtu",
   "mobile.briefing.hold": "Ohutuspeatus · versioon {version}",
   "mobile.briefing.instructionText": "Juhise tekst",
-  "mobile.briefing.internal": "{name} näeb sinu hinnangut. Klient ei näe midagi uut.",
+  "mobile.briefing.internal": "{name} näeb sinu hinnangut. Klient saab teada, et sinu ettevõte on teel, kuid seda hinnangut ta ei näe.",
   "mobile.briefing.invalidTime": "Sisesta kehtiv tulevane kellaaeg tänaseks. Ebaselgeid kellakeeramise aegu ei saa valida.",
   "mobile.briefing.issue": "Väljasta uus versioon",
   "mobile.briefing.issueEffect": "Uus versioon asendab selle juhise ja avab peatuse uuesti.",

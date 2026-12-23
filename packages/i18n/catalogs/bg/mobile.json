@@ -196,7 +196,7 @@
   "mobile.briefing.hazard": "Работникът обясни опасността",
   "mobile.briefing.hold": "Спиране за безопасност · версия {version}",
   "mobile.briefing.instructionText": "Текст на инструкцията",
-  "mobile.briefing.internal": "{name} вижда прогнозата ви. Клиентът не вижда нищо ново.",
+  "mobile.briefing.internal": "{name} вижда прогнозата ви. Клиентът научава, че фирмата ви е на път, но не вижда тази прогноза.",
   "mobile.briefing.invalidTime": "Въведете валиден бъдещ час за днес. Неясни смени на часа не могат да се избират.",
   "mobile.briefing.issue": "Издай нова версия",
   "mobile.briefing.issueEffect": "Новата версия заменя тази инструкция и отново активира спирането за безопасност.",

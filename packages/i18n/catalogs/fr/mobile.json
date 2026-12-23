@@ -196,7 +196,7 @@
   "mobile.briefing.hazard": "L’intervenant a expliqué le danger",
   "mobile.briefing.hold": "Blocage de sécurité · version {version}",
   "mobile.briefing.instructionText": "Texte de la consigne",
-  "mobile.briefing.internal": "{name} voit votre estimation. Le client ne voit rien de nouveau.",
+  "mobile.briefing.internal": "{name} voit votre estimation. Le client est informé que votre entreprise est en route, mais ne voit pas cette estimation.",
   "mobile.briefing.invalidTime": "Saisissez une heure future valide pour aujourd’hui. Les changements d’heure ambigus ne peuvent pas être sélectionnés.",
   "mobile.briefing.issue": "Publier une nouvelle version",
   "mobile.briefing.issueEffect": "La nouvelle version remplace cette consigne et réactive le blocage.",

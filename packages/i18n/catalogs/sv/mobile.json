@@ -196,7 +196,7 @@
   "mobile.briefing.hazard": "Arbetaren förklarade risken",
   "mobile.briefing.hold": "Säkerhetsspärr · version {version}",
   "mobile.briefing.instructionText": "Instruktionstext",
-  "mobile.briefing.internal": "{name} ser din uppskattning. Kunden ser inget nytt.",
+  "mobile.briefing.internal": "{name} ser din uppskattning. Kunden får veta att ditt företag är på väg, men ser inte den här uppskattningen.",
   "mobile.briefing.invalidTime": "Ange en giltig framtida tid idag. Tvetydiga tider vid tidsomställning kan inte väljas.",
   "mobile.briefing.issue": "Ge ut en ny version",
   "mobile.briefing.issueEffect": "Den nya versionen ersätter den här instruktionen och öppnar spärren igen.",

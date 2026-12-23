@@ -196,7 +196,7 @@
   "mobile.briefing.hazard": "Työntekijä selitti vaaratekijän",
   "mobile.briefing.hold": "Turvallisuuspysäytys · versio {version}",
   "mobile.briefing.instructionText": "Ohjeteksti",
-  "mobile.briefing.internal": "{name} näkee arviosi. Asiakas ei näe mitään uutta.",
+  "mobile.briefing.internal": "{name} näkee arviosi. Asiakas saa tiedon, että yrityksesi on matkalla, mutta ei näe tätä arviota.",
   "mobile.briefing.invalidTime": "Syötä kelvollinen tuleva kellonaika tälle päivälle. Epäselviä kellojen siirtoaikoja ei voi valita.",
   "mobile.briefing.issue": "Julkaise uusi versio",
   "mobile.briefing.issueEffect": "Uusi versio korvaa tämän ohjeen ja palauttaa pysäytyksen.",

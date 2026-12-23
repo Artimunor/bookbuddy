@@ -196,7 +196,7 @@
   "mobile.briefing.hazard": "L’operatore ha spiegato il rischio",
   "mobile.briefing.hold": "Fermo di sicurezza · versione {version}",
   "mobile.briefing.instructionText": "Testo dell’istruzione",
-  "mobile.briefing.internal": "{name} vede la tua stima. Il cliente non vede aggiornamenti.",
+  "mobile.briefing.internal": "{name} vede la tua stima. Il cliente viene informato che la tua azienda è in arrivo, ma non vede questa stima.",
   "mobile.briefing.invalidTime": "Inserisci un orario futuro valido per oggi. Gli orari ambigui dovuti al cambio dell’ora non sono selezionabili.",
   "mobile.briefing.issue": "Emetti una nuova versione",
   "mobile.briefing.issueEffect": "La nuova versione sostituisce questa istruzione e riapre il fermo.",

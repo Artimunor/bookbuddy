@@ -196,7 +196,7 @@
   "mobile.briefing.hazard": "El trabajador explicó el riesgo",
   "mobile.briefing.hold": "Retención de seguridad · versión {version}",
   "mobile.briefing.instructionText": "Texto de la instrucción",
-  "mobile.briefing.internal": "{name} ve tu estimación. El cliente no ve nada nuevo.",
+  "mobile.briefing.internal": "{name} ve tu estimación. El cliente sabrá que tu empresa está en camino, pero no verá esta estimación.",
   "mobile.briefing.invalidTime": "Introduce una hora futura válida para hoy. No se pueden seleccionar cambios de hora ambiguos.",
   "mobile.briefing.issue": "Emitir una nueva versión",
   "mobile.briefing.issueEffect": "La nueva versión sustituye esta instrucción y reabre la retención.",

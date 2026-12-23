@@ -196,7 +196,7 @@
   "mobile.briefing.hazard": "Starfsmaður útskýrði hættuna",
   "mobile.briefing.hold": "Öryggisbið · útgáfa {version}",
   "mobile.briefing.instructionText": "Texti leiðbeininga",
-  "mobile.briefing.internal": "{name} sér áætlunina þína. Viðskiptavinurinn sér ekkert nýtt.",
+  "mobile.briefing.internal": "{name} sér áætlunina þína. Viðskiptavinurinn fær að vita að fyrirtækið þitt er á leiðinni en sér ekki þessa áætlun.",
   "mobile.briefing.invalidTime": "Sláðu inn gildan tíma síðar í dag. Ekki er hægt að velja óskýrar klukkubreytingar.",
   "mobile.briefing.issue": "Gefa út nýja útgáfu",
   "mobile.briefing.issueEffect": "Nýja útgáfan kemur í stað þessara leiðbeininga og opnar biðina á ný.",

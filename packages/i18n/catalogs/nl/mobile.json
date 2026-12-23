@@ -196,7 +196,7 @@
   "mobile.briefing.hazard": "Medewerker heeft het gevaar uitgelegd",
   "mobile.briefing.hold": "Veiligheidsstop · versie {version}",
   "mobile.briefing.instructionText": "Instructietekst",
-  "mobile.briefing.internal": "{name} ziet je schatting. De klant ziet niets nieuws.",
+  "mobile.briefing.internal": "{name} ziet je schatting. De klant krijgt te horen dat je bedrijf onderweg is, maar ziet deze schatting niet.",
   "mobile.briefing.invalidTime": "Voer een geldige toekomstige tijd van vandaag in. Dubbelzinnige tijdsovergangen kunnen niet worden gekozen.",
   "mobile.briefing.issue": "Nieuwe versie uitgeven",
   "mobile.briefing.issueEffect": "De nieuwe versie vervangt deze instructie en heropent de veiligheidsstop.",

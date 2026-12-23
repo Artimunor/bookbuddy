@@ -196,7 +196,7 @@
   "mobile.briefing.hazard": "Arbeideren forklarte faren",
   "mobile.briefing.hold": "Sikkerhetsstans · versjon {version}",
   "mobile.briefing.instructionText": "Instrukstekst",
-  "mobile.briefing.internal": "{name} ser estimatet ditt. Kunden ser ingenting nytt.",
+  "mobile.briefing.internal": "{name} ser estimatet ditt. Kunden får vite at firmaet ditt er på vei, men ser ikke dette estimatet.",
   "mobile.briefing.invalidTime": "Skriv inn et gyldig fremtidig tidspunkt i dag. Tvetydige klokkeendringer kan ikke velges.",
   "mobile.briefing.issue": "Utsted en ny versjon",
   "mobile.briefing.issueEffect": "Den nye versjonen erstatter denne instruksen og åpner stansen på nytt.",

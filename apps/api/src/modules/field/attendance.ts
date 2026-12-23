@@ -13,6 +13,7 @@ import { currentMembership, placeZone } from "../jobs/projections";
 import { foreman } from "../schedule/policy";
 import { syncOperation } from "../sync/registry";
 import type { SyncProjectionReader } from "../sync/registry";
+import { crewUnderway, customerVisitNotice } from "./customer-visit";
 
 type Clock = { now: number };
 type Input<Route extends typeof departAssignmentRoute | typeof recordAssignmentProgressRoute | typeof recordAttendanceRoute
@@ -219,8 +220,15 @@ export async function departAssignment(ctx: Clock, session: SessionAccess, { par
   const plan = await planOperation(ctx, {
     access, authorize, eligible, operationId: body.operationId, command: "assignment_depart", input: { assignmentId: params.id, ...body.payload },
     resultRef: id,
-    writes: (guard) => ({
-      statements: [
+    writes(guard) {
+      // The customer learns that the company set off, never who or when they arrive: only a lead's estimate is public.
+      // One notice per booking, from the first departure while nobody is there yet; an estimate sent again is no news.
+      const departing: SessionAccess = { sql: `${access.sql}, departure(id, ends_at) AS (VALUES (?, ?))`, params: [...access.params, id, band.endsAt] };
+      const notice = customerVisitNotice(departing, guard, { visit: "(SELECT visit_id FROM field_actor)", kind: "crew_departed",
+        eventKey: "'crew_departed:' || (SELECT id FROM departure)", pushUntil: "(SELECT ends_at FROM departure)",
+        when: `${crewUnderway("v.id")} AND NOT EXISTS (SELECT 1 FROM visit_activity_events earlier WHERE earlier.visit_id = v.id
+          AND earlier.kind = 'setting_off' AND earlier.at >= booked.confirmed_at AND earlier.id <> (SELECT id FROM departure))` });
+      return { statements: [
         // Publish only for a current lead who deliberately chose the customer audience.
         ...(publicEstimate ? [scopedStatement(access, `, prior AS (
           SELECT u.id FROM customer_updates u JOIN field_actor f ON f.visit_id = u.visit_id
@@ -235,8 +243,10 @@ export async function departAssignment(ctx: Clock, session: SessionAccess, { par
         scopedStatement(access, `INSERT INTO visit_activity_events (id, visit_id, assignment_id, actor_id, kind, at, band_start, band_end, customer_update_id)
           SELECT ?, f.visit_id, f.id, f.actor_id, 'setting_off', ${at}, ?, ?, ? FROM field_actor f WHERE ${guard.sql}
           RETURNING (SELECT job_id FROM field_actor) AS job_id`, id, band.startsAt, band.endsAt, updateId, ...guard.params ?? []),
-      ], changes: shiftChanges(access),
-    }),
+        ...notice.statements,
+      ], changes: scopedStatement(departing,
+        `${workerFieldChangeRows("SELECT id FROM field_actor", "shift")} UNION ALL ${notice.changeRows}`), effects: notice.effects };
+    },
   });
   return withValue(withTopics(plan, publicEstimate ? 1 : null, publicEstimate ? 2 : 1), scopedStatement(access,
     `SELECT ${estimateValue("e")} AS value FROM field_actor f

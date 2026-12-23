@@ -196,7 +196,7 @@
   "mobile.briefing.hazard": "Worker explained the hazard",
   "mobile.briefing.hold": "Safety hold · version {version}",
   "mobile.briefing.instructionText": "Instruction text",
-  "mobile.briefing.internal": "{name} sees your estimate. The customer sees nothing new.",
+  "mobile.briefing.internal": "{name} sees your estimate. The customer is told that your company is on the way, but does not see this estimate.",
   "mobile.briefing.invalidTime": "Enter a valid future time today. Ambiguous clock changes cannot be selected.",
   "mobile.briefing.issue": "Issue a new version",
   "mobile.briefing.issueEffect": "The new version replaces this instruction and reopens the hold.",

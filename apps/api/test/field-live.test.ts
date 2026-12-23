@@ -703,7 +703,7 @@ let disposeWorkerd: (() => Promise<void>) | undefined;
 afterAll(async () => { await disposeWorkerd?.(); });
 
 // Production D1 has refused statements that SQLite here accepts, for their size, depth or memory.
-test("the position write, its withdrawal and both maps run on workerd", async () => {
+test("the departure notice, the position write, its withdrawal and both maps run on workerd", async () => {
   const dir = await mkdtemp(join(tmpdir(), "field-live-workerd-"));
   disposeWorkerd = () => rm(dir, { recursive: true, force: true });
   const configPath = join(dir, "wrangler.json");
@@ -728,6 +728,9 @@ test("the position write, its withdrawal and both maps run on workerd", async ()
     expect((await f.ping("worker")).status).toBe(404);
     await f.setOff("worker", "assignment", "crew_and_customer");
     await f.setOff("helper", "second-assignment", "crew_only");
+    expect((await workerd.prepare(`SELECT n.context_id, n.kind, e.kind AS effect FROM notifications n
+      JOIN effect_outbox e ON e.resource_ref = n.id`).all()).results)
+      .toEqual([{ context_id: "customer-context", kind: "crew_departed", effect: "notification_push" }]);
     expect((await f.ping("helper")).deliveries).toHaveLength(2);
     expect((await f.ping("worker", 12.03)).deliveries).toHaveLength(2);
     expect((await f.ping("helper")).deliveries).toHaveLength(1);

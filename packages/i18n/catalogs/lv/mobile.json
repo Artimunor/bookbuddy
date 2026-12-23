@@ -196,7 +196,7 @@
   "mobile.briefing.hazard": "Darbinieks paskaidroja apdraudējumu",
   "mobile.briefing.hold": "Drošības aizture · versija {version}",
   "mobile.briefing.instructionText": "Instrukcijas teksts",
-  "mobile.briefing.internal": "{name} redz jūsu prognozi. Klients neredz nekādas izmaiņas.",
+  "mobile.briefing.internal": "{name} redz jūsu prognozi. Klients uzzina, ka jūsu uzņēmums ir ceļā, bet šo prognozi neredz.",
   "mobile.briefing.invalidTime": "Ievadiet derīgu nākotnes laiku šodien. Pārejas stundas neskaidros laikus nevar izvēlēties.",
   "mobile.briefing.issue": "Izdot jaunu versiju",
   "mobile.briefing.issueEffect": "Jaunā versija aizstāj šo instrukciju un atjauno drošības aizturi.",

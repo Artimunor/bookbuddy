@@ -196,7 +196,7 @@
   "mobile.briefing.hazard": "Mhínigh an t-oibrí an ghuais",
   "mobile.briefing.hold": "Stad sábháilteachta · leagan {version}",
   "mobile.briefing.instructionText": "Téacs na treorach",
-  "mobile.briefing.internal": "Feiceann {name} do mheastachán. Ní fheiceann an custaiméir aon rud nua.",
+  "mobile.briefing.internal": "Feiceann {name} do mheastachán. Cuirtear in iúl don chustaiméir go bhfuil do chomhlacht ar an mbealach, ach ní fheiceann sé an meastachán seo.",
   "mobile.briefing.invalidTime": "Cuir isteach am bailí sa todhchaí inniu. Ní féidir athruithe cloig débhríocha a roghnú.",
   "mobile.briefing.issue": "Eisigh leagan nua",
   "mobile.briefing.issueEffect": "Tagann an leagan nua in áit na treorach seo agus athosclaíonn sé an stad.",

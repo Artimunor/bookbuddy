@@ -1,13 +1,15 @@
 import { expect, spyOn, test } from "bun:test";
 import {
-  departAssignmentRoute, getVisitLiveRoute, getVisitLogRoute, getWorkerFieldShiftRoute, listShiftsRoute, operationIdHeader, recordAssignmentProgressRoute,
+  departAssignmentRoute, getVisitLiveRoute, getVisitLogRoute, getWorkerFieldShiftRoute, listShiftsRoute, notificationsRoute, openLinkRoute, operationIdHeader, recordAssignmentProgressRoute,
   recordAttendanceRoute, requestAttendanceCorrectionRoute, resultSchema, syncLimits, syncProgressPhotoLimit, syncRoute,
 } from "@plannearby/api-contract";
 import type { ResponseSchema } from "@plannearby/api-contract";
 import { ATTENDANCE_REVIEW_POLICY } from "@plannearby/domain";
 import { createApp } from "../src/app";
 import type { Bindings } from "../src/bindings";
+import { runEffectBatch } from "../src/effects";
 import { hashSessionCredential } from "../src/modules/auth/session";
+import type { ExpoMessage } from "../src/providers/expo-push";
 import { createTestD1 } from "./d1";
 
 const minute = 60_000;
@@ -89,6 +91,7 @@ async function fieldFixture() {
     return response;
   }
   return { db, hints, startsAt, endsAt, request, batchRequest,
+    fetch: (path: string, init: RequestInit) => app.request(`https://plannearby.test/api/v1${path}`, init, env, execution),
     command: (path: string, operationId: string, payload: unknown, person: Person = "worker", assignment = "assignment") =>
       batchRequest(person, `/assignments/${assignment}/${path}`, { operationId, payload }, operationId),
     sync: (cursor: string | null, operations: readonly unknown[] = [], person: Person = "worker") =>
@@ -382,6 +385,102 @@ test("departure publishes only where a current lead previewed the customer audie
     await data(await f.command("attendance", "lead-on-site", capture("lead-arrival", "arrival", f.startsAt), "lead", "lead-assignment"), recordAttendanceRoute.output);
     expect((await f.db.prepare("SELECT kind, actor_id FROM customer_updates ORDER BY rowid").all()).results)
       .toEqual([{ kind: "on_the_way", actor_id: "lead" }, { kind: "on_site", actor_id: null }]);
+  } finally { f.db.close(); }
+});
+
+const estimate = (f: { endsAt: number }) => ({ startsAt: f.endsAt - 30 * minute, endsAt: f.endsAt - 15 * minute });
+const notices = async (f: Awaited<ReturnType<typeof fieldFixture>>) => (await f.db.prepare(`SELECT n.context_id, n.kind,
+  (SELECT count(*) FROM effect_outbox e WHERE e.resource_ref = n.id AND e.kind = 'notification_push') AS pushes,
+  (SELECT count(*) FROM sync_changes c WHERE c.kind = 'notification' AND c.resource_id = n.id) AS changes
+  FROM notifications n ORDER BY n.context_id`).all()).results;
+const crewDeparted = { context_id: "customer-context", kind: "crew_departed", pushes: 1, changes: 1 };
+
+test.each(["worker", "lead"] as const)("the %s setting off first gives the customer the visit's only departure notice", async (first) => {
+  const f = await fieldFixture();
+  try {
+    const band = estimate(f);
+    const trips = {
+      worker: (id: string) => f.command("depart", `${id}-op`, { id, band, expectedAudience: "crew_only" }),
+      lead: (id: string) => f.command("depart", `${id}-op`, { id, band, expectedAudience: "crew_and_customer" }, "lead", "lead-assignment"),
+    };
+    await data(await trips[first]("first"), departAssignmentRoute.output);
+    expect(await notices(f)).toEqual([crewDeparted]);
+    await data(await trips[first]("first"), departAssignmentRoute.output); // The phone retries an unanswered send.
+    await data(await trips[first]("changed-estimate"), departAssignmentRoute.output);
+    await data(await trips[first === "worker" ? "lead" : "worker"]("second"), departAssignmentRoute.output);
+    expect(await notices(f)).toEqual([crewDeparted]);
+  } finally { f.db.close(); }
+});
+
+test("nobody is told of a departure once a crew member is on site", async () => {
+  const f = await fieldFixture();
+  try {
+    await data(await f.command("attendance", "lead-on-site", capture("lead-arrival", "arrival", f.startsAt), "lead", "lead-assignment"), recordAttendanceRoute.output);
+    await data(await f.command("depart", "late-op", { id: "late", band: estimate(f), expectedAudience: "crew_only" }), departAssignmentRoute.output);
+    expect(await notices(f)).toEqual([]);
+  } finally { f.db.close(); }
+});
+
+test("a sole non-lead worker's departure notice opens the live visit without a name, and only for those who may still see it", async () => {
+  const f = await fieldFixture();
+  try {
+    const guest = `${"A".repeat(42)}Q`;
+    await f.db.batch([
+      f.db.prepare("DELETE FROM assignments WHERE id = 'lead-assignment'"),
+      f.db.prepare("DELETE FROM shift_slots WHERE id = 'lead-slot'"),
+      f.db.prepare("INSERT INTO accounts (id, email_normalized, display_name, verified_at, state) VALUES ('guest', 'g@example.test', 'Guest', 1, 'active')"),
+      f.db.prepare("INSERT INTO account_contexts (id, account_id, role) VALUES ('guest-context', 'guest', 'customer')"),
+      f.db.prepare(`INSERT INTO sessions (id, account_id, secret_hash, active_context_id, device_id, issued_at, expires_at)
+        VALUES ('guest-session', 'guest', ?, 'guest-context', 'device', 1, ?)`).bind(await hashSessionCredential(guest), f.endsAt),
+      f.db.prepare("INSERT INTO place_people (place_id, account_id, verified_from, history_from) VALUES ('place', 'guest', 1, 1)"),
+      f.db.prepare(`INSERT INTO requests (job_id, original_text, original_language, arrival_arrangement, submitted_at)
+        VALUES ('job', 'Request', 'en', 'requester', 2)`),
+      f.db.prepare(`INSERT INTO place_grants (id, place_id, account_id, capability, issuer_id, valid_from)
+        VALUES ('viewer', 'place', 'guest', 'view', 'customer', 1)`),
+    ]);
+    await data(await f.command("depart", "sole-op", { id: "sole", band: estimate(f), expectedAudience: "crew_only" }), departAssignmentRoute.output);
+    expect(await notices(f)).toEqual([crewDeparted, { ...crewDeparted, context_id: "guest-context" }]);
+
+    const get = async (path: string, credential: string) => {
+      const response = await f.fetch(path, { headers: { Authorization: `Bearer ${credential}` } });
+      return { response, text: await response.clone().text() };
+    };
+    const open = async (credential: string, context: string) => {
+      const inbox = await get(`/notifications?contextId=${context}&include=subject`, credential);
+      const { items } = await data(inbox.response, notificationsRoute.output);
+      return { inbox: inbox.text, items };
+    };
+    const { inbox, items } = await open(people.customer.credential, "customer-context");
+    expect(items).toMatchObject([{ kind: "crew_departed", subject: { reference: "BB-1042" } }]);
+    expect(inbox).not.toMatch(/Diego|worker/);
+    const link = await get(`/links/${items[0]!.linkToken}`, people.customer.credential);
+    expect(await data(link.response, openLinkRoute.output)).toMatchObject({ kind: "job", record: { audience: "customer",
+      job: { view: "today", jobId: "job", visit: { visitId: "visit" } } } });
+
+    const token = (await open(guest, "guest-context")).items[0]!.linkToken;
+    await f.db.prepare("UPDATE place_grants SET revoked_at = ? WHERE id = 'viewer'").bind(Date.now()).run();
+    expect((await open(guest, "guest-context")).items).toEqual([]);
+    expect(await data((await get(`/links/${token}`, guest)).response, openLinkRoute.output)).toMatchObject({ kind: "unavailable" });
+  } finally { f.db.close(); }
+});
+
+test.each([["active", 1], ["revoked", 0]] as const)("with push %s on the customer's phone, %i generic departure alert is sent", async (state, sent) => {
+  const f = await fieldFixture();
+  try {
+    await f.db.prepare(`INSERT INTO push_installations (id, account_id, device_id, session_id, token, token_epoch, platform, state, updated_at)
+      VALUES ('phone', 'customer', 'device', 'customer-session', 'ExpoPushToken[phone]', 1, 'ios', ?, 1)`).bind(state).run();
+    await data(await f.command("depart", "push-op", { id: "push-trip", band: estimate(f), expectedAudience: "crew_only" }), departAssignmentRoute.output);
+    const effect = await f.db.prepare("SELECT id, expires_at FROM effect_outbox").first<{ id: string; expires_at: number }>();
+    expect(effect?.expires_at).toBe(estimate(f).endsAt);
+    const messages: ExpoMessage[] = [];
+    await runEffectBatch({ DB: f.db, PUBLIC_APP_ORIGIN: "https://plannearby.test", EXPO_ACCESS_TOKEN: "fake" } as unknown as Bindings,
+      [effect!.id], Date.now(), async (_url, request) => {
+        messages.push(...JSON.parse(request.body as string) as ExpoMessage[]);
+        return Response.json({ data: [{ status: "ok", id: "ticket" }] });
+      });
+    expect(messages.map(({ title, body }) => ({ title, body }))).toEqual(Array(sent).fill(
+      { title: "Plan Nearby", body: "The crew is on the way. Open Plan Nearby to follow the visit." }));
+    expect(await notices(f)).toEqual([crewDeparted]); // The inbox row does not depend on push.
   } finally { f.db.close(); }
 });
 

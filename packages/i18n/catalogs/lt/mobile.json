@@ -196,7 +196,7 @@
   "mobile.briefing.hazard": "Darbuotojas paaiškino pavojų",
   "mobile.briefing.hold": "Saugos sustabdymas · versija {version}",
   "mobile.briefing.instructionText": "Nurodymo tekstas",
-  "mobile.briefing.internal": "{name} mato jūsų prognozę. Klientas nieko naujo nemato.",
+  "mobile.briefing.internal": "{name} mato jūsų prognozę. Klientui pranešama, kad jūsų įmonė jau pakeliui, bet šios prognozės jis nemato.",
   "mobile.briefing.invalidTime": "Įveskite galiojantį būsimą laiką šiandien. Dviprasmiškų laikrodžio persukimo laikų pasirinkti negalima.",
   "mobile.briefing.issue": "Išleisti naują versiją",
   "mobile.briefing.issueEffect": "Nauja versija pakeičia šį nurodymą ir vėl atidaro sustabdymą.",

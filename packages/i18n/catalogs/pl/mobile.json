@@ -196,7 +196,7 @@
   "mobile.briefing.hazard": "Pracownik wyjaśnił zagrożenie",
   "mobile.briefing.hold": "Wstrzymanie BHP · wersja {version}",
   "mobile.briefing.instructionText": "Treść instrukcji",
-  "mobile.briefing.internal": "{name} widzi Twój szacowany czas. Klient nie widzi nic nowego.",
+  "mobile.briefing.internal": "{name} widzi Twój szacowany czas. Klient dowiaduje się, że Twoja firma jest w drodze, ale nie widzi tego czasu.",
   "mobile.briefing.invalidTime": "Wpisz prawidłową przyszłą godzinę dzisiaj. Niejednoznacznych godzin zmiany czasu nie można wybrać.",
   "mobile.briefing.issue": "Wydaj nową wersję",
   "mobile.briefing.issueEffect": "Nowa wersja zastępuje tę instrukcję i ponownie otwiera wstrzymanie.",

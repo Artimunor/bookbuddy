@@ -102,7 +102,7 @@ function noticePolicy(forPush: boolean): string {
       THEN l.kind = 'job_update' AND ${exists(`SELECT 1 ${ownedJob} AND ${schedule}`)}
     WHEN n.kind IN ('visit_reschedule_requested', 'visit_cancelled')
       THEN l.kind = 'job_update' AND ${exists(`SELECT 1 ${ownedJob} AND (${schedule} OR ${foremanJob})`)}
-    WHEN n.kind = 'visit_live' THEN l.kind = 'visit_live' AND ${exists(`
+    WHEN n.kind IN ('visit_live', 'crew_departed') THEN l.kind = 'visit_live' AND ${exists(`
       SELECT 1 FROM visits v JOIN ${job} j ON j.id = v.job_id
       JOIN visit_windows w ON w.visit_id = v.id AND w.state = 'confirmed' AND w.confirmed_at <= ${at}
       WHERE v.id = ${link} AND v.state IN ('booked', 'finished') AND j.state <> 'cancelled'

@@ -56,6 +56,7 @@ export function sharedNoticeLabel(t: (key: SharedNoticeLabelKey) => string, key:
     case "shared.notice.completionReady": return t("shared.notice.completionReady");
     case "shared.notice.coverAccepted": return t("shared.notice.coverAccepted");
     case "shared.notice.coverOffer": return t("shared.notice.coverOffer");
+    case "shared.notice.crewDeparted": return t("shared.notice.crewDeparted");
     case "shared.notice.generic": return t("shared.notice.generic");
     case "shared.notice.invitation": return t("shared.notice.invitation");
     case "shared.notice.jobHandoffAccepted": return t("shared.notice.jobHandoffAccepted");

@@ -42,6 +42,7 @@ const noticeKeys = {
   visit_reschedule_requested: "shared.notice.visitRescheduleRequested",
   visit_cancelled: "shared.notice.visitCancelled",
   visit_live: "shared.notice.visitLive",
+  crew_departed: "shared.notice.crewDeparted",
   quote_ready: "shared.notice.quoteReady",
   change_ready: "shared.notice.changeReady",
   commercial_review_due: "shared.notice.commercialReviewDue",

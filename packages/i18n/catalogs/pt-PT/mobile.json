@@ -196,7 +196,7 @@
   "mobile.briefing.hazard": "O trabalhador explicou o perigo",
   "mobile.briefing.hold": "Suspensão de segurança · versão {version}",
   "mobile.briefing.instructionText": "Texto da instrução",
-  "mobile.briefing.internal": "{name} vê a sua previsão. O cliente não vê nenhuma atualização.",
+  "mobile.briefing.internal": "{name} vê a sua previsão. O cliente é informado de que a sua empresa está a caminho, mas não vê esta previsão.",
   "mobile.briefing.invalidTime": "Introduza uma hora futura válida para hoje. Horas ambíguas devido à mudança de hora não podem ser selecionadas.",
   "mobile.briefing.issue": "Emitir nova versão",
   "mobile.briefing.issueEffect": "A nova versão substitui esta instrução e reabre a suspensão.",

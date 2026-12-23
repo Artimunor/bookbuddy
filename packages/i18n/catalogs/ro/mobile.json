@@ -196,7 +196,7 @@
   "mobile.briefing.hazard": "Lucrătorul a explicat riscul",
   "mobile.briefing.hold": "Blocaj de siguranță · versiunea {version}",
   "mobile.briefing.instructionText": "Textul instrucțiunii",
-  "mobile.briefing.internal": "{name} vede estimarea ta. Clientul nu vede nimic nou.",
+  "mobile.briefing.internal": "{name} vede estimarea ta. Clientul află că firma ta este pe drum, dar nu vede această estimare.",
   "mobile.briefing.invalidTime": "Introdu o oră validă din viitor pentru azi. Schimbările ambigue de oră nu pot fi selectate.",
   "mobile.briefing.issue": "Emite o versiune nouă",
   "mobile.briefing.issueEffect": "Noua versiune înlocuiește această instrucțiune și redeschide blocajul de siguranță.",

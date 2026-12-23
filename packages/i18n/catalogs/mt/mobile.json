@@ -196,7 +196,7 @@
   "mobile.briefing.hazard": "Il-ħaddiem spjega l-periklu",
   "mobile.briefing.hold": "Waqfien ta’ sigurtà · verżjoni {version}",
   "mobile.briefing.instructionText": "Test tal-istruzzjoni",
-  "mobile.briefing.internal": "{name} jara l-istima tiegħek. Il-klijent ma jara xejn ġdid.",
+  "mobile.briefing.internal": "{name} jara l-istima tiegħek. Il-klijent isir jaf li l-kumpanija tiegħek fi triqitha, iżda ma jarax din l-istima.",
   "mobile.briefing.invalidTime": "Daħħal ħin futur validu għal-lum. Bidliet ambigwi fil-ħin tal-arloġġ ma jistgħux jintgħażlu.",
   "mobile.briefing.issue": "Oħroġ verżjoni ġdida",
   "mobile.briefing.issueEffect": "Il-verżjoni l-ġdida tissostitwixxi din l-istruzzjoni u terġa’ tiftaħ il-waqfien.",
