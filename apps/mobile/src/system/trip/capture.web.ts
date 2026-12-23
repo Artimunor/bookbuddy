@@ -19,7 +19,8 @@ export function describeTrip(_notice: TripNotice) {}
 
 /** Positions arrive only while the tab is visible. */
 export const capture: TripCapture = {
-  background: false,
+  offScreen: () => "pauses",
+  review: async () => {},
   request: () => new Promise((resolve) => {
     const geolocation = browser.navigator?.geolocation;
     if (!geolocation) { resolve(false); return; }

@@ -7,19 +7,28 @@ import { Button, ScreenNoticeContext } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
 import { useBeaconTheme } from "../../ui/theme";
 import type { TripLink } from "./controller";
-import { describeTrip, sharesOffScreen, trips } from "./runtime";
+import { describeTrip, trips } from "./runtime";
 
-export { initialShare, rememberShare, requestLocationAccess } from "./runtime";
+export { withinTripRange } from "./controller";
+export { initialShare, rememberShare } from "./runtime";
+
+const useSnapshot = () => useSyncExternalStore(trips.subscribe, trips.getSnapshot, trips.getSnapshot);
 
 export function useTrip() {
-  const { trip, state } = useSyncExternalStore(trips.subscribe, trips.getSnapshot, trips.getSnapshot);
-  return { trip, state, start: trips.start, stop: trips.stop };
+  const { trip, state, offScreen } = useSnapshot();
+  return { trip, state, offScreen, start: trips.start, stop: trips.stop, requestAccess: trips.request };
 }
 
 /** Says what this device really does with a shared trip once the app leaves the screen. */
 export function useOffScreenNote() {
   const t = useT();
-  return sharesOffScreen ? t("mobile.trip.continuesOffScreen") : t("mobile.trip.pausesOffScreen");
+  const { offScreen } = useSnapshot();
+  switch (offScreen) {
+    case "continues": return t("mobile.trip.continuesOffScreen");
+    case "pauses": return t("mobile.trip.pausesOffScreen");
+    case "asks": return t("mobile.trip.notificationsNeeded");
+    case "refused": return t("mobile.trip.notificationsOff");
+  }
 }
 
 export function TripHost({ children }: { children: ReactNode }) {
@@ -46,7 +55,7 @@ export function TripHost({ children }: { children: ReactNode }) {
     const subscription = AppState.addEventListener("change", change);
     return () => subscription.remove();
   }, []);
-  const { checkAt } = useSyncExternalStore(trips.subscribe, trips.getSnapshot, trips.getSnapshot);
+  const { checkAt } = useSnapshot();
   useEffect(() => {
     if (checkAt === null) return;
     const timer = setTimeout(trips.check, Math.max(0, checkAt - Date.now()) + 100);
@@ -56,13 +65,14 @@ export function TripHost({ children }: { children: ReactNode }) {
 }
 
 function TripBar() {
-  const { trip, state, stop } = useTrip();
+  const { state, locked, offScreen } = useSnapshot();
   const t = useT();
   const { color, space } = useBeaconTheme();
   const { fontScale } = useWindowDimensions();
   if (state === "off") return null;
   const sharing = state === "sharing";
-  const stacked = !!trip && fontScale >= 1.5;
+  const running = sharing || state === "waiting";
+  const stacked = running && fontScale >= 1.5;
   return (
     <View style={{
       flexShrink: 0,
@@ -77,9 +87,10 @@ function TripBar() {
       borderBottomWidth: 1,
     }}>
       <Copy variant="label" style={{ color: sharing ? color.successInk : color.attentionInk, ...(!stacked && { flex: 1 }) }}>
-        {!trip ? t("mobile.trip.removing") : !sharing ? t("mobile.trip.waiting") : sharesOffScreen ? t("mobile.trip.sharing") : t("mobile.trip.sharingOnScreen")}
+        {!running ? locked ? t("mobile.trip.removingLocked") : t("mobile.trip.removing")
+          : !sharing ? t("mobile.trip.waiting") : offScreen === "continues" ? t("mobile.trip.sharing") : t("mobile.trip.sharingOnScreen")}
       </Copy>
-      {trip && <Button variant="quiet" label={t("mobile.trip.stop")} accessibilityLabel={t("mobile.liveMap.stopAction")} onPress={() => { void stop(); }} />}
+      {running && <Button variant="quiet" label={t("mobile.trip.stop")} accessibilityLabel={t("mobile.liveMap.stopAction")} onPress={() => { void trips.stop(); }} />}
     </View>
   );
 }

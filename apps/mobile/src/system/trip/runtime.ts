@@ -8,10 +8,6 @@ export { describeTrip } from "./capture";
 const key = "plannearby-trip-v1";
 const choice = createShareChoice(localPreferenceStorage);
 
-/** Whether positions keep going out with the phone locked or another app in front. */
-export const sharesOffScreen = capture.background;
-export const requestLocationAccess = () => capture.request().catch(() => false);
-
 /** The switch must not promise what the phone already refuses, nor switch on someone whose answer cannot be read. */
 export async function initialShare(accountId: string, byDefault: boolean) {
   const [share, access] = await Promise.all([choice.read(accountId).catch(() => false), capture.access().catch(() => "undecided" as const)]);

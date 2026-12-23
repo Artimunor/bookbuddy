@@ -7,7 +7,7 @@ import { useCommand } from "../../api";
 import { useFormat, useT } from "../../i18n";
 import { useAttendanceStatus } from "../../repository/hooks";
 import { useSession } from "../../session";
-import { initialShare, rememberShare, requestLocationAccess, useOffScreenNote, useTrip } from "../../system/trip";
+import { initialShare, rememberShare, useOffScreenNote, useTrip, withinTripRange } from "../../system/trip";
 import { Button, Card, Dock, Sheet, SwitchRow, TextField } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
 import { BeaconThemeProvider, useBeaconTheme } from "../../ui/theme";
@@ -33,7 +33,7 @@ export default function DepartScreen() { return <BeaconThemeProvider field><Depa
 function DepartRoute() {
   const f = useFieldShift(); const router = useRouter(); const attendance = useAttendanceStatus(f.assignmentId); const command = useCommand(departAssignmentRoute);
   const { bootstrap, session } = useSession();
-  const { trip, start } = useTrip();
+  const { trip, offScreen, start, requestAccess } = useTrip();
   const accountId = session?.accountId;
   const [share, setShare] = useState<boolean | null>(null);
   const [shareRefused, setShareRefused] = useState(false);
@@ -50,19 +50,19 @@ function DepartRoute() {
   async function changeShare(next: boolean) {
     setShare(next); setShareRefused(false);
     if (accountId) void rememberShare(accountId, next);
-    if (next && !await requestLocationAccess()) refuse();
+    if (next && !await requestAccess()) refuse();
   }
   async function send(band: Band) {
     if (!f.data || share === null || f.offline || f.data.state !== "confirmed" || attendance.arrival || f.data.attendance.arrival || command.state === "sending" || command.state === "checking" || band.endsAt <= Date.now()) return;
     const result = await command.run({ params: { id: f.assignmentId }, body: { payload: { id: uuid.v4(), band, expectedAudience: f.data.isLead ? "crew_and_customer" : "crew_only" } } });
     if (result.ok) {
-      if (share && !sharing) void start({ visitId: f.data.visitId, assignmentId: f.assignmentId }).then(outcome => { if (outcome === "denied") refuse(); });
+      if (share && !sharing && withinTripRange(f.data.bookedWindow, Date.now())) void start({ visitId: f.data.visitId, assignmentId: f.assignmentId }).then(outcome => { if (outcome === "denied") refuse(); });
       await f.refresh();
     }
   }
-  return <><LiveShiftView {...f} attendance={attendance} onBack={back} onNavigate={path => router.push(path as Href)} onRetry={() => void f.refresh()} /><DepartSheet data={f.data} offline={f.offline} arrived={!!(attendance.arrival || f.data?.attendance.arrival)} commandState={command.state} receipt={command.result} share={share} shareRefused={shareRefused} sharing={sharing} onShareChange={next => void changeShare(next)} onSend={band => void send(band)} onClose={back} now={Date.now()} viewerZone={viewerZone} /></>;
+  return <><LiveShiftView {...f} attendance={attendance} onBack={back} onNavigate={path => router.push(path as Href)} onRetry={() => void f.refresh()} /><DepartSheet data={f.data} offline={f.offline} arrived={!!(attendance.arrival || f.data?.attendance.arrival)} commandState={command.state} receipt={command.result} share={share} shareRefused={shareRefused} notificationsOff={offScreen === "refused"} sharing={sharing} onShareChange={next => void changeShare(next)} onSend={band => void send(band)} onClose={back} now={Date.now()} viewerZone={viewerZone} /></>;
 }
-export function DepartSheet({ data, offline, arrived, commandState, receipt, share, shareRefused, sharing, onShareChange, onSend, onClose, now, viewerZone }: { data: FieldShift | null; offline: boolean; arrived: boolean; commandState: string; receipt: { at: number } | null; share: boolean | null; shareRefused: boolean; sharing: boolean; onShareChange: (share: boolean) => void; onSend: (band: Band) => void; onClose: () => void; now: number; viewerZone?: string }) {
+export function DepartSheet({ data, offline, arrived, commandState, receipt, share, shareRefused, notificationsOff, sharing, onShareChange, onSend, onClose, now, viewerZone }: { data: FieldShift | null; offline: boolean; arrived: boolean; commandState: string; receipt: { at: number } | null; share: boolean | null; shareRefused: boolean; notificationsOff: boolean; sharing: boolean; onShareChange: (share: boolean) => void; onSend: (band: Band) => void; onClose: () => void; now: number; viewerZone?: string }) {
   const t = useT(); const offScreenNote = useOffScreenNote(); const format = useFormat(); const { color, radius, space } = useBeaconTheme(); const { fontScale } = useWindowDimensions();
   const [minutes, setMinutes] = useState(15); const [other, setOther] = useState(false); const [custom, setCustom] = useState("");
   const [base, setBase] = useState(() => Math.floor(now / 300000) * 300000);
@@ -79,7 +79,8 @@ export function DepartSheet({ data, offline, arrived, commandState, receipt, sha
   const previous = data?.estimate && clock(data.estimate.band);
   const busy = commandState === "sending" || commandState === "checking"; const sent = !!receipt && commandState === "done";
   const eligible = !!data && share !== null && data.state === "confirmed" && !offline && !arrived && !busy && !sent && !!band && band.endsAt > now && (!other || (customAt !== null && customAt > now));
-  const starts = share && !sharing;
+  const shareable = !!data && withinTripRange(data.bookedWindow, now);
+  const starts = shareable && share && !sharing;
   const action = data?.estimate ? starts ? t("mobile.briefing.sendUpdateShare") : t("mobile.briefing.sendUpdate")
     : starts ? t("mobile.briefing.sendWayShare") : t("mobile.briefing.sendWay");
   return <Sheet visible title={t("mobile.briefing.depart")} closeLabel={t("mobile.liveShift.close")} onClose={onClose} dock={<Dock context={offline ? t("mobile.briefing.notSent") : undefined} primary={sent ? { label: t("mobile.liveShift.backToShift"), onPress: onClose } : { label: action, onPress: () => { if (band) onSend(band); }, disabled: !eligible, busy, live: true }} />}>
@@ -114,11 +115,15 @@ export function DepartSheet({ data, offline, arrived, commandState, receipt, sha
         {booked && <Copy variant="supporting" style={{ color: color.muted }}>{booked.zone}</Copy>}
       </View>
     {other && <><TextField label={t("mobile.briefing.enterTime")} value={custom} onChangeText={setCustom} /><NativePicker label={t("mobile.briefing.enterTime")} mode="time" date={date} time={custom} zone={zone} onChange={setCustom} />{(!customAt || customAt <= now) && <Copy>{t("mobile.briefing.invalidTime")}</Copy>}</>}
-    {estimate && <Card dense><Copy>{data.isLead ? t("mobile.briefing.customer", { name: data.foremanName, band: `${estimate.time} · ${estimate.zone}` }) : t("mobile.briefing.internal", { name: data.foremanName })}</Copy>{estimate.viewer && <Copy variant="supporting">{estimate.viewer}</Copy>}</Card>}
-    {!sharing && <Card dense>
-      <SwitchRow glyph="pin" label={t("mobile.liveMap.shareToggle")} description={`${t("mobile.liveMap.shareToggleHint")} ${offScreenNote}`} value={!!share} disabled={busy || sent || offline || share === null} onValueChange={onShareChange} />
+    {estimate && <Card dense><Copy>{data.isLead ? t("mobile.briefing.customer", { name: data.foremanName, band: `${estimate.time} · ${estimate.zone}` }) : shareable ? t("mobile.briefing.internal", { name: data.foremanName }) : t("mobile.briefing.internalQuiet", { name: data.foremanName })}</Copy>{estimate.viewer && <Copy variant="supporting">{estimate.viewer}</Copy>}</Card>}
+    {shareable && !sharing && <Card dense>
+      <SwitchRow glyph="pin" label={t("mobile.liveMap.shareToggle")} description={notificationsOff ? t("mobile.liveMap.shareToggleHint") : `${t("mobile.liveMap.shareToggleHint")} ${offScreenNote}`} value={!!share} disabled={busy || sent || offline || share === null} onValueChange={onShareChange} />
       {shareRefused && <Copy accessibilityRole="alert">{t("mobile.liveMap.permissionError")}</Copy>}
       {shareRefused && Platform.OS !== "web" && <Button variant="quiet" label={t("mobile.media.openSettings")} onPress={() => { void Linking.openSettings(); }} />}
+    </Card>}
+    {notificationsOff && (starts || sharing) && <Card dense>
+      <Copy accessibilityRole="alert">{t("mobile.trip.notificationsOff")}</Copy>
+      <Button variant="quiet" label={t("mobile.media.openSettings")} onPress={() => { void Linking.openSettings(); }} />
     </Card>}
     <View style={{ backgroundColor: color.successSoft, borderRadius: radius.input, padding: space.grid[3] }}><Copy variant="supporting" style={{ color: color.successInk }}>{t("mobile.briefing.noLocation")}</Copy></View></>}
     {commandState === "checking" && <Copy>{t("mobile.briefing.checking")}</Copy>}{(commandState === "failed" || commandState === "conflict") && <Copy>{t("mobile.briefing.failed")}</Copy>}{sent && receipt && <Copy>{t("mobile.briefing.sent", { time: format.lines(receipt.at, zone)?.site ?? "" })}</Copy>}

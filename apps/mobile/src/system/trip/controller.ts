@@ -1,4 +1,4 @@
-import { haversineMeters } from "@plannearby/domain";
+import { haversineMeters, VISIT_TRIP_LEAD_MS } from "@plannearby/domain";
 
 export const tripLimitMs = 3 * 60 * 60_000;
 const sendEveryMs = 15_000;
@@ -15,14 +15,23 @@ export const pointLifeMs = 15 * 60_000;
 export const lateSendMs = 60_000;
 export const rateLimitedMs = 2 * 60_000;
 
+/** Outside this range the server accepts no position. */
+export const withinTripRange = (booked: { startsAt: number; endsAt: number }, now: number) =>
+  now >= booked.startsAt - VISIT_TRIP_LEAD_MS && now < booked.endsAt;
+
 export type Fix = { latitude: number; longitude: number; heading: number | null; accuracyMeters: number | null; at: number };
 export type TripTarget = { visitId: string; assignmentId?: string };
 export type Trip = TripTarget & { startedAt: number };
 /** "removing": sharing has ended, but others may still see the last point. */
 export type TripState = "off" | "waiting" | "sharing" | "removing";
 export type TripStart = "started" | "denied" | "unavailable";
-/** `checkAt` is when `check()` would next change something without a position arriving. */
-export type TripSnapshot = { trip: Trip | null; state: TripState; checkAt: number | null };
+/** What becomes of a trip once the app leaves the screen. "asks" and "refused" are about the notification that must show it. */
+export type OffScreen = "continues" | "pauses" | "asks" | "refused";
+/**
+ * `checkAt` is when `check()` would next change something without a position arriving.
+ * `locked`: the app is locked over a trip of its last user. `trip` is then null, but `state` still says whether it runs.
+ */
+export type TripSnapshot = { trip: Trip | null; state: TripState; checkAt: number | null; locked: boolean; offScreen: OffScreen };
 
 /** "uncertain": no usable answer came back, so the request may still be carried out. */
 export type SendOutcome = "ok" | "not_found" | "unauthenticated" | "rate_limited" | "failed" | "uncertain";
@@ -40,8 +49,10 @@ export interface TripLink extends TripRequests {
 /** What Android's permanent notification says. */
 export type TripNotice = { notificationTitle?: string; notificationBody?: string };
 export interface TripCapture {
-  /** Whether a watch that began on screen goes on with the phone locked or another app in front. */
-  readonly background: boolean;
+  /** As last read by `review`. Only "continues" lets a watch go on that began on screen. */
+  offScreen: () => OffScreen;
+  /** Read again what may have been changed in Settings, and let a running watch follow it. */
+  review: () => Promise<void>;
   /** Ask the person for access. Call it only for something they just did. */
   request: () => Promise<boolean>;
   access: () => Promise<"granted" | "undecided" | "refused">;
@@ -80,6 +91,8 @@ function parseSaved(raw: string | null): Saved {
 
 export interface TripController {
   start: (target: TripTarget) => Promise<TripStart>;
+  /** Ask the person for access. Call it only for something they just did. */
+  request: () => Promise<boolean>;
   /** Capture ends at once. Resolves when the server has been asked to remove the point, or cannot be reached. */
   stop: () => Promise<void>;
   getSnapshot: () => TripSnapshot;
@@ -110,6 +123,7 @@ export function createTripController({ capture, storage, now = Date.now }: {
   let link: TripLink | null = null;
   /** Kept while the app is locked, for this trip alone, and never written anywhere. */
   let held: TripLink | null = null;
+  let locked = false;
   let foreground = true;
   let release: (() => void) | null = null;
 
@@ -125,7 +139,7 @@ export function createTripController({ capture, storage, now = Date.now }: {
   let busy = false;
   let lane: Promise<void> = Promise.resolve();
 
-  let snapshot: TripSnapshot = { trip: null, state: "off", checkAt: null };
+  let snapshot: TripSnapshot = { trip: null, state: "off", checkAt: null, locked: false, offScreen: capture.offScreen() };
   const listeners = new Set<() => void>();
 
   function within(since: number, ms: number) {
@@ -139,19 +153,22 @@ export function createTripController({ capture, storage, now = Date.now }: {
   }
 
   function publish() {
-    // Without its session a trip neither sends nor belongs to whoever is looking at the screen.
-    const shown = link ? trip : null;
-    const freshUntil = shown && reached && sent && within(sent.at, liveForMs) ? sent.at + liveForMs : null;
-    const goneAt = link && !shown ? Math.max(0, ...stops.map((stop) => stop.visibleUntil)) : 0;
+    // Whoever holds a locked phone may see that it shares and stop it, but not for which visit.
+    const running = (link ?? held) !== null && trip !== null;
+    const freshUntil = running && reached && sent && within(sent.at, liveForMs) ? sent.at + liveForMs : null;
+    const goneAt = (link || locked) && !running ? Math.max(0, ...stops.map((stop) => stop.visibleUntil)) : 0;
     const removing = goneAt > now();
     const repeats = link ? stops.filter((stop) => stop.asked && stop.doubtUntil > now()).map((stop) => stop.doubtUntil) : [];
-    const checkAt = Math.min(...repeats, trip && (link ?? held) ? trip.startedAt + tripLimitMs : Infinity, freshUntil ?? Infinity, removing ? goneAt : Infinity);
+    const checkAt = Math.min(...repeats, running && trip ? trip.startedAt + tripLimitMs : Infinity, freshUntil ?? Infinity, removing ? goneAt : Infinity);
     const next: TripSnapshot = {
-      trip: shown,
-      state: shown ? freshUntil === null ? "waiting" : "sharing" : removing ? "removing" : "off",
+      trip: link ? trip : null,
+      state: running ? freshUntil === null ? "waiting" : "sharing" : removing ? "removing" : "off",
       checkAt: checkAt === Infinity ? null : checkAt,
+      locked,
+      offScreen: capture.offScreen(),
     };
-    if (next.trip === snapshot.trip && next.state === snapshot.state && next.checkAt === snapshot.checkAt) return;
+    if (next.trip === snapshot.trip && next.state === snapshot.state && next.checkAt === snapshot.checkAt
+      && next.locked === snapshot.locked && next.offScreen === snapshot.offScreen) return;
     snapshot = next;
     for (const listener of listeners) listener();
   }
@@ -175,7 +192,7 @@ export function createTripController({ capture, storage, now = Date.now }: {
         visibleUntil = lastSend + pointLifeMs;
         doubtUntil = lastSend + lateSendMs;
       }
-    }).catch(() => undefined).then(() => { ready = true; settle(); });
+    }).catch(() => undefined).then(() => capture.review()).catch(() => undefined).then(() => { ready = true; settle(); });
   }
 
   /** The point stays visible to others until the server removes it, so an ended trip always leaves a stop to deliver. */
@@ -214,7 +231,7 @@ export function createTripController({ capture, storage, now = Date.now }: {
   }
 
   function follow() {
-    if (!trip || !(link ?? held) || !(foreground || capture.background)) {
+    if (!trip || !(link ?? held) || !(foreground || capture.offScreen() === "continues")) {
       release?.();
       release = null;
       latest = null;
@@ -343,9 +360,25 @@ export function createTripController({ capture, storage, now = Date.now }: {
     await writes;
   }
 
+  async function request(): Promise<boolean> {
+    const granted = await capture.request().catch(() => false);
+    publish();
+    return granted;
+  }
+
+  /** Access can be withdrawn in Settings without the running watch reporting it. */
+  async function review(watched: SavedTrip | null) {
+    const [access] = await Promise.all([
+      watched ? capture.access().catch(() => "granted" as const) : "granted",
+      capture.review().catch(() => undefined),
+    ]);
+    if (access !== "granted" && watched && trip === watched) { end(); void pump(); }
+    publish();
+  }
+
   async function start(target: TripTarget): Promise<TripStart> {
     await load();
-    if (!await capture.request().catch(() => false)) return "denied";
+    if (!await request()) return "denied";
     if (!link) return "unavailable";
     if (trip?.visitId === target.visitId) return "started";
     end();
@@ -364,6 +397,7 @@ export function createTripController({ capture, storage, now = Date.now }: {
 
   return {
     start,
+    request,
     stop,
     getSnapshot: () => snapshot,
     subscribe: (listener: () => void) => {
@@ -375,6 +409,7 @@ export function createTripController({ capture, storage, now = Date.now }: {
       link = next;
       // The lock leaves a running trip its credential; signing out has stopped the trip before it gets here.
       if (!trip) held = null;
+      if (next || held) locked = !next;
       if (ready) settle();
       else void load();
     },
@@ -385,13 +420,7 @@ export function createTripController({ capture, storage, now = Date.now }: {
     setForeground(next: boolean) {
       if (next === foreground) return;
       foreground = next;
-      const current = trip;
-      if (next && release) {
-        // Access can be withdrawn in Settings without the running watch reporting it.
-        void capture.access().catch(() => "granted" as const).then((access) => {
-          if (access !== "granted" && trip && trip === current) { end(); void pump(); }
-        });
-      }
+      if (next) void review(release ? trip : null);
       settle();
     },
     check() {
