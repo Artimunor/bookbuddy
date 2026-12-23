@@ -1,6 +1,6 @@
 import { native } from "@plannearby/design-tokens";
 import { memo, useEffect, useMemo, useState } from "react";
-import { Animated, Easing, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Animated, Easing, Platform, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useBeaconTheme } from "../theme";
 import { decorative, Glyph, motionNativeDriver, useReducedMotion } from "./parts";
 
@@ -28,6 +28,12 @@ export type JobLineProps = JobLineStage & {
 const metrics = native.componentMetrics.jobLine;
 const gap = native.spacing.grid[1];
 const railOffset = (metrics.currentRingSize - metrics.railThickness) / 2;
+/** The narrowest average letter of a label at `minimumFontScale`. */
+const minLetterWidth = 5.4;
+const words = (label: string) => label.split(/\s+/);
+// Phones break a word that is wider than its column in the middle; with one line per word they shrink it instead.
+const keepWords = (label: string) => Platform.OS === "web" ? undefined
+  : { numberOfLines: words(label).length, adjustsFontSizeToFit: true, minimumFontScale: 0.75 };
 
 export const JobLine = memo(function JobLine({
   steps, current, estimate, accessibilityLabel, status, activity = "live", pulse: animate = true, compact = false, hideEstimateLabel = false, surface = "neutral",
@@ -46,8 +52,9 @@ export const JobLine = memo(function JobLine({
   const interpolation = useMemo(() => progress.interpolate({ inputRange: [0, 1], outputRange: ["0%", "100%"] }), [progress]);
   const [width, setWidth] = useState(0);
   const { fontScale } = useWindowDimensions();
-  // At large text sizes, keep the same stage order and let the labels use the whole width.
-  const vertical = !compact && (fontScale > 1.25 || (width > 0 && width < steps.length * 46 * fontScale));
+  const longestWord = useMemo(() => Math.max(...steps.flatMap(words).map((word) => word.length)), [steps]);
+  // At large text sizes or with very long words, keep the same stage order and let the labels use the whole width.
+  const vertical = !compact && (fontScale > 1.25 || (width > 0 && width < steps.length * Math.max(46, longestWord * minLetterWidth) * fontScale));
 
   useEffect(() => {
     if (reduceMotion || vertical) {
@@ -139,7 +146,7 @@ export const JobLine = memo(function JobLine({
               <View key={i} style={styles.step}>
                 {renderBead(i)}
                 {!compact && i >= current && (
-                  <Text style={[type.caption, styles.stepLabel, { color: i === current ? palette.label : surface === "capsule" ? color.nightMuted : palette.label },
+                  <Text {...keepWords(step)} style={[type.caption, styles.stepLabel, { color: i === current ? palette.label : surface === "capsule" ? color.nightMuted : palette.label },
                     i === current && styles.currentLabel]}>{step}</Text>
                 )}
               </View>
