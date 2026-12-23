@@ -233,6 +233,7 @@
   "mobile.briefing.teachVerified": "Återberättande verifierat · {name} · {language} · {time}",
   "mobile.briefing.title": "Platsgenomgång",
   "mobile.briefing.translation": "Översättning · {language}",
+  "mobile.briefing.unanswered": "Inget svar än. Meddelandet skickas igen när du är online igen eller går tillbaka till appen, och det registreras bara en gång.",
   "mobile.briefing.unavailableTranslation": "Översättning inte tillgänglig",
   "mobile.briefing.verify": "Verifiera återberättande",
   "mobile.briefing.verifyEffect": "Verifiera bara det som arbetaren har återberättat för dig.",

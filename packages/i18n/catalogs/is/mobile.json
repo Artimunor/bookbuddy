@@ -233,6 +233,7 @@
   "mobile.briefing.teachVerified": "Endursögn staðfest · {name} · {language} · {time}",
   "mobile.briefing.title": "Verkstaðarkynning",
   "mobile.briefing.translation": "Þýðing · {language}",
+  "mobile.briefing.unanswered": "Ekkert svar enn. Tilkynningin er send aftur þegar þú ert aftur á netinu eða opnar forritið á ný, og hún er aðeins skráð einu sinni.",
   "mobile.briefing.unavailableTranslation": "Þýðing ekki tiltæk",
   "mobile.briefing.verify": "Staðfesta endursögn",
   "mobile.briefing.verifyEffect": "Staðfestu aðeins það sem starfsmaðurinn endursagði þér.",

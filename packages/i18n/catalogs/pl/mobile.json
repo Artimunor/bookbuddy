@@ -233,6 +233,7 @@
   "mobile.briefing.teachVerified": "Powtórzenie instrukcji zweryfikowane · {name} · {language} · {time}",
   "mobile.briefing.title": "Odprawa na miejscu",
   "mobile.briefing.translation": "Tłumaczenie · {language}",
+  "mobile.briefing.unanswered": "Nie ma jeszcze odpowiedzi. Zgłoszenie zostanie wysłane ponownie, gdy odzyskasz połączenie lub wrócisz do aplikacji, i zapisze się tylko raz.",
   "mobile.briefing.unavailableTranslation": "Tłumaczenie niedostępne",
   "mobile.briefing.verify": "Zweryfikuj powtórzenie instrukcji",
   "mobile.briefing.verifyEffect": "Zweryfikuj tylko to, co pracownik powtórzył swoimi słowami.",

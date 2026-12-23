@@ -233,6 +233,7 @@
   "mobile.briefing.teachVerified": "Athmhíniú deimhnithe · {name} · {language} · {time}",
   "mobile.briefing.title": "Treoir an tsuímh",
   "mobile.briefing.translation": "Aistriúchán · {language}",
+  "mobile.briefing.unanswered": "Níl aon fhreagra ann fós. Seoltar é seo arís nuair a bheidh tú ar líne arís nó nuair a fhillfidh tú ar an aip, agus ní thaifeadtar é ach uair amháin.",
   "mobile.briefing.unavailableTranslation": "Níl an t-aistriúchán ar fáil",
   "mobile.briefing.verify": "Deimhnigh athmhíniú",
   "mobile.briefing.verifyEffect": "Deimhnigh amháin an méid a mhínigh an t-oibrí ar ais duit.",

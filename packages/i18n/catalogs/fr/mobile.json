@@ -233,6 +233,7 @@
   "mobile.briefing.teachVerified": "Reformulation vérifiée · {name} · {language} · {time}",
   "mobile.briefing.title": "Briefing de chantier",
   "mobile.briefing.translation": "Traduction · {language}",
+  "mobile.briefing.unanswered": "Pas encore de réponse. L’envoi est répété dès que vous êtes de nouveau en ligne ou revenez dans l’application, et n’est enregistré qu’une seule fois.",
   "mobile.briefing.unavailableTranslation": "Traduction indisponible",
   "mobile.briefing.verify": "Vérifier la reformulation",
   "mobile.briefing.verifyEffect": "Vérifiez uniquement ce que l’intervenant vous a réexpliqué.",

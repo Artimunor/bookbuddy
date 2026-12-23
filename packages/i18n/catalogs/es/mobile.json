@@ -233,6 +233,7 @@
   "mobile.briefing.teachVerified": "Comprobación de comprensión verificada · {name} · {language} · {time}",
   "mobile.briefing.title": "Instrucciones del lugar",
   "mobile.briefing.translation": "Traducción · {language}",
+  "mobile.briefing.unanswered": "Aún no hay respuesta. El aviso se envía de nuevo cuando recuperas la conexión o vuelves a la aplicación, y solo se registra una vez.",
   "mobile.briefing.unavailableTranslation": "Traducción no disponible",
   "mobile.briefing.verify": "Verificar comprensión",
   "mobile.briefing.verifyEffect": "Verifica solo lo que el trabajador te haya explicado de vuelta.",

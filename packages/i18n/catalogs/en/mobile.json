@@ -233,6 +233,7 @@
   "mobile.briefing.teachVerified": "Teach-back verified · {name} · {language} · {time}",
   "mobile.briefing.title": "Site briefing",
   "mobile.briefing.translation": "Translation · {language}",
+  "mobile.briefing.unanswered": "No answer yet. This is sent again when you are back online or return to the app, and it is recorded only once.",
   "mobile.briefing.unavailableTranslation": "Translation unavailable",
   "mobile.briefing.verify": "Verify teach-back",
   "mobile.briefing.verifyEffect": "Verify only what the worker explained back to you.",

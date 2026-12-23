@@ -233,6 +233,7 @@
   "mobile.briefing.teachVerified": "Обратното обяснение е проверено · {name} · {language} · {time}",
   "mobile.briefing.title": "Инструктаж на обекта",
   "mobile.briefing.translation": "Превод · {language}",
+  "mobile.briefing.unanswered": "Все още няма отговор. Съобщението се изпраща отново, когато сте онлайн или се върнете в приложението, и се записва само веднъж.",
   "mobile.briefing.unavailableTranslation": "Преводът не е наличен",
   "mobile.briefing.verify": "Провери обратното обяснение",
   "mobile.briefing.verifyEffect": "Потвърдете само това, което работникът ви обясни обратно.",

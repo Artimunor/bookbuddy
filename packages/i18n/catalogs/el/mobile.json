@@ -233,6 +233,7 @@
   "mobile.briefing.teachVerified": "Ο έλεγχος κατανόησης επαληθεύτηκε · {name} · {language} · {time}",
   "mobile.briefing.title": "Ενημέρωση χώρου",
   "mobile.briefing.translation": "Μετάφραση · {language}",
+  "mobile.briefing.unanswered": "Δεν υπάρχει ακόμη απάντηση. Η ενημέρωση στέλνεται ξανά όταν συνδεθείτε ή επιστρέψετε στην εφαρμογή και καταγράφεται μόνο μία φορά.",
   "mobile.briefing.unavailableTranslation": "Η μετάφραση δεν είναι διαθέσιμη",
   "mobile.briefing.verify": "Επαλήθευση ελέγχου κατανόησης",
   "mobile.briefing.verifyEffect": "Επαληθεύστε μόνο όσα σας εξήγησε πίσω ο εργαζόμενος.",

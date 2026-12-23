@@ -233,6 +233,7 @@
   "mobile.briefing.teachVerified": "Atkartojimas patikrintas · {name} · {language} · {time}",
   "mobile.briefing.title": "Objekto instruktažas",
   "mobile.briefing.translation": "Vertimas · {language}",
+  "mobile.briefing.unanswered": "Atsakymo dar nėra. Pranešimas siunčiamas dar kartą, kai vėl prisijungiate prie interneto arba grįžtate į programėlę, ir užregistruojamas tik vieną kartą.",
   "mobile.briefing.unavailableTranslation": "Vertimas nepasiekiamas",
   "mobile.briefing.verify": "Patvirtinti atkartojimą",
   "mobile.briefing.verifyEffect": "Patvirtinkite tik tai, ką darbuotojas jums atpasakojo.",

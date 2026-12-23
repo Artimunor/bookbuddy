@@ -233,6 +233,7 @@
   "mobile.briefing.teachVerified": "Spätné vysvetlenie overené · {name} · {language} · {time}",
   "mobile.briefing.title": "Inštruktáž na mieste",
   "mobile.briefing.translation": "Preklad · {language}",
+  "mobile.briefing.unanswered": "Zatiaľ bez odpovede. Správa sa odošle znova, keď budete opäť online alebo sa vrátite do aplikácie, a zaznamená sa iba raz.",
   "mobile.briefing.unavailableTranslation": "Preklad nie je dostupný",
   "mobile.briefing.verify": "Overiť spätné vysvetlenie",
   "mobile.briefing.verifyEffect": "Overte iba to, čo vám pracovník spätne vysvetlil.",

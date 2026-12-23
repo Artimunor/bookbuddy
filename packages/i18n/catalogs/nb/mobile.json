@@ -233,6 +233,7 @@
   "mobile.briefing.teachVerified": "Gjenfortelling verifisert · {name} · {language} · {time}",
   "mobile.briefing.title": "Gjennomgang på stedet",
   "mobile.briefing.translation": "Oversettelse · {language}",
+  "mobile.briefing.unanswered": "Ikke noe svar ennå. Meldingen sendes på nytt når du er på nett igjen eller går tilbake til appen, og den registreres bare én gang.",
   "mobile.briefing.unavailableTranslation": "Oversettelse utilgjengelig",
   "mobile.briefing.verify": "Verifiser gjenfortelling",
   "mobile.briefing.verifyEffect": "Verifiser bare det arbeideren forklarte tilbake til deg.",

@@ -233,6 +233,7 @@
   "mobile.briefing.teachVerified": "Recapitulare verificată · {name} · {language} · {time}",
   "mobile.briefing.title": "Instructaj la locație",
   "mobile.briefing.translation": "Traducere · {language}",
+  "mobile.briefing.unanswered": "Încă nu există un răspuns. Anunțul se trimite din nou când revii online sau te întorci în aplicație și se înregistrează o singură dată.",
   "mobile.briefing.unavailableTranslation": "Traducere indisponibilă",
   "mobile.briefing.verify": "Verifică recapitularea",
   "mobile.briefing.verifyEffect": "Confirmă doar ceea ce ți-a explicat înapoi lucrătorul.",

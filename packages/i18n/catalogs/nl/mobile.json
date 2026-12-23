@@ -233,6 +233,7 @@
   "mobile.briefing.teachVerified": "Uitlegcontrole geverifieerd · {name} · {language} · {time}",
   "mobile.briefing.title": "Locatiebriefing",
   "mobile.briefing.translation": "Vertaling · {language}",
+  "mobile.briefing.unanswered": "Nog geen antwoord. De melding wordt opnieuw verstuurd zodra je weer online bent of terugkeert naar de app, en wordt maar één keer vastgelegd.",
   "mobile.briefing.unavailableTranslation": "Vertaling niet beschikbaar",
   "mobile.briefing.verify": "Uitlegcontrole verifiëren",
   "mobile.briefing.verifyEffect": "Verifieer alleen wat de medewerker aan je heeft terugverteld.",

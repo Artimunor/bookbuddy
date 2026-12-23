@@ -233,6 +233,7 @@
   "mobile.briefing.teachVerified": "Kertausselitys vahvistettu · {name} · {language} · {time}",
   "mobile.briefing.title": "Kohdeperehdytys",
   "mobile.briefing.translation": "Käännös · {language}",
+  "mobile.briefing.unanswered": "Vastausta ei ole vielä saatu. Ilmoitus lähetetään uudelleen, kun yhteys palaa tai palaat sovellukseen, ja se kirjataan vain kerran.",
   "mobile.briefing.unavailableTranslation": "Käännös ei ole saatavilla",
   "mobile.briefing.verify": "Vahvista kertausselitys",
   "mobile.briefing.verifyEffect": "Vahvista vain se, minkä työntekijä selitti sinulle takaisin.",

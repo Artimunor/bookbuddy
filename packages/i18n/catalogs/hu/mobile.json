@@ -233,6 +233,7 @@
   "mobile.briefing.teachVerified": "Visszamondás ellenőrizve · {name} · {language} · {time}",
   "mobile.briefing.title": "Helyszíni eligazítás",
   "mobile.briefing.translation": "Fordítás · {language}",
+  "mobile.briefing.unanswered": "Még nincs válasz. Az értesítés újra elküldésre kerül, amint ismét van kapcsolat, vagy visszatér az alkalmazásba, és csak egyszer rögzítjük.",
   "mobile.briefing.unavailableTranslation": "A fordítás nem érhető el",
   "mobile.briefing.verify": "Visszamondás ellenőrzése",
   "mobile.briefing.verifyEffect": "Csak azt igazold vissza, amit a dolgozó valóban elmondott neked.",

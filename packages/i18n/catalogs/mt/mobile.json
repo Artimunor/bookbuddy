@@ -233,6 +233,7 @@
   "mobile.briefing.teachVerified": "Spjegazzjoni lura vverifikata · {name} · {language} · {time}",
   "mobile.briefing.title": "Tagħrif fuq il-post",
   "mobile.briefing.translation": "Traduzzjoni · {language}",
+  "mobile.briefing.unanswered": "Għad m’hemmx risposta. L-avviż jerġa’ jintbagħat meta terġa’ tkun online jew tmur lura fl-app, u jiġi rreġistrat darba biss.",
   "mobile.briefing.unavailableTranslation": "Traduzzjoni mhux disponibbli",
   "mobile.briefing.verify": "Ivverifika l-ispjegazzjoni lura",
   "mobile.briefing.verifyEffect": "Ivverifika biss dak li l-ħaddiem spjegalek lura.",

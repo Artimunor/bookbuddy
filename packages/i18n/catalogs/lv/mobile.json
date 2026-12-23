@@ -233,6 +233,7 @@
   "mobile.briefing.teachVerified": "Pārstāsts pārbaudīts · {name} · {language} · {time}",
   "mobile.briefing.title": "Objekta instruktāža",
   "mobile.briefing.translation": "Tulkojums · {language}",
+  "mobile.briefing.unanswered": "Atbildes vēl nav. Paziņojums tiek nosūtīts vēlreiz, kad atkal esat tiešsaistē vai atgriežaties lietotnē, un tiek reģistrēts tikai vienu reizi.",
   "mobile.briefing.unavailableTranslation": "Tulkojums nav pieejams",
   "mobile.briefing.verify": "Apstiprināt pārstāstu",
   "mobile.briefing.verifyEffect": "Apstipriniet tikai to, ko darbinieks jums pārstāstīja.",

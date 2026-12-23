@@ -233,6 +233,7 @@
   "mobile.briefing.teachVerified": "Tagasiselgitus kinnitatud · {name} · {language} · {time}",
   "mobile.briefing.title": "Objekti instruktaaž",
   "mobile.briefing.translation": "Tõlge · {language}",
+  "mobile.briefing.unanswered": "Vastust veel pole. Teade saadetakse uuesti, kui oled taas võrgus või naased rakendusse, ja see salvestatakse ainult üks kord.",
   "mobile.briefing.unavailableTranslation": "Tõlge pole saadaval",
   "mobile.briefing.verify": "Kinnita tagasiselgitus",
   "mobile.briefing.verifyEffect": "Kinnita ainult seda, mille töötaja sulle tagasi selgitas.",

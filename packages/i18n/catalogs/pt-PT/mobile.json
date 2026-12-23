@@ -233,6 +233,7 @@
   "mobile.briefing.teachVerified": "Explicação de retorno verificada · {name} · {language} · {time}",
   "mobile.briefing.title": "Informações do local",
   "mobile.briefing.translation": "Tradução · {language}",
+  "mobile.briefing.unanswered": "Ainda sem resposta. O aviso é enviado novamente quando voltar a estar online ou regressar à aplicação, e só é registado uma vez.",
   "mobile.briefing.unavailableTranslation": "Tradução indisponível",
   "mobile.briefing.verify": "Verificar explicação de retorno",
   "mobile.briefing.verifyEffect": "Verifique apenas o que o trabalhador lhe explicou de volta.",

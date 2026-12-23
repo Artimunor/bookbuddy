@@ -233,6 +233,7 @@
   "mobile.briefing.teachVerified": "Provjera razumijevanja potvrđena · {name} · {language} · {time}",
   "mobile.briefing.title": "Upute na lokaciji",
   "mobile.briefing.translation": "Prijevod · {language}",
+  "mobile.briefing.unanswered": "Još nema odgovora. Obavijest se šalje ponovno kad ste opet na mreži ili se vratite u aplikaciju, a bilježi se samo jednom.",
   "mobile.briefing.unavailableTranslation": "Prijevod nije dostupan",
   "mobile.briefing.verify": "Potvrdi provjeru razumijevanja",
   "mobile.briefing.verifyEffect": "Potvrdite samo ono što vam je radnik ponovio.",

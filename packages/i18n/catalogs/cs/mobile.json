@@ -233,6 +233,7 @@
   "mobile.briefing.teachVerified": "Zpětné vysvětlení ověřeno · {name} · {language} · {time}",
   "mobile.briefing.title": "Instruktáž na místě",
   "mobile.briefing.translation": "Překlad · {language}",
+  "mobile.briefing.unanswered": "Zatím bez odpovědi. Zpráva se odešle znovu, až budete online nebo se vrátíte do aplikace, a zaznamená se jen jednou.",
   "mobile.briefing.unavailableTranslation": "Překlad není dostupný",
   "mobile.briefing.verify": "Ověřit zpětné vysvětlení",
   "mobile.briefing.verifyEffect": "Ověřte pouze to, co vám pracovník vlastními slovy vysvětlil.",

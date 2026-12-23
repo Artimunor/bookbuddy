@@ -233,6 +233,7 @@
   "mobile.briefing.teachVerified": "Verständnisprüfung verifiziert · {name} · {language} · {time}",
   "mobile.briefing.title": "Einweisung vor Ort",
   "mobile.briefing.translation": "Übersetzung · {language}",
+  "mobile.briefing.unanswered": "Noch keine Antwort. Die Meldung wird erneut gesendet, sobald du wieder online bist oder zur App zurückkehrst, und nur einmal erfasst.",
   "mobile.briefing.unavailableTranslation": "Übersetzung nicht verfügbar",
   "mobile.briefing.verify": "Verständnisprüfung bestätigen",
   "mobile.briefing.verifyEffect": "Bestätige nur das, was die Fachkraft dir selbst wiedergegeben hat.",

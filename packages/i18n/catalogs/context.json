@@ -233,6 +233,7 @@
   "mobile.briefing.teachVerified": "Verified teach-back receipt.",
   "mobile.briefing.title": "Worker site briefing title.",
   "mobile.briefing.translation": "Translation language label.",
+  "mobile.briefing.unanswered": "Depart sheet, when the server has not answered \"On my way\" and it is unknown whether it was recorded. A \"Try again\" button is below.",
   "mobile.briefing.unavailableTranslation": "No translation is available.",
   "mobile.briefing.verify": "Foreman verifies teach-back.",
   "mobile.briefing.verifyEffect": "Teach-back verification warning.",
