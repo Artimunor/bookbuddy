@@ -1,5 +1,5 @@
 import { finishVisitWorkRoute, getJobRoute, getVisitLiveRoute, startVisitWorkRoute, type ForemanVisitControl, type JobDetail } from "@plannearby/api-contract";
-import { formatSiteDateTime, JOURNEY_STEPS, type ClockParts, type SiteDateTime } from "@plannearby/domain";
+import { formatSiteDateTime, JOURNEY_STEPS, withinVisitTrip, type ClockParts, type SiteDateTime } from "@plannearby/domain";
 import { uuid } from "expo";
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useCallback, useRef, useState, type ReactNode } from "react";
@@ -61,7 +61,7 @@ function JobControlRoute({ jobId, fromSwitch }: { jobId: string; fromSwitch: boo
   const heldVisit = useHeldRead(visitRead);
   const visitData = heldVisit?.data;
   const visit = visitData && "workGate" in visitData && visitData.visitId === visitId ? visitData : null;
-  const live = useLiveMap(visitId ?? null, visit?.arrivalMap ?? null, visitRead.lastConfirmedAt, visitRead.refresh);
+  const live = useLiveMap(visitId ?? null, visit, visitRead.lastConfirmedAt, visitRead.refresh);
   // A refused job cannot be watched, so asking for its channel again would be useless.
   const retryLive = useLiveHints(jobId && jobRead.error?.code !== "NOT_FOUND" ? { kind: "provider-job", opaqueId: jobId } : null,
     visitId ? visitRead.refresh : jobRead.refresh, { onPosition: live.onPosition, onScopeClosed: jobRead.refresh });
@@ -100,6 +100,8 @@ export function JobControlView({ job, visit, status, visitStatus, busy, checking
 }) {
   const t = useT(), { locale } = useLocale(); const { space } = useBeaconTheme(); const [previewView, setPreviewView] = useState<ViewMode>(initialView ?? "today");
   const view = viewMode ?? previewView;
+  // Whoever is sharing can always stop.
+  const mayShare = !!visit && !!sharing && (sharing.sharing || withinVisitTrip(visit.window, mapNow));
   const root = job ? `/f/jobs/${job.jobId}` : ""; const ready = status === "ready" && visitStatus === "ready"; const live = visit?.customerPreview.live;
   const statusLabels = { confirmed: t("mobile.foremanHome.confirmed"), on_the_way: t("mobile.foremanHome.onWay"), on_site: t("mobile.foremanHome.onSite"), working: t("mobile.foremanHome.working"), finished: t("mobile.foremanHome.finished"), paused: t("mobile.foremanHome.paused"), cover_arranging: t("mobile.foremanHome.gap"), no_crew_available: t("mobile.liveVisit.noCrew") };
   const statusStates: Record<keyof typeof statusLabels, LiveCapsuleState> = { confirmed: "crewConfirmed", on_the_way: "onTheWay", on_site: "onSite", working: "working", finished: "finished", paused: "paused", cover_arranging: "coverBeingArranged", no_crew_available: "quiet" };
@@ -193,7 +195,7 @@ export function JobControlView({ job, visit, status, visitStatus, busy, checking
         <LiveCapsule size="hero" state={live?.status ? statusStates[live.status] : "quiet"} stateLabel={customerLabel} source={`${job.customerName} · ${job.place.alias}`}
           reference={booked?.date ?? job.reference} time={heroTime} zoneLine={zoneLine} provenance={t("mobile.jobControl.shared", { status: customerLabel })}
           accessibilityLabel={[customerLabel, heroTime, zoneLine].filter(Boolean).join(", ")} line={{ kind: "visit", steps: days, current: dayIndex, accessibilityLabel: t("mobile.liveVisit.step", { step: dayIndex + 1, stage: days[dayIndex] }) }} />
-        {(visit.arrivalMap || (sharing && visit.work?.kind !== "work_finished")) && (
+        {(visit.arrivalMap || (mayShare && visit.work?.kind !== "work_finished")) && (
           <LiveArrivalMap
             map={visit.arrivalMap}
             now={mapNow}
@@ -201,7 +203,7 @@ export function JobControlView({ job, visit, status, visitStatus, busy, checking
             sharing={sharing?.sharing}
             busy={sharing?.busy}
             error={sharing?.error}
-            onToggleShare={visit.work?.kind !== "work_finished" ? sharing?.toggle : undefined}
+            onToggleShare={mayShare && visit.work?.kind !== "work_finished" ? sharing?.toggle : undefined}
             copy={mapCopy}
           />
         )}

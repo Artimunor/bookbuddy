@@ -9,7 +9,6 @@ import { useBeaconTheme } from "../../ui/theme";
 import type { TripLink } from "./controller";
 import { describeTrip, trips } from "./runtime";
 
-export { withinTripRange } from "./controller";
 export { initialShare, rememberShare } from "./runtime";
 
 const useSnapshot = () => useSyncExternalStore(trips.subscribe, trips.getSnapshot, trips.getSnapshot);

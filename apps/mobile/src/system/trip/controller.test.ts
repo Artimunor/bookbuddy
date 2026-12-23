@@ -1,7 +1,6 @@
-import { VISIT_TRIP_LEAD_MS } from "@plannearby/domain";
 import { expect, test } from "bun:test";
 import { createShareChoice } from "./choice";
-import { createTripController, lateSendMs, pointLifeMs, rateLimitedMs, requestLimitMs, tripLimitMs, withinTripRange, type Fix, type OffScreen, type SendOutcome, type TripLink } from "./controller";
+import { createTripController, lateSendMs, pointLifeMs, rateLimitedMs, requestLimitMs, tripLimitMs, type Fix, type OffScreen, type SendOutcome, type TripLink } from "./controller";
 
 const second = 1_000;
 const minute = 60 * second;
@@ -663,10 +662,4 @@ test("notifications allowed or withdrawn in Settings during a trip count from th
   expect(trips.getSnapshot().offScreen).toBe("continues");
   trips.setForeground(false);
   expect(world.watches.size).toBe(1);
-});
-
-test("a trip can start from three hours before the booked start until the booked end", () => {
-  const booked = { startsAt: 1_800_000_000_000, endsAt: 1_800_000_000_000 + 60 * minute };
-  const opens = booked.startsAt - VISIT_TRIP_LEAD_MS;
-  expect([opens - 1, opens, booked.endsAt - 1, booked.endsAt].map((now) => withinTripRange(booked, now))).toEqual([false, true, true, false]);
 });

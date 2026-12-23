@@ -4,10 +4,13 @@ import type { ArrivalMap, LivePosition } from "@plannearby/api-contract";
 export type LiveMapView = { readonly map: ArrivalMap | null; readonly now: number };
 
 const rereadEveryMs = 60_000;
+/** Longer delays overflow and would fire at once. */
+const maxTimerMs = 2 ** 31 - 1;
 
 /**
  * One visit's arrival map: the last read, moved on by position frames.
  * `nextChange` tells when a point's shown age changes next, so that time passes on the map while no frame arrives.
+ * The times given to `adopt` do the same for whatever else the screen decides by `now`.
  */
 export function createLiveMap(visitId: string | null, { reread, nextChange }: {
   reread: () => void;
@@ -16,6 +19,7 @@ export function createLiveMap(visitId: string | null, { reread, nextChange }: {
   let ahead = 0;
   let readAt = 0;
   let rereadAt = -Infinity;
+  let turns: readonly number[] = [];
   let running = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const frames = new Map<string, LivePosition>();
@@ -27,10 +31,11 @@ export function createLiveMap(visitId: string | null, { reread, nextChange }: {
     const now = serverNow();
     view = { map, now };
     clearTimeout(timer);
-    if (running && map) {
+    if (running) {
       let next = Infinity;
-      for (const { updatedAt } of map.travelers) next = Math.min(next, nextChange(updatedAt, now) ?? Infinity);
-      if (next !== Infinity) timer = setTimeout(() => publish(view.map), Math.max(0, next - now));
+      for (const at of turns) if (at > now) next = Math.min(next, at);
+      for (const { updatedAt } of map?.travelers ?? []) next = Math.min(next, nextChange(updatedAt, now) ?? Infinity);
+      if (next !== Infinity) timer = setTimeout(() => publish(view.map), Math.min(maxTimerMs, Math.max(0, next - now)));
     }
     for (const listener of listeners) listener();
   }
@@ -47,7 +52,8 @@ export function createLiveMap(visitId: string | null, { reread, nextChange }: {
 
   return {
     /** Takes over a finished read. */
-    adopt(map: ArrivalMap | null, serverTime: number) {
+    adopt(map: ArrivalMap | null, serverTime: number, changesAt: readonly number[] = []) {
+      turns = changesAt;
       ahead = serverTime - Date.now();
       readAt = serverTime;
       // The read already knew these, and may have left one out because its sender has stopped.
@@ -74,6 +80,7 @@ export function createLiveMap(visitId: string | null, { reread, nextChange }: {
     clear() {
       frames.clear();
       readAt = 0;
+      turns = [];
       if (view.map) publish(null);
     },
     /** Lets time pass while someone is looking. Returns the stop. */

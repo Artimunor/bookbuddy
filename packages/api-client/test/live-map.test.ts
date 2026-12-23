@@ -94,3 +94,16 @@ test("time passes on the map without frames, by the server's clock, and only whi
   jest.advanceTimersByTime(20 * 60_000);
   expect(ages).toEqual([]);
 });
+
+test("while someone looks, the clock moves on exactly at each time the screen depends on, also without a map", () => {
+  const { live } = setup(null);
+  const stop = live.run();
+  live.adopt(null, start, [start + 1_000, start + 40 * 86_400_000]);
+  jest.advanceTimersByTime(999);
+  expect(live.snapshot().now).toBe(start);
+  jest.advanceTimersByTime(1);
+  expect(live.snapshot().now).toBe(start + 1_000);
+  jest.advanceTimersByTime(40 * 86_400_000 - 1_000);
+  expect(live.snapshot().now).toBe(start + 40 * 86_400_000);
+  stop();
+});

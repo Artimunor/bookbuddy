@@ -1,4 +1,5 @@
 import { getVisitLiveRoute, type CustomerLiveVisit, type CustomerUpdate } from "@plannearby/api-contract";
+import { withinVisitTrip } from "@plannearby/domain";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { RefreshControl, ScrollView, View } from "react-native";
 import { useRemote } from "../../api";
@@ -21,7 +22,7 @@ export function LiveVisitScreen({ visitId, twoClock, viewSwitcher, onBack, onNav
   const remote = useRemote(getVisitLiveRoute, { params: { id: visitId } }, { enabled: !!visitId });
   const data = useHeldRead(remote)?.data;
   const visit = data && "moments" in data && data.visitId === visitId ? data : null;
-  const live = useLiveMap(visitId, visit?.arrivalMap ?? null, remote.lastConfirmedAt, remote.refresh);
+  const live = useLiveMap(visitId, visit, remote.lastConfirmedAt, remote.refresh);
   // A refused visit cannot be watched, so asking for its channel again would be useless.
   const retryLive = useLiveHints(visitId && remote.error?.code !== "NOT_FOUND" ? { kind: "customer-visit", opaqueId: visitId } : null, remote.refresh,
     { onPosition: live.onPosition });
@@ -97,6 +98,8 @@ export function LiveVisitView({ visit, status, lastConfirmed, twoClock = false, 
     return { site, other: other ? t("mobile.liveVisit.yourTime", { time: other }) : undefined };
   };
   const live = visit?.live;
+  // Whoever is sharing can always stop.
+  const mayShare = !!visit && !!sharing && (sharing.sharing || withinVisitTrip(visit.window, mapNow));
   const mapCopy = useLiveMapCopy(zone);
   const estimates = visit && { [`crew:${visit.visitId}`]: live?.arrival?.band };
   const labels = [t("mobile.liveVisit.stepConfirmed"), t("mobile.liveVisit.stepWay"), t("mobile.liveVisit.stepSite"), t("mobile.liveVisit.working"), t("mobile.liveVisit.stepFinished")] as [string, string, string, string, string];
@@ -153,7 +156,7 @@ export function LiveVisitView({ visit, status, lastConfirmed, twoClock = false, 
           accessibilityLabel={[label, time, zoneLabel, second, estimateLabel, t("mobile.liveVisit.step", { step: index + 1, stage: labels[index] }), provenance].filter(Boolean).join(", ")}
           line={{ kind: "visit", steps: labels, hideEstimateLabel: true, ...(index === 1 ? { current: 1 as const, estimate: estimateLabel ? { fraction, label: estimateLabel } : undefined } : { current: index }),
             accessibilityLabel: t("mobile.liveVisit.step", { step: index + 1, stage: labels[index] }), ...(state === "coverBeingArranged" ? { status: { state: "cover" as const, label } } : {}) }} crew={{ audience: "customer", people: crew }} />
-        {(visit.arrivalMap || (sharing && (live?.status === "on_the_way" || live?.status === "confirmed"))) && (
+        {(visit.arrivalMap || (mayShare && (live?.status === "on_the_way" || live?.status === "confirmed"))) && (
           <LiveArrivalMap
             map={visit.arrivalMap}
             now={mapNow}
@@ -161,7 +164,7 @@ export function LiveVisitView({ visit, status, lastConfirmed, twoClock = false, 
             sharing={sharing?.sharing}
             busy={sharing?.busy}
             error={sharing?.error}
-            onToggleShare={live?.status !== "finished" ? sharing?.toggle : undefined}
+            onToggleShare={mayShare && live?.status !== "finished" ? sharing?.toggle : undefined}
             copy={mapCopy}
           />
         )}

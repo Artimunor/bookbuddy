@@ -3,7 +3,7 @@ import {
   attendanceReviewState, canCancelFeeFree, canConfirmAlternativeWindow, canIssuePlaceInvitation,
   canReissueInvitation, changeExpiresAt, coverConfirmationDeadline, coverReplyDeadline,
   invitationExpiresAt, isBeforeDeadline, JOURNEY_STEPS, projectJourney, projectVisit,
-  quoteExpiresAt, VISIT_STEPS,
+  quoteExpiresAt, VISIT_STEPS, withinVisitTrip,
 } from "../src/index";
 import type { CustomerUpdateKind, JourneyFacts } from "../src/index";
 
@@ -127,6 +127,14 @@ describe("invitation and cancellation policy", () => {
     expect(canCancelFeeFree(now, now, false)).toBe(false);
     expect(canCancelFeeFree(now, now - 1, false)).toBe(false);
     expect(canCancelFeeFree(now, now + 1, true)).toBe(false);
+  });
+
+  test("a visit's trip is open from three hours before the booked start until three hours after the booked end", () => {
+    const booked = { startsAt: now, endsAt: now + 2 * hour };
+    expect(withinVisitTrip(booked, now - 3 * hour - 1)).toBe(false);
+    expect(withinVisitTrip(booked, now - 3 * hour)).toBe(true);
+    expect(withinVisitTrip(booked, now + 5 * hour - 1)).toBe(true);
+    expect(withinVisitTrip(booked, now + 5 * hour)).toBe(false);
   });
 
   test("only an eligible alternative at least 24 hours ahead can be directly confirmed", () => {

@@ -1,6 +1,6 @@
 import { createLiveMap, createLiveSubscription, type LiveCallbacks } from "@plannearby/api-client";
 import type { ArrivalMap, LiveTopicKey } from "@plannearby/api-contract";
-import { nextLivePointChange } from "@plannearby/domain";
+import { nextLivePointChange, visitTripRange } from "@plannearby/domain";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { AppState, Platform } from "react-native";
@@ -90,16 +90,19 @@ export function useHeldRead<Data>(remote: RemoteAccess<Data>): HeldRead<Data> | 
   return held.current = holdRead(held.current, remote, remote.refresh, visibility);
 }
 
-/** The arrival map of a visit, moved on by position frames, and the server time its ages are measured by. */
-export function useLiveMap(visitId: string | null, map: ArrivalMap | null, readAt: number | null, reread: () => void) {
+/** The arrival map of a visit, moved on by position frames, and the server time its ages and its trip are measured by. */
+export function useLiveMap(visitId: string | null, visit: { arrivalMap?: ArrivalMap | null; window: { startsAt: number; endsAt: number } } | null,
+  readAt: number | null, reread: () => void) {
+  const map = visit?.arrivalMap ?? null;
+  const booked = visit?.window;
   const latest = useRef(reread);
   useLayoutEffect(() => { latest.current = reread; });
   const live = useMemo(() => createLiveMap(visitId, { reread: () => latest.current(), nextChange: nextLivePointChange }), [visitId]);
   // While the visit is read again or cannot be read, `map` stays and `readAt` is null: there is nothing new to take over.
   useLayoutEffect(() => {
-    if (readAt !== null) live.adopt(map, readAt);
+    if (readAt !== null) live.adopt(map, readAt, booked && Object.values(visitTripRange(booked)));
     else if (!map) live.clear();
-  }, [live, map, readAt]);
+  }, [live, map, booked, readAt]);
   useWhileVisible(live.run);
   const view = useSyncExternalStore(live.subscribe, live.snapshot, live.snapshot);
   return { ...view, onPosition: live.receive };

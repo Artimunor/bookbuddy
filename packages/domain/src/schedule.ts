@@ -7,6 +7,19 @@ export const VISIT_TRIP_LEAD_MS = 3 * HOUR_MS;
 /** How long after the booked end a worker who is running late can still set off, share the trip and be followed. */
 export const VISIT_TRIP_LATE_MS = 3 * HOUR_MS;
 
+type BookedWindow = { startsAt: number; endsAt: number };
+
+/** The trip opens at `opensAt` and is over at `closesAt`. */
+export function visitTripRange({ startsAt, endsAt }: BookedWindow) {
+  return { opensAt: startsAt - VISIT_TRIP_LEAD_MS, closesAt: endsAt + VISIT_TRIP_LATE_MS };
+}
+
+/** Outside this range the server accepts and shows no position of the visit. */
+export function withinVisitTrip(booked: BookedWindow, now: number): boolean {
+  const { opensAt, closesAt } = visitTripRange(booked);
+  return now >= opensAt && now < closesAt;
+}
+
 /** Pass the earlier of the booked start and a confirmed actual start. Not statutory withdrawal. */
 export function canCancelFeeFree(nowMs: number, visitStartsAtMs: number, workAlreadyPerformed: boolean): boolean {
   return nowMs < visitStartsAtMs && !workAlreadyPerformed;

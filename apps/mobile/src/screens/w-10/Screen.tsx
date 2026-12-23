@@ -1,4 +1,5 @@
 import { departAssignmentRoute } from "@plannearby/api-contract";
+import { visitTripRange, withinVisitTrip } from "@plannearby/domain";
 import { uuid } from "expo";
 import { useRouter, type Href } from "expo-router";
 import { useEffect, useState } from "react";
@@ -7,7 +8,7 @@ import { useCommand } from "../../api";
 import { useFormat, useT } from "../../i18n";
 import { useAttendanceStatus } from "../../repository/hooks";
 import { useSession } from "../../session";
-import { initialShare, rememberShare, useOffScreenNote, useTrip, withinTripRange } from "../../system/trip";
+import { initialShare, rememberShare, useOffScreenNote, useTrip } from "../../system/trip";
 import { Button, Card, Dock, Sheet, SwitchRow, TextField } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
 import { BeaconThemeProvider, useBeaconTheme } from "../../ui/theme";
@@ -56,7 +57,7 @@ function DepartRoute() {
     if (!f.data || share === null || f.offline || f.data.state !== "confirmed" || attendance.arrival || f.data.attendance.arrival || command.state === "sending" || command.state === "checking" || band.endsAt <= Date.now()) return;
     const result = await command.run({ params: { id: f.assignmentId }, body: { payload: { id: uuid.v4(), band, expectedAudience: f.data.isLead ? "crew_and_customer" : "crew_only" } } });
     if (result.ok) {
-      if (share && !sharing && withinTripRange(f.data.bookedWindow, Date.now())) void start({ visitId: f.data.visitId, assignmentId: f.assignmentId }).then(outcome => { if (outcome === "denied") refuse(); });
+      if (share && !sharing && withinVisitTrip(f.data.bookedWindow, Date.now())) void start({ visitId: f.data.visitId, assignmentId: f.assignmentId }).then(outcome => { if (outcome === "denied") refuse(); });
       await f.refresh();
     }
   }
@@ -78,13 +79,15 @@ export function DepartSheet({ data, offline, arrived, commandState, receipt, sha
   const booked = data && clock(data.bookedWindow);
   const previous = data?.estimate && clock(data.estimate.band);
   const busy = commandState === "sending" || commandState === "checking"; const sent = !!receipt && commandState === "done";
-  const eligible = !!data && share !== null && data.state === "confirmed" && !offline && !arrived && !busy && !sent && !!band && band.endsAt > now && (!other || (customAt !== null && customAt > now));
-  const shareable = !!data && withinTripRange(data.bookedWindow, now);
+  const tooLate = !!data && now >= visitTripRange(data.bookedWindow).closesAt;
+  const eligible = !!data && !tooLate && share !== null && data.state === "confirmed" && !offline && !arrived && !busy && !sent && !!band && band.endsAt > now && (!other || (customAt !== null && customAt > now));
+  const shareable = !!data && withinVisitTrip(data.bookedWindow, now);
   const starts = shareable && share && !sharing;
   const action = data?.estimate ? starts ? t("mobile.briefing.sendUpdateShare") : t("mobile.briefing.sendUpdate")
     : starts ? t("mobile.briefing.sendWayShare") : t("mobile.briefing.sendWay");
   return <Sheet visible title={t("mobile.briefing.depart")} closeLabel={t("mobile.liveShift.close")} onClose={onClose} dock={<Dock context={offline ? t("mobile.briefing.notSent") : undefined} primary={sent ? { label: t("mobile.liveShift.backToShift"), onPress: onClose } : { label: action, onPress: () => { if (band) onSend(band); }, disabled: !eligible, busy, live: true }} />}>
     {!data && <Copy>{t("mobile.liveShift.unavailable")}</Copy>}
+    {tooLate && !arrived && !sent && <Copy>{t("mobile.liveShift.notEligible")}</Copy>}
     {data && <>
       <View style={{ gap: space.grid[1] }}>
         <Copy variant="label">{data.job.reference} · {data.job.title ?? data.task}</Copy>

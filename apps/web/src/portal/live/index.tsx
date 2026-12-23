@@ -1,4 +1,5 @@
 import { idSchema } from "@plannearby/api-contract";
+import { withinVisitTrip } from "@plannearby/domain";
 import { Link, useParams, useSearchParams } from "react-router";
 import { ActionLink, Button, Card, Dock, LiveArrivalMap, LoadingState, Stamp, StatusBanner } from "../../ui";
 import { jobTitle, Frame, momentLabel, usePortal, usePortalViewerZone } from "../now/common";
@@ -34,6 +35,7 @@ function LiveVisit({ id, visitId }: { id: string; visitId: string | null }) {
     notRemovedText: t("web.portal.map.removeFailed"),
   });
   const status = visit?.live.status;
+  const open = !!visit && withinVisitTrip(visit.window, live.now);
   const jobPath = `/portal/jobs/${encodeURIComponent(id)}`;
   const message = visit?.jobThreadId ? `/portal/messages/${encodeURIComponent(visit.jobThreadId)}` : null;
   const completion = status === "finished" ? `${jobPath}/completion` : null;
@@ -50,7 +52,7 @@ function LiveVisit({ id, visitId }: { id: string; visitId: string | null }) {
       action={<Button disabled={locationShare.busy} onClick={() => locationShare.toggle(false)}>{t("web.portal.map.stopAction")}</Button>} />}
     {visit && <>
       <VisitStatus visit={visit} t={t} locale={locale} viewer={viewer} />
-      {(live.map || locationShare.sharing || status === "on_the_way" || status === "confirmed") && (
+      {(live.map || locationShare.sharing || (open && (status === "on_the_way" || status === "confirmed"))) && (
         <LiveArrivalMap
           map={live.map}
           now={live.now}
@@ -58,7 +60,7 @@ function LiveVisit({ id, visitId }: { id: string; visitId: string | null }) {
           sharing={locationShare.sharing}
           busy={locationShare.busy}
           error={locationShare.error}
-          onToggleShare={status !== "finished" || locationShare.sharing ? locationShare.toggle : undefined}
+          onToggleShare={locationShare.sharing || (open && status !== "finished") ? locationShare.toggle : undefined}
           copy={liveMapCopy(t, locale, visit.siteZone)}
         />
       )}

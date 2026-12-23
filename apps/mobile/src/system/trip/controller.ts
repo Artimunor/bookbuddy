@@ -1,4 +1,4 @@
-import { haversineMeters, VISIT_TRIP_LEAD_MS } from "@plannearby/domain";
+import { haversineMeters } from "@plannearby/domain";
 
 export const tripLimitMs = 3 * 60 * 60_000;
 const sendEveryMs = 15_000;
@@ -14,10 +14,6 @@ export const pointLifeMs = 15 * 60_000;
 /** An abandoned send can still be written this long after: twice the 30 s D1 allows one query. */
 export const lateSendMs = 60_000;
 export const rateLimitedMs = 2 * 60_000;
-
-/** Outside this range the server accepts no position. */
-export const withinTripRange = (booked: { startsAt: number; endsAt: number }, now: number) =>
-  now >= booked.startsAt - VISIT_TRIP_LEAD_MS && now < booked.endsAt;
 
 export type Fix = { latitude: number; longitude: number; heading: number | null; accuracyMeters: number | null; at: number };
 export type TripTarget = { visitId: string; assignmentId?: string };
