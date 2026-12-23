@@ -8,19 +8,20 @@ import { Frame, usePortal, viewerTime } from "../now/common";
 import { takeCheckedOpening } from "../notifications/handoff";
 import { clearRequestDraft, draftHasContent, readRequestDraft, requestDraftKey, saveRequestDraft, type RequestDraft } from "../session/draft-storage";
 import { usePendingOperation, type PendingOperation } from "../session/pending-operation";
+import { languageNotChosen, languageUnsure, sourceLanguage, sourceLanguageOptions } from "./language";
 import { requestAgainFrom, type RequestAgain } from "./request-again";
 import { PlacePinStep } from "../places/pin";
 import { MediaPicker, type SelectedMedia } from "../media";
 
 // `restore` is a saved place waiting for its one fetch; `failed` keeps the text and asks for a place.
-type Draft = { text: string; place: PlaceDetails | null; arrangement: "nobody" | "requester" | "someone_else"; contact: string; note: string; media: SelectedMedia[]; mediaStage: string; restore: { placeId: string; failed: boolean } | null };
+type Draft = { text: string; language: string; place: PlaceDetails | null; arrangement: "nobody" | "requester" | "someone_else"; contact: string; note: string; media: SelectedMedia[]; mediaStage: string; restore: { placeId: string; failed: boolean } | null };
 type Receipt = RequestReceipt | { jobId: string | null };
 type Limit = { retryAt?: number } | null;
 type Flow = { draft: Draft; setDraft: React.Dispatch<React.SetStateAction<Draft>>; command: PendingOperation<SubmitRequest>; receipt: Receipt | null; limit: Limit };
 const requestLocked = (command: Flow["command"]) => command.state === "sending" || command.state === "checking" || command.replacement !== null;
-const emptyDraft = (): Draft => ({ text:"",place:null,arrangement:"requester",contact:"",note:"",media:[],mediaStage:crypto.randomUUID(),restore:null });
+const emptyDraft = (): Draft => ({ text:"",language:languageNotChosen,place:null,arrangement:"requester",contact:"",note:"",media:[],mediaStage:crypto.randomUUID(),restore:null });
 const savedPlaceId = (draft: Draft) => draft.place?.id ?? (draft.restore && !draft.restore.failed ? draft.restore.placeId : null);
-const storable = (draft: Draft): RequestDraft => ({ text:draft.text,placeId:savedPlaceId(draft),arrangement:draft.arrangement,contact:draft.contact,note:draft.note,media:draft.media,mediaStage:draft.mediaStage });
+const storable = (draft: Draft): RequestDraft => ({ text:draft.text,language:draft.language,placeId:savedPlaceId(draft),arrangement:draft.arrangement,contact:draft.contact,note:draft.note,media:draft.media,mediaStage:draft.mediaStage });
 /** Fetches a restored place once, on the first step that needs it; it is never retried. */
 function useRestoredPlace(enabled: boolean) {
   const { draft,setDraft } = useOutletContext<Flow>(); const { api } = usePortal();
@@ -65,11 +66,12 @@ function RequestScope() {
   return <Outlet context={{draft,setDraft,command,receipt,limit} satisfies Flow}/>;
 }
 export function Describe() {
-  const { draft,setDraft,command } = useOutletContext<Flow>(); const { t } = usePortal(); const navigate = useNavigate(); const location = useLocation();
+  const { draft,setDraft,command } = useOutletContext<Flow>(); const { t,locale,preferences } = usePortal(); const navigate = useNavigate(); const location = useLocation();
   const again = useMemo(() => requestAgainFrom(location.state), [location.state]);
   const [replacing,setReplacing] = useState<RequestAgain | null>(null);
   const locked = requestLocked(command);
-  function start(next: RequestAgain) { setDraft({ ...emptyDraft(), text: next.text, restore: next.placeId ? { placeId: next.placeId, failed: false } : null }); }
+  const language = sourceLanguage(draft.language, preferences?.readingLocale, locale);
+  function start(next: RequestAgain) { setDraft({ ...emptyDraft(), text: next.text, language: next.language ?? languageNotChosen, restore: next.placeId ? { placeId: next.placeId, failed: false } : null }); }
   useEffect(() => {
     if (!again || locked) return;
     if (draftHasContent({ ...draft, placeId: savedPlaceId(draft) })) setReplacing(again); else start(again);
@@ -81,8 +83,11 @@ export function Describe() {
     <header className="space-y-1"><p className="text-supporting text-muted">{t("web.portal.ps.requestProgress", { step: 1 })}</p><h1 className="text-page-title">{t("web.portal.ps.describe")}</h1></header>
     <Card><div className="space-y-3">
       <label className="bb-field"><span className="text-label">{t("web.portal.ps.description")}</span><textarea className="bb-input" dir="auto" rows={7} maxLength={16000} value={draft.text} onChange={e=>setDraft({...draft,text:e.target.value})}/></label>
+      <Select label={t("web.portal.ps.sourceLanguage")} value={language ?? languageUnsure} onChange={e=>setDraft({...draft,language:e.target.value})}>
+        <option value={languageUnsure}>{t("web.portal.ps.languageUnsure")}</option>{sourceLanguageOptions(locale,language).map(option=><option key={option.tag} value={option.tag}>{option.label}</option>)}
+      </Select>
       <p className="text-supporting text-muted">{t("web.portal.ps.anyLanguage")}</p>
-      <p className="text-supporting text-muted">{t("web.portal.ps.noCodes")}</p>
+      <p className="text-supporting text-muted">{t("web.portal.ps.translationNotice")}</p>
     </div></Card>
     <Dock context={t("web.portal.ps.draftKept")} primary={{ label: t("web.portal.auth.continue"), disabled: !draft.text.trim(), onClick: () => navigate("/portal/new/place") }} />
     <Dialog open={replacing !== null} onOpenChange={open=>{ if(!open) setReplacing(null); }} title={t("web.portal.ps.replaceDraftTitle")} description={t("web.portal.ps.replaceDraftDetail")} closeLabel={t("web.portal.work.close")}>
@@ -179,9 +184,10 @@ export function ReviewRequest() {
       ...(old.place && old.place.id !== result.data.id ? { note: "", media: [], mediaStage: crypto.randomUUID() } : {}),
     }));
   }
+  const language = sourceLanguage(draft.language, preferences?.readingLocale, locale);
   function send() {
     if (!ready || !draft.place || locked || refresh.current) return;
-    const input: SubmitRequest = { operationId:operationIdSchema.parse(command.pending?.operationId ?? crypto.randomUUID()), expectedRevision:draft.place.revision, payload:{placeId:draft.place.id,originalText:draft.text,arrivalArrangement:draft.arrangement,...(draft.media.length ? {attachmentIds:draft.media.map(item=>attachmentIdSchema.parse(item.id))} : {}),...(draft.arrangement === "someone_else" ? {arrivalContactName:draft.contact.trim()} : {}),...(draft.note.trim() ? {safeNote:draft.note.trim()} : {})} };
+    const input: SubmitRequest = { operationId:operationIdSchema.parse(command.pending?.operationId ?? crypto.randomUUID()), expectedRevision:draft.place.revision, payload:{placeId:draft.place.id,originalText:draft.text,...(language ? {originalLanguage:language} : {}),arrivalArrangement:draft.arrangement,...(draft.media.length ? {attachmentIds:draft.media.map(item=>attachmentIdSchema.parse(item.id))} : {}),...(draft.arrangement === "someone_else" ? {arrivalContactName:draft.contact.trim()} : {}),...(draft.note.trim() ? {safeNote:draft.note.trim()} : {})} };
     if (command.canResend) command.resend(input);
     else command.start(input);
   }

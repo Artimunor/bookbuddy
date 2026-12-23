@@ -1,4 +1,4 @@
-import { attachmentIdSchema, idSchema } from "@plannearby/api-contract";
+import { attachmentIdSchema, idSchema, localeTagSchema } from "@plannearby/api-contract";
 import { looksLikeAccessCode } from "@plannearby/domain";
 
 // One draft per tab, kept in sessionStorage so a reload continues it but a closed tab, a sign-out
@@ -15,6 +15,8 @@ let generation = 0;
 export type DraftMedia = { id: string; kind: "photo" | "voice" };
 export type RequestDraft = {
   text: string;
+  // "" is not chosen yet, which also covers drafts saved before the field existed.
+  language: string;
   placeId: string | null;
   arrangement: (typeof arrangements)[number];
   contact: string;
@@ -80,9 +82,11 @@ function record(value: unknown): StoredRecord | null {
     if (id?.success && (kind === "photo" || kind === "voice") && media.length < 10) media.push({ id: id.data, kind });
   }
   const stage = idSchema.safeParse(v.mediaStage);
+  const language = localeTagSchema.safeParse(v.language);
   return {
     scope: v.scope,
     text: text(v.text, 16_000),
+    language: language.success ? language.data : "",
     placeId: place.success ? place.data : null,
     arrangement: arrangements.find(option => option === v.arrangement) ?? "requester",
     contact: text(v.contact, 100),

@@ -11,7 +11,7 @@ const scope = "session-a:context-a";
 const day = 86_400_000;
 const start = 1_700_000_000_000;
 const draft: RequestDraft = {
-  text: "The tap in the kitchen drips", placeId: "place-1", arrangement: "someone_else", contact: "Maria", note: "Ring the second bell",
+  text: "The tap in the kitchen drips", language: "es", placeId: "place-1", arrangement: "someone_else", contact: "Maria", note: "Ring the second bell",
   media: [{ id: "attachment-1", kind: "photo" }], mediaStage: "stage-1",
 };
 
@@ -45,6 +45,26 @@ test("a reload of the same account and context continues the draft", () => {
   suspendRequestDraft();
   activateRequestDraft(scope);
   expect(readRequestDraft(requestDraftKey(scope)!, start + 60_000)).toEqual(draft);
+});
+
+test("a draft saved before the language field existed still loads, with no language chosen", () => {
+  activateRequestDraft(scope);
+  const key = requestDraftKey(scope)!;
+  const { language: _language, ...before } = draft;
+  entries.set("plannearby.request-draft.v1", JSON.stringify({ ...before, scope, mediaSince: start }));
+  expect(readRequestDraft(key, start)).toEqual({ ...draft, language: "" });
+});
+
+test("a deliberate \"Not sure\" survives a reload, and a malformed language is dropped", () => {
+  const key = saved();
+  expect(saveRequestDraft(key, { ...draft, language: "und" }, start)).toBe(true);
+  suspendRequestDraft();
+  activateRequestDraft(scope);
+  const reloaded = requestDraftKey(scope)!;
+  expect(readRequestDraft(reloaded, start)?.language).toBe("und");
+
+  entries.set("plannearby.request-draft.v1", JSON.stringify({ ...draft, language: { bad: true }, scope, mediaSince: start }));
+  expect(readRequestDraft(reloaded, start)?.language).toBe("");
 });
 
 test("another account or context never sees the draft and erases it", () => {

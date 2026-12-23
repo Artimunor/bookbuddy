@@ -45,9 +45,11 @@ test("cancelling needs an open, claimed job with a booked visit; reporting needs
   expect(manageActions(withJob({ ...full, canReport: true })).reportProblem).toBe("/portal/jobs/job-1/cases/new");
 });
 
-test("request again carries only the words and the place", () => {
+test("request again carries only the words, the place and the language the words were written in", () => {
   const job = withJob({ requestText: { text: "Leaking tap", language: null }, attachmentIds: ["media-1"] });
-  expect(manageActions(job).requestAgain).toEqual({ requestAgain: { text: "Leaking tap", placeId: "place-1" } });
+  expect(manageActions(job).requestAgain).toEqual({ requestAgain: { text: "Leaking tap", placeId: "place-1", language: null } });
+  const written = withJob({ requestText: { text: "Grifo roto", language: "es" } });
+  expect(manageActions(written).requestAgain).toEqual({ requestAgain: { text: "Grifo roto", placeId: "place-1", language: "es" } });
 });
 
 test("a legacy claimed job without a thread id opens the inbox", () => {

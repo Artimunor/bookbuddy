@@ -64,7 +64,7 @@ export function records(job: WholeJob): RecordRow[] {
   return rows;
 }
 
-export type RequestAgainState = { requestAgain: { text: string; placeId: string } };
+export type RequestAgainState = { requestAgain: { text: string; placeId: string; language: string | null } };
 
 export function manageActions(job: WholeJob) {
   const home = root(job.jobId);
@@ -72,7 +72,7 @@ export function manageActions(job: WholeJob) {
     cancel: canManageVisit(job) ? `${home}/cancel?visit=${encodeURIComponent(job.nextVisit!.visitId)}` : null,
     reportProblem: job.canReport ? `${home}/cases/new` : null,
     // Contact, note and media belong to the original visit and are never carried into a new request.
-    requestAgain: job.requestText ? { requestAgain: { text: job.requestText.text, placeId: job.place.placeId } } satisfies RequestAgainState : null,
+    requestAgain: job.requestText ? { requestAgain: { text: job.requestText.text, placeId: job.place.placeId, language: job.requestText.language } } satisfies RequestAgainState : null,
   };
 }
 
