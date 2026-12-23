@@ -215,7 +215,7 @@
   "web.portal.map.permissionError": "Platsbehörighet nekades. Aktivera platsåtkomst i webbläsaren för att dela i realtid.",
   "web.portal.map.pinHint": "Dra för att flytta kartan och zooma in till byggnaden, tryck sedan på den för att släppa nålen. Med tangentbord använder du piltangenterna för att flytta, + och − för att zooma och Enter för att släppa nålen i mitten.",
   "web.portal.map.pinTitle": "Var ligger den här platsen?",
-  "web.portal.map.privacyNote": "Fungerar medan den här sidan är öppen. Delningen upphör när du stoppar den eller när besöket är slut. Bara den senaste punkten sparas, aldrig en rutt.",
+  "web.portal.map.privacyNote": "Fungerar medan den här sidan är öppen. Delningen upphör när du stoppar den eller när besöket är slut, och senast 3 timmar efter den bokade sluttiden. Bara den senaste punkten sparas, aldrig en rutt.",
   "web.portal.map.removeFailed": "Delningen har stoppats, men din senaste plats kunde inte tas bort ännu.",
   "web.portal.map.setPin": "Ange plats",
   "web.portal.map.shareAction": "Dela min plats",

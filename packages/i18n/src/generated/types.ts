@@ -1622,6 +1622,7 @@ interface ValuesByKey {
   "mobile.liveShift.shiftCard": undefined;
   "mobile.liveShift.title": undefined;
   "mobile.liveShift.unavailable": undefined;
+  "mobile.liveShift.updateTrip": undefined;
   "mobile.liveShift.working": undefined;
   "mobile.liveShift.yourCheckInTime": undefined;
   "mobile.liveShift.yourCheckOutTime": undefined;

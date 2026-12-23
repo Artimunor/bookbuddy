@@ -215,7 +215,7 @@
   "web.portal.map.permissionError": "Odmówiono dostępu do lokalizacji. Włącz dostęp do lokalizacji w przeglądarce, aby udostępniać ją na żywo.",
   "web.portal.map.pinHint": "Przeciągnij, aby przesunąć mapę, i przybliż budynek, a następnie go dotknij, aby postawić pinezkę. Za pomocą klawiatury użyj strzałek do przesuwania, + i − do przybliżania oraz Enter, aby postawić pinezkę na środku.",
   "web.portal.map.pinTitle": "Gdzie znajduje się to miejsce?",
-  "web.portal.map.privacyNote": "Działa, gdy ta strona jest otwarta. Udostępnianie kończy się, gdy je zatrzymasz lub gdy wizyta się zakończy. Przechowywany jest tylko ostatni punkt, nigdy trasa.",
+  "web.portal.map.privacyNote": "Działa, gdy ta strona jest otwarta. Udostępnianie kończy się, gdy je zatrzymasz lub gdy wizyta się zakończy, a najpóźniej 3 godziny po umówionym końcu. Przechowywany jest tylko ostatni punkt, nigdy trasa.",
   "web.portal.map.removeFailed": "Udostępnianie zostało zatrzymane, ale nie udało się jeszcze usunąć Twojej ostatniej lokalizacji.",
   "web.portal.map.setPin": "Ustaw lokalizację",
   "web.portal.map.shareAction": "Udostępnij moją lokalizację",

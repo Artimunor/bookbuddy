@@ -215,7 +215,7 @@
   "web.portal.map.permissionError": "Dovoljenje za lokacijo je bilo zavrnjeno. Za deljenje v živo v brskalniku omogočite dostop do lokacije.",
   "web.portal.map.pinHint": "Povlecite, da premaknete zemljevid in približate stavbo, nato jo tapnite, da postavite žebljiček. S tipkovnico uporabite puščične tipke za premik, + in − za povečavo/pomanjšanje ter Enter za postavitev žebljička na sredino.",
   "web.portal.map.pinTitle": "Kje je ta lokacija?",
-  "web.portal.map.privacyNote": "Deluje, ko je ta stran odprta. Deljenje se konča, ko ga ustavite ali ko se obisk konča. Hrani se samo zadnja točka, nikoli pot.",
+  "web.portal.map.privacyNote": "Deluje, ko je ta stran odprta. Deljenje se konča, ko ga ustavite ali ko se obisk konča, vendar najpozneje 3 ure po dogovorjenem koncu. Hrani se samo zadnja točka, nikoli pot.",
   "web.portal.map.removeFailed": "Deljenje je ustavljeno, vendar vaše zadnje lokacije še ni bilo mogoče odstraniti.",
   "web.portal.map.setPin": "Nastavi lokacijo",
   "web.portal.map.shareAction": "Deli mojo lokacijo",

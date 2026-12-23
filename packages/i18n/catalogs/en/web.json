@@ -215,7 +215,7 @@
   "web.portal.map.permissionError": "Location permission was declined. Enable browser location access to share live.",
   "web.portal.map.pinHint": "Drag to move the map and zoom in to the building, then tap it to drop the pin. With a keyboard, use the arrow keys to move, + and − to zoom, and Enter to drop the pin at the centre.",
   "web.portal.map.pinTitle": "Where is this place?",
-  "web.portal.map.privacyNote": "Works while this page is open. Sharing ends when you stop it or when the visit ends. Only the latest point is kept, never a route.",
+  "web.portal.map.privacyNote": "Works while this page is open. Sharing ends when you stop it or when the visit ends, and no later than 3 hours after the booked end. Only the latest point is kept, never a route.",
   "web.portal.map.removeFailed": "Sharing has stopped, but your last position could not be removed yet.",
   "web.portal.map.setPin": "Set location",
   "web.portal.map.shareAction": "Share my location",

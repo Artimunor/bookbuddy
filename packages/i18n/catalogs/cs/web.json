@@ -215,7 +215,7 @@
   "web.portal.map.permissionError": "Oprávnění k poloze bylo zamítnuto. Pro živé sdílení povolte přístup k poloze v prohlížeči.",
   "web.portal.map.pinHint": "Tažením posuňte mapu, přibližte ji na budovu a klepnutím umístěte špendlík. Na klávesnici použijte šipky pro pohyb, + a − pro přiblížení a Enter pro umístění špendlíku doprostřed.",
   "web.portal.map.pinTitle": "Kde se toto místo nachází?",
-  "web.portal.map.privacyNote": "Funguje, když je tato stránka otevřená. Sdílení skončí, když ho zastavíte, nebo když skončí návštěva. Uchovává se jen poslední bod, nikdy trasa.",
+  "web.portal.map.privacyNote": "Funguje, když je tato stránka otevřená. Sdílení skončí, když ho zastavíte, nebo když skončí návštěva, nejpozději však 3 hodiny po sjednaném konci. Uchovává se jen poslední bod, nikdy trasa.",
   "web.portal.map.removeFailed": "Sdílení skončilo, ale vaši poslední polohu se zatím nepodařilo odstranit.",
   "web.portal.map.setPin": "Nastavit polohu",
   "web.portal.map.shareAction": "Sdílet mou polohu",

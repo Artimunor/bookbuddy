@@ -215,7 +215,7 @@
   "web.portal.map.permissionError": "Locatietoegang is geweigerd. Schakel locatietoegang in je browser in om live te delen.",
   "web.portal.map.pinHint": "Sleep om de kaart te verplaatsen en zoom in op het gebouw, tik er vervolgens op om de speld neer te zetten. Met een toetsenbord gebruik je de pijltjestoetsen om te verplaatsen, + en − om te zoomen en Enter om de speld in het midden neer te zetten.",
   "web.portal.map.pinTitle": "Waar is deze locatie?",
-  "web.portal.map.privacyNote": "Werkt zolang deze pagina open is. Het delen stopt wanneer je het stopt of wanneer het bezoek eindigt. Alleen het laatste punt wordt bewaard, nooit een route.",
+  "web.portal.map.privacyNote": "Werkt zolang deze pagina open is. Het delen stopt wanneer je het stopt of wanneer het bezoek eindigt, en uiterlijk 3 uur na de geboekte eindtijd. Alleen het laatste punt wordt bewaard, nooit een route.",
   "web.portal.map.removeFailed": "Het delen is gestopt, maar je laatste locatie kon nog niet worden verwijderd.",
   "web.portal.map.setPin": "Locatie instellen",
   "web.portal.map.shareAction": "Mijn locatie delen",

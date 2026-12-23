@@ -215,7 +215,7 @@
   "web.portal.map.permissionError": "Posisjonstillatelse ble avslått. Aktiver posisjonstilgang i nettleseren for å dele i sanntid.",
   "web.portal.map.pinHint": "Dra for å flytte kartet og zoom inn på bygningen, og trykk deretter på den for å plassere nålen. Med tastatur bruker du piltastene til å flytte, + og − til å zoome, og Enter for å plassere nålen i midten.",
   "web.portal.map.pinTitle": "Hvor er dette stedet?",
-  "web.portal.map.privacyNote": "Virker mens denne siden er åpen. Delingen stopper når du stopper den, eller når besøket er slutt. Bare det siste punktet lagres, aldri en rute.",
+  "web.portal.map.privacyNote": "Virker mens denne siden er åpen. Delingen stopper når du stopper den, eller når besøket er slutt, og senest 3 timer etter avtalt sluttid. Bare det siste punktet lagres, aldri en rute.",
   "web.portal.map.removeFailed": "Delingen er stoppet, men den siste posisjonen din kunne ikke fjernes ennå.",
   "web.portal.map.setPin": "Angi plassering",
   "web.portal.map.shareAction": "Del posisjonen min",

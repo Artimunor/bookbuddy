@@ -215,7 +215,7 @@
   "web.portal.map.permissionError": "Autorizzazione alla posizione negata. Abilita l’accesso alla posizione nel browser per condividere in tempo reale.",
   "web.portal.map.pinHint": "Trascina per spostare la mappa e ingrandisci sull’edificio, quindi tocca per posizionare il segnaposto. Con la tastiera, usa i tasti freccia per spostarti, + e − per ingrandire/ridurre e Invio per posizionare il segnaposto al centro.",
   "web.portal.map.pinTitle": "Dov’è questo luogo?",
-  "web.portal.map.privacyNote": "Funziona mentre questa pagina è aperta. La condivisione termina quando la interrompi o quando finisce la visita. Viene conservato solo l’ultimo punto, mai un percorso.",
+  "web.portal.map.privacyNote": "Funziona mentre questa pagina è aperta. La condivisione termina quando la interrompi o quando finisce la visita, e al più tardi 3 ore dopo l’orario di fine prenotato. Viene conservato solo l’ultimo punto, mai un percorso.",
   "web.portal.map.removeFailed": "La condivisione è terminata, ma non è stato ancora possibile rimuovere la tua ultima posizione.",
   "web.portal.map.setPin": "Imposta posizione",
   "web.portal.map.shareAction": "Condividi la mia posizione",

@@ -215,7 +215,7 @@
   "web.portal.map.permissionError": "Atrašanās vietas atļauja tika noraidīta. Lai kopīgotu atrašanās vietu reāllaikā, ieslēdziet pārlūkprogrammas piekļuvi atrašanās vietai.",
   "web.portal.map.pinHint": "Velciet, lai pārvietotu karti, un pietuviniet ēku, pēc tam pieskarieties tai, lai novietotu spraudīti. Ar tastatūru izmantojiet bulttaustiņus pārvietošanai, + un − tuvināšanai un Enter, lai novietotu spraudīti centrā.",
   "web.portal.map.pinTitle": "Kur atrodas šis objekts?",
-  "web.portal.map.privacyNote": "Darbojas, kamēr šī lapa ir atvērta. Kopīgošana beidzas, kad to apturat vai kad beidzas apmeklējums. Tiek glabāts tikai pēdējais punkts, nekad maršruts.",
+  "web.portal.map.privacyNote": "Darbojas, kamēr šī lapa ir atvērta. Kopīgošana beidzas, kad to apturat vai kad beidzas apmeklējums, bet ne vēlāk kā 3 stundas pēc norunātā beigu laika. Tiek glabāts tikai pēdējais punkts, nekad maršruts.",
   "web.portal.map.removeFailed": "Kopīgošana ir apturēta, bet jūsu pēdējo atrašanās vietu vēl neizdevās noņemt.",
   "web.portal.map.setPin": "Iestatīt atrašanās vietu",
   "web.portal.map.shareAction": "Kopīgot manu atrašanās vietu",

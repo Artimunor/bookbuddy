@@ -215,7 +215,7 @@
   "web.portal.map.permissionError": "Il-permess tal-lokazzjoni ġie miċħud. Attiva l-aċċess għal-lokazzjoni fil-browser biex taqsamha direttament.",
   "web.portal.map.pinHint": "Iġbed biex tmexxi l-mappa u żżumja fuq il-bini, imbagħad agħfas fuqu biex tpoġġi l-pin. B’tastiera, uża l-vleġeġ biex tmexxi, + u − biex iżżumja, u Enter biex tpoġġi l-pin fiċ-ċentru.",
   "web.portal.map.pinTitle": "Fejn jinsab dan il-post?",
-  "web.portal.map.privacyNote": "Jaħdem waqt li din il-paġna tkun miftuħa. Il-qsim jieqaf meta twaqqfu jew meta tintemm iż-żjara. Jinżamm biss l-aħħar punt, qatt rotta.",
+  "web.portal.map.privacyNote": "Jaħdem waqt li din il-paġna tkun miftuħa. Il-qsim jieqaf meta twaqqfu jew meta tintemm iż-żjara, u mhux aktar tard minn 3 sigħat wara t-tmiem ibbukkjat. Jinżamm biss l-aħħar punt, qatt rotta.",
   "web.portal.map.removeFailed": "Il-qsim waqaf, iżda l-aħħar lokazzjoni tiegħek għadha ma setgħetx titneħħa.",
   "web.portal.map.setPin": "Issettja l-post",
   "web.portal.map.shareAction": "Aqsam il-lokazzjoni tiegħi",

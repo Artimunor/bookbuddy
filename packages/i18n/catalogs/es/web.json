@@ -215,7 +215,7 @@
   "web.portal.map.permissionError": "Se denegó el permiso de ubicación. Activa el acceso a la ubicación en el navegador para compartir en directo.",
   "web.portal.map.pinHint": "Arrastra para mover el mapa y amplía hasta el edificio; después tócalo para colocar el pin. Con teclado, usa las flechas para moverte, + y − para ampliar o reducir, e Intro para colocar el pin en el centro.",
   "web.portal.map.pinTitle": "¿Dónde está este lugar?",
-  "web.portal.map.privacyNote": "Funciona mientras esta página está abierta. Deja de compartirse cuando la detienes o cuando termina la visita. Solo se guarda el último punto, nunca una ruta.",
+  "web.portal.map.privacyNote": "Funciona mientras esta página está abierta. Deja de compartirse cuando la detienes o cuando termina la visita, y como máximo 3 horas después de la hora de fin reservada. Solo se guarda el último punto, nunca una ruta.",
   "web.portal.map.removeFailed": "Se ha dejado de compartir, pero tu última ubicación aún no se ha podido eliminar.",
   "web.portal.map.setPin": "Fijar ubicación",
   "web.portal.map.shareAction": "Compartir mi ubicación",

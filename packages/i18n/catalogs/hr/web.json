@@ -215,7 +215,7 @@
   "web.portal.map.permissionError": "Dopuštenje za lokaciju je odbijeno. Omogućite pristup lokaciji u pregledniku za dijeljenje uživo.",
   "web.portal.map.pinHint": "Povucite za pomicanje karte i uvećajte do zgrade, zatim je dodirnite da biste postavili pribadaču. Tipkovnicom koristite tipke sa strelicama za pomicanje, + i − za uvećanje i smanjenje te Enter za postavljanje pribadače u središte.",
   "web.portal.map.pinTitle": "Gdje se nalazi ovo mjesto?",
-  "web.portal.map.privacyNote": "Radi dok je ova stranica otvorena. Dijeljenje prestaje kada ga zaustavite ili kada posjet završi. Čuva se samo posljednja točka, nikad ruta.",
+  "web.portal.map.privacyNote": "Radi dok je ova stranica otvorena. Dijeljenje prestaje kada ga zaustavite ili kada posjet završi, a najkasnije 3 sata nakon dogovorenog završetka. Čuva se samo posljednja točka, nikad ruta.",
   "web.portal.map.removeFailed": "Dijeljenje je zaustavljeno, ali vašu posljednju lokaciju još nije bilo moguće ukloniti.",
   "web.portal.map.setPin": "Postavi lokaciju",
   "web.portal.map.shareAction": "Podijeli moju lokaciju",

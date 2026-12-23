@@ -215,7 +215,7 @@
   "web.portal.map.permissionError": "Permissão de localização recusada. Ative a localização no navegador para partilhar.",
   "web.portal.map.pinHint": "Arraste para mover o mapa e amplie até ao edifício; depois toque nele para colocar o marcador. Com o teclado, use as setas para mover, + e − para ampliar ou reduzir e Enter para colocar o marcador no centro.",
   "web.portal.map.pinTitle": "Onde fica este local?",
-  "web.portal.map.privacyNote": "Funciona enquanto esta página está aberta. A partilha termina quando a para ou quando a visita termina. Só é guardado o último ponto, nunca um percurso.",
+  "web.portal.map.privacyNote": "Funciona enquanto esta página está aberta. A partilha termina quando a para ou quando a visita termina, e o mais tardar 3 horas depois da hora de fim marcada. Só é guardado o último ponto, nunca um percurso.",
   "web.portal.map.removeFailed": "A partilha parou, mas ainda não foi possível remover a sua última localização.",
   "web.portal.map.setPin": "Definir localização",
   "web.portal.map.shareAction": "Partilhar localização",

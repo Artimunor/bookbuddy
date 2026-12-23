@@ -215,7 +215,7 @@
   "web.portal.map.permissionError": "Staðsetningarheimild var hafnað. Kveiktu á staðsetningaraðgangi í vafranum til að deila í rauntíma.",
   "web.portal.map.pinHint": "Dragðu til að færa kortið og þysjaðu að byggingunni, pikkaðu svo á hana til að setja pinnann. Með lyklaborði má nota örvalyklana til að færa, + og − til að þysja og Enter til að setja pinnann í miðjuna.",
   "web.portal.map.pinTitle": "Hvar er þessi staður?",
-  "web.portal.map.privacyNote": "Virkar á meðan þessi síða er opin. Deilingu lýkur þegar þú stöðvar hana eða þegar heimsókninni lýkur. Aðeins nýjasti punkturinn er geymdur, aldrei leiðin.",
+  "web.portal.map.privacyNote": "Virkar á meðan þessi síða er opin. Deilingu lýkur þegar þú stöðvar hana eða þegar heimsókninni lýkur, þó í síðasta lagi 3 klukkustundum eftir bókaðan lokatíma. Aðeins nýjasti punkturinn er geymdur, aldrei leiðin.",
   "web.portal.map.removeFailed": "Deilingu er lokið en ekki tókst enn að fjarlægja síðustu staðsetningu þína.",
   "web.portal.map.setPin": "Velja staðsetningu",
   "web.portal.map.shareAction": "Deila staðsetningu minni",

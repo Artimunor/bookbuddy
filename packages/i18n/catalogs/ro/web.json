@@ -215,7 +215,7 @@
   "web.portal.map.permissionError": "Permisiunea de localizare a fost refuzată. Activează accesul la locație în browser pentru a partaja în timp real.",
   "web.portal.map.pinHint": "Trage pentru a muta harta și mărește până la clădire, apoi atinge-o pentru a fixa marcajul. Cu tastatura, folosește tastele săgeți pentru a te deplasa, + și − pentru zoom și Enter pentru a fixa marcajul în centru.",
   "web.portal.map.pinTitle": "Unde este această locație?",
-  "web.portal.map.privacyNote": "Funcționează cât timp această pagină este deschisă. Partajarea se încheie când o oprești sau când se termină vizita. Se păstrează doar ultimul punct, niciodată traseul.",
+  "web.portal.map.privacyNote": "Funcționează cât timp această pagină este deschisă. Partajarea se încheie când o oprești sau când se termină vizita, dar cel târziu la 3 ore după ora de sfârșit programată. Se păstrează doar ultimul punct, niciodată traseul.",
   "web.portal.map.removeFailed": "Partajarea s-a oprit, dar ultima ta locație nu a putut fi eliminată încă.",
   "web.portal.map.setPin": "Setează locația",
   "web.portal.map.shareAction": "Partajează locația mea",

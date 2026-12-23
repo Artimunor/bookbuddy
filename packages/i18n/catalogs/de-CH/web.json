@@ -215,7 +215,7 @@
   "web.portal.map.permissionError": "Die Standortberechtigung wurde abgelehnt. Aktivieren Sie den Standortzugriff im Browser, um den Live-Standort zu teilen.",
   "web.portal.map.pinHint": "Ziehen Sie die Karte zum Verschieben, zoomen Sie zum Gebäude und tippen Sie darauf, um die Markierung zu setzen. Mit der Tastatur bewegen Sie die Karte mit den Pfeiltasten, zoomen mit + und − und setzen die Markierung mit der Eingabetaste in der Mitte.",
   "web.portal.map.pinTitle": "Wo befindet sich dieser Ort?",
-  "web.portal.map.privacyNote": "Funktioniert, solange diese Seite geöffnet ist. Das Teilen endet, wenn es gestoppt wird oder wenn der Besuch endet. Gespeichert wird nur der letzte Punkt, nie eine Route.",
+  "web.portal.map.privacyNote": "Funktioniert, solange diese Seite geöffnet ist. Das Teilen endet, wenn es gestoppt wird oder wenn der Besuch endet, spätestens aber 3 Stunden nach dem gebuchten Ende. Gespeichert wird nur der letzte Punkt, nie eine Route.",
   "web.portal.map.removeFailed": "Das Teilen ist beendet, aber Ihr letzter Standort konnte noch nicht entfernt werden.",
   "web.portal.map.setPin": "Standort festlegen",
   "web.portal.map.shareAction": "Meinen Standort teilen",

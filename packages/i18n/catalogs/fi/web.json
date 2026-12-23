@@ -215,7 +215,7 @@
   "web.portal.map.permissionError": "Sijaintilupa evättiin. Ota selaimen sijainnin käyttöoikeus käyttöön jakaaksesi sijainnin reaaliajassa.",
   "web.portal.map.pinHint": "Siirrä karttaa vetämällä ja lähennä rakennukseen, ja aseta merkki napauttamalla sitä. Näppäimistöllä voit liikkua nuolinäppäimillä, zoomata näppäimillä + ja − ja asettaa merkin keskelle Enterillä.",
   "web.portal.map.pinTitle": "Missä tämä kohde sijaitsee?",
-  "web.portal.map.privacyNote": "Toimii, kun tämä sivu on auki. Jakaminen päättyy, kun lopetat sen tai kun käynti päättyy. Vain viimeisin piste säilytetään, ei koskaan reittiä.",
+  "web.portal.map.privacyNote": "Toimii, kun tämä sivu on auki. Jakaminen päättyy, kun lopetat sen tai kun käynti päättyy, kuitenkin viimeistään 3 tuntia varatun päättymisajan jälkeen. Vain viimeisin piste säilytetään, ei koskaan reittiä.",
   "web.portal.map.removeFailed": "Jakaminen on päättynyt, mutta viimeisintä sijaintiasi ei voitu vielä poistaa.",
   "web.portal.map.setPin": "Aseta sijainti",
   "web.portal.map.shareAction": "Jaa sijaintini",

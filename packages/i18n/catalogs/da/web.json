@@ -215,7 +215,7 @@
   "web.portal.map.permissionError": "Placeringstilladelse blev afvist. Aktivér browserens placeringsadgang for at dele live.",
   "web.portal.map.pinHint": "Træk for at flytte kortet og zoom ind på bygningen, og tryk derefter på den for at sætte nålen. Med tastatur kan du bruge piletasterne til at flytte, + og − til at zoome og Enter til at sætte nålen i midten.",
   "web.portal.map.pinTitle": "Hvor ligger dette sted?",
-  "web.portal.map.privacyNote": "Virker, mens denne side er åben. Delingen stopper, når du stopper den, eller når besøget slutter. Kun det seneste punkt gemmes, aldrig en rute.",
+  "web.portal.map.privacyNote": "Virker, mens denne side er åben. Delingen stopper, når du stopper den, eller når besøget slutter, og senest 3 timer efter den aftalte sluttid. Kun det seneste punkt gemmes, aldrig en rute.",
   "web.portal.map.removeFailed": "Delingen er stoppet, men din seneste placering kunne endnu ikke fjernes.",
   "web.portal.map.setPin": "Angiv placering",
   "web.portal.map.shareAction": "Del min placering",

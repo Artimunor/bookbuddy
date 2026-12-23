@@ -215,7 +215,7 @@
   "web.portal.map.permissionError": "Asukohaluba lükati tagasi. Reaalajas jagamiseks luba brauseris juurdepääs asukohale.",
   "web.portal.map.pinHint": "Kaardi liigutamiseks lohista ja suumi hoonele lähemale, seejärel puuduta seda nööpnõela asetamiseks. Klaviatuuriga liikumiseks kasuta nooleklahve, suumimiseks + ja − ning keskele nööpnõela asetamiseks vajuta Enter.",
   "web.portal.map.pinTitle": "Kus see objekt asub?",
-  "web.portal.map.privacyNote": "Töötab, kui see leht on avatud. Jagamine lõpeb, kui selle lõpetad või kui külastus lõpeb. Alles hoitakse ainult viimane punkt, mitte kunagi teekond.",
+  "web.portal.map.privacyNote": "Töötab, kui see leht on avatud. Jagamine lõpeb, kui selle lõpetad või kui külastus lõpeb, kuid mitte hiljem kui 3 tundi pärast broneeritud lõppu. Alles hoitakse ainult viimane punkt, mitte kunagi teekond.",
   "web.portal.map.removeFailed": "Jagamine on lõppenud, kuid teie viimast asukohta ei õnnestunud veel eemaldada.",
   "web.portal.map.setPin": "Määra asukoht",
   "web.portal.map.shareAction": "Jaga minu asukohta",

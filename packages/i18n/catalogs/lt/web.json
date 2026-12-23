@@ -215,7 +215,7 @@
   "web.portal.map.permissionError": "Vietos leidimas buvo atmestas. Įjunkite naršyklės vietos prieigą, kad galėtumėte dalintis tiesiogiai.",
   "web.portal.map.pinHint": "Vilkite, kad paslinktumėte žemėlapį, priartinkite prie pastato ir palieskite jį, kad padėtumėte smeigtuką. Naudodami klaviatūrą, judėkite rodyklių klavišais, priartinkite arba atitolinkite klavišais + ir −, o smeigtuką centre padėkite paspausdami Enter.",
   "web.portal.map.pinTitle": "Kur yra ši vieta?",
-  "web.portal.map.privacyNote": "Veikia, kol šis puslapis atidarytas. Bendrinimas baigiasi, kai jį sustabdote arba kai baigiasi apsilankymas. Saugomas tik naujausias taškas, niekada maršrutas.",
+  "web.portal.map.privacyNote": "Veikia, kol šis puslapis atidarytas. Bendrinimas baigiasi, kai jį sustabdote arba kai baigiasi apsilankymas, bet ne vėliau kaip 3 valandos po sutarto pabaigos laiko. Saugomas tik naujausias taškas, niekada maršrutas.",
   "web.portal.map.removeFailed": "Bendrinimas sustabdytas, bet paskutinės jūsų vietos dar nepavyko pašalinti.",
   "web.portal.map.setPin": "Nustatyti vietą",
   "web.portal.map.shareAction": "Dalintis mano buvimo vieta",

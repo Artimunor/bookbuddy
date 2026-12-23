@@ -215,7 +215,7 @@
   "web.portal.map.permissionError": "L’autorisation de localisation a été refusée. Activez l’accès à la localisation du navigateur pour partager en direct.",
   "web.portal.map.pinHint": "Faites glisser pour déplacer la carte et zoomez sur le bâtiment, puis appuyez dessus pour placer le repère. Au clavier, utilisez les touches fléchées pour déplacer, + et − pour zoomer, et Entrée pour placer le repère au centre.",
   "web.portal.map.pinTitle": "Où se trouve ce lieu ?",
-  "web.portal.map.privacyNote": "Fonctionne tant que cette page est ouverte. Le partage s’arrête quand vous l’arrêtez ou quand la visite se termine. Seul le dernier point est conservé, jamais un itinéraire.",
+  "web.portal.map.privacyNote": "Fonctionne tant que cette page est ouverte. Le partage s’arrête quand vous l’arrêtez ou quand la visite se termine, et au plus tard 3 heures après la fin prévue. Seul le dernier point est conservé, jamais un itinéraire.",
   "web.portal.map.removeFailed": "Le partage est arrêté, mais votre dernière position n’a pas encore pu être supprimée.",
   "web.portal.map.setPin": "Définir l’emplacement",
   "web.portal.map.shareAction": "Partager ma position",

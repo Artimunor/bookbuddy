@@ -215,7 +215,7 @@
   "web.portal.map.permissionError": "A helyhozzáférési engedély el lett utasítva. Az élő megosztáshoz engedélyezd a böngésző helyhozzáférését.",
   "web.portal.map.pinHint": "Húzással mozgasd a térképet, nagyíts rá az épületre, majd koppints rá a jelölő elhelyezéséhez. Billentyűzettel a nyílbillentyűkkel mozoghatsz, a + és − gombokkal nagyíthatsz, az Enterrel pedig középre helyezheted a jelölőt.",
   "web.portal.map.pinTitle": "Hol található ez a helyszín?",
-  "web.portal.map.privacyNote": "Addig működik, amíg ez az oldal nyitva van. A megosztás véget ér, amikor leállítod, vagy amikor a látogatás befejeződik. Csak a legutóbbi pontot őrizzük meg, útvonalat soha.",
+  "web.portal.map.privacyNote": "Addig működik, amíg ez az oldal nyitva van. A megosztás véget ér, amikor leállítod, vagy amikor a látogatás befejeződik, de legkésőbb 3 órával a lefoglalt befejezési idő után. Csak a legutóbbi pontot őrizzük meg, útvonalat soha.",
   "web.portal.map.removeFailed": "A megosztás leállt, de az utolsó helyzetedet még nem sikerült eltávolítani.",
   "web.portal.map.setPin": "Helyszín beállítása",
   "web.portal.map.shareAction": "Helyzetem megosztása",
