@@ -576,6 +576,7 @@
   "mobile.crewSchedule.date": "Дата",
   "mobile.crewSchedule.dateHint": "ГГГГ-ММ-ДД · време на обекта",
   "mobile.crewSchedule.dayLegend": "Точка: зададени часове · Кръстче: неналичен · Без знак: не е зададено",
+  "mobile.crewSchedule.dayOver": "Този ден приключи. Часовете му вече не могат да се променят.",
   "mobile.crewSchedule.dayWithWindow": "{day}, предложен прозорец",
   "mobile.crewSchedule.eligibleCrew": "{count, plural, one {# допустим член на екипа} other {# допустими члена на екипа}}",
   "mobile.crewSchedule.emptyOffers": "Няма предложения. Новите предложения се появяват тук.",

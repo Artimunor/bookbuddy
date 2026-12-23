@@ -576,6 +576,7 @@
   "mobile.crewSchedule.date": "Datum",
   "mobile.crewSchedule.dateHint": "LLLL-MM-DD · čas lokacije",
   "mobile.crewSchedule.dayLegend": "Pika: nastavljene ure · Križec: ni na voljo · Brez oznake: ni nastavljeno",
+  "mobile.crewSchedule.dayOver": "Ta dan se je končal. Njegovih ur ni več mogoče spremeniti.",
   "mobile.crewSchedule.dayWithWindow": "{day}, predlagano časovno okno",
   "mobile.crewSchedule.eligibleCrew": "{count, plural, one {# ustrezen član ekipe} two {# ustrezna člana ekipe} few {# ustrezni člani ekipe} other {# ustreznih članov ekipe}}",
   "mobile.crewSchedule.emptyOffers": "Ni ponudb. Nove ponudbe se prikažejo tukaj.",

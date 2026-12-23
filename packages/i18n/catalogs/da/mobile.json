@@ -576,6 +576,7 @@
   "mobile.crewSchedule.date": "Dato",
   "mobile.crewSchedule.dateHint": "ÅÅÅÅ-MM-DD · stedets tid",
   "mobile.crewSchedule.dayLegend": "Prik: timer angivet · Kryds: utilgængelig · Ingen markering: ikke angivet",
+  "mobile.crewSchedule.dayOver": "Denne dag er slut. Timerne kan ikke længere ændres.",
   "mobile.crewSchedule.dayWithWindow": "{day}, foreslået tidsrum",
   "mobile.crewSchedule.eligibleCrew": "{count, plural, one {# berettiget holdmedlem} other {# berettigede holdmedlemmer}}",
   "mobile.crewSchedule.emptyOffers": "Ingen tilbud. Nye tilbud vises her.",

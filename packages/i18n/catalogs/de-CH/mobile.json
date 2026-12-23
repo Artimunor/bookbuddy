@@ -576,6 +576,7 @@
   "mobile.crewSchedule.date": "Datum",
   "mobile.crewSchedule.dateHint": "JJJJ-MM-TT · Ortszeit vor Ort",
   "mobile.crewSchedule.dayLegend": "Punkt: Zeiten festgelegt · Kreuz: nicht verfügbar · Ohne Markierung: offen",
+  "mobile.crewSchedule.dayOver": "Dieser Tag ist vorbei. Die Zeiten lassen sich nicht mehr ändern.",
   "mobile.crewSchedule.dayWithWindow": "{day}, vorgeschlagenes Zeitfenster",
   "mobile.crewSchedule.eligibleCrew": "{count, plural, one {# berechtigtes Teammitglied} other {# berechtigte Teammitglieder}}",
   "mobile.crewSchedule.emptyOffers": "Keine Angebote. Neue Angebote erscheinen hier.",

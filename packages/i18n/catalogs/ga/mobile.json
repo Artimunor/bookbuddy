@@ -576,6 +576,7 @@
   "mobile.crewSchedule.date": "Dáta",
   "mobile.crewSchedule.dateHint": "YYYY-MM-DD · am an tsuímh",
   "mobile.crewSchedule.dayLegend": "Ponc: uaireanta socraithe · Cros: gan a bheith ar fáil · Gan mharc: gan socrú",
+  "mobile.crewSchedule.dayOver": "Tá an lá seo thart. Ní féidir a uaireanta a athrú a thuilleadh.",
   "mobile.crewSchedule.dayWithWindow": "{day}, tréimhse bheartaithe",
   "mobile.crewSchedule.eligibleCrew": "{count, plural, one {# ball criú incháilithe} two {# bhall criú incháilithe} few {# bhall criú incháilithe} many {# mball criú incháilithe} other {# ball criú incháilithe}}",
   "mobile.crewSchedule.emptyOffers": "Gan tairiscintí. Taispeántar tairiscintí nua anseo.",

@@ -576,6 +576,7 @@
   "mobile.crewSchedule.date": "Ημερομηνία",
   "mobile.crewSchedule.dateHint": "ΕΕΕΕ-ΜΜ-ΗΗ · ώρα χώρου",
   "mobile.crewSchedule.dayLegend": "Τελεία: ορισμένες ώρες · Σταυρός: μη διαθέσιμος · Χωρίς σήμα: δεν έχει οριστεί",
+  "mobile.crewSchedule.dayOver": "Αυτή η ημέρα έχει τελειώσει. Οι ώρες της δεν μπορούν πλέον να αλλάξουν.",
   "mobile.crewSchedule.dayWithWindow": "{day}, προτεινόμενο παράθυρο",
   "mobile.crewSchedule.eligibleCrew": "{count, plural, one {# επιλέξιμο μέλος συνεργείου} other {# επιλέξιμα μέλη συνεργείου}}",
   "mobile.crewSchedule.emptyOffers": "Δεν υπάρχουν προσφορές. Οι νέες προσφορές εμφανίζονται εδώ.",

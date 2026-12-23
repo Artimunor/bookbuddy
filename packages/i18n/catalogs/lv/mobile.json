@@ -576,6 +576,7 @@
   "mobile.crewSchedule.date": "Datums",
   "mobile.crewSchedule.dateHint": "GGGG-MM-DD · objekta laiks",
   "mobile.crewSchedule.dayLegend": "Punkts: stundas iestatītas · Krustiņš: nav pieejams · Bez atzīmes: nav iestatīts",
+  "mobile.crewSchedule.dayOver": "Šī diena ir beigusies. Tās stundas vairs nevar mainīt.",
   "mobile.crewSchedule.dayWithWindow": "{day}, piedāvātais laika logs",
   "mobile.crewSchedule.eligibleCrew": "{count, plural, zero {# atbilstošu brigādes locekļu} one {# atbilstošs brigādes loceklis} other {# atbilstoši brigādes locekļi}}",
   "mobile.crewSchedule.emptyOffers": "Nav piedāvājumu. Jauni piedāvājumi parādīsies šeit.",

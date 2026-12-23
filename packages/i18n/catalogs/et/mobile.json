@@ -576,6 +576,7 @@
   "mobile.crewSchedule.date": "Kuupäev",
   "mobile.crewSchedule.dateHint": "YYYY-MM-DD · objekti aeg",
   "mobile.crewSchedule.dayLegend": "Täpp: kellaajad määratud · Rist: pole saadaval · Märgita: määramata",
+  "mobile.crewSchedule.dayOver": "See päev on läbi. Selle tunde ei saa enam muuta.",
   "mobile.crewSchedule.dayWithWindow": "{day}, pakutud ajavahemik",
   "mobile.crewSchedule.eligibleCrew": "{count, plural, one {# sobiv meeskonnaliige} other {# sobivat meeskonnaliiget}}",
   "mobile.crewSchedule.emptyOffers": "Pakkumisi pole. Uued pakkumised ilmuvad siia.",

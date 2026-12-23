@@ -576,6 +576,7 @@
   "mobile.crewSchedule.date": "Datum",
   "mobile.crewSchedule.dateHint": "YYYY-MM-DD · místní čas",
   "mobile.crewSchedule.dayLegend": "Tečka: hodiny nastaveny · Křížek: nedostupný · Bez značky: nenastaveno",
+  "mobile.crewSchedule.dayOver": "Tento den už skončil. Jeho hodiny už nelze změnit.",
   "mobile.crewSchedule.dayWithWindow": "{day}, navržené okno",
   "mobile.crewSchedule.eligibleCrew": "{count, plural, one {# způsobilý člen týmu} few {# způsobilí členové týmu} many {# způsobilého člena týmu} other {# způsobilých členů týmu}}",
   "mobile.crewSchedule.emptyOffers": "Žádné nabídky. Nové nabídky se objeví zde.",

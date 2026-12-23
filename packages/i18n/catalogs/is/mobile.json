@@ -576,6 +576,7 @@
   "mobile.crewSchedule.date": "Dagsetning",
   "mobile.crewSchedule.dateHint": "ÁÁÁÁ-MM-DD · verkstaðartími",
   "mobile.crewSchedule.dayLegend": "Punktur: tímar stilltir · Kross: ótiltækur · Ekkert merki: ekki stillt",
+  "mobile.crewSchedule.dayOver": "Þessum degi er lokið. Ekki er lengur hægt að breyta tímunum.",
   "mobile.crewSchedule.dayWithWindow": "{day}, lagður til tímagluggi",
   "mobile.crewSchedule.eligibleCrew": "{count, plural, one {# hæfur liðsmaður} other {# hæfir liðsmenn}}",
   "mobile.crewSchedule.emptyOffers": "Engin boð. Ný boð birtast hér.",

@@ -576,6 +576,7 @@
   "mobile.crewSchedule.date": "Datum",
   "mobile.crewSchedule.dateHint": "JJJJ-MM-DD · locatietijd",
   "mobile.crewSchedule.dayLegend": "Stip: uren ingesteld · Kruis: niet beschikbaar · Geen teken: niet ingesteld",
+  "mobile.crewSchedule.dayOver": "Deze dag is voorbij. De uren kunnen niet meer worden gewijzigd.",
   "mobile.crewSchedule.dayWithWindow": "{day}, voorgesteld tijdvak",
   "mobile.crewSchedule.eligibleCrew": "{count, plural, one {# inzetbaar ploeglid} other {# inzetbare ploegleden}}",
   "mobile.crewSchedule.emptyOffers": "Geen aanbiedingen. Nieuwe aanbiedingen verschijnen hier.",

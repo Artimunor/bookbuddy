@@ -576,6 +576,7 @@
   "mobile.crewSchedule.date": "Data",
   "mobile.crewSchedule.dateHint": "MMMM-MM-DD · objekto laiku",
   "mobile.crewSchedule.dayLegend": "Taškas: nustatytos valandos · Kryžiukas: nepasiekiama · Be žymos: nenustatyta",
+  "mobile.crewSchedule.dayOver": "Ši diena baigėsi. Jos valandų keisti nebegalima.",
   "mobile.crewSchedule.dayWithWindow": "{day}, pasiūlytas laiko langas",
   "mobile.crewSchedule.eligibleCrew": "{count, plural, one {# tinkamas komandos narys} few {# tinkami komandos nariai} many {# tinkamo komandos nario} other {# tinkamų komandos narių}}",
   "mobile.crewSchedule.emptyOffers": "Pasiūlymų nėra. Nauji pasiūlymai pasirodys čia.",

@@ -576,6 +576,7 @@
   "mobile.crewSchedule.date": "Dátum",
   "mobile.crewSchedule.dateHint": "ÉÉÉÉ-HH-NN · helyszíni idő",
   "mobile.crewSchedule.dayLegend": "Pont: órák beállítva · Kereszt: nem elérhető · Jelölés nélkül: nincs beállítva",
+  "mobile.crewSchedule.dayOver": "Ez a nap véget ért. Az órái már nem módosíthatók.",
   "mobile.crewSchedule.dayWithWindow": "{day}, javasolt időablak",
   "mobile.crewSchedule.eligibleCrew": "{count, plural, one {# alkalmas csapattag} other {# alkalmas csapattag}}",
   "mobile.crewSchedule.emptyOffers": "Nincsenek ajánlatok. Az új ajánlatok itt jelennek meg.",

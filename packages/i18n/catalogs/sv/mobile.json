@@ -576,6 +576,7 @@
   "mobile.crewSchedule.date": "Datum",
   "mobile.crewSchedule.dateHint": "ÅÅÅÅ-MM-DD · platstid",
   "mobile.crewSchedule.dayLegend": "Punkt: tider angivna · Kryss: otillgänglig · Ingen markering: inte angivet",
+  "mobile.crewSchedule.dayOver": "Den här dagen är slut. Timmarna kan inte längre ändras.",
   "mobile.crewSchedule.dayWithWindow": "{day}, föreslaget tidsfönster",
   "mobile.crewSchedule.eligibleCrew": "{count, plural, one {# behörig teammedlem} other {# behöriga teammedlemmar}}",
   "mobile.crewSchedule.emptyOffers": "Inga erbjudanden. Nya erbjudanden visas här.",

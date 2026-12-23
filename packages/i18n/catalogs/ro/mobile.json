@@ -576,6 +576,7 @@
   "mobile.crewSchedule.date": "Dată",
   "mobile.crewSchedule.dateHint": "AAAA-LL-ZZ · ora locației",
   "mobile.crewSchedule.dayLegend": "Punct: ore setate · X: indisponibil · Fără marcaj: nesetat",
+  "mobile.crewSchedule.dayOver": "Această zi s-a încheiat. Orele ei nu mai pot fi modificate.",
   "mobile.crewSchedule.dayWithWindow": "{day}, interval propus",
   "mobile.crewSchedule.eligibleCrew": "{count, plural, one {# membru eligibil al echipei} few {# membri eligibili ai echipei} other {# de membri eligibili ai echipei}}",
   "mobile.crewSchedule.emptyOffers": "Nicio ofertă. Ofertele noi apar aici.",

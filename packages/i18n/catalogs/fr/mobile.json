@@ -576,6 +576,7 @@
   "mobile.crewSchedule.date": "Date",
   "mobile.crewSchedule.dateHint": "AAAA-MM-JJ · heure du chantier",
   "mobile.crewSchedule.dayLegend": "Point : horaires définis · Croix : indisponible · Sans marque : non défini",
+  "mobile.crewSchedule.dayOver": "Cette journée est terminée. Ses horaires ne peuvent plus être modifiés.",
   "mobile.crewSchedule.dayWithWindow": "{day}, créneau proposé",
   "mobile.crewSchedule.eligibleCrew": "{count, plural, one {# équipier éligible} other {# équipiers éligibles}}",
   "mobile.crewSchedule.emptyOffers": "Aucune offre. Les nouvelles offres apparaîtront ici.",

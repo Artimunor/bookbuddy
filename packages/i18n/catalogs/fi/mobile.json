@@ -576,6 +576,7 @@
   "mobile.crewSchedule.date": "Päivämäärä",
   "mobile.crewSchedule.dateHint": "VVVV-KK-PP · kohteen aika",
   "mobile.crewSchedule.dayLegend": "Piste: tunnit asetettu · Rasti: ei saatavilla · Ei merkkiä: ei asetettu",
+  "mobile.crewSchedule.dayOver": "Tämä päivä on päättynyt. Sen tunteja ei voi enää muuttaa.",
   "mobile.crewSchedule.dayWithWindow": "{day}, ehdotettu aikaikkuna",
   "mobile.crewSchedule.eligibleCrew": "{count, plural, one {# kelpoinen työryhmän jäsen} other {# kelpoista työryhmän jäsentä}}",
   "mobile.crewSchedule.emptyOffers": "Ei tarjouksia. Uudet tarjoukset näkyvät täällä.",

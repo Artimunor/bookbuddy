@@ -576,6 +576,7 @@
   "mobile.crewSchedule.date": "Proposal date",
   "mobile.crewSchedule.dateHint": "Proposal date format",
   "mobile.crewSchedule.dayLegend": "Worker availability week strip legend",
+  "mobile.crewSchedule.dayOver": "On the worker's availability screen, in place of the controls, for a day that has ended. The hours are the availability the worker saved for that day.",
   "mobile.crewSchedule.dayWithWindow": "Accessible label for a calendar date marked with a proposed window.",
   "mobile.crewSchedule.eligibleCrew": "Count of eligible crew in a schedule date’s agenda.",
   "mobile.crewSchedule.emptyOffers": "Empty offers",

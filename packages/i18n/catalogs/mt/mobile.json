@@ -576,6 +576,7 @@
   "mobile.crewSchedule.date": "Data",
   "mobile.crewSchedule.dateHint": "SSSS-XX-ĠĠ · ħin tas-sit",
   "mobile.crewSchedule.dayLegend": "Tikka: sigħat issettjati · Salib: mhux disponibbli · L-ebda marka: mhux issettjat",
+  "mobile.crewSchedule.dayOver": "Dan il-jum spiċċa. Is-sigħat tiegħu ma jistgħux jinbidlu aktar.",
   "mobile.crewSchedule.dayWithWindow": "{day}, faxxa ta’ ħin proposta",
   "mobile.crewSchedule.eligibleCrew": "{count, plural, one {# membru tat-tim eliġibbli} two {# membri tat-tim eliġibbli} few {# membri tat-tim eliġibbli} many {#-il membru tat-tim eliġibbli} other {# membru tat-tim eliġibbli}}",
   "mobile.crewSchedule.emptyOffers": "L-ebda offerta. Offerti ġodda jidhru hawnhekk.",
