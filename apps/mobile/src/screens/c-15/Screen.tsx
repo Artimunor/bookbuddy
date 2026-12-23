@@ -10,7 +10,8 @@ import { Badge, Button, Card, Dock, Screen, StatusBanner } from "../../ui/contro
 import { Copy } from "../../ui/controls/shared";
 import { useBeaconTheme } from "../../ui/theme";
 import { statusLabel } from "../c-06/Screen";
-import { changeReadings, decisionPayload } from "../c-06/reading";
+import { useRereadWhilePending } from "../f-03/use-request-twin";
+import { changeReadings, decisionPayload, hasPendingTranslation } from "../c-06/reading";
 import { consentEffects, ReadingLine, ReadingTwin } from "../c-06/ReadingCards";
 import { confirmAction } from "../s-17/confirmAction";
 
@@ -25,6 +26,7 @@ export default function ChangeScreen() {
   const pendingRejection = useCommandStatus(versionId ? commandIntentKey(declineChangeVersionRoute, versionId) : null);
   const t = useT(); const format = useFormat();
   const read = remote.data?.audience === "customer" ? remote.data : null;
+  useRereadWhilePending(remote.status === "ready" && hasPendingTranslation(read), remote.refresh);
   const checking = pendingApproval !== "idle" || pendingRejection !== "idle";
   const [opening, setOpening] = useState<{ versionId: string; proposalId: string; fallback: string } | null>(null);
   const lookingUpCurrent = !!opening && opening.versionId === versionId;

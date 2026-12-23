@@ -12,7 +12,8 @@ import { Copy } from "../../ui/controls/shared";
 import { useBeaconTheme } from "../../ui/theme";
 import { readingLanguageLabel } from "../s-12/language";
 import { quoteEvidenceOpeners, type QuoteEvidenceOpener } from "./evidence";
-import { quoteReadings } from "./reading";
+import { useRereadWhilePending } from "../f-03/use-request-twin";
+import { hasPendingTranslation, quoteReadings } from "./reading";
 import { ReadingLine, ReadingTwin } from "./ReadingCards";
 
 export type CustomerQuote = Extract<QuoteVersion, { audience: "customer" }>;
@@ -40,6 +41,8 @@ export default function QuoteScreen() {
   const remote = useRemote(getQuoteVersionRoute, { params: { j: jobId ?? "", id: versionId ?? "" } }, { enabled: !!jobId && !!versionId });
   const router = useRouter();
   const data = remote.data?.audience === "customer" ? remote.data : null;
+  // The approval sheet (c-07) renders this screen over the same shared read, so this is the only re-read for the pair.
+  useRereadWhilePending(remote.status === "ready" && hasPendingTranslation(data), remote.refresh);
   const evidence = remote.status === "ready" ? data?.evidence ?? [] : [];
   const evidenceScope = data ? { caller: "quote" as const, parentScopeId: data.id } : null;
   const evidenceUrls = useMediaReadBatch(evidence.map(item => item.attachmentId), evidenceScope);

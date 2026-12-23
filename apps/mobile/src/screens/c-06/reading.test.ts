@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { changeReadings, decisionPayload, quoteReadings } from "./reading";
+import { changeReadings, decisionPayload, hasPendingTranslation, quoteReadings } from "./reading";
 
 type QuoteInput = Parameters<typeof quoteReadings>[0];
 type ChangeInput = Parameters<typeof changeReadings>[0];
@@ -85,4 +85,12 @@ test("only a reviewed aid yields a reading reference in a decision", () => {
   expect(decisionPayload({ terms, readingAid: noAid })).toEqual({ termsHash: "terms_hash" });
   expect(decisionPayload({ terms, readingAid: { status: "pending" } })).toEqual({ termsHash: "terms_hash" });
   expect(decisionPayload({ terms, readingAid: reviewedAid })).toEqual({ termsHash: "terms_hash", readingArtifactRef: "reading_artifact" });
+});
+
+test("a re-read is wanted only while some translation is pending", () => {
+  expect(hasPendingTranslation(null)).toBe(false);
+  expect(hasPendingTranslation({})).toBe(false);
+  expect(hasPendingTranslation({ translation: machine, termsTranslation: { status: "unavailable" } })).toBe(false);
+  expect(hasPendingTranslation({ translation: machine, termsTranslation: { status: "pending" } })).toBe(true);
+  expect(hasPendingTranslation({ translation: machine, approvedBase: { translation: { status: "pending" } } })).toBe(true);
 });

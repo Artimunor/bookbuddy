@@ -69,3 +69,10 @@ export function changeReadings(c: Pick<CustomerChange, "readingAid" | "translati
 export function decisionPayload(version: Pick<CustomerQuote | CustomerChange, "readingAid"> & { terms: { hash: string } }) {
   return { termsHash: version.terms.hash, ...(version.readingAid.status === "ready" ? { readingArtifactRef: version.readingAid.ref } : {}) };
 }
+
+type Translations = { translation?: { status: string } | null; termsTranslation?: { status: string } | null; approvedBase?: { translation?: { status: string } | null } };
+
+/** True while any machine translation on the version is still being produced, so one later re-read is worth making. */
+export function hasPendingTranslation(version: Translations | null | undefined) {
+  return [version?.translation, version?.termsTranslation, version?.approvedBase?.translation].some(translation => translation?.status === "pending");
+}
