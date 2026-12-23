@@ -1,5 +1,5 @@
 import { native } from "@plannearby/design-tokens";
-import type { ComponentRef, Ref } from "react";
+import type { ComponentRef, ReactNode, Ref } from "react";
 import { ActivityIndicator, I18nManager, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useBeaconTheme } from "../theme";
 import { BeaconIcon, GlyphIcon } from "./icons";
@@ -152,10 +152,12 @@ export type DockProps = {
   primary: ControlAction & { live?: boolean; destructive?: boolean; glyph?: string };
   secondary?: ControlAction & { glyph?: string; iconOnly?: boolean };
   context?: string;
+  /** A choice that changes what the primary action does, kept in view next to it. */
+  option?: ReactNode;
 };
 
 // Use as Screen.dock or Sheet.dock so the footer stays outside the scrolling content.
-export function Dock({ primary: { live, destructive, ...primary }, secondary, context }: DockProps) {
+export function Dock({ primary: { live, destructive, ...primary }, secondary, context, option }: DockProps) {
   const { color, field, space, shadow } = useBeaconTheme();
   const { fontScale } = useWindowDimensions();
   const iconAction = secondary?.iconOnly && fontScale < 1.5;
@@ -174,6 +176,7 @@ export function Dock({ primary: { live, destructive, ...primary }, secondary, co
       },
     ]}>
       {!!context && <Copy variant="supporting" style={{ color: color.muted, textAlign: "center" }}>{context}</Copy>}
+      {option}
       {iconAction && secondary ? <View style={{ flexDirection: "row", alignItems: "center", gap: controlMetrics(field).controlGap }}>
         <View style={{ flex: 1, minWidth: 0 }}>{primaryButton}</View>
         <Button {...secondary} variant="neutral" />

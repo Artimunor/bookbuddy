@@ -1,5 +1,6 @@
 import { departAssignmentRoute } from "@plannearby/api-contract";
-import { visitTripRange, withinVisitTrip } from "@plannearby/domain";
+import { visitTripRange } from "@plannearby/domain";
+import { nextTripEdge, tripOffer } from "./share";
 import { uuid } from "expo";
 import { useRouter, type Href } from "expo-router";
 import { useEffect, useState } from "react";
@@ -39,6 +40,15 @@ function DepartRoute() {
   const [share, setShare] = useState<boolean | null>(null);
   const [shareRefused, setShareRefused] = useState(false);
   const sharing = !!trip && trip.visitId === f.data?.visitId;
+  const [now, setNow] = useState(Date.now);
+  const booked = f.data?.bookedWindow;
+  useEffect(() => {
+    const edge = booked ? nextTripEdge(booked, now) : null;
+    // Estimate options are rounded to the clock, and the offer to share appears and ends at fixed moments: a sheet left open must follow both.
+    const wait = Math.min(edge === null ? Infinity : edge - now + 1, 30_000);
+    const timer = setTimeout(() => setNow(Date.now()), wait);
+    return () => clearTimeout(timer);
+  }, [booked?.startsAt, booked?.endsAt, now]);
   const viewerZone = bootstrap?.preferences.twoClock ? bootstrap.preferences.displayZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone : undefined;
   const back = () => router.canGoBack() ? router.back() : router.replace(`/w/shifts/${f.shiftId}?assignmentId=${encodeURIComponent(f.assignmentId)}` as Href);
   useEffect(() => {
@@ -53,17 +63,17 @@ function DepartRoute() {
     if (accountId) void rememberShare(accountId, next);
     if (next && !await requestAccess()) refuse();
   }
-  async function send(band: Band) {
+  async function send(band: Band, shared: boolean) {
     if (!f.data || share === null || f.offline || f.data.state !== "confirmed" || attendance.arrival || f.data.attendance.arrival || command.state === "sending" || command.state === "checking" || band.endsAt <= Date.now()) return;
     const result = await command.run({ params: { id: f.assignmentId }, body: { payload: { id: uuid.v4(), band, expectedAudience: f.data.isLead ? "crew_and_customer" : "crew_only" } } });
     if (result.ok) {
-      if (share && !sharing && withinVisitTrip(f.data.bookedWindow, Date.now())) void start({ visitId: f.data.visitId, assignmentId: f.assignmentId }).then(outcome => { if (outcome === "denied") refuse(); });
+      if (shared) void start({ visitId: f.data.visitId, assignmentId: f.assignmentId }).then(outcome => { if (outcome === "denied") refuse(); });
       await f.refresh();
     }
   }
-  return <><LiveShiftView {...f} attendance={attendance} onBack={back} onNavigate={path => router.push(path as Href)} onRetry={() => void f.refresh()} /><DepartSheet data={f.data} offline={f.offline} arrived={!!(attendance.arrival || f.data?.attendance.arrival)} commandState={command.state} receipt={command.result} share={share} shareRefused={shareRefused} notificationsOff={offScreen === "refused"} sharing={sharing} onShareChange={next => void changeShare(next)} onSend={band => void send(band)} onClose={back} now={Date.now()} viewerZone={viewerZone} /></>;
+  return <><LiveShiftView {...f} attendance={attendance} onBack={back} onNavigate={path => router.push(path as Href)} onRetry={() => void f.refresh()} /><DepartSheet data={f.data} offline={f.offline} arrived={!!(attendance.arrival || f.data?.attendance.arrival)} commandState={command.state} receipt={command.result} share={share} shareRefused={shareRefused} notificationsOff={offScreen === "refused"} sharing={sharing} onShareChange={next => void changeShare(next)} onSend={(band, shared) => void send(band, shared)} onClose={back} now={now} viewerZone={viewerZone} /></>;
 }
-export function DepartSheet({ data, offline, arrived, commandState, receipt, share, shareRefused, notificationsOff, sharing, onShareChange, onSend, onClose, now, viewerZone }: { data: FieldShift | null; offline: boolean; arrived: boolean; commandState: string; receipt: { at: number } | null; share: boolean | null; shareRefused: boolean; notificationsOff: boolean; sharing: boolean; onShareChange: (share: boolean) => void; onSend: (band: Band) => void; onClose: () => void; now: number; viewerZone?: string }) {
+export function DepartSheet({ data, offline, arrived, commandState, receipt, share, shareRefused, notificationsOff, sharing, onShareChange, onSend, onClose, now, viewerZone }: { data: FieldShift | null; offline: boolean; arrived: boolean; commandState: string; receipt: { at: number } | null; share: boolean | null; shareRefused: boolean; notificationsOff: boolean; sharing: boolean; onShareChange: (share: boolean) => void; onSend: (band: Band, shared: boolean) => void; onClose: () => void; now: number; viewerZone?: string }) {
   const t = useT(); const offScreenNote = useOffScreenNote(); const format = useFormat(); const { color, radius, space } = useBeaconTheme(); const { fontScale } = useWindowDimensions();
   const [minutes, setMinutes] = useState(15); const [other, setOther] = useState(false); const [custom, setCustom] = useState("");
   const [base, setBase] = useState(() => Math.floor(now / 300000) * 300000);
@@ -81,11 +91,15 @@ export function DepartSheet({ data, offline, arrived, commandState, receipt, sha
   const busy = commandState === "sending" || commandState === "checking"; const sent = !!receipt && commandState === "done";
   const tooLate = !!data && now >= visitTripRange(data.bookedWindow).closesAt;
   const eligible = !!data && !tooLate && share !== null && data.state === "confirmed" && !offline && !arrived && !busy && !sent && !!band && band.endsAt > now && (!other || (customAt !== null && customAt > now));
-  const shareable = !!data && withinVisitTrip(data.bookedWindow, now);
-  const starts = shareable && share && !sharing;
+  const { shareable, starts } = data ? tripOffer(data.bookedWindow, now, share, sharing) : { shareable: false, starts: false };
   const action = data?.estimate ? starts ? t("mobile.briefing.sendUpdateShare") : t("mobile.briefing.sendUpdate")
     : starts ? t("mobile.briefing.sendWayShare") : t("mobile.briefing.sendWay");
-  return <Sheet visible title={t("mobile.briefing.depart")} closeLabel={t("mobile.liveShift.close")} onClose={onClose} dock={<Dock context={offline ? t("mobile.briefing.notSent") : undefined} primary={sent ? { label: t("mobile.liveShift.backToShift"), onPress: onClose } : { label: action, onPress: () => { if (band) onSend(band); }, disabled: !eligible, busy, live: true }} />}>
+  const shareOption = shareable && !sharing && !sent ? <Card dense>
+    <SwitchRow glyph="pin" label={t("mobile.liveMap.shareToggle")} value={!!share} disabled={busy || offline || share === null} onValueChange={onShareChange} />
+    {shareRefused && <Copy accessibilityRole="alert">{t("mobile.liveMap.permissionError")}</Copy>}
+    {shareRefused && Platform.OS !== "web" && <Button variant="quiet" label={t("mobile.media.openSettings")} onPress={() => { void Linking.openSettings(); }} />}
+  </Card> : undefined;
+  return <Sheet visible title={t("mobile.briefing.depart")} closeLabel={t("mobile.liveShift.close")} onClose={onClose} dock={<Dock context={offline ? t("mobile.briefing.notSent") : undefined} option={shareOption} primary={sent ? { label: t("mobile.liveShift.backToShift"), onPress: onClose } : { label: action, onPress: () => { if (band) onSend(band, starts); }, disabled: !eligible, busy, live: true }} />}>
     {!data && <Copy>{t("mobile.liveShift.unavailable")}</Copy>}
     {tooLate && !arrived && !sent && <Copy>{t("mobile.liveShift.notEligible")}</Copy>}
     {data && <>
@@ -119,11 +133,7 @@ export function DepartSheet({ data, offline, arrived, commandState, receipt, sha
       </View>
     {other && <><TextField label={t("mobile.briefing.enterTime")} value={custom} onChangeText={setCustom} /><NativePicker label={t("mobile.briefing.enterTime")} mode="time" date={date} time={custom} zone={zone} onChange={setCustom} />{(!customAt || customAt <= now) && <Copy>{t("mobile.briefing.invalidTime")}</Copy>}</>}
     {estimate && <Card dense><Copy>{data.isLead ? t("mobile.briefing.customer", { name: data.foremanName, band: `${estimate.time} · ${estimate.zone}` }) : shareable ? t("mobile.briefing.internal", { name: data.foremanName }) : t("mobile.briefing.internalQuiet", { name: data.foremanName })}</Copy>{estimate.viewer && <Copy variant="supporting">{estimate.viewer}</Copy>}</Card>}
-    {shareable && !sharing && <Card dense>
-      <SwitchRow glyph="pin" label={t("mobile.liveMap.shareToggle")} description={notificationsOff ? t("mobile.liveMap.shareToggleHint") : `${t("mobile.liveMap.shareToggleHint")} ${offScreenNote}`} value={!!share} disabled={busy || sent || offline || share === null} onValueChange={onShareChange} />
-      {shareRefused && <Copy accessibilityRole="alert">{t("mobile.liveMap.permissionError")}</Copy>}
-      {shareRefused && Platform.OS !== "web" && <Button variant="quiet" label={t("mobile.media.openSettings")} onPress={() => { void Linking.openSettings(); }} />}
-    </Card>}
+    {shareable && !sharing && <Copy variant="supporting" style={{ color: color.muted }}>{notificationsOff ? t("mobile.liveMap.shareToggleHint") : `${t("mobile.liveMap.shareToggleHint")} ${offScreenNote}`}</Copy>}
     {notificationsOff && (starts || sharing) && <Card dense>
       <Copy accessibilityRole="alert">{t("mobile.trip.notificationsOff")}</Copy>
       <Button variant="quiet" label={t("mobile.media.openSettings")} onPress={() => { void Linking.openSettings(); }} />

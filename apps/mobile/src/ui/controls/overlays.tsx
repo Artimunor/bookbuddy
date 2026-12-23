@@ -1,5 +1,5 @@
 import { native } from "@plannearby/design-tokens";
-import { useContext, useEffect, useId, useRef, type ComponentRef, type ReactNode, type RefObject } from "react";
+import { useContext, useEffect, useId, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from "react";
 import { AccessibilityInfo, Keyboard, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBeaconTheme } from "../theme";
@@ -59,9 +59,11 @@ function Overlay({ visible, title, subtitle, closeLabel, onClose, children, retu
   footer?: ReactNode;
 }) {
   const { scheme, color, field, radius, space, shadow } = useBeaconTheme();
-  const { height, fontScale } = useWindowDimensions();
-  // Let even the footer scroll on a short display or with very large text.
-  const scrollFooter = height < 520 || fontScale >= 1.5;
+  const { height } = useWindowDimensions();
+  // A footer stays pinned so its controls are always in view; it scrolls only when it would take over the display.
+  const [footerHeight, setFooterHeight] = useState(0);
+  const scrollFooter = height < 520 || footerHeight > height / 2;
+  const measuredFooter = footer ? <View onLayout={({ nativeEvent }) => setFooterHeight(nativeEvent.layout.height)}>{footer}</View> : null;
   const notice = useContext(ScreenNoticeContext);
   const insets = useSafeAreaInsets();
   const titleId = useId();
@@ -138,10 +140,10 @@ function Overlay({ visible, title, subtitle, closeLabel, onClose, children, retu
               <View style={{ paddingHorizontal: space.contentInset, paddingBottom: space.contentInset, gap: controlMetrics(field).controlGap }}>
                 {children}
               </View>
-              {scrollFooter && footer}
+              {scrollFooter && measuredFooter}
             </ScrollView>
             {sheet && notice}
-            {!scrollFooter && footer}
+            {!scrollFooter && measuredFooter}
             {sheet && <SafeAreaView edges={["bottom"]} style={{ backgroundColor: footer ? color.surface : color.raised }} />}
           </View>
         </KeyboardAvoidingView>
