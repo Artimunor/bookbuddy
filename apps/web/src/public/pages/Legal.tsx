@@ -10,6 +10,7 @@ export function Privacy() {
     { title: t("web.public.privacy.s1Title"), body: t("web.public.privacy.s1Body") },
     { title: t("web.public.privacy.s2Title"), body: t("web.public.privacy.s2Body") },
     { title: t("web.public.privacy.s3Title"), body: t("web.public.privacy.s3Body") },
+    { title: t("web.public.privacy.s4Title"), body: t("web.public.privacy.s4Body") },
   ];
 
   return (
