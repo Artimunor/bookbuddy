@@ -5,6 +5,7 @@ type LineValue = { quantity: string; amount: string };
 type Line = {
   id: string;
   label: string;
+  labelLang?: string;
   description?: AuthoredPassage;
   current: LineValue | null;
   previous?: LineValue | null;
@@ -58,7 +59,7 @@ export function QuoteTable({ caption, labels, lines, totals, compare = false }: 
             const rowId = `${id}-line-${index}`;
             return <tr key={line.id}>
               <th id={rowId} scope="row" headers={itemId}>
-                <bdi>{line.label}</bdi>
+                <bdi lang={line.labelLang}>{line.label}</bdi>
                 {line.description && <span className="bb-passage block text-supporting text-muted" dir="auto" lang={line.description.lang}>{line.description.text}</span>}
                 {compare && line.changeLabel && <span className="block text-supporting text-info-ink">{line.changeLabel}</span>}
               </th>
