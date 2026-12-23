@@ -2,7 +2,7 @@ import { finishVisitWorkRoute, getJobRoute, getVisitLiveRoute, startVisitWorkRou
 import { formatSiteDateTime, JOURNEY_STEPS, type ClockParts, type SiteDateTime } from "@plannearby/domain";
 import { uuid } from "expo";
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter, type Href } from "expo-router";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import { View } from "react-native";
 import { useCommand, useRemote } from "../../api";
 import { useLiveHints } from "../../api/live";
@@ -17,6 +17,7 @@ import { useBeaconTheme } from "../../ui/theme";
 import { siteWindow } from "../c-01/clock";
 import { journeyLabels } from "../c-01/common";
 import { stageLabel } from "../f-01/Screen";
+import { CustomerRequest } from "../f-04/request";
 import { confirmAction } from "../s-17/confirmAction";
 
 type Job = Extract<Extract<JobDetail, { audience: "foreman" }>["job"], { view: "whole" }>;
@@ -85,16 +86,17 @@ function JobControlRoute({ jobId, fromSwitch }: { jobId: string; fromSwitch: boo
     onRetryEarlier={() => { void earlierRead.refresh(); }}
     locationSharing={locationShare.sharing} locationBusy={locationShare.busy} locationError={locationShare.error} onToggleLocationShare={locationShare.toggle}
     onBack={() => router.back()} onRetry={() => { retryLive(); void jobRead.refresh(); if (visitId) void visitRead.refresh(); }}
-    onNavigate={path => router.push(path as Href)} onWork={work} />;
+    onNavigate={path => router.push(path as Href)} onWork={work}
+    request={jobId ? <CustomerRequest jobId={jobId} onNavigate={path => router.push(path as Href)} /> : undefined} />;
 }
 export function JobControlView({ job, visit, status, visitStatus, busy, checking, failed, onBack, onRetry, onNavigate, onWork, initialView,
   viewMode, onView, earlier = [], earlierStatus, onEarlier, onRetryEarlier, payee, canSwitchToProvider,
-  locationSharing, locationBusy = false, locationError = null, onToggleLocationShare }: {
+  locationSharing, locationBusy = false, locationError = null, onToggleLocationShare, request }: {
   job: Job | null; visit: ForemanVisitControl | null; status: RemoteStatus; visitStatus: RemoteStatus; busy: boolean; checking: boolean; failed: boolean;
   onBack: () => void; onRetry: () => void; onNavigate: (path: string) => void; onWork: (kind: "start" | "finish") => void;
   initialView?: ViewMode; viewMode?: ViewMode; onView?: (view: ViewMode) => void; earlier?: Moment[]; earlierStatus?: RemoteStatus;
   onEarlier?: () => void; onRetryEarlier?: () => void; payee?: string; canSwitchToProvider?: boolean;
-  locationSharing?: boolean; locationBusy?: boolean; locationError?: string | null; onToggleLocationShare?: (next: boolean) => void;
+  locationSharing?: boolean; locationBusy?: boolean; locationError?: string | null; onToggleLocationShare?: (next: boolean) => void; request?: ReactNode;
 }) {
   const t = useT(), { locale } = useLocale(); const { space } = useBeaconTheme(); const [previewView, setPreviewView] = useState<ViewMode>(initialView ?? "today");
   const view = viewMode ?? previewView;
@@ -216,6 +218,7 @@ export function JobControlView({ job, visit, status, visitStatus, busy, checking
       {!hasSignedOff && visit?.work?.kind === "work_finished" && <Copy>{t("mobile.jobControl.awaiting")}</Copy>}
       </>}
       {!hasSignedOff && assignmentShift && !assignmentSlot && <Copy>{t("mobile.jobControl.assignUnavailable")}</Copy>}
+      {request}
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.grid[2] }}>
         {[...(view === "today" ? [{ glyph: "≋", label: t("mobile.jobControl.quote"), path: versionPath(root, "quote", job.quote?.versionId) }, { glyph: "▦", label: t("mobile.jobControl.schedule"), path: `${root}/schedule` }] : []),
           { glyph: "≡", label: t("mobile.jobControl.siteLog"), path: `${root}/site-log` },

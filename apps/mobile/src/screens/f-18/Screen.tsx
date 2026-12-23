@@ -4,7 +4,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from "expo
 import { useCallback, useMemo, useState } from "react";
 import { Image, View } from "react-native";
 import { useCommand, useRemote } from "../../api";
-import { useFormat, useLocale, useT } from "../../i18n";
+import { useFormat, useT } from "../../i18n";
 import { useSession } from "../../session";
 import { Button, Card, Dock, ListRow, Screen, StatusBanner, TwinCard } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
@@ -13,6 +13,7 @@ import { MAP_TILE_URLS } from "../../ui/map-tiles";
 import { useOffline } from "../s-02/flow";
 import { confirmAction } from "../s-17/confirmAction";
 import { siteTime } from "../f-01/Screen";
+import { useRequestTwin, useRereadWhilePending } from "../f-03/use-request-twin";
 
 type OpenRequest = RouteResponse<typeof getOpenRequestRoute.output>["job"];
 type Status = "idle" | "loading" | "ready" | "error" | "offline";
@@ -29,6 +30,7 @@ export default function OpenRequestScreen() {
   const [outcome, setOutcome] = useState<Outcome>(null);
   const [destination, setDestination] = useState<string | null>(null);
   const job = remote.data?.job.jobId === requestId ? remote.data?.job ?? null : null;
+  useRereadWhilePending(job?.request.translation?.status === "pending", remote.refresh);
   useFocusEffect(useCallback(() => { if (destination) { setDestination(null); router.replace(destination as Href); } }, [destination, router]));
   function confirm() {
     if (!job || offline || outcome || claim.state === "checking") return;
@@ -71,22 +73,16 @@ export function OpenRequestView({ job, status, offline, outcome, busy, checking,
   job: OpenRequest | null; status: Status; offline: boolean; outcome: Outcome; busy: boolean; checking: boolean; failed: boolean;
   onBack: () => void; onRetry: () => void; onAccept: () => void; onNavigate: (path: string) => void;
 }) {
-  const t = useT(); const format = useFormat(); const { locale } = useLocale();
+  const t = useT(); const format = useFormat();
   const available = !!job && !outcome && !offline && !busy;
   const dock = job && status === "ready" ? outcome
     ? <Dock primary={{ label: t("mobile.foremanHome.back"), onPress: onBack }} />
     : <Dock context={offline ? t("mobile.foremanHome.offline") : t("mobile.foremanHome.claimEffect")} primary={{ label: t("mobile.foremanHome.accept"), onPress: onAccept, disabled: !available }} />
     : undefined;
   const request = job?.request;
-  const translation = request?.translation;
-  const languages = typeof Intl.DisplayNames === "function" ? new Intl.DisplayNames(locale, { type: "language", fallback: "none" }) : null;
-  const language = (tag: string | null | undefined) => {
-    try { return tag ? languages?.of(tag) : undefined; } catch { return undefined; }
-  };
-  const translationName = translation?.status === "ready" ? language(translation.language) : undefined;
-  const unknownLanguage = t("mobile.foremanHome.unknownLanguage");
+  const { twin } = useRequestTwin();
   const requestTitle = job ? t("mobile.foremanHome.requestSent", { time: siteTime(format, job.submittedAt, job.siteZone) }) : undefined;
-  const original = { text: request?.originalText ?? "", label: t("mobile.foremanHome.original", { language: language(request?.originalLanguage) ?? unknownLanguage }) };
+  const card = request ? twin(request) : null;
   return <Screen title={t("mobile.foremanHome.openRequest")} subtitle={job?.reference} navigation={{ kind: "back", label: t("mobile.foremanHome.back"), onPress: onBack }} dock={dock}>
     {(status === "idle" || status === "loading") && <Copy>{t("mobile.foremanHome.loading")}</Copy>}
     {status === "offline" && <Copy>{t("mobile.foremanHome.offline")}</Copy>}
@@ -98,10 +94,7 @@ export function OpenRequestView({ job, status, offline, outcome, busy, checking,
       {checking && <Copy accessibilityLiveRegion="polite">{t("mobile.foremanHome.checking")}</Copy>}
       {failed && !checking && !outcome && <Copy>{t("mobile.foremanHome.failed")}</Copy>}
       {job.title && <Copy variant="sectionTitle">{job.title}</Copy>}
-      {request.originalText ? translation?.status === "ready" ?
-        <TwinCard state="translated" title={requestTitle} original={original} translation={{ text: translation.text, label: t("mobile.foremanHome.translation", { language: translationName ?? unknownLanguage }) }} /> :
-        translation ? <TwinCard state={translation.status} title={requestTitle} original={original} status={translation.status === "pending" ? t("mobile.foremanHome.pendingTranslation") : t("mobile.foremanHome.unavailableTranslation")} /> :
-        <TwinCard state="original" title={requestTitle} original={original} /> : <Copy>{t("mobile.foremanHome.voiceOnly")}</Copy>}
+      {card ? <TwinCard {...card} title={requestTitle} /> : <Copy>{t("mobile.foremanHome.voiceOnly")}</Copy>}
       <AreaMap center={job.approximatePin} label={t("mobile.foremanHome.approximateArea")} />
       <Card dense>
         {request.photos.map((photo, index) => <ListRow key={photo.attachmentId} glyph="▧" label={t("mobile.foremanHome.requestPhoto", { number: index + 1, count: request.photos.length })}

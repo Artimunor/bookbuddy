@@ -1,3 +1,4 @@
+import { requestStates, requestView } from "../f-04/preview";
 import { foremanVisitControlSchema, jobDetailSchema } from "@plannearby/api-contract";
 import type { ScreenPreview } from "../../preview/screens/types";
 import { JobControlView } from "./Screen";
@@ -33,4 +34,5 @@ export const previews: ScreenPreview[] = [
   { id: "F-05", state: "bill-draft", render: () => <JobControlView {...props} initialView="whole" job={{ ...job, quote, bill: { state: "draft", total } }} visit={null} /> },
   { id: "F-05", state: "bill-sent", render: () => <JobControlView {...props} initialView="whole" job={sentJob} visit={null} payee="Reformas Ruiz" canSwitchToProvider onEarlier={noop} /> },
   { id: "F-05", state: "paid-recorded", render: () => <JobControlView {...props} initialView="whole" job={{ ...sentJob, flags: [], journey: { step: "paid", cancelled: false, complete: true }, bill: { state: "paid_recorded", total }, history: { items: [paid, sent, signed], page: noMore } }} visit={null} /> },
+  ...requestStates.map(state => ({ id: "F-05", state: `request-${state}`, render: () => <JobControlView {...props} initialView="whole" job={job} visit={null} request={requestView(state)} /> })),
 ];

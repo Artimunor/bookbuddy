@@ -13,9 +13,11 @@ const detail = jobDetailSchema.parse({ audience: "foreman", job: {
 if (detail.audience !== "foreman" || detail.job.view !== "open") throw new Error("Invalid preview");
 const job = detail.job;
 const noop = () => {};
-const outcomes: Record<"open" | "taken" | "offline", Outcome> = { open: null, taken: "taken", offline: null };
-export const previews: ScreenPreview[] = (["open", "taken", "offline"] as const).map(state => ({
+type State = "open" | "taken" | "offline" | "translation-pending" | "translation-unavailable" | "no-translation";
+const outcomes: Record<State, Outcome> = { open: null, taken: "taken", offline: null, "translation-pending": null, "translation-unavailable": null, "no-translation": null };
+const translations = { "translation-pending": { status: "pending" }, "translation-unavailable": { status: "unavailable" }, "no-translation": null } as const;
+export const previews: ScreenPreview[] = (["open", "taken", "offline", "translation-pending", "translation-unavailable", "no-translation"] as const).map(state => ({
   id: "F-18", state,
-  render: () => <OpenRequestView job={job} status="ready" offline={state === "offline"} outcome={outcomes[state]} busy={false} checking={false} failed={false}
+  render: () => <OpenRequestView job={state in translations ? { ...job, request: { ...job.request, translation: translations[state as keyof typeof translations] } } : job} status="ready" offline={state === "offline"} outcome={outcomes[state]} busy={false} checking={false} failed={false}
     onBack={noop} onRetry={noop} onAccept={noop} onNavigate={noop} />,
 }));

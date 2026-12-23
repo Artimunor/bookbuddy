@@ -1,7 +1,7 @@
 import { createQuoteVersionRoute, getQuoteVersionRoute, issueQuoteVersionRoute, listQuoteVersionsRoute, submitQuoteReviewRoute, type QuoteVersion } from "@plannearby/api-contract";
 import { uuid } from "expo";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Image, View } from "react-native";
 import { useCommand, useRemote } from "../../api";
 import { useFormat, useT } from "../../i18n";
@@ -15,6 +15,7 @@ import { ScopeTwin, time } from "../c-06/Screen";
 import { useOffline } from "../s-02/flow";
 import { confirmAction } from "../s-17/confirmAction";
 import { minorAmount, useLocalDraft } from "./draft";
+import { CustomerRequest } from "./request";
 
 export type StaffQuote = Extract<QuoteVersion, { audience: "foreman" | "reviewer" }>;
 export type QuoteDraft = {
@@ -130,6 +131,7 @@ function QuoteRoute({ jobId, versionId }: { jobId: string; versionId?: string })
     } : undefined}
     onOpenEvidence={data ? attachmentId => openMediaPreview(attachmentId, { caller: "quote", parentScopeId: data.id }) : undefined}
     evidenceUrls={evidenceUrls}
+    request={jobId ? <CustomerRequest jobId={jobId} onNavigate={path => router.push(path as Href)} /> : undefined}
     onBack={() => router.back()} onJob={() => router.replace(`/f/jobs/${jobId}` as Href)} onRetry={refresh}
     onSend={() => { if (data && !revision) confirmNext(data); else void prepare(); }}
     onRevision={() => setRevision(true)} onChange={() => router.push(`/f/jobs/${jobId}/change` as Href)} />;
@@ -142,6 +144,7 @@ type DraftMedia = {
 type Props = {
   data: StaffQuote | null; draft: QuoteDraft; change: (draft: QuoteDraft) => void; editable: boolean; saved: boolean; saveFailed: boolean; status: string;
   offline: boolean; busy: boolean; checking: boolean; failed: boolean; hasTerms: boolean; draftMedia?: DraftMedia;
+  request?: ReactNode;
   onOpenEvidence?: (id: StaffQuote["evidence"][number]["attachmentId"]) => void;
   evidenceUrls?: ReadonlyMap<string, string>;
   onBack: () => void; onJob: () => void; onRetry: () => void; onSend: () => void; onRevision: () => void; onChange: () => void;
@@ -166,6 +169,7 @@ export function QuoteView(p: Props) {
       {p.offline && <Copy>{t("mobile.foremanQuote.offline")}</Copy>}{p.checking && <Copy>{t("mobile.foremanQuote.checking")}</Copy>}{p.failed && !p.checking && <Copy>{t("mobile.foremanQuote.failed")}</Copy>}
       {review?.state === "pending" && <Card><Copy variant="sectionTitle">{t("mobile.foremanQuote.inReview")}</Copy><Copy>{t("mobile.foremanQuote.withReviewer", { name: review.reviewerDisplayName, time: time(format, review.submittedAt, d!.job.siteZone) })}</Copy><Copy>{t("mobile.foremanQuote.notReceived")}</Copy></Card>}
       {review?.state === "returned" && <Card><Copy variant="sectionTitle">{t("mobile.foremanQuote.returned")}</Copy><Copy>{review.returnReason}</Copy></Card>}
+      {p.request}
       {p.editable ? <>
         <Card>
           <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", gap: space.grid[2] }}>
