@@ -67,7 +67,6 @@
   "web.portal.auth.unchanged": "L-apparati li diġà daħlu jibqgħu ġewwa, u l-prenotazzjonijiet u ż-żjarat ikomplu.",
   "web.portal.auth.verify": "Ivverifika l-kodiċi",
   "web.portal.auth.verifyTitle": "Iċċekkja l-email tiegħek",
-  "web.portal.auth.viewDeck": "Preżentazzjoni kummerċjali",
   "web.portal.auth.wrong": "Dak il-kodiċi ma qabilx. Fadal {count} tentattivi.",
   "web.portal.auth.yourTime": "{time} il-ħin tiegħek",
   "web.portal.closeout.addCase": "Żid ma’ dan il-każ",

@@ -67,7 +67,6 @@
   "web.portal.auth.unchanged": "Fanann gléasanna atá sínithe isteach cheana féin sínithe isteach, agus leanann áirithintí agus cuairteanna ar aghaidh.",
   "web.portal.auth.verify": "Fíoraigh an cód",
   "web.portal.auth.verifyTitle": "Seiceáil do ríomhphost",
-  "web.portal.auth.viewDeck": "Deic Tráchtála",
   "web.portal.auth.wrong": "Níor mheaitseáil an cód sin. {count} iarracht fágtha.",
   "web.portal.auth.yourTime": "{time} d’am féin",
   "web.portal.closeout.addCase": "Cuir leis an gcás seo",

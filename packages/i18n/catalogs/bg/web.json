@@ -67,7 +67,6 @@
   "web.portal.auth.unchanged": "Вече влезлите устройства остават влезли, а резервациите и посещенията продължават.",
   "web.portal.auth.verify": "Потвърди кода",
   "web.portal.auth.verifyTitle": "Проверете имейла си",
-  "web.portal.auth.viewDeck": "Търговска презентация",
   "web.portal.auth.wrong": "Кодът не съвпада. Остават {count} опита.",
   "web.portal.auth.yourTime": "{time} вашето време",
   "web.portal.closeout.addCase": "Добави към този случай",

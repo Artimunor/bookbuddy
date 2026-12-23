@@ -67,7 +67,6 @@
   "web.portal.auth.unchanged": "Les appareils déjà connectés le restent, et les réservations et visites se poursuivent.",
   "web.portal.auth.verify": "Vérifier le code",
   "web.portal.auth.verifyTitle": "Vérifiez vos e-mails",
-  "web.portal.auth.viewDeck": "Présentation commerciale",
   "web.portal.auth.wrong": "Ce code ne correspond pas. Essais restants : {count}.",
   "web.portal.auth.yourTime": "{time} votre heure",
   "web.portal.closeout.addCase": "Ajouter à ce dossier",

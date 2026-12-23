@@ -67,7 +67,6 @@
   "web.portal.auth.unchanged": "Už prihlásené zariadenia zostávajú prihlásené a rezervácie aj návštevy pokračujú.",
   "web.portal.auth.verify": "Overiť kód",
   "web.portal.auth.verifyTitle": "Skontrolujte si e-mail",
-  "web.portal.auth.viewDeck": "Obchodná prezentácia",
   "web.portal.auth.wrong": "Tento kód sa nezhoduje. Zostávajúce pokusy: {count}.",
   "web.portal.auth.yourTime": "{time} vášho času",
   "web.portal.closeout.addCase": "Pridať k tomuto prípadu",

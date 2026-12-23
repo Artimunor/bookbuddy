@@ -67,7 +67,6 @@
   "web.portal.auth.unchanged": "Enheder, der allerede er logget ind, forbliver logget ind, og bookinger og besøg fortsætter.",
   "web.portal.auth.verify": "Bekræft kode",
   "web.portal.auth.verifyTitle": "Tjek din e-mail",
-  "web.portal.auth.viewDeck": "Kommerciel præsentation",
   "web.portal.auth.wrong": "Koden passede ikke. {count} forsøg tilbage.",
   "web.portal.auth.yourTime": "{time} din tid",
   "web.portal.closeout.addCase": "Tilføj til denne sag",

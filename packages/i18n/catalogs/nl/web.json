@@ -67,7 +67,6 @@
   "web.portal.auth.unchanged": "Apparaten die al zijn ingelogd blijven ingelogd, en boekingen en bezoeken lopen gewoon door.",
   "web.portal.auth.verify": "Code verifiëren",
   "web.portal.auth.verifyTitle": "Controleer je e-mail",
-  "web.portal.auth.viewDeck": "Commerciële presentatie",
   "web.portal.auth.wrong": "Die code klopte niet. Nog {count} pogingen over.",
   "web.portal.auth.yourTime": "{time} jouw tijd",
   "web.portal.closeout.addCase": "Toevoegen aan dit dossier",

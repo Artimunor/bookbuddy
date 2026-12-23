@@ -67,7 +67,6 @@
   "web.portal.auth.unchanged": "Już zalogowane urządzenia pozostają zalogowane, a rezerwacje i wizyty działają dalej.",
   "web.portal.auth.verify": "Zweryfikuj kod",
   "web.portal.auth.verifyTitle": "Sprawdź swoją pocztę",
-  "web.portal.auth.viewDeck": "Prezentacja handlowa",
   "web.portal.auth.wrong": "Ten kod nie pasuje. Pozostało prób: {count}.",
   "web.portal.auth.yourTime": "{time} twojego czasu",
   "web.portal.closeout.addCase": "Dodaj do tej sprawy",

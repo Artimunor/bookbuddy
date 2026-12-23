@@ -85,11 +85,10 @@ export function PublicLayout() {
     applyPublicTheme(next, true);
   }
 
-  const navItems: { path: PublicPath; label: string; highlight?: boolean }[] = [
+  const navItems: { path: PublicPath; label: string }[] = [
     { path: "/", label: t("web.public.nav.home") },
     { path: "/services", label: t("web.public.nav.services") },
     { path: "/market", label: t("shared.market.title") },
-    { path: "/deck", label: t("web.public.nav.deck"), highlight: true },
     { path: "/book", label: t("web.public.nav.book") },
     { path: "/help", label: t("web.public.nav.help") },
   ];
@@ -114,10 +113,9 @@ export function PublicLayout() {
               <Link
                 key={item.path}
                 to={localizedPath(locale.tag, item.path)}
-                className={`pn-nav-link${item.highlight ? " pn-nav-link--deck" : ""}`}
+                className="pn-nav-link"
                 aria-current={isCurrent(item.path) ? "page" : undefined}
               >
-                {item.highlight && <span className="pn-live-dot" aria-hidden="true" />}
                 {item.label}
               </Link>
             ))}
@@ -215,7 +213,6 @@ export function PublicLayout() {
             <div className="pn-footer-col">
               <h2>{t("web.public.footer.company")}</h2>
               <ul>
-                <li><Link to={localizedPath(locale.tag, "/deck")}>{t("web.public.nav.deck")}</Link></li>
                 <li><Link to={localizedPath(locale.tag, "/help")}>{t("web.public.nav.help")}</Link></li>
                 <li><Link to={localizedPath(locale.tag, "/privacy")}>{t("web.public.footer.privacy")}</Link></li>
                 <li><Link to={localizedPath(locale.tag, "/terms")}>{t("web.public.footer.terms")}</Link></li>

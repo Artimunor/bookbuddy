@@ -67,7 +67,6 @@
   "web.portal.auth.unchanged": "Jo sisäänkirjautuneet laitteet pysyvät kirjautuneina, ja varaukset sekä käynnit jatkuvat normaalisti.",
   "web.portal.auth.verify": "Vahvista koodi",
   "web.portal.auth.verifyTitle": "Tarkista sähköpostisi",
-  "web.portal.auth.viewDeck": "Kaupallinen esite",
   "web.portal.auth.wrong": "Koodi ei täsmännyt. {count} yritystä jäljellä.",
   "web.portal.auth.yourTime": "{time} omaa aikaasi",
   "web.portal.closeout.addCase": "Lisää tähän tapaukseen",

@@ -67,7 +67,6 @@
   "web.portal.auth.unchanged": "Već prijavljeni uređaji ostaju prijavljeni, a rezervacije i dolasci se nastavljaju.",
   "web.portal.auth.verify": "Potvrdi kod",
   "web.portal.auth.verifyTitle": "Provjerite svoju e-poštu",
-  "web.portal.auth.viewDeck": "Komercijalna prezentacija",
   "web.portal.auth.wrong": "Taj kod ne odgovara. Preostalo pokušaja: {count}.",
   "web.portal.auth.yourTime": "{time} po vašem vremenu",
   "web.portal.closeout.addCase": "Dodaj u ovaj slučaj",

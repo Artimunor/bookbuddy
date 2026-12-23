@@ -67,7 +67,6 @@
   "web.portal.auth.unchanged": "Tæki sem þegar eru skráð inn haldast inni og bókanir og heimsóknir halda áfram.",
   "web.portal.auth.verify": "Staðfesta kóða",
   "web.portal.auth.verifyTitle": "Athugaðu tölvupóstinn þinn",
-  "web.portal.auth.viewDeck": "Kynningarefni",
   "web.portal.auth.wrong": "Kóðinn passaði ekki. Tilraunir eftir: {count}.",
   "web.portal.auth.yourTime": "{time} að þínum tíma",
   "web.portal.closeout.addCase": "Bæta við mál",

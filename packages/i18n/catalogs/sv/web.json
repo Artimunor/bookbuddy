@@ -67,7 +67,6 @@
   "web.portal.auth.unchanged": "Enheter som redan är inloggade förblir inloggade, och bokningar och besök fortsätter som vanligt.",
   "web.portal.auth.verify": "Verifiera kod",
   "web.portal.auth.verifyTitle": "Kontrollera din e-post",
-  "web.portal.auth.viewDeck": "Kommersiell presentation",
   "web.portal.auth.wrong": "Koden stämde inte. {count} försök kvar.",
   "web.portal.auth.yourTime": "{time} din tid",
   "web.portal.closeout.addCase": "Lägg till i ärendet",

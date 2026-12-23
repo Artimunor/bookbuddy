@@ -67,7 +67,6 @@
   "web.portal.auth.unchanged": "Že prijavljene naprave ostanejo prijavljene, rezervacije in obiski pa potekajo naprej.",
   "web.portal.auth.verify": "Potrdi kodo",
   "web.portal.auth.verifyTitle": "Preverite e-pošto",
-  "web.portal.auth.viewDeck": "Komercialna predstavitev",
   "web.portal.auth.wrong": "Ta koda se ni ujemala. Preostali poskusi: {count}.",
   "web.portal.auth.yourTime": "{time} vaš čas",
   "web.portal.closeout.addCase": "Dodaj tej zadevi",

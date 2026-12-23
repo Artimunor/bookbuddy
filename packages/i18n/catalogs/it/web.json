@@ -67,7 +67,6 @@
   "web.portal.auth.unchanged": "I dispositivi già connessi restano connessi e le prenotazioni e le visite continuano.",
   "web.portal.auth.verify": "Verifica codice",
   "web.portal.auth.verifyTitle": "Controlla la tua email",
-  "web.portal.auth.viewDeck": "Presentazione commerciale",
   "web.portal.auth.wrong": "Il codice non corrisponde. {count} tentativi rimasti.",
   "web.portal.auth.yourTime": "{time} (la tua ora)",
   "web.portal.closeout.addCase": "Aggiungi a questa pratica",

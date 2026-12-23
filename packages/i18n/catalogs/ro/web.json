@@ -67,7 +67,6 @@
   "web.portal.auth.unchanged": "Dispozitivele deja conectate rămân conectate, iar programările și vizitele continuă normal.",
   "web.portal.auth.verify": "Verifică codul",
   "web.portal.auth.verifyTitle": "Verifică-ți e-mailul",
-  "web.portal.auth.viewDeck": "Prezentare comercială",
   "web.portal.auth.wrong": "Codul nu se potrivește. Încercări rămase: {count}.",
   "web.portal.auth.yourTime": "{time} ora ta",
   "web.portal.closeout.addCase": "Adaugă la acest caz",

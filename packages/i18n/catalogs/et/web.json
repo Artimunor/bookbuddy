@@ -67,7 +67,6 @@
   "web.portal.auth.unchanged": "Juba sisse logitud seadmed jäävad sisse logituks ning broneeringud ja visiidid jätkuvad.",
   "web.portal.auth.verify": "Kinnita kood",
   "web.portal.auth.verifyTitle": "Kontrolli oma e-posti",
-  "web.portal.auth.viewDeck": "Äriesitlus",
   "web.portal.auth.wrong": "See kood ei klappinud. Alles on {count} katset.",
   "web.portal.auth.yourTime": "{time} sinu aja järgi",
   "web.portal.closeout.addCase": "Lisa sellele juhtumile",

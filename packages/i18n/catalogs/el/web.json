@@ -67,7 +67,6 @@
   "web.portal.auth.unchanged": "Οι συσκευές που είναι ήδη συνδεδεμένες παραμένουν συνδεδεμένες και οι κρατήσεις και οι επισκέψεις συνεχίζονται κανονικά.",
   "web.portal.auth.verify": "Επαλήθευση κωδικού",
   "web.portal.auth.verifyTitle": "Ελέγξτε το email σας",
-  "web.portal.auth.viewDeck": "Εμπορική παρουσίαση",
   "web.portal.auth.wrong": "Αυτός ο κωδικός δεν ταιριάζει. Απομένουν {count} προσπάθειες.",
   "web.portal.auth.yourTime": "{time} η ώρα σας",
   "web.portal.closeout.addCase": "Προσθήκη σε αυτή την υπόθεση",

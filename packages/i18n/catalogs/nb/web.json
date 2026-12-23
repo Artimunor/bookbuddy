@@ -67,7 +67,6 @@
   "web.portal.auth.unchanged": "Enheter som allerede er logget inn, forblir innlogget, og bestillinger og besøk fortsetter som normalt.",
   "web.portal.auth.verify": "Bekreft kode",
   "web.portal.auth.verifyTitle": "Sjekk e-posten din",
-  "web.portal.auth.viewDeck": "Kommersiell presentasjon",
   "web.portal.auth.wrong": "Koden stemte ikke. {count} forsøk igjen.",
   "web.portal.auth.yourTime": "{time} din tid",
   "web.portal.closeout.addCase": "Legg til i denne saken",

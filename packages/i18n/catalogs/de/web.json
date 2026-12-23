@@ -67,7 +67,6 @@
   "web.portal.auth.unchanged": "Bereits angemeldete Geräte bleiben angemeldet, und Buchungen sowie Besuche laufen weiter.",
   "web.portal.auth.verify": "Code bestätigen",
   "web.portal.auth.verifyTitle": "Prüfen Sie Ihre E-Mails",
-  "web.portal.auth.viewDeck": "Geschäftspräsentation",
   "web.portal.auth.wrong": "Dieser Code stimmt nicht. Verbleibende Versuche: {count}.",
   "web.portal.auth.yourTime": "{time} Ihre Zeit",
   "web.portal.closeout.addCase": "Zu diesem Fall hinzufügen",

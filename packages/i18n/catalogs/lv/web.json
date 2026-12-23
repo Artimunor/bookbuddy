@@ -67,7 +67,6 @@
   "web.portal.auth.unchanged": "Jau pierakstītās ierīces paliek pierakstītas, un rezervācijas un vizītes turpinās.",
   "web.portal.auth.verify": "Verificēt kodu",
   "web.portal.auth.verifyTitle": "Pārbaudiet savu e-pastu",
-  "web.portal.auth.viewDeck": "Komerciālā prezentācija",
   "web.portal.auth.wrong": "Šis kods nesakrita. Atlikušo mēģinājumu skaits: {count}.",
   "web.portal.auth.yourTime": "{time} pēc jūsu laika",
   "web.portal.closeout.addCase": "Pievienot šim gadījumam",

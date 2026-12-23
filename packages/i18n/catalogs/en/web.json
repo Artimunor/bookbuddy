@@ -67,7 +67,6 @@
   "web.portal.auth.unchanged": "Devices already signed in stay signed in, and bookings and visits carry on.",
   "web.portal.auth.verify": "Verify code",
   "web.portal.auth.verifyTitle": "Check your email",
-  "web.portal.auth.viewDeck": "Commercial Deck",
   "web.portal.auth.wrong": "That code didn’t match. {count} tries left.",
   "web.portal.auth.yourTime": "{time} your time",
   "web.portal.closeout.addCase": "Add to this case",

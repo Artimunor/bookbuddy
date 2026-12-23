@@ -67,7 +67,6 @@
   "web.portal.auth.unchanged": "Os dispositivos com sessão iniciada mantêm-na, e as reservas e visitas continuam.",
   "web.portal.auth.verify": "Verificar código",
   "web.portal.auth.verifyTitle": "Consulte o seu email",
-  "web.portal.auth.viewDeck": "Apresentação",
   "web.portal.auth.wrong": "O código não corresponde. Restam {count} tentativas.",
   "web.portal.auth.yourTime": "{time} na sua hora local",
   "web.portal.closeout.addCase": "Acrescentar ao caso",

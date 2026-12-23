@@ -67,7 +67,6 @@
   "web.portal.auth.unchanged": "A már bejelentkezett eszközök bejelentkezve maradnak, a foglalások és a kiszállások pedig folytatódnak.",
   "web.portal.auth.verify": "Kód ellenőrzése",
   "web.portal.auth.verifyTitle": "Ellenőrizd az e-mailjeidet",
-  "web.portal.auth.viewDeck": "Üzleti bemutató",
   "web.portal.auth.wrong": "Ez a kód nem egyezik. Még {count} próbálkozásod maradt.",
   "web.portal.auth.yourTime": "{time} (saját idő)",
   "web.portal.closeout.addCase": "Hozzáadás ehhez az ügyhöz",

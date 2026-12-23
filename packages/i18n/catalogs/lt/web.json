@@ -67,7 +67,6 @@
   "web.portal.auth.unchanged": "Jau prisijungę įrenginiai lieka prisijungę, o užsakymai ir vizitai tęsiami toliau.",
   "web.portal.auth.verify": "Patvirtinti kodą",
   "web.portal.auth.verifyTitle": "Patikrinkite el. paštą",
-  "web.portal.auth.viewDeck": "Komercinis pristatymas",
   "web.portal.auth.wrong": "Kodas netinka. Liko bandymų: {count}.",
   "web.portal.auth.yourTime": "{time} jūsų laiku",
   "web.portal.closeout.addCase": "Papildyti šį atvejį",

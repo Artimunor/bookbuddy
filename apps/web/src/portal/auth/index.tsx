@@ -67,9 +67,6 @@ function Frame({ step, children }: { step: 1 | 2 | 3; children: ReactNode }) {
             <Link to={localizedPath(locale, "/")} className="auth-topbar-link">
               {t("web.portal.auth.backToSite")}
             </Link>
-            <Link to={localizedPath(locale, "/deck")} className="auth-topbar-link">
-              {t("web.portal.auth.viewDeck")}
-            </Link>
             {!bootstrap && (
               <LocaleDropdown
                 currentTag={locale}
