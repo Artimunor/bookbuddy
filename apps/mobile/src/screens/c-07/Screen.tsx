@@ -11,6 +11,8 @@ import { Copy } from "../../ui/controls/shared";
 import { useBeaconTheme } from "../../ui/theme";
 import { confirmAction } from "../s-17/confirmAction";
 import QuoteScreen, { type CustomerQuote } from "../c-06/Screen";
+import { decisionPayload, quoteReadings } from "../c-06/reading";
+import { ReadingLine } from "../c-06/ReadingCards";
 
 export default function ApproveQuoteScreen() {
   const { jobId, versionId } = useLocalSearchParams<{ jobId: string; versionId: string }>();
@@ -29,7 +31,7 @@ export default function ApproveQuoteScreen() {
     : busy ? "checking" : approve.state !== "idle" ? approve.state : decline.state;
   async function decide() {
     if (!read || !read.actions.approve || busy) return;
-    const outcome = await approve.run({ params: { id: read.id }, body: { payload: { termsHash: read.terms.hash, ...(read.readingAid.status === "ready" ? { readingArtifactRef: read.readingAid.ref } : {}) } } });
+    const outcome = await approve.run({ params: { id: read.id }, body: { payload: decisionPayload(read) } });
     if (outcome.ok) remote.seed(outcome.data, outcome.meta.serverTime);
     else if (outcome.error.code === "CONFLICT" || outcome.error.code === "STALE_REVISION") void remote.refresh();
   }
@@ -41,7 +43,7 @@ export default function ApproveQuoteScreen() {
       actor: read.job.namedApproverDisplayName, role: read.job.placeAlias, effects: [t("mobile.customerQuote.effects")],
       destructive: true, onReview: () => { void remote.refresh(); },
       onConfirm: async () => {
-        const result = await decline.run({ params: { id: read.id }, body: { payload: { termsHash: read.terms.hash, ...(read.readingAid.status === "ready" ? { readingArtifactRef: read.readingAid.ref } : {}) } } });
+        const result = await decline.run({ params: { id: read.id }, body: { payload: decisionPayload(read) } });
         if (result.ok) { remote.seed(result.data, result.meta.serverTime); return "confirmed"; }
         return result.error.code === "INTERNAL_ERROR" || ("delivery" in result.error && result.error.delivery === "unknown") ? "uncertain" : "invalidated";
       },
@@ -95,11 +97,11 @@ export function ApprovalView({ data, state, readStatus = "ready", twoClock = fal
       {!approved && <>
         <Copy variant="supporting">{t("mobile.customerQuote.effects")}</Copy>
         {data.viewerIsNamedApprover && <Copy variant="supporting" style={{ color: color.muted }}>{t("mobile.customerQuote.recorded")}</Copy>}
-        <Copy>{data.terms.consentText}</Copy>
+        <ReadingLine original={data.terms.consentText} originalLocale={data.terms.contractLocale} reading={quoteReadings(data).consent} />
       </>}
       <View style={{ alignSelf: "flex-start" }}><Button variant="quiet" label={t("mobile.customerQuote.terms")}
         onPress={() => setTermsVersion(showTerms ? null : data.id)} /></View>
-      {showTerms && <Card dense><Copy>{data.terms.originalText}</Copy></Card>}
+      {showTerms && <Card dense><ReadingLine original={data.terms.originalText} originalLocale={data.terms.contractLocale} reading={quoteReadings(data).terms} /></Card>}
       {data.actions.decline && !busy && !changed && <View style={{ alignSelf: "flex-start" }}>
         <Button variant="quiet" label={t("mobile.customerQuote.decline")} onPress={onDecline} />
       </View>}

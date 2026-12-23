@@ -1,6 +1,6 @@
 import { customerQuoteVersionSchema } from "@plannearby/api-contract";
 import type { ScreenPreview } from "../../preview/screens/types";
-import { quote } from "../c-06/preview";
+import { quote, translationStates } from "../c-06/preview";
 import { QuoteView } from "../c-06/Screen";
 import { ApprovalView } from "./Screen";
 const empty = () => {};
@@ -16,6 +16,7 @@ export const previews: ScreenPreview[] = [
   { id: "C-07", state: "checking", render: () => <Preview data={quote} state="checking" /> },
   { id: "C-07", state: "approved", render: () => <Preview data={approved} state="done" /> },
   { id: "C-07", state: "failed", render: () => <Preview data={quote} state="failed" /> },
+  ...translationStates.map(({ state, data }) => ({ id: "C-07", state, render: () => <Preview data={data} state="idle" /> })),
 ];
 function Preview({ data, state }: { data: typeof quote; state: "idle" | "sending" | "checking" | "conflict" | "done" | "failed" }) {
   return <><QuoteView data={data} status="ready" onBack={empty} onRetry={empty} onOpen={empty} onReview={empty} />

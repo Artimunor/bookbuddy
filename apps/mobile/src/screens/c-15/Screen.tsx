@@ -9,7 +9,9 @@ import { useSession } from "../../session";
 import { Badge, Button, Card, Dock, Screen, StatusBanner } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
 import { useBeaconTheme } from "../../ui/theme";
-import { ScopeTwin, statusLabel } from "../c-06/Screen";
+import { statusLabel } from "../c-06/Screen";
+import { changeReadings, decisionPayload } from "../c-06/reading";
+import { consentEffects, ReadingLine, ReadingTwin } from "../c-06/ReadingCards";
 import { confirmAction } from "../s-17/confirmAction";
 
 type CustomerChange = Extract<ChangeVersion, { audience: "customer" }>;
@@ -49,10 +51,10 @@ export default function ChangeScreen() {
       title: label, actionLabel: label, actionLabelKey,
       item: t("mobile.customerQuote.addition") + " · " + format.money(read.totalMinor, read.currency),
       actor: read.job.namedApproverDisplayName, role: read.job.placeAlias,
-      effects: [t("mobile.customerQuote.changeEffects"), read.terms.consentText], destructive: kind === "decline",
+      effects: [t("mobile.customerQuote.changeEffects"), ...consentEffects(t, read.terms.consentText, read.terms.contractLocale, changeReadings(read).consent)], destructive: kind === "decline",
       onReview: () => { void remote.refresh(); },
       onConfirm: async () => {
-        const input = { params: { id: read.id }, body: { payload: { termsHash: read.terms.hash, ...(read.readingAid.status === "ready" ? { readingArtifactRef: read.readingAid.ref } : {}) } } };
+        const input = { params: { id: read.id }, body: { payload: decisionPayload(read) } };
         const outcome = kind === "approve" ? await approve.run(input) : await reject.run(input);
         if (outcome.ok) { remote.seed(outcome.data, outcome.meta.serverTime); return "confirmed"; }
         return outcome.error.code === "INTERNAL_ERROR" || ("delivery" in outcome.error && outcome.error.delivery === "unknown") ? "uncertain" : "invalidated";
@@ -72,6 +74,7 @@ export function ChangeView({ data, status, twoClock = false, busy, checking, fai
   const format = useFormat();
   const { color, radius, space } = useBeaconTheme();
   const readable = status === "ready" ? data : null;
+  const readings = readable ? changeReadings(readable) : null;
   const open = readable?.state === "issued";
   const replacement = readable?.replacedBy;
   const total = readable ? format.money(readable.totalMinor, readable.currency) : "";
@@ -91,7 +94,7 @@ export function ChangeView({ data, status, twoClock = false, busy, checking, fai
     {status === "offline" && <Copy>{t("mobile.customerQuote.offline")}</Copy>}
     {status === "error" && <><Copy>{t("mobile.customerQuote.error")}</Copy><Button label={t("mobile.customerQuote.retry")} onPress={onRetry} /></>}
     {checking && <StatusBanner state="last-confirmed" label={t("mobile.customerQuote.checking")} />}
-    {readable && <>
+    {readable && readings && <>
       <View style={{ gap: space.grid[1] }}>
         <Copy variant="supporting">{issued ? t("mobile.customerQuote.sent", { name: readable.publisherDisplayName, time: issued.site }) : readable.publisherDisplayName}</Copy>
         {issued?.viewer && <Copy variant="supporting" style={{ color: color.muted }}>{issued.viewer}</Copy>}
@@ -102,18 +105,18 @@ export function ChangeView({ data, status, twoClock = false, busy, checking, fai
         <Copy>{t("mobile.customerQuote.decision", { status: statusLabel(t, readable.state), name: readable.decision.actorDisplayName, time: decision.site })}</Copy>
         {decision.viewer && <Copy variant="supporting" style={{ color: color.muted }}>{decision.viewer}</Copy>}
       </View>}
-      <ScopeTwin title={t("mobile.customerQuote.base", { number: readable.approvedBase.no }) + " · " + format.money(readable.approvedBase.totalMinor, readable.currency)} original={readable.approvedBase.scope} originalLocale={readable.approvedBase.originalLocale} status={readable.approvedBase.readingAid.status} translation={readable.approvedBase.readingAid.status === "ready" ? readable.approvedBase.readingAid.scope : undefined} translationLocale={readable.approvedBase.readingAid.status === "ready" ? readable.approvedBase.readingAid.locale : undefined} />
-      <ScopeTwin title={t("mobile.customerQuote.addition") + " · " + (readable.deltaMinor > 0 ? "+" : "") + format.money(readable.deltaMinor, readable.currency)} original={readable.originalText} originalLocale={readable.originalLocale} status={readable.readingAid.status} translation={readable.readingAid.status === "ready" ? readable.readingAid.text : undefined} translationLocale={readable.readingAid.status === "ready" ? readable.readingAid.locale : undefined} />
+      <ReadingTwin title={t("mobile.customerQuote.base", { number: readable.approvedBase.no }) + " · " + format.money(readable.approvedBase.totalMinor, readable.currency)} original={readable.approvedBase.scope} originalLocale={readable.approvedBase.originalLocale} reading={readings.base} />
+      <ReadingTwin title={t("mobile.customerQuote.addition") + " · " + (readable.deltaMinor > 0 ? "+" : "") + format.money(readable.deltaMinor, readable.currency)} original={readable.originalText} originalLocale={readable.originalLocale} reading={readings.text} />
       <Card dense>
         <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", gap: space.grid[2] }}>
           <Copy variant="label">{t("mobile.customerQuote.newTotal")}</Copy>
           <Copy variant="sectionTitle" style={{ fontVariant: ["tabular-nums"] }}>{total}</Copy>
         </View>
-        <Copy>{readable.readingAid.status === "ready" ? readable.readingAid.timing ?? readable.timing : readable.timing}</Copy>
+        <ReadingLine original={readable.timing} originalLocale={readable.originalLocale} reading={readings.timing} />
       </Card>
       {open && <View style={{ borderRadius: radius.card, backgroundColor: color.attentionSoft, padding: space.grid[4], gap: space.grid[1] }}>
         <Copy variant="label" style={{ color: color.attentionInk }}>{t("mobile.customerQuote.onHold")}</Copy>
-        <Copy style={{ color: color.attentionInk }}>{readable.readingAid.status === "ready" ? readable.readingAid.affectedItems ?? readable.affectedItems : readable.affectedItems}</Copy>
+        <ReadingLine original={readable.affectedItems} originalLocale={readable.originalLocale} reading={readings.affectedItems} ink={color.attentionInk} />
         {deadline && <Copy variant="label" style={{ color: color.attentionInk }}>{t("mobile.customerQuote.validUntil", { time: deadline.site })}</Copy>}
         {deadline?.viewer && <Copy variant="supporting" style={{ color: color.attentionInk }}>{deadline.viewer}</Copy>}
       </View>}

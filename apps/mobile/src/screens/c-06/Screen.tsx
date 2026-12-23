@@ -12,6 +12,8 @@ import { Copy } from "../../ui/controls/shared";
 import { useBeaconTheme } from "../../ui/theme";
 import { readingLanguageLabel } from "../s-12/language";
 import { quoteEvidenceOpeners, type QuoteEvidenceOpener } from "./evidence";
+import { quoteReadings } from "./reading";
+import { ReadingLine, ReadingTwin } from "./ReadingCards";
 
 export type CustomerQuote = Extract<QuoteVersion, { audience: "customer" }>;
 type T = ReturnType<typeof useT>;
@@ -52,6 +54,8 @@ export default function QuoteScreen() {
 export function QuoteView({ data, status, checking = false, onBack, onRetry, onOpen, onReview, onHistory, evidence }: { data: CustomerQuote | null; status: RemoteStatus; checking?: boolean; onBack: () => void; onRetry: () => void; onOpen: (id: string) => void; onReview: () => void; onHistory?: () => void; evidence?: readonly QuoteEvidenceOpener[] }) {
   const t = useT(); const format = useFormat(); const { color, space } = useBeaconTheme();
   const readable = status === "ready" ? data : null;
+  const readings = readable ? quoteReadings(readable) : null;
+  const machineItems = readable && readings ? readings.machineItemsLanguage(readable.items.map(item => item.lineNo)) : null;
   const active = readable?.state === "issued";
   const dock = readable && (readable.replacedBy ? <Dock primary={{ label: t("mobile.customerQuote.viewCurrent"), onPress: () => onOpen(readable.replacedBy!.id) }} /> : active ? <Dock context={!readable.viewerIsNamedApprover ? t("mobile.customerQuote.onlyApprover", { name: readable.job.namedApproverDisplayName }) : undefined} primary={{ label: readable.viewerIsNamedApprover ? t("mobile.customerQuote.review") : t("mobile.customerQuote.who"), onPress: onReview, disabled: checking }} /> : undefined);
   return <Screen title={t("mobile.customerQuote.title")} subtitle={readable ? [readable.job.reference, readable.job.jobTitle, readable.job.placeAlias].filter(Boolean).join(" · ") : undefined} navigation={{ kind: "back", label: t("mobile.customerQuote.back"), onPress: onBack }} dock={dock}>
@@ -59,7 +63,7 @@ export function QuoteView({ data, status, checking = false, onBack, onRetry, onO
     {status === "offline" && <Copy>{t("mobile.customerQuote.offline")}</Copy>}
     {status === "error" && <><Copy>{t("mobile.customerQuote.error")}</Copy><Button label={t("mobile.customerQuote.retry")} onPress={onRetry} /></>}
     {checking && <Copy variant="supporting" accessibilityLiveRegion="polite">{t("mobile.customerQuote.checking")}</Copy>}
-    {readable && <>
+    {readable && readings && <>
       {readable.replacedBy && <Copy>{t("mobile.customerQuote.replaced", { number: readable.replacedBy.no })}</Copy>}
       <Card>
         <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: space.grid[2] }}>
@@ -79,8 +83,10 @@ export function QuoteView({ data, status, checking = false, onBack, onRetry, onO
       </Card>
       <Card>
         <Copy variant="label" accessibilityRole="header">{t("mobile.customerQuote.items")}</Copy>
+        {machineItems && <Copy variant="caption" style={{ color: color.brandInk }}>{t("mobile.customerQuote.machineTranslation", { language: readingLanguageLabel(t, machineItems) })}</Copy>}
         {readable.items.map((item, index) => {
-          const translated = readable.readingAid.status === "ready" ? readable.readingAid.items.find(x => x.lineNo === item.lineNo)?.label : undefined;
+          const row = readings.item(item.lineNo);
+          const translated = row.kind === "translated" ? row.text : undefined;
           return <View key={item.lineNo} style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: space.grid[3], borderTopWidth: index ? 1 : 0, borderTopColor: color.separator, paddingTop: index ? space.grid[3] : 0 }}>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Copy>{translated ?? item.originalLabel}</Copy>
@@ -90,14 +96,14 @@ export function QuoteView({ data, status, checking = false, onBack, onRetry, onO
           </View>;
         })}
       </Card>
-      <ScopeTwin title={t("mobile.customerQuote.scope")} original={readable.scope} originalLocale={readable.originalLocale} status={readable.readingAid.status} translation={readable.readingAid.status === "ready" ? readable.readingAid.scope : undefined} translationLocale={readable.readingAid.status === "ready" ? readable.readingAid.locale : undefined} />
-      {!!readable.exclusions && <ScopeTwin title={t("mobile.customerQuote.exclusions")} original={readable.exclusions} originalLocale={readable.originalLocale} status={readable.readingAid.status} translation={readable.readingAid.status === "ready" ? readable.readingAid.exclusions : undefined} translationLocale={readable.readingAid.status === "ready" ? readable.readingAid.locale : undefined} />}
+      <ReadingTwin title={t("mobile.customerQuote.scope")} original={readable.scope} originalLocale={readable.originalLocale} reading={readings.scope} />
+      {!!readable.exclusions && <ReadingTwin title={t("mobile.customerQuote.exclusions")} original={readable.exclusions} originalLocale={readable.originalLocale} reading={readings.exclusions} />}
       {!!evidence?.length && <Card><Copy variant="label" accessibilityRole="header">{t("mobile.foremanQuote.attachments")}</Copy>
         {evidence.map(({ id, uri, open }, index) => uri
           ? <Thumb key={id} uri={uri} label={t("mobile.aftercare.photo")} onPress={open} />
           : <ListRow key={id} glyph="▣" label={t("mobile.foremanQuote.openAttachment", { number: index + 1 })} onPress={open} />)}
       </Card>}
-      <Card><Copy variant="sectionTitle">{t("mobile.customerQuote.terms")}</Copy><Copy>{readable.terms.originalText}</Copy></Card>
+      <Card><Copy variant="sectionTitle">{t("mobile.customerQuote.terms")}</Copy><ReadingLine original={readable.terms.originalText} originalLocale={readable.terms.contractLocale} reading={readings.terms} /></Card>
       {onHistory && <Button variant="quiet" label={t("mobile.customerQuote.history")} onPress={onHistory} />}
     </>}
   </Screen>;
