@@ -35,11 +35,11 @@ export default function DepartScreen() { return <BeaconThemeProvider field><Depa
 function DepartRoute() {
   const f = useFieldShift(); const router = useRouter(); const attendance = useAttendanceStatus(f.assignmentId); const command = useCommand(departAssignmentRoute);
   const { bootstrap, session } = useSession();
-  const { trip, offScreen, start, requestAccess } = useTrip();
+  const { trip, pending, offScreen, start, requestAccess } = useTrip();
   const accountId = session?.accountId;
   const [share, setShare] = useState<boolean | null>(null);
   const [shareRefused, setShareRefused] = useState(false);
-  const sharing = !!trip && trip.visitId === f.data?.visitId;
+  const sharing = !!trip && !pending && trip.visitId === f.data?.visitId;
   const [now, setNow] = useState(Date.now);
   const booked = f.data?.bookedWindow;
   useEffect(() => {
@@ -65,11 +65,9 @@ function DepartRoute() {
   }
   async function send(band: Band, shared: boolean) {
     if (!f.data || share === null || f.offline || f.data.state !== "confirmed" || attendance.arrival || f.data.attendance.arrival || command.state === "sending" || command.state === "checking" || band.endsAt <= Date.now()) return;
-    const result = await command.run({ params: { id: f.assignmentId }, body: { payload: { id: uuid.v4(), band, expectedAudience: f.data.isLead ? "crew_and_customer" : "crew_only" } } });
-    if (result.ok) {
-      if (shared) void start({ visitId: f.data.visitId, assignmentId: f.assignmentId }).then(outcome => { if (outcome === "denied") refuse(); });
-      await f.refresh();
-    }
+    const departure = command.run({ params: { id: f.assignmentId }, body: { payload: { id: uuid.v4(), band, expectedAudience: f.data.isLead ? "crew_and_customer" : "crew_only" } } });
+    if (shared) void start({ visitId: f.data.visitId, assignmentId: f.assignmentId }, departure.then(({ ok }) => ok)).then(outcome => { if (outcome === "denied") refuse(); });
+    if ((await departure).ok) await f.refresh();
   }
   return <><LiveShiftView {...f} attendance={attendance} onBack={back} onNavigate={path => router.push(path as Href)} onRetry={() => void f.refresh()} /><DepartSheet data={f.data} offline={f.offline} arrived={!!(attendance.arrival || f.data?.attendance.arrival)} commandState={command.state} receipt={command.result} share={share} shareRefused={shareRefused} notificationsOff={offScreen === "refused"} sharing={sharing} onShareChange={next => void changeShare(next)} onSend={(band, shared) => void send(band, shared)} onClose={back} now={now} viewerZone={viewerZone} /></>;
 }

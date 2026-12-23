@@ -26,8 +26,9 @@ export type OffScreen = "continues" | "pauses" | "asks" | "refused";
 /**
  * `checkAt` is when `check()` would next change something without a position arriving.
  * `locked`: the app is locked over a trip of its last user. `trip` is then null, but `state` still says whether it runs.
+ * `pending`: `trip` is captured already, but nothing is sent before its departure is accepted.
  */
-export type TripSnapshot = { trip: Trip | null; state: TripState; checkAt: number | null; locked: boolean; offScreen: OffScreen };
+export type TripSnapshot = { trip: Trip | null; pending: boolean; state: TripState; checkAt: number | null; locked: boolean; offScreen: OffScreen };
 
 /** "uncertain": no usable answer came back, so the request may still be carried out. */
 export type SendOutcome = "ok" | "not_found" | "unauthenticated" | "rate_limited" | "failed" | "uncertain";
@@ -86,7 +87,11 @@ function parseSaved(raw: string | null): Saved {
 }
 
 export interface TripController {
-  start: (target: TripTarget) => Promise<TripStart>;
+  /**
+   * Call it on the tap: phones let capture go on behind another app only if it began on screen.
+   * `departure` says whether the server has accepted that this person is on the way. Until then nothing is sent, and a refusal ends capture.
+   */
+  start: (target: TripTarget, departure?: Promise<boolean>) => Promise<TripStart>;
   /** Ask the person for access. Call it only for something they just did. */
   request: () => Promise<boolean>;
   /** Capture ends at once. Resolves when the server has been asked to remove the point, or cannot be reached. */
@@ -95,7 +100,10 @@ export interface TripController {
   subscribe: (listener: () => void) => () => void;
   /** Whether signing out now would leave a point that only this account can remove. */
   unsettled: () => boolean;
+  /** Null while the app is locked, which leaves the last credential to a running trip and to points still to be removed. */
   setLink: (link: TripLink | null) => void;
+  /** Signing out: no request is made with this credential any more. Call `stop()` first, since only that removes the point. */
+  forget: () => void;
   /** Call on every connection change: a drop and return can arrive as one online event. */
   setOnline: (online: boolean) => void;
   setForeground: (foreground: boolean) => void;
@@ -110,6 +118,8 @@ export function createTripController({ capture, storage, now = Date.now }: {
   capture: TripCapture; storage: TripStorage; now?: () => number;
 }): TripController {
   let trip: SavedTrip | null = null;
+  /** Never saved, so that a restart cannot send before the departure is accepted. */
+  let pending: SavedTrip | null = null;
   let stops: PendingStop[] = [];
   let ready = false;
   let loading: Promise<void> | null = null;
@@ -117,7 +127,7 @@ export function createTripController({ capture, storage, now = Date.now }: {
   let writes: Promise<void> = Promise.resolve();
 
   let link: TripLink | null = null;
-  /** Kept while the app is locked, for this trip alone, and never written anywhere. */
+  /** The last user's credential while the app is locked or somebody else has signed in over the lock. Never written anywhere. */
   let held: TripLink | null = null;
   let locked = false;
   let foreground = true;
@@ -135,7 +145,7 @@ export function createTripController({ capture, storage, now = Date.now }: {
   let busy = false;
   let lane: Promise<void> = Promise.resolve();
 
-  let snapshot: TripSnapshot = { trip: null, state: "off", checkAt: null, locked: false, offScreen: capture.offScreen() };
+  let snapshot: TripSnapshot = { trip: null, pending: false, state: "off", checkAt: null, locked: false, offScreen: capture.offScreen() };
   const listeners = new Set<() => void>();
 
   function within(since: number, ms: number) {
@@ -148,22 +158,39 @@ export function createTripController({ capture, storage, now = Date.now }: {
     return elapsed >= tripLimitMs || elapsed < -clockSlackMs;
   }
 
+  /** Only the account that shared a point can send or remove it. */
+  function keyTo({ accountId }: Owned): TripLink | null {
+    return link?.accountId === accountId ? link : held?.accountId === accountId ? held : null;
+  }
+
+  function dropHeld() {
+    if (!held || busy) return;
+    const { accountId } = held;
+    const needed = trip?.accountId === accountId || pending?.accountId === accountId
+      || stops.some((stop) => stop.accountId === accountId && stop.visibleUntil > now());
+    if (!needed) held = null;
+  }
+
   function publish() {
     // Whoever holds a locked phone may see that it shares and stop it, but not for which visit.
-    const running = (link ?? held) !== null && trip !== null;
+    const current = pending ?? trip;
+    const running = current !== null && keyTo(current) !== null;
     const freshUntil = running && reached && sent && within(sent.at, liveForMs) ? sent.at + liveForMs : null;
-    const goneAt = (link || locked) && !running ? Math.max(0, ...stops.map((stop) => stop.visibleUntil)) : 0;
+    // A point left by somebody else is none of the signed-in person's business.
+    const announced = running ? [] : link ? stops.filter((stop) => stop.accountId === link?.accountId) : locked ? stops : [];
+    const goneAt = Math.max(0, ...announced.map((stop) => stop.visibleUntil));
     const removing = goneAt > now();
-    const repeats = link ? stops.filter((stop) => stop.asked && stop.doubtUntil > now()).map((stop) => stop.doubtUntil) : [];
-    const checkAt = Math.min(...repeats, running && trip ? trip.startedAt + tripLimitMs : Infinity, freshUntil ?? Infinity, removing ? goneAt : Infinity);
+    const turns = stops.filter(keyTo).flatMap((stop) => [stop.asked ? stop.doubtUntil : 0, held ? stop.visibleUntil : 0]).filter((at) => at > now());
+    const checkAt = Math.min(...turns, running ? (trip ?? current).startedAt + tripLimitMs : Infinity, freshUntil ?? Infinity, removing ? goneAt : Infinity);
     const next: TripSnapshot = {
-      trip: link ? trip : null,
+      trip: link ? current : null,
+      pending: link !== null && pending !== null,
       state: running ? freshUntil === null ? "waiting" : "sharing" : removing ? "removing" : "off",
       checkAt: checkAt === Infinity ? null : checkAt,
       locked,
       offScreen: capture.offScreen(),
     };
-    if (next.trip === snapshot.trip && next.state === snapshot.state && next.checkAt === snapshot.checkAt
+    if (next.trip === snapshot.trip && next.pending === snapshot.pending && next.state === snapshot.state && next.checkAt === snapshot.checkAt
       && next.locked === snapshot.locked && next.offScreen === snapshot.offScreen) return;
     snapshot = next;
     for (const listener of listeners) listener();
@@ -193,13 +220,45 @@ export function createTripController({ capture, storage, now = Date.now }: {
 
   /** The point stays visible to others until the server removes it, so an ended trip always leaves a stop to deliver. */
   function end(deliver = true) {
-    if (!trip) return;
-    const { visitId, accountId } = trip;
-    trip = null;
-    stops = [...stops.filter((stop) => stop.visitId !== visitId), { visitId, accountId, visibleUntil, doubtUntil, asked: false }];
-    stopsDue = deliver;
+    if (trip) {
+      const { visitId, accountId } = trip;
+      trip = null;
+      stops = [...stops.filter((stop) => stop.visitId !== visitId), { visitId, accountId, visibleUntil, doubtUntil, asked: false }];
+      stopsDue = deliver;
+      // A pending trip keeps the watch, and its viewers have seen nothing yet.
+      sent = null;
+      attemptedAt = null;
+      reached = false;
+    }
     follow();
     save();
+    publish();
+  }
+
+  function endAll(deliver = true) {
+    pending = null;
+    end(deliver);
+  }
+
+  function endExpired(): boolean {
+    const current = trip ?? pending;
+    if (!current || !expired(current)) return false;
+    if (current === pending) pending = null;
+    end();
+    return true;
+  }
+
+  function begin(next: SavedTrip) {
+    end();
+    const earlier = stops.find((stop) => stop.visitId === next.visitId);
+    visibleUntil = earlier?.visibleUntil ?? 0;
+    doubtUntil = earlier?.doubtUntil ?? 0;
+    trip = next;
+    pending = null;
+    stops = stops.filter((stop) => stop !== earlier);
+    follow();
+    save();
+    void pump();
     publish();
   }
 
@@ -218,16 +277,17 @@ export function createTripController({ capture, storage, now = Date.now }: {
   }
 
   function take(fix: Fix) {
-    if (!trip) return;
     giveUpOverdue();
-    if (expired(trip)) end();
-    else if (now() - fix.at <= maxFixAgeMs && (fix.accuracyMeters === null || fix.accuracyMeters <= maxAccuracyMeters)) latest = fix;
-    else return;
+    if (!endExpired()) {
+      if (now() - fix.at > maxFixAgeMs || (fix.accuracyMeters !== null && fix.accuracyMeters > maxAccuracyMeters)) return;
+      latest = fix;
+    }
     void pump();
   }
 
   function follow() {
-    if (!trip || !(link ?? held) || !(foreground || capture.offScreen() === "continues")) {
+    const current = trip ?? pending;
+    if (!current || !keyTo(current) || !(foreground || capture.offScreen() === "continues")) {
       release?.();
       release = null;
       latest = null;
@@ -238,19 +298,19 @@ export function createTripController({ capture, storage, now = Date.now }: {
     if (release || !foreground) return;
     let active = true;
     let remove: (() => void) | null = null;
-    const current = () => { active = false; remove?.(); };
-    release = current;
+    const stopThis = () => { active = false; remove?.(); };
+    release = stopThis;
     // Whoever is watching has seen nothing since the last watch ended.
     sent = null;
     attemptedAt = null;
     const lost = () => {
-      if (release !== current) return;
-      current();
+      if (release !== stopThis) return;
+      stopThis();
       release = null;
       reached = false;
       publish();
     };
-    const refused = () => { if (active) { end(); void pump(); } };
+    const refused = () => { if (active) { endAll(); void pump(); } };
     capture.watch((fix) => { if (active) take(fix); }, (reason) => { if (reason === "refused") refused(); else lost(); })
       .then((stopWatch) => {
         if (stopWatch === null) refused();
@@ -290,8 +350,10 @@ export function createTripController({ capture, storage, now = Date.now }: {
     if (outcome === "ok") {
       sent = { fix, at: now() };
       reached = release !== null;
-    } else if (outcome === "not_found" || outcome === "unauthenticated") end(outcome === "not_found");
-    else reached = false;
+    } else if (outcome === "not_found" || outcome === "unauthenticated") {
+      if (outcome === "unauthenticated" && via === held) held = null;
+      end(outcome === "not_found");
+    } else reached = false;
     publish();
   }
 
@@ -302,18 +364,21 @@ export function createTripController({ capture, storage, now = Date.now }: {
       stops = settled ? stops.filter((item) => item !== stop) : stops.map((item) => item === stop ? { ...stop, asked: true } : item);
       save();
       publish();
-    } else if ((link ?? held) === via) stopsDue = false;
+    } else if (outcome === "unauthenticated" && via === held) held = null;
+    else if (keyTo(stop) === via) stopsDue = false;
   }
 
   function nextRequest(): (() => Promise<void>) | null {
-    const via = link ?? held;
-    if (!via || via.offline()) return null;
-    const stop = stopsDue ? stops.find((item) => !item.asked || now() >= item.doubtUntil) : undefined;
-    if (stop) return () => remove(via, stop);
+    const waiting = stopsDue ? stops.filter((item) => keyTo(item) && (!item.asked || now() >= item.doubtUntil)) : [];
+    // A point left by somebody else must not hold up the signed-in person's own.
+    const stop = waiting.find((item) => item.accountId === link?.accountId) ?? waiting[0];
     const current = trip;
-    if (!current) return null;
+    const owner = stop ?? current;
+    const via = owner && keyTo(owner);
+    if (!via || via.offline()) return null;
+    if (stop) return () => remove(via, stop);
     const fix = due();
-    return fix ? () => send(via, current, fix) : null;
+    return current && fix ? () => send(via, current, fix) : null;
   }
 
   // One request at a time: a stop sent beside a position could reach the server first and be undone by it.
@@ -325,23 +390,24 @@ export function createTripController({ capture, storage, now = Date.now }: {
         for (let request = nextRequest(); request; request = nextRequest()) await request();
       } finally {
         busy = false;
-        if (!trip) held = null;
+        dropHeld();
       }
     })();
   }
 
   function settle() {
     if (!ready) return;
+    dropHeld();
     if (link) {
       const { accountId, contextId } = link;
-      // Another account cannot remove these points; the server hides them once they expire.
-      if (stops.some((stop) => stop.accountId !== accountId)) stops = stops.filter((stop) => stop.accountId === accountId);
-      if (trip && trip.accountId !== accountId) trip = null;
-      if (trip && (trip.contextId !== contextId || expired(trip))) end();
-      if (trip) held = link;
-      stopsDue = true;
+      const foreign = (item: SavedTrip) => item.accountId !== accountId || item.contextId !== contextId;
+      if (pending && foreign(pending)) pending = null;
+      if (trip && (foreign(trip) || expired(trip))) end();
+      // Without its account's credential nobody can remove a point; the server hides it once it expires.
+      if (!stops.every(keyTo)) stops = stops.filter(keyTo);
       save();
     }
+    stopsDue = true;
     giveUpOverdue();
     follow();
     void pump();
@@ -350,7 +416,7 @@ export function createTripController({ capture, storage, now = Date.now }: {
 
   async function stop(): Promise<void> {
     if (!ready) await load();
-    end();
+    endAll();
     stopsDue = true;
     await pump();
     await writes;
@@ -368,26 +434,30 @@ export function createTripController({ capture, storage, now = Date.now }: {
       watched ? capture.access().catch(() => "granted" as const) : "granted",
       capture.review().catch(() => undefined),
     ]);
-    if (access !== "granted" && watched && trip === watched) { end(); void pump(); }
+    if (access !== "granted" && watched && (trip === watched || pending === watched)) { endAll(); void pump(); }
     publish();
   }
 
-  async function start(target: TripTarget): Promise<TripStart> {
+  async function start(target: TripTarget, departure?: Promise<boolean>): Promise<TripStart> {
     await load();
     if (!await request()) return "denied";
     if (!link) return "unavailable";
     if (trip?.visitId === target.visitId) return "started";
-    end();
-    held = link;
-    const earlier = stops.find((item) => item.visitId === target.visitId);
-    visibleUntil = earlier?.visibleUntil ?? 0;
-    doubtUntil = earlier?.doubtUntil ?? 0;
-    trip = { ...target, startedAt: now(), accountId: link.accountId, contextId: link.contextId };
-    stops = stops.filter((item) => item.visitId !== target.visitId);
-    save();
+    const next: SavedTrip = { ...target, startedAt: now(), accountId: link.accountId, contextId: link.contextId };
+    if (!departure) {
+      begin(next);
+      return "started";
+    }
+    pending = next;
     follow();
-    void pump();
     publish();
+    void departure.catch(() => false).then((accepted) => {
+      if (pending !== next) return;
+      if (accepted) { begin(next); return; }
+      pending = null;
+      follow();
+      publish();
+    });
     return "started";
   }
 
@@ -400,14 +470,21 @@ export function createTripController({ capture, storage, now = Date.now }: {
       listeners.add(listener);
       return () => { listeners.delete(listener); };
     },
-    unsettled: () => !ready || trip !== null || stops.length > 0,
+    unsettled: () => !ready || trip !== null || pending !== null || stops.length > 0,
     setLink(next: TripLink | null) {
+      if (ready && link && link.accountId !== next?.accountId) held = link;
+      else if (held?.accountId === next?.accountId) held = null;
       link = next;
-      // The lock leaves a running trip its credential; signing out has stopped the trip before it gets here.
-      if (!trip) held = null;
+      dropHeld();
       if (next || held) locked = !next;
       if (ready) settle();
       else void load();
+    },
+    forget() {
+      link = null;
+      held = null;
+      locked = false;
+      if (ready) endAll(false);
     },
     setOnline(next: boolean) {
       if (next) { attemptedAt = null; settle(); }
@@ -416,12 +493,13 @@ export function createTripController({ capture, storage, now = Date.now }: {
     setForeground(next: boolean) {
       if (next === foreground) return;
       foreground = next;
-      if (next) void review(release ? trip : null);
+      if (next) void review(release ? trip ?? pending : null);
       settle();
     },
     check() {
       giveUpOverdue();
-      if (trip && expired(trip)) end();
+      dropHeld();
+      endExpired();
       stopsDue = true;
       void pump();
       publish();

@@ -110,6 +110,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         // Settlement resumes after this serialized restore, including while offline.
         ending.current = restored.ending;
         lockPushForSignedOutAccount(stored.session.accountId);
+        // This sign-out waits for nobody: a removal that has begun goes on by itself.
+        void trips.stop();
+        trips.forget();
       }
       current.current = null;
       confirmed.current = false;
@@ -347,6 +350,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       locked.current = null;
       confirmed.current = false;
       lockPushForSignedOutAccount(record.session.accountId);
+      trips.forget();
       adopt(null);
       return advanceEnding();
     };

@@ -396,7 +396,7 @@ test("a trip ends after three hours, with or without positions", async () => {
   expect(later.world.requests).toEqual(["remove visit"]);
 });
 
-test("a role switch stops the trip; another account neither resumes nor stops it", async () => {
+test("a role switch stops the trip, and one saved by another account is neither resumed nor stopped", async () => {
   const { world, trips, link } = await sharing();
   trips.setLink(link("worker", "foreman"));
   await settle();
@@ -404,7 +404,9 @@ test("a role switch stops the trip; another account neither resumes nor stops it
   expect(world.requests).toEqual(["remove visit"]);
 
   const other = await sharing();
-  other.trips.setLink(other.link("somebody"));
+  other.world.watches.clear();
+  const reopened = other.launch();
+  reopened.setLink(other.link("somebody"));
   await settle();
   expect(other.world.watches.size).toBe(0);
   expect(other.world.requests).toEqual([]);
@@ -483,7 +485,7 @@ test("a watch lost off screen begins again only on screen", async () => {
   expect(world.requests).toEqual(["send visit"]);
 });
 
-test("a 404 while locked ends capture at once, removes the point and drops the credential", async () => {
+test("a 404 while locked ends capture at once and removes the point", async () => {
   const { world, trips, link, move } = await sharing(true);
   trips.setForeground(false);
   trips.setLink(null);
@@ -494,9 +496,9 @@ test("a 404 while locked ends capture at once, removes the point and drops the c
   expect(world.requests).toEqual(["send visit", "remove visit"]);
   world.answer = () => "ok";
   trips.setOnline(true);
-  trips.setForeground(true);
   await settle();
-  expect(world.requests).toEqual(["send visit", "remove visit"]);
+  expect(world.requests).toEqual(["send visit", "remove visit", "remove visit"]);
+  trips.setForeground(true);
   trips.setLink(link());
   await settle();
   expect(world.requests).toEqual(["send visit", "remove visit", "remove visit"]);
@@ -516,6 +518,7 @@ test("signing out drops the credential, even with a stop undelivered", async () 
   const { world, trips, connect } = await sharing(true);
   connect(trips, false);
   await trips.stop();
+  trips.forget();
   trips.setLink(null);
   connect(trips, true);
   trips.check();
@@ -528,6 +531,7 @@ test("signing out drops the credential, even with a stop undelivered", async () 
   const stopped = slow.trips.stop();
   await settle();
   // Signing out does not wait for a slow removal for ever.
+  slow.trips.forget();
   slow.trips.setLink(null);
   answer("uncertain");
   await stopped;
@@ -600,26 +604,175 @@ test("a locked app can stop its trip, and then shows nothing", async () => {
   expect(trips.getSnapshot()).toMatchObject({ trip: null, state: "off", checkAt: null });
 });
 
-test("a stop the locked app could not deliver stays announced until the unlock delivers it", async () => {
+test("an offline stop is delivered on reconnecting while still locked, whether the stop or the lock came first", async () => {
+  for (const lockedFirst of [true, false]) {
+    const { world, trips, link, connect, move } = await sharing(true);
+    connect(trips, false);
+    if (lockedFirst) trips.setLink(null);
+    await trips.stop();
+    if (!lockedFirst) trips.setLink(null);
+    trips.setForeground(false);
+    expect(world.watches.size).toBe(0);
+    expect(trips.getSnapshot()).toMatchObject({ trip: null, state: "removing", locked: true });
+    world.answer = () => "failed";
+    world.clock += minute;
+    connect(trips, true);
+    await settle();
+    await move(3);
+    expect(trips.getSnapshot().state).toBe("removing");
+    world.answer = () => "ok";
+    connect(trips, true);
+    await settle();
+    await move(4);
+    expect(trips.getSnapshot()).toMatchObject({ state: "off", checkAt: null });
+    connect(trips, true);
+    trips.setForeground(true);
+    trips.setLink(link());
+    await settle();
+    expect(world.requests).toEqual(["remove visit", "remove visit"]);
+    expect(world.stored).toBeNull();
+  }
+});
+
+test("a credential kept for a removal is unused once the point has expired", async () => {
   const { world, trips, link, connect } = await sharing(true);
-  trips.setLink(null);
   connect(trips, false);
   await trips.stop();
-  expect(world.watches.size).toBe(0);
-  expect(trips.getSnapshot()).toMatchObject({ trip: null, state: "removing", locked: true });
+  trips.setLink(null);
+  world.clock = trips.getSnapshot().checkAt!;
   connect(trips, true);
   await settle();
   expect(world.requests).toEqual([]);
+  expect(trips.getSnapshot()).toMatchObject({ state: "off", checkAt: null });
   trips.setLink(link());
   await settle();
   expect(world.requests).toEqual(["remove visit"]);
-  expect(trips.getSnapshot()).toMatchObject({ state: "off", locked: false });
+});
+
+test("a refused credential is not used again while locked", async () => {
+  const { world, trips, connect } = await sharing(true);
+  trips.setLink(null);
+  world.answer = () => "unauthenticated";
+  await trips.stop();
+  connect(trips, true);
+  await settle();
+  expect(world.requests).toEqual(["remove visit"]);
+  expect(trips.getSnapshot()).toMatchObject({ state: "removing", locked: true });
+});
+
+test("another account signing in over the lock ends the trip, and only its own credential removes the point", async () => {
+  const { world, trips, link, move } = await sharing(true);
+  const used: string[] = [];
+  const signedIn = (accountId: string): TripLink => ({
+    ...link(accountId),
+    send: async (visitId) => { used.push(`${accountId} sends ${visitId}`); return "ok"; },
+    remove: async (visitId) => { used.push(`${accountId} removes ${visitId}`); return world.answer(visitId, new AbortController().signal); },
+  });
+  trips.setLink(signedIn("worker"));
+  trips.setLink(null);
+  world.answer = () => "failed";
+  trips.setLink(signedIn("somebody"));
+  expect(world.watches.size).toBe(0);
+  await settle();
+  expect(trips.getSnapshot()).toMatchObject({ trip: null, state: "off", locked: false });
+  expect(used).toEqual(["worker removes visit"]);
+
+  await trips.start({ visitId: "own" });
+  await settle();
+  await move(0);
+  world.answer = () => "ok";
+  trips.setOnline(true);
+  await settle();
+  trips.setOnline(true);
+  await settle();
+  expect(used).toEqual(["worker removes visit", "somebody sends own", "worker removes visit"]);
+  expect(trips.getSnapshot()).toMatchObject({ trip: { visitId: "own" }, state: "sharing" });
+});
+
+/** The worker taps "On my way" and the server has not answered yet. */
+async function departing(background = true) {
+  const kit = phone(background);
+  const trips = kit.launch();
+  trips.setLink(kit.link());
+  let answer = (_accepted: boolean) => {};
+  const departure = new Promise<boolean>((resolve) => { answer = resolve; });
+  expect(await trips.start({ visitId: "visit" }, departure)).toBe("started");
+  await settle();
+  return { ...kit, trips, answer };
+}
+
+test("maps opened before the server answers: capture is already on, and the first position leaves once the departure is accepted", async () => {
+  const { world, trips, answer, move } = await departing();
+  expect(world.watches.size).toBe(1);
+  trips.setForeground(false);
+  await move(0);
+  world.clock += 10 * second;
+  await move(1);
+  expect(world.requests).toEqual([]);
+  expect(world.stored).toBeNull();
+  expect(trips.getSnapshot()).toMatchObject({ trip: { visitId: "visit" }, pending: true, state: "waiting" });
+  answer(true);
+  await settle();
+  expect(world.requests).toEqual(["send visit"]);
+  expect(trips.getSnapshot()).toMatchObject({ trip: { visitId: "visit" }, pending: false, state: "sharing" });
+  world.clock += 20 * second;
+  await move(2);
+  expect(world.requests).toEqual(["send visit", "send visit"]);
+});
+
+test("a refused departure ends capture and sends nothing, neither held nor later", async () => {
+  const { world, trips, answer, move } = await departing();
+  await move(0);
+  const watch = [...world.watches][0]!;
+  answer(false);
+  await settle();
+  expect(world.watches.size).toBe(0);
+  watch.onFix({ latitude: 39, longitude: -9, heading: null, accuracyMeters: 5, at: world.clock });
+  trips.setOnline(true);
+  await settle();
+  expect(world.requests).toEqual([]);
+  expect(trips.getSnapshot()).toMatchObject({ trip: null, pending: false, state: "off" });
+  expect(trips.unsettled()).toBe(false);
+});
+
+test("a stop, a sign-out or a role switch before the answer wins over a later acceptance", async () => {
+  for (const leave of ["stop", "forget", "switch"] as const) {
+    const { world, trips, link, answer, move } = await departing();
+    await move(0);
+    if (leave === "stop") void trips.stop();
+    else if (leave === "forget") trips.forget();
+    else trips.setLink(link("worker", "foreman"));
+    expect(world.watches.size).toBe(0);
+    answer(true);
+    await settle();
+    await move(1);
+    expect(world.requests).toEqual([]);
+    expect(trips.getSnapshot()).toMatchObject({ trip: null, state: "off" });
+  }
+});
+
+test("a departure for the next visit replaces the running trip only once it is accepted", async () => {
+  for (const accepted of [true, false]) {
+    const { world, trips, move } = await sharing(true);
+    let answer = (_accepted: boolean) => {};
+    await trips.start({ visitId: "next" }, new Promise((resolve) => { answer = resolve; }));
+    world.clock += 20 * second;
+    await move(1);
+    expect(world.requests).toEqual(["send visit"]);
+    answer(accepted);
+    await settle();
+    world.clock += 20 * second;
+    await move(2);
+    expect(world.watches.size).toBe(1);
+    expect(world.requests).toEqual(accepted ? ["send visit", "remove visit", "send next"] : ["send visit", "send visit"]);
+  }
 });
 
 test("after signing out nothing about the trip is announced", async () => {
   const { trips, connect } = await sharing(true);
   connect(trips, false);
   await trips.stop();
+  trips.forget();
   trips.setLink(null);
   expect(trips.getSnapshot()).toMatchObject({ trip: null, state: "off", checkAt: null, locked: false });
 });
