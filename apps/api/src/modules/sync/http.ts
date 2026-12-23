@@ -22,8 +22,8 @@ export function transportSuccess<T>(c: Context<ApiEnv>, data: T, now: number) {
   return c.json(response);
 }
 
-export async function boundedBody(request: Request): Promise<unknown> {
-  if (!request.body || Number(request.headers.get("Content-Length")) > syncLimits.requestBytes) return undefined;
+export async function boundedBody(request: Request, maxBytes: number = syncLimits.requestBytes): Promise<unknown> {
+  if (!request.body || Number(request.headers.get("Content-Length")) > maxBytes) return undefined;
   const reader = request.body.getReader();
   const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: false });
   let size = 0, body = "";
@@ -32,7 +32,7 @@ export async function boundedBody(request: Request): Promise<unknown> {
       const { done, value } = await reader.read();
       if (done) return JSON.parse(body + decoder.decode());
       size += value.byteLength;
-      if (size > syncLimits.requestBytes) {
+      if (size > maxBytes) {
         await reader.cancel();
         return undefined;
       }

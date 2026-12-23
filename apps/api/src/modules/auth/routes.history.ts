@@ -11,6 +11,9 @@ import { resolveSession } from "./session";
 
 export const historyRoutes = new Hono<ApiEnv>();
 
+// Every id a full preview shows can come back at once: all groups at their limit, with ids of UUID length.
+const deletionBytes = 1024 * 1024;
+
 historyRoutes.get(accountHistoryRoute.path, async (c) => {
   const ctx = openRequestScope(c.env.DB, c.var.requestId);
   const session = await resolveSession(c.req.raw, null, ctx.now, undefined, "account");
@@ -21,7 +24,7 @@ historyRoutes.get(accountHistoryRoute.path, async (c) => {
 });
 
 historyRoutes.post(deleteHistoryRoute.path, async (c) => {
-  const input = deleteHistoryRoute.input.safeParse({ body: await boundedBody(c.req.raw) });
+  const input = deleteHistoryRoute.input.safeParse({ body: await boundedBody(c.req.raw, deletionBytes) });
   const ctx = openRequestScope(c.env.DB, c.var.requestId);
   if (!input.success || input.data.body.operationId !== c.req.header(operationIdHeader) || input.data.body.payload.asOf > ctx.now) {
     return transportFailure(c, "VALIDATION_FAILED");

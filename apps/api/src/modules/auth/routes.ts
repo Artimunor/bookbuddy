@@ -117,12 +117,12 @@ authRoutes.post(emailResendRoute.path, async (c) => {
 });
 
 authRoutes.get(emailStatusRoute.path, async (c) => {
-  const input = emailStatusRoute.input.safeParse({ params: c.req.param() });
+  const input = emailStatusRoute.input.safeParse({ params: c.req.param(), query: c.req.query() });
   if (!input.success) return fail(c, { code: "NOT_FOUND" });
   const key = await loadOtpKey(c.env.OTP_HMAC_KEY);
   if (!key) return fail(c, { code: "UNAVAILABLE" });
   const ctx = openRequestScope(c.env.DB, c.var.requestId);
-  const result = await getOtpStatus(ctx, key, input.data.params.attempt, c.req.header("CF-Connecting-IP") ?? null);
+  const result = await getOtpStatus(ctx, key, input.data.params.attempt, input.data.query?.purpose, c.req.header("CF-Connecting-IP") ?? null);
   return result ? ok(c, result, ctx.now) : fail(c, { code: "NOT_FOUND" });
 });
 

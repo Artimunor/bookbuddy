@@ -1,4 +1,4 @@
-import { accountHistorySchema } from "@plannearby/api-contract";
+import { accountHistorySchema, HISTORY_GROUPS, historyGroupLimit } from "@plannearby/api-contract";
 import type {
   AccountHistory, deleteHistoryRoute, ErrorBody, HistoryGroup, historyVisibilityRoute, RouteResponse,
 } from "@plannearby/api-contract";
@@ -21,15 +21,32 @@ type VisibilityInput = RouteResponse<typeof historyVisibilityRoute.input>["body"
 const me = "(SELECT account_id FROM acting_session)";
 const asOf = "(SELECT as_of FROM history_input)";
 const own = (table: string, alias: string) => `account_contexts own JOIN ${table} ${alias} ON ${alias}.context_id = own.id`;
-const historyAccess = (session: SessionAccess, now: number, seenAt: number): SessionAccess => {
+const chosen = "(SELECT value FROM json_each((SELECT chosen FROM history_input)))";
+const historyAccess = (session: SessionAccess, now: number, seenAt: number, ids: readonly string[] = []): SessionAccess => {
   const access = accessClock(session, now);
-  return { sql: `${access.sql}, history_input AS (SELECT ? AS as_of)`, params: [...access.params, seenAt] };
+  return { sql: `${access.sql}, history_input AS (SELECT ? AS as_of, ? AS chosen)`, params: [...access.params, seenAt, JSON.stringify(ids)] };
 };
 const held = (kind: string, id: string) => `EXISTS (SELECT 1 FROM retention_holds hold
   WHERE hold.record_kind = '${kind}' AND hold.record_id = ${id} AND hold.released_at IS NULL)`;
 
-// Each select names exactly the rows of one group. The count a person confirms and the deletion both read it, so they
-// cannot differ. A kind of data that is not here is kept.
+// All that was planned with or recorded about this person's work, in any business and whatever became of it.
+// Sessions are reached from the business because its hosts have no index by member.
+const workedSpans = `SELECT work.starts_at, work.ends_at FROM memberships me JOIN assignments work ON work.worker_membership_id = me.id
+    WHERE me.account_id = ${me}
+  UNION ALL SELECT e.actual_at, e.actual_at + 1 FROM memberships me JOIN assignments work ON work.worker_membership_id = me.id
+    JOIN attendance_events e ON e.assignment_id = work.id WHERE me.account_id = ${me}
+  UNION ALL SELECT sh.starts_at, sh.ends_at FROM memberships me JOIN assignment_offers offer ON offer.recipient_id = me.id
+    JOIN shift_slots slot ON slot.id = offer.slot_id JOIN shifts sh ON sh.id = slot.shift_id WHERE me.account_id = ${me}
+  UNION ALL SELECT sh.starts_at, sh.ends_at FROM memberships me JOIN cover_offers offer ON offer.recipient_id = me.id
+    JOIN cover_gaps gap ON gap.id = offer.gap_id JOIN shift_slots slot ON slot.id = gap.slot_id JOIN shifts sh ON sh.id = slot.shift_id
+    WHERE me.account_id = ${me}
+  UNION ALL SELECT held.starts_at, held.ends_at FROM memberships me CROSS JOIN session_listings listing ON listing.business_id = me.business_id
+    CROSS JOIN session_slots held ON held.listing_id = listing.id
+    CROSS JOIN session_host_assignments host ON host.slot_id = held.id AND host.membership_id = me.id WHERE me.account_id = ${me}`;
+const hourMs = 3_600_000;
+
+// Each select names exactly the rows of one group that may go. The preview lists them, and the deletion reads the same select
+// again and takes only the rows that the preview listed. A kind of data that is not here is kept.
 const deletable = {
   // Every condition is about rows that must not exist, so removing the place's own rows one table at a time keeps it true.
   // An active place also opens the sessions market, and with it the bookings made there.
@@ -54,16 +71,18 @@ const deletable = {
     WHERE own.account_id = ${me} AND coalesce(a.created_at, stage.created_at) <= ${asOf} AND a.state <> 'expired'
       AND (a.delete_after IS NULL OR a.delete_after > ${at}) AND NOT ${attachmentHasLink("a.id")} AND NOT ${held("attachment", "a.id")}`,
   // A date goes or stays as a whole, or what is left of it would say something the worker never said. It is over once it is
-  // over in every time zone. A shift on it, whatever became of it, was planned from these hours.
-  availability: `SELECT a.id FROM memberships m JOIN availability_intervals a ON a.membership_id = m.id
+  // over in every time zone, and any work on it in any time zone keeps it: a foreman's record of that day includes these hours.
+  // The order keeps the limit of a preview from cutting through more than one date.
+  availability: `WITH worked AS MATERIALIZED (${workedSpans})
+    SELECT a.id FROM memberships m JOIN availability_intervals a ON a.membership_id = m.id
     WHERE m.account_id = ${me} AND a.source = 'worker' AND a.recorded_by = m.account_id AND a.recorded_at <= ${asOf}
       AND a.starts_at IS NOT NULL AND a.week_day_or_date < date(${asOf} / 1000, 'unixepoch', '-12 hours')
-      AND NOT EXISTS (SELECT 1 FROM availability_intervals day JOIN assignments work ON work.worker_membership_id = day.membership_id
-        AND work.starts_at < day.ends_at AND work.ends_at > day.starts_at
-        WHERE day.membership_id = a.membership_id AND day.week_day_or_date = a.week_day_or_date)`,
+      AND NOT EXISTS (SELECT 1 FROM worked WHERE worked.starts_at < 1000 * unixepoch(a.week_day_or_date) + ${36 * hourMs}
+        AND worked.ends_at > 1000 * unixepoch(a.week_day_or_date) - ${14 * hourMs})
+    ORDER BY a.membership_id, a.week_day_or_date`,
   // Like Stop, whatever its age: a phone that is still sharing replaces its one point every few seconds.
-  live_location: `SELECT visit_id FROM visit_live_locations WHERE account_id = ${me}`,
-  check_in_locations: `SELECT l.event_id FROM attendance_locations l JOIN attendance_events e ON e.id = l.event_id
+  live_location: `SELECT visit_id AS id FROM visit_live_locations WHERE account_id = ${me}`,
+  check_in_locations: `SELECT l.event_id AS id FROM attendance_locations l JOIN attendance_events e ON e.id = l.event_id
     WHERE l.account_id = ${me} AND l.latitude IS NOT NULL AND e.received_at <= ${asOf}`,
 } as const satisfies Record<HistoryGroup, string>;
 
@@ -83,20 +102,21 @@ const kept = {
       WHERE b.booker_id = ${me}`,
 } as const satisfies Record<keyof AccountHistory["kept"], string>;
 
-const countsJson = (groups: Record<string, string>) =>
-  `json_object(${Object.entries(groups).map(([name, rows]) => `'${name}', ${count(rows)}`).join(", ")})`;
+const objectOf = (groups: Record<string, string>, value: (rows: string) => string) =>
+  `json_object(${Object.entries(groups).map(([name, rows]) => `'${name}', ${value(rows)}`).join(", ")})`;
+const shown = (rows: string) => `json((SELECT json_group_array(id) FROM (${rows} LIMIT ${historyGroupLimit})))`;
 // The switch covers all of an account's own lists at once, so every row holds the same time.
 const hiddenBefore = `(SELECT max(hidden.hidden_before) FROM ${own("history_visibility", "hidden")} WHERE own.account_id = ${me})`;
 
 export const readHistory = (session: SessionAccess, now: number): CommandStatement => scopedStatement(historyAccess(session, now, now),
-  `SELECT json_object('asOf', ?, 'groups', ${countsJson(deletable)}, 'kept', ${countsJson(kept)}, 'hiddenBefore', ${hiddenBefore}) AS value
+  `SELECT json_object('asOf', ?, 'groups', ${objectOf(deletable, shown)}, 'kept', ${objectOf(kept, count)}, 'hiddenBefore', ${hiddenBefore}) AS value
     FROM acting_session`, now);
 
 export const decodeHistory = (row: unknown): AccountHistory | null =>
   row ? accountHistorySchema.parse(JSON.parse((row as { value: string }).value)) : null;
 
 function deletions(access: SessionAccess, group: HistoryGroup, guard: CommandStatement): CommandStatement[] {
-  const rows = deletable[group];
+  const rows = `SELECT id FROM (${deletable[group]}) WHERE id IN ${chosen}`;
   const fence = guard.params ?? [];
   const run = (sql: string) => scopedStatement(access, `${sql} IN (${rows}) AND ${guard.sql}`, ...fence);
   switch (group) {
@@ -113,7 +133,9 @@ function deletions(access: SessionAccess, group: HistoryGroup, guard: CommandSta
     case "posts": return [run("DELETE FROM market_listings WHERE id")];
     // The minute's retention sweep removes the files; the rows are what lets it retry a failed removal.
     case "uploads": return [run(`UPDATE attachments SET delete_after = ${at} WHERE id`)];
-    case "availability": return [run("DELETE FROM availability_intervals WHERE id")];
+    case "availability": return [run(`DELETE FROM availability_intervals AS a WHERE NOT EXISTS (SELECT 1 FROM availability_intervals part
+      WHERE part.membership_id = a.membership_id AND part.week_day_or_date = a.week_day_or_date AND part.source = 'worker'
+        AND part.id NOT IN ${chosen}) AND a.id`)];
     case "live_location": return [removePoints(access, `account_id = ${me} AND visit_id IN (${rows}) AND ${guard.sql}`, ...fence)];
     case "check_in_locations": return [
       run("DELETE FROM attendance_locations WHERE shared_at IS NULL AND event_id"),
@@ -130,22 +152,21 @@ export type HistoryDeletion = { kind: "deleted"; operation: OperationResult; his
 export async function deleteHistory(ctx: RequestScope, key: CryptoKey, session: SessionAccess, body: DeleteInput, source: string | null):
 Promise<CommandInput<HistoryDeletion>> {
   const { operationId, payload: { groups, asOf: seenAt, attempt } } = body;
-  const access = historyAccess(session, ctx.now, seenAt);
-  const check = await confirmMailbox(ctx, key, attempt, body, source, session);
-  const ordered = [...groups].sort();
+  const check = await confirmMailbox(ctx, key, attempt, body, source, session, "delete_history");
+  const chosenGroups = HISTORY_GROUPS.filter((group) => groups[group]?.length);
   let live = -1;
   const plan = await planOperation(ctx, {
-    access, operationId, command: "account.delete_history", input: { groups: ordered, asOf: seenAt }, resultRef: operationId,
+    access: session, operationId, command: "account.delete_history", input: { groups, asOf: seenAt }, resultRef: operationId,
     eligible: check.consumed,
     writes(guard) {
       const statements: CommandStatement[] = [];
-      for (const group of ordered) {
+      for (const group of chosenGroups) {
         if (group === "live_location") live = check.statements.length + 1 + statements.length;
-        statements.push(...deletions(access, group, guard));
+        statements.push(...deletions(historyAccess(session, ctx.now, seenAt, groups[group]), group, guard));
       }
       // The person's other devices drop their cached copies at the next sync.
-      if (ordered.some((group) => syncedGroups.includes(group))) {
-        statements.push(bumpVisibilityEpoch(guard, scopedStatement(access, `SELECT id AS context_id FROM account_contexts WHERE account_id = ${me}`)));
+      if (chosenGroups.some((group) => syncedGroups.includes(group))) {
+        statements.push(bumpVisibilityEpoch(guard, scopedStatement(session, `SELECT id AS context_id FROM account_contexts WHERE account_id = ${me}`)));
       }
       return { statements };
     },

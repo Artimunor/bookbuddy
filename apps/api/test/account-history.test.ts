@@ -1,15 +1,19 @@
-import { afterEach, expect, mock, spyOn, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, mock, spyOn, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
-  accountHistoryRoute, deleteHistoryRoute, emailStartRoute, expectedContextHeader, expectedSessionHeader, HISTORY_GROUPS, historyVisibilityRoute,
+  accountHistoryRoute, deleteHistoryRoute, emailStartRoute, emailVerifyRoute, expectedContextHeader, expectedSessionHeader, HISTORY_GROUPS, historyGroupLimit, historyVisibilityRoute,
   operationIdHeader, resultSchema,
 } from "@plannearby/api-contract";
-import type { HistoryGroup, ResponseSchema } from "@plannearby/api-contract";
+import type { AccountHistory, EmailPurpose, HistoryGroup, ResponseSchema } from "@plannearby/api-contract";
+import { getPlatformProxy } from "wrangler";
 import { castSql, ids } from "../seed/cast";
 import { constructionSql } from "../seed/construction";
 import { sessionsSql } from "../seed/sessions";
 import { createApp } from "../src/app";
 import type { Bindings } from "../src/bindings";
-import { loadDeliveryKey, randomToken } from "../src/modules/auth/crypto";
+import { loadDeliveryKey, loadOtpKey, mac, randomToken } from "../src/modules/auth/crypto";
 import { otpEmailEffect } from "../src/modules/auth/mail-effect";
 import { hashSessionCredential, sessionCookieName } from "../src/modules/auth/session";
 import { sweepMediaRetention } from "../src/modules/media/retention";
@@ -26,6 +30,7 @@ const people = {
 } as const;
 type Person = keyof typeof people;
 const all = [...HISTORY_GROUPS];
+const sizes = ({ groups }: Pick<AccountHistory, "groups">) => Object.fromEntries(all.map((group) => [group, groups[group].length]));
 const open: TestD1[] = [];
 let now = instant;
 afterEach(() => {
@@ -36,8 +41,8 @@ afterEach(() => {
 const seeds = (sql: string) => sql.split(/;\n/).map((statement) => statement.trim()).filter(Boolean);
 
 // The seeded job, finished, signed off and paid, between Claire (customer), Mateo (foreman) and Diego (worker). Sam may view its place.
-async function fixture() {
-  const db = await createTestD1();
+async function fixture(onWorkerd?: Pick<TestD1, "prepare" | "batch" | "calls" | "close">) {
+  const db = (onWorkerd ?? await createTestD1()) as TestD1;
   open.push(db);
   now = instant;
   spyOn(Date, "now").mockImplementation(() => now);
@@ -139,17 +144,18 @@ async function fixture() {
     env, { props: {}, waitUntil() {}, passThroughOnException() {} });
   }
   const device = (person: Person) => ({ email: `${person}@example.test`, deviceId: "install", transport: "native" as const });
-  async function code(person: Person) {
-    const { attemptId } = await data(await request(null, emailStartRoute.path, device(person)), emailStartRoute.output);
+  async function mailed(person: Person, purpose?: EmailPurpose, language = "en") {
+    const { attemptId } = await data(await request(null, emailStartRoute.path, { ...device(person), purpose }, { "Accept-Language": language }), emailStartRoute.output);
     const job = await run("SELECT id, kind, resource_ref FROM effect_outbox WHERE id = ?", wakes.at(-1)).first<{ id: string; kind: string; resource_ref: string }>();
     const mail = await otpEmailEffect.prepareMail((await loadDeliveryKey(env.EFFECTS_ENCRYPTION_KEY))!, job!);
-    expect(mail?.subject).toBe("Plan Nearby code");
-    return { attempt: attemptId, code: /\b\d{6}\b/.exec(mail!.text)![0] };
+    return { mail: mail!, proof: { attempt: attemptId, code: /\b\d{6}\b/.exec(mail!.text)![0] } };
   }
+  const code = async (person: Person) => (await mailed(person, "delete_history")).proof;
   const history = async (person: Person) => data(await request(person, accountHistoryRoute.path), accountHistoryRoute.output);
-  const erase = (person: Person, proof: { attempt: string; code: string }, asOf: number, groups: HistoryGroup[] = all, operationId = "erase", change = {}) =>
-    request(person, deleteHistoryRoute.path, { operationId, payload: { ...device(person), ...proof, groups, asOf, ...change } });
-  return { db, env, run, hints, tokens, request, code, history, erase };
+  const erase = (person: Person, proof: { attempt: string; code: string }, { asOf, groups }: Pick<AccountHistory, "asOf" | "groups">,
+    chosen: readonly HistoryGroup[] = all, operationId = "erase", change = {}) => request(person, deleteHistoryRoute.path, { operationId,
+    payload: { ...device(person), ...proof, groups: Object.fromEntries(chosen.map((group) => [group, groups[group]])), asOf, ...change } });
+  return { db, env, run, hints, tokens, request, device, mailed, code, history, erase };
 }
 type Fixture = Awaited<ReturnType<typeof fixture>>;
 
@@ -215,7 +221,7 @@ test.each([
 ] as const)("%s deletes every group: exactly the counted rows go, and every other row of every table stays as it was", async (person, expected, counts, kept) => {
   const f = await fixture();
   const seen = await f.history(person);
-  expect(seen).toEqual({ asOf: instant, groups: counts, kept, hiddenBefore: null });
+  expect({ ...seen, groups: sizes(seen) }).toEqual({ asOf: instant, groups: counts, kept, hiddenBefore: null });
   const siteLog = async () => (await (await f.request("mateo", `/visits/${ids.visit}/log?locations=1`)).json() as { data: unknown }).data;
   const log = JSON.stringify(await siteLog());
   expect(log).toContain('"sharedLocation"');
@@ -224,11 +230,11 @@ test.each([
   for (const table of relied) expect({ table, rows: before[table]!.length }).not.toEqual({ table, rows: 0 });
 
   const calls = { ...f.db.calls };
-  const result = await data(await f.erase(person, proof, seen.asOf), deleteHistoryRoute.output);
+  const result = await data(await f.erase(person, proof, seen), deleteHistoryRoute.output);
   expect(f.db.calls.batch - calls.batch).toBe(1);
   expect(f.db.calls.query - calls.query).toBe(0);
   expect(f.db.calls.prepare - calls.prepare).toBeLessThanOrEqual(24);
-  expect(result).toEqual({ status: "deleted", history: { ...seen, groups: Object.fromEntries(all.map((group) => [group, 0])) } } as never);
+  expect(result).toEqual({ status: "deleted", history: { ...seen, groups: Object.fromEntries(all.map((group) => [group, []])) } } as never);
 
   const after = await dump(f.db);
   const changed = difference(before, after);
@@ -245,71 +251,61 @@ test.each([
 
   // A lost answer: the same request again deletes nothing more and gives the same answer.
   now += minute;
-  expect(await data(await f.erase(person, proof, seen.asOf), deleteHistoryRoute.output)).toMatchObject({ status: "deleted", history: { kept } });
+  expect(await data(await f.erase(person, proof, seen), deleteHistoryRoute.output)).toMatchObject({ status: "deleted", history: { kept } });
   expect(difference(after, await dump(f.db))).toEqual({});
   // The used code cannot delete anything else.
-  expect((await f.erase(person, proof, seen.asOf, all, "again")).status).toBe(409);
+  expect((await f.erase(person, proof, seen, all, "again")).status).toBe(409);
 });
 
 test("only the chosen groups are deleted", async () => {
   const f = await fixture();
-  const { asOf } = await f.history("diego");
+  const seen = await f.history("diego");
   const proof = await f.code("diego"), before = await dump(f.db);
-  await data(await f.erase("diego", proof, asOf, ["posts"]), deleteHistoryRoute.output);
+  await data(await f.erase("diego", proof, seen, ["posts"]), deleteHistoryRoute.output);
   expect(difference(before, await dump(f.db))).toEqual({ market_listings: { "diego-post": "gone" } });
   expect(await f.run("SELECT count(*) AS n FROM sync_scope_state").first("n")).toBe(0);
 });
 
 test("a wrong, expired, locked or foreign code deletes nothing", async () => {
   const f = await fixture();
-  const { asOf } = await f.history("claire");
+  const seen = await f.history("claire");
   const proof = await f.code("claire");
   const wrong = proof.code === "999999" ? "000000" : "999999";
   const foreign = await f.code("sam");
   const before = await dump(f.db);
   const untouched = async () => expect(difference(before, await dump(f.db))).toEqual({});
 
-  expect(await data(await f.erase("claire", { ...proof, code: wrong }, asOf), deleteHistoryRoute.output)).toEqual({ status: "wrong_code", triesLeft: 4 });
+  expect(await data(await f.erase("claire", { ...proof, code: wrong }, seen), deleteHistoryRoute.output)).toEqual({ status: "wrong_code", triesLeft: 4 });
   // The same request sent twice counts once.
-  expect(await data(await f.erase("claire", { ...proof, code: wrong }, asOf), deleteHistoryRoute.output)).toEqual({ status: "wrong_code", triesLeft: 4 });
+  expect(await data(await f.erase("claire", { ...proof, code: wrong }, seen), deleteHistoryRoute.output)).toEqual({ status: "wrong_code", triesLeft: 4 });
   // Neither another mailbox's code nor that mailbox itself opens this account, and the attempt stays usable by its owner.
-  expect((await f.erase("claire", foreign, asOf)).status).toBe(404);
-  expect((await f.erase("claire", foreign, asOf, all, "erase", { email: "sam@example.test" })).status).toBe(404);
-  expect((await f.erase("claire", { ...foreign, code: "123456" }, asOf, all, "erase", { email: "sam@example.test" })).status).toBe(404);
+  expect((await f.erase("claire", foreign, seen)).status).toBe(404);
+  expect((await f.erase("claire", foreign, seen, all, "erase", { email: "sam@example.test" })).status).toBe(404);
+  expect((await f.erase("claire", { ...foreign, code: "123456" }, seen, all, "erase", { email: "sam@example.test" })).status).toBe(404);
   expect(await f.run("SELECT count(*) AS n FROM otp_attempts WHERE state = 'consumed'").first("n")).toBe(0);
   expect(await f.run("SELECT count(*) AS n FROM otp_events WHERE kind = 'verify_failed'").first("n")).toBe(3);
   expect((await f.request(null, deleteHistoryRoute.path, { operationId: "erase", payload: { email: "claire@example.test", deviceId: "install",
-    transport: "native", ...proof, groups: all, asOf } })).status).toBe(401);
-  for (const change of [{ asOf: now + 1 }, { groups: [] }, { groups: ["jobs"] }, { groups: ["posts", "posts"] }]) {
-    expect((await f.erase("claire", proof, asOf, all, "erase", change)).status).toBe(422);
+    transport: "native", ...proof, groups: seen.groups, asOf: seen.asOf } })).status).toBe(401);
+  const tooMany = Array.from({ length: historyGroupLimit + 1 }, (_, index) => `post-${index}`);
+  for (const change of [{ asOf: now + 1 }, { groups: {} }, { groups: { posts: [] } }, { groups: { jobs: [ids.job] } }, { groups: { posts: tooMany } }]) {
+    expect((await f.erase("claire", proof, seen, all, "erase", change)).status).toBe(422);
   }
   await untouched();
 
   for (let attempt = 2; attempt <= 4; attempt++) {
-    expect(await data(await f.erase("claire", { ...proof, code: wrong }, asOf, all, `wrong-${attempt}`), deleteHistoryRoute.output))
+    expect(await data(await f.erase("claire", { ...proof, code: wrong }, seen, all, `wrong-${attempt}`), deleteHistoryRoute.output))
       .toEqual({ status: "wrong_code", triesLeft: 5 - attempt });
   }
-  expect((await f.erase("claire", { ...proof, code: wrong }, asOf, all, "wrong-5")).status).toBe(429);
-  expect((await f.erase("claire", proof, asOf)).status).toBe(429);
+  expect((await f.erase("claire", { ...proof, code: wrong }, seen, all, "wrong-5")).status).toBe(429);
+  expect((await f.erase("claire", proof, seen)).status).toBe(429);
   now += 11 * minute;
-  expect((await f.erase("sam", foreign, asOf)).status).toBe(200);
+  expect((await f.erase("sam", foreign, seen)).status).toBe(200);
   await untouched();
-});
-
-test("a code asked for a deletion can sign in or delete, but never both", async () => {
-  const f = await fixture();
-  const { asOf } = await f.history("claire");
-  const proof = await f.code("claire");
-  await data(await f.erase("claire", proof, asOf), deleteHistoryRoute.output);
-  const sessions = await f.run("SELECT count(*) AS n FROM sessions").first("n");
-  expect((await f.request(null, `/auth/email/${proof.attempt}/verify`, { operationId: "erase",
-    payload: { email: "claire@example.test", deviceId: "install", transport: "native", code: proof.code } })).status).toBe(409);
-  expect(await f.run("SELECT count(*) AS n FROM sessions").first("n")).toBe(sessions);
 });
 
 test("rows newer than what the person was shown stay", async () => {
   const f = await fixture();
-  const { asOf } = await f.history("diego");
+  const seen = await f.history("diego");
   now += minute;
   await f.db.batch([
     f.run("INSERT INTO notifications VALUES ('new-notice', ?, 'new-notice', 'crew_departed', NULL, ?, ?)", people.diego.context, now, now),
@@ -324,8 +320,9 @@ test("rows newer than what the person was shown stay", async () => {
     f.run("INSERT INTO attendance_locations VALUES ('late', ?, 0.5, 0.5, 10, 1, 77, NULL)", ids.diego),
   ]);
   const proof = await f.code("diego"), before = await dump(f.db);
-  expect(await data(await f.erase("diego", proof, asOf), deleteHistoryRoute.output)).toMatchObject({ history: {
-    groups: { places: 1, notices: 2, posts: 1, uploads: 1, availability: 1, live_location: 0, check_in_locations: 1 } } });
+  const result = await data(await f.erase("diego", proof, seen), deleteHistoryRoute.output);
+  expect(result.status === "deleted" && sizes(result.history))
+    .toEqual({ places: 1, notices: 2, posts: 1, uploads: 1, availability: 1, live_location: 0, check_in_locations: 1 });
   expect(difference(before, await dump(f.db))).toEqual({
     notifications: { "diego-read": "gone" }, attachments: { "diego-loose": { delete_after: now } }, visit_live_locations: { [ids.diego]: "gone" },
     attendance_locations: { "seed-arrival": { latitude: null, longitude: null }, "seed-departure": "gone" },
@@ -334,30 +331,29 @@ test("rows newer than what the person was shown stay", async () => {
 
 test("a failure half-way leaves everything as it was, the code included", async () => {
   const f = await fixture();
-  const { asOf } = await f.history("claire");
+  const seen = await f.history("claire");
   const proof = await f.code("claire");
   const states = async () => ({ ...await dump(f.db), otp: (await f.run("SELECT * FROM otp_attempts").all()).results.map((row) => JSON.stringify(row)),
     receipts: (await f.run("SELECT * FROM operation_receipts").all()).results.map((row) => JSON.stringify(row)) });
-  // Uploads are the last group.
   await f.db.batch([
     f.run("INSERT INTO market_cities VALUES ('99', 'ES', NULL, NULL, 'Fault', 0, 0, 1)"),
     f.run(`CREATE TRIGGER broken BEFORE UPDATE ON attachments WHEN EXISTS (SELECT 1 FROM market_cities WHERE id = '99')
       BEGIN SELECT RAISE(ABORT, 'broken'); END`),
   ]);
   const before = await states();
-  await expect(f.erase("claire", proof, asOf)).rejects.toThrow("broken");
+  await expect(f.erase("claire", proof, seen)).rejects.toThrow("broken");
   expect(await states()).toEqual(before);
   await f.run("DELETE FROM market_cities WHERE id = '99'").run();
-  expect(await data(await f.erase("claire", proof, asOf), deleteHistoryRoute.output)).toMatchObject({ status: "deleted" });
+  expect(await data(await f.erase("claire", proof, seen), deleteHistoryRoute.output)).toMatchObject({ status: "deleted" });
 });
 
 test("a place made and pinned through the app can go, and its creation sent again does not bring it back", async () => {
   const f = await fixture();
   const created = await (await f.request("sam", "/places", { operationId: "make", payload: { alias: "New", address: "New street 1" } })).json() as { data: { id: string; revision: number } };
   await f.request("sam", `/places/${created.data.id}/pin`, { operationId: "pin", expectedRevision: created.data.revision, payload: { pin: { latitude: 1, longitude: 1 } } });
-  expect((await f.history("sam")).groups.places).toBe(2);
-  const { asOf } = await f.history("sam");
-  await data(await f.erase("sam", await f.code("sam"), asOf, ["places"]), deleteHistoryRoute.output);
+  const seen = await f.history("sam");
+  expect(seen.groups.places.toSorted()).toEqual([created.data.id, "sam-unused"].sort());
+  await data(await f.erase("sam", await f.code("sam"), seen, ["places"]), deleteHistoryRoute.output);
   expect((await f.run("SELECT id FROM places WHERE owner_id = ? ORDER BY id", ids.sam).all()).results)
     .toEqual(["audited", "checked", "invited", "once-shared"].map((name) => ({ id: `sam-${name}` })));
   expect((await f.request("sam", "/places", { operationId: "make", payload: { alias: "New", address: "New street 1" } })).status).toBe(404);
@@ -366,12 +362,12 @@ test("a place made and pinned through the app can go, and its creation sent agai
 
 test("an active place stays for someone who booked a session, because it opens the bookings", async () => {
   const f = await fixture();
-  expect((await f.history("claire")).groups.places).toBe(1);
+  expect((await f.history("claire")).groups.places).toEqual(["claire-unused"]);
   await f.db.batch(seeds((await sessionsSql("example.test", secret)).sql).map((sql) => f.db.prepare(sql)));
-  const { asOf, groups: shown } = await f.history("claire");
-  expect(shown.places).toBe(0);
+  const seen = await f.history("claire");
+  expect(seen.groups.places).toEqual([]);
   const proof = await f.code("claire"), before = await dump(f.db);
-  await data(await f.erase("claire", proof, asOf), deleteHistoryRoute.output);
+  await data(await f.erase("claire", proof, seen), deleteHistoryRoute.output);
   const changed = difference(before, await dump(f.db));
   expect(Object.keys(changed).sort()).toEqual(["attachments", "market_listings", "notifications", "visit_live_locations"]);
 });
@@ -421,8 +417,8 @@ test("hidden past jobs and shifts leave only that person's lists, and what is un
 
 test("the retention sweep removes the files of deleted uploads and no other", async () => {
   const f = await fixture();
-  const { asOf } = await f.history("claire");
-  await data(await f.erase("claire", await f.code("claire"), asOf, ["uploads"]), deleteHistoryRoute.output);
+  const seen = await f.history("claire");
+  await data(await f.erase("claire", await f.code("claire"), seen, ["uploads"]), deleteHistoryRoute.output);
   const removed: string[] = [];
   await sweepMediaRetention({ DB: f.db, EVIDENCE: { delete: async (keys: string[]) => { removed.push(...keys); } } } as unknown as Bindings, now);
   expect(removed).toEqual(["claire-loose"]);
@@ -449,11 +445,179 @@ test("hiding sets one time for all of the account's own lists, a retry keeps it 
 
 test("a cookie deletion needs the same origin and the session it was shown to", async () => {
   const f = await fixture();
-  const { asOf } = await f.history("claire");
+  const seen = await f.history("claire");
   const proof = await f.code("claire");
-  const body = { operationId: "erase", payload: { email: "claire@example.test", deviceId: "install", transport: "native", ...proof, groups: ["posts"], asOf } };
+  const body = { operationId: "erase", payload: { email: "claire@example.test", deviceId: "install", transport: "native", ...proof, groups: { posts: seen.groups.posts }, asOf: seen.asOf } };
   const cookie = { Cookie: `${sessionCookieName}=${f.tokens.claire}`, [expectedSessionHeader]: "claire-session", [expectedContextHeader]: people.claire.context };
   expect((await f.request("claire", deleteHistoryRoute.path, body, { ...cookie, Origin: "https://elsewhere.test" })).status).toBe(401);
   expect((await f.request("claire", deleteHistoryRoute.path, body, { ...cookie, Origin: origin, [expectedSessionHeader]: "sam-session" })).status).toBe(409);
   expect((await f.request("claire", deleteHistoryRoute.path, body, { ...cookie, Origin: origin })).status).toBe(200);
+});
+
+// Production D1 has refused statements that SQLite here accepts, for their size, depth or memory.
+describe("on workerd", () => {
+  const cases = 7;
+  const free: D1Database[] = [];
+  let dispose: (() => Promise<void>) | undefined;
+  beforeAll(async () => {
+    const dir = await mkdtemp(join(tmpdir(), "account-history-workerd-"));
+    dispose = () => rm(dir, { recursive: true, force: true });
+    const configPath = join(dir, "wrangler.json");
+    await Bun.write(configPath, JSON.stringify({ name: "account-history-test", compatibility_date: "2026-11-01",
+      d1_databases: Array.from({ length: cases }, (_, index) => ({ binding: `DB${index}`, database_name: `test${index}`, database_id: `test${index}` })) }));
+    // In memory only: the developer's own local database under .wrangler is never opened.
+    const proxy = await getPlatformProxy<Record<string, D1Database>>({ configPath, persist: false, remoteBindings: false });
+    dispose = async () => { await proxy.dispose(); await rm(dir, { recursive: true, force: true }); };
+    free.push(...Object.values(proxy.env));
+  }, 30_000);
+  afterAll(async () => { await dispose?.(); });
+
+  async function workerd() {
+    const db = free.pop()!, migrations = new URL("../migrations/", import.meta.url);
+    for (const file of [...new Bun.Glob("*.sql").scanSync(migrations.pathname)].sort()) await db.prepare(await Bun.file(new URL(file, migrations)).text()).run();
+    return fixture({ prepare: (sql) => db.prepare(sql), batch: (statements) => db.batch(statements), calls: { prepare: 0, batch: 0, query: 0 }, close() {} });
+  }
+  const hours = (f: Fixture, id: string, date: string, from = 8, to = 12) => f.run(`INSERT INTO availability_intervals
+    (id, membership_id, week_day_or_date, starts_at, ends_at, kind, source, recorded_by, recorded_at)
+    VALUES (?, 'seed-diego-member', ?, ?, ?, 'available', 'worker', ?, 1)`, id, date, utc(date, from), utc(date, to), ids.diego);
+  const utc = (date: string, hour: number) => Date.parse(`${date}T00:00:00Z`) + hour * 60 * minute;
+  const shift = (f: Fixture, id: string, startsAt: number, endsAt: number) => [
+    f.run("INSERT INTO shifts (id, visit_id, starts_at, ends_at, skill, briefing_language, state) VALUES (?, ?, ?, ?, 'carpentry', 'es', 'finished')", id, ids.visit, startsAt, endsAt),
+    f.run("INSERT INTO shift_slots (id, shift_id, number, is_lead) VALUES (?, ?, 1, 1)", `${id}-slot`, id),
+  ];
+  const assigned = (f: Fixture, id: string, startsAt: number, endsAt: number) => [...shift(f, id, startsAt, endsAt),
+    f.run(`INSERT INTO assignments (id, slot_id, worker_membership_id, source, state, confirmed_by, confirmed_at, starts_at, ends_at)
+      VALUES (?, ?, 'seed-diego-member', 'ordinary', 'released', ?, 1, ?, ?)`, `${id}-work`, `${id}-slot`, ids.mateo, startsAt, endsAt)];
+  async function erased(f: Fixture, person: Person, seen: Pick<AccountHistory, "asOf" | "groups">, groups?: readonly HistoryGroup[], operationId?: string) {
+    const proof = await f.code(person), before = await dump(f.db);
+    const result = await data(await f.erase(person, proof, seen, groups, operationId), deleteHistoryRoute.output);
+    if (result.status !== "deleted") throw new Error(result.status);
+    return { changed: difference(before, await dump(f.db)), left: result.history.groups };
+  }
+
+  test("hours saved for a day with any shift, offer or attendance stay, whichever hours were worked", async () => {
+    const f = await workerd();
+    await f.db.batch([
+      hours(f, "afternoon-shift", "2026-11-27"), ...assigned(f, "afternoon", utc("2026-11-27", 13), utc("2026-11-27", 17)),
+      // The 14 hours before and the 12 hours after a UTC date belong to it in some time zone; the minutes beyond do not.
+      hours(f, "far-east", "2026-12-02"), ...assigned(f, "east", utc("2026-12-02", -18), utc("2026-12-02", -14) + minute),
+      hours(f, "far-west", "2026-12-05"), ...assigned(f, "west", utc("2026-12-05", 36) - minute, utc("2026-12-05", 40)),
+      hours(f, "between", "2026-12-08"), ...assigned(f, "day-before", utc("2026-12-08", -18), utc("2026-12-08", -14)),
+      ...assigned(f, "day-after", utc("2026-12-08", 36), utc("2026-12-08", 40)),
+      hours(f, "offered", "2026-12-11"), ...shift(f, "offer", utc("2026-12-11", 15), utc("2026-12-11", 16)),
+      f.run(`INSERT INTO assignment_offers (id, slot_id, recipient_id, issued_by, issued_at, expires_at, state, resolved_at)
+        VALUES ('offer', 'offer-slot', 'seed-diego-member', ?, 1, 10, 'declined', 2)`, ids.mateo),
+      hours(f, "asked-to-cover", "2026-12-13"), ...shift(f, "cover", utc("2026-12-13", 15), utc("2026-12-13", 16)),
+      f.run(`INSERT INTO assignments (id, slot_id, worker_membership_id, source, state, confirmed_by, confirmed_at, starts_at, ends_at, dropped_at, dropout_reported_by, dropout_source)
+        VALUES ('gone', 'cover-slot', 'seed-nadia-member', 'ordinary', 'dropped', ?1, 1, ?2, ?3, 2, ?1, 'phone_report')`, ids.mateo, utc("2026-12-13", 15), utc("2026-12-13", 16)),
+      f.run("INSERT INTO cover_gaps (id, slot_id, prior_assignment_id, safe_cutoff, state, closed_at) VALUES ('gap', 'cover-slot', 'gone', 3, 'closed', 3)"),
+      f.run("INSERT INTO cover_dispatches VALUES ('gap', 1, ?, 1, 300001, 'closed', 2)", ids.mateo),
+      f.run("INSERT INTO cover_offers (id, gap_id, dispatch_no, recipient_id, expires_at, state, responded_at) VALUES ('asked', 'gap', 1, 'seed-diego-member', 3, 'declined', 2)"),
+      hours(f, "checked-out-late", "2026-12-16"),
+      f.run(`INSERT INTO attendance_events (id, assignment_id, actor_id, kind, source, actual_at, captured_at, received_at, review_state, reason_code)
+        VALUES ('late', 'seed-assignment-diego', ?1, 'departure', 'self', ?2, ?2, ?2, 'needs_review', 'out_of_window')`, ids.diego, utc("2026-12-16", 14)),
+    ]);
+    const seen = await f.history("diego");
+    expect(seen.groups.availability).toEqual(["free", "between"]);
+    // Naming the kept hours does not delete them either.
+    const named = ["afternoon-shift", "far-east", "far-west", "offered", "asked-to-cover", "checked-out-late", "today", "office", "weekly"];
+    const { changed } = await erased(f, "diego", { ...seen, groups: { ...seen.groups, availability: [...seen.groups.availability, ...named] } }, ["availability"]);
+    expect(changed).toEqual({ availability_intervals: { free: "gone", between: "gone" } });
+  }, 30_000);
+
+  test("hours saved for a day with a hosted session stay, and a date never loses only part of its hours", async () => {
+    const f = await workerd();
+    await f.db.batch(seeds((await sessionsSql("example.test", secret)).sql).map((sql) => f.db.prepare(sql)));
+    await f.db.batch([
+      f.run("INSERT INTO memberships (id, business_id, account_id, state) VALUES ('studio-diego', 'seed-mar-pilates', ?, 'active')", ids.diego),
+      f.run(`INSERT INTO session_slots (id, listing_id, listing_version_id, business_id, starts_at, ends_at, capacity, hosts_required, state, updated_at)
+        VALUES ('class', 'seed-mat-pilates', 'seed-mat-pilates-v1', 'seed-mar-pilates', ?, ?, 1, 1, 'draft', 1)`, utc("2026-11-25", 17), utc("2026-11-25", 18)),
+      f.run(`INSERT INTO session_host_assignments (id, slot_id, business_id, membership_id, position, role_label, language, state, changed_at, changed_by_id, confirmed_at)
+        VALUES ('host', 'class', 'seed-mar-pilates', 'studio-diego', 1, 'Instructor', 'en', 'confirmed', 1, 'seed-session-marina', 1)`),
+      hours(f, "morning", "2026-12-08"), hours(f, "evening", "2026-12-08", 14, 18),
+    ]);
+    const seen = await f.history("diego");
+    expect(seen.groups.availability).toEqual(["morning", "evening"]);
+    const part = await erased(f, "diego", { ...seen, groups: { ...seen.groups, availability: ["free", "morning"] } }, ["availability"]);
+    expect(part.changed).toEqual({});
+    now += minute;
+    expect((await erased(f, "diego", seen, ["availability"], "whole")).changed).toEqual({ availability_intervals: { morning: "gone", evening: "gone" } });
+  }, 30_000);
+
+  test("a place that qualifies only after the preview stays, and so does anything of another person", async () => {
+    const f = await workerd();
+    await f.run(`INSERT INTO open_requests (id, reference, place_id, requester_id, request_operation_id, trade, original_text, original_language, arrival_arrangement, submitted_at)
+      VALUES ('asked', 'BB-9999', 'claire-unused', ?, 'asked', 'carpentry', 'Door', 'en', 'requester', 1)`, ids.claire).run();
+    const seen = await f.history("claire");
+    expect(seen.groups.places).toEqual([]);
+    await f.run("DELETE FROM open_requests WHERE id = 'asked'").run();
+    expect((await f.history("claire")).groups.places).toEqual(["claire-unused"]);
+    const { changed } = await erased(f, "claire", { ...seen, groups: { ...seen.groups,
+      places: ["sam-unused", "claire-invited"], notices: ["sam-read"], posts: ["sam-post", "team-post"], uploads: ["sam-loose"],
+      availability: ["free"], check_in_locations: ["seed-departure"] } });
+    expect(changed).toEqual({ visit_live_locations: { [ids.claire]: "gone" } });
+  }, 30_000);
+
+  test("a chat notice whose message was read after the preview stays", async () => {
+    const f = await workerd();
+    const seen = await f.history("mateo");
+    expect(seen.groups.notices).toEqual(["mateo-read"]);
+    await f.run("INSERT INTO thread_reads VALUES ('job-chat', ?, 2)", people.mateo.context).run();
+    const { changed, left } = await erased(f, "mateo", seen, ["notices"]);
+    expect(changed).toEqual({ notifications: { "mateo-read": "gone" } });
+    expect(left.notices).toEqual(["unread-message"]);
+  }, 30_000);
+
+  test("a full group goes in rounds, each limited to what was shown", async () => {
+    const f = await workerd();
+    await f.run(`WITH RECURSIVE n(i) AS (VALUES (1) UNION ALL SELECT i + 1 FROM n WHERE i <= ?1)
+      INSERT INTO notifications (id, context_id, event_key, kind, created_at, read_at)
+      SELECT 'many-1234567-1234-1234-1234-' || i, ?2, 'many-' || i, 'crew_departed', 1, 1 FROM n`, historyGroupLimit, people.sam.context).run();
+    const seen = await f.history("sam");
+    expect(seen.groups.notices).toHaveLength(historyGroupLimit);
+    expect((await erased(f, "sam", seen)).left.notices).toHaveLength(2);
+    expect(await f.run("SELECT count(*) AS n FROM notifications WHERE context_id = ?", people.sam.context).first("n")).toBe(3);
+  }, 30_000);
+
+  const verify = (f: Fixture, person: Person, { attempt, code }: { attempt: string; code: string }) =>
+    f.request(null, emailVerifyRoute.path.replace(":attempt", attempt), { operationId: "enter", payload: { ...f.device(person), code } });
+
+  test("a code works only for what it was asked for, and its email says which", async () => {
+    const f = await workerd();
+    const seen = await f.history("claire");
+    const status = async (attempt: string, query = "") => (await f.request(null, `/auth/email/${attempt}/status${query}`)).status;
+    const resend = async (attempt: string, purpose?: EmailPurpose) => (await f.request(null, `/auth/email/${attempt}/resend`,
+      { operationId: "again", expectedRevision: 1, payload: { ...f.device("claire"), purpose } })).status;
+    const before = await dump(f.db), sessions = before.sessions!.length;
+
+    const deletion = await f.mailed("claire", "delete_history", "fr-FR,en;q=0.5");
+    expect(deletion.mail.subject).toBe("Code pour supprimer votre historique Plan Nearby");
+    expect(deletion.mail.text).toContain("supprime définitivement");
+    now += minute;
+    expect((await verify(f, "claire", deletion.proof)).status).toBe(404);
+    expect([await status(deletion.proof.attempt), await resend(deletion.proof.attempt)]).toEqual([404, 404]);
+    expect(await f.run("SELECT count(*) AS n FROM sessions").first("n")).toBe(sessions);
+    expect([await status(deletion.proof.attempt, "?purpose=delete_history"), await resend(deletion.proof.attempt, "delete_history")]).toEqual([200, 200]);
+    expect(await status(deletion.proof.attempt, "?purpose=else")).toBe(404);
+    now += minute;
+
+    const signIn = await f.mailed("claire");
+    expect(signIn.mail.subject).toBe("Plan Nearby code");
+    now += minute;
+    expect((await f.erase("claire", signIn.proof, seen)).status).toBe(404);
+    expect([await status(signIn.proof.attempt, "?purpose=delete_history"), await resend(signIn.proof.attempt, "delete_history")]).toEqual([404, 404]);
+    const { effect_outbox: _sent, ...untouched } = difference(before, await dump(f.db));
+    expect(untouched).toEqual({});
+    expect(await data(await verify(f, "claire", signIn.proof), emailVerifyRoute.output)).toMatchObject({ status: "verified" });
+  }, 30_000);
+
+  test("a sign-in code sent before codes had a purpose still signs in", async () => {
+    const f = await workerd();
+    const key = (await loadOtpKey(secret))!, attempt = randomToken(), { email, deviceId, transport } = f.device("sam");
+    const id = await mac(key, "otp-attempt", attempt), emailKey = await mac(key, "otp-email", email);
+    await f.run("INSERT INTO otp_attempts (id, email_key, device_key, issued_at, expires_at, code_mac, state) VALUES (?, ?, ?, ?, ?, ?, 'pending')",
+      id, emailKey, await mac(key, "otp-device", deviceId), now, now + 10 * minute, await mac(key, "otp-code", id, emailKey, transport, "123456")).run();
+    expect((await f.erase("sam", { attempt, code: "123456" }, await f.history("sam"))).status).toBe(404);
+    expect(await data(await verify(f, "sam", { attempt, code: "123456" }), emailVerifyRoute.output)).toMatchObject({ status: "verified", session: { account: { id: ids.sam } } });
+  }, 30_000);
 });

@@ -1,4 +1,4 @@
-import type { EmailAttempt, RouteRequest, SessionBootstrap } from "@plannearby/api-contract";
+import type { EmailAttempt, EmailPurpose, RouteRequest, SessionBootstrap } from "@plannearby/api-contract";
 import type { emailResendRoute, emailStartRoute, emailVerifyRoute } from "@plannearby/api-contract";
 import { commitCommand, prepareCommand } from "../../db/commit";
 import type { CommandStatement } from "../../db/commit";
@@ -36,9 +36,14 @@ export type CodeRefusal = { kind: "wrong_code"; triesLeft: number }
   | { kind: "expired" | "missing" | "consumed" };
 type VerifyResult = { kind: "verified"; session: SessionBootstrap; credential: string } | CodeRefusal | { kind: "denied" };
 
+// The purpose is part of the attempt's id, and the id is part of the code's own mac, so under another purpose neither exists.
+// A sign-in id stays as it was before codes had a purpose: codes that are already in a mailbox keep working.
+const attemptKey = (key: CryptoKey, token: string, purpose: EmailPurpose | undefined) =>
+  mac(key, "otp-attempt", token, ...purpose ? [purpose] : []);
+
 async function proofFor(key: CryptoKey, token: string, device: Start, source: string | null): Promise<Proof> {
   const [id, email, deviceKey, sourceKey] = await Promise.all([
-    mac(key, "otp-attempt", token), mac(key, "otp-email", device.email),
+    attemptKey(key, token, device.purpose), mac(key, "otp-email", device.email),
     mac(key, "otp-device", device.deviceId), mac(key, "otp-source", source ?? ""),
   ]);
   return { id, email, device: deviceKey, source: sourceKey };
@@ -104,8 +109,9 @@ function projectAttempt(row: AttemptRow, token: string, now: number): EmailAttem
   };
 }
 
-export async function getOtpStatus(ctx: RequestScope, key: CryptoKey, token: string, source: string | null): Promise<EmailAttempt | null> {
-  const [id, sourceKey] = await Promise.all([mac(key, "otp-attempt", token), mac(key, "otp-source", source ?? "")]);
+export async function getOtpStatus(ctx: RequestScope, key: CryptoKey, token: string, purpose: EmailPurpose | undefined, source: string | null):
+Promise<EmailAttempt | null> {
+  const [id, sourceKey] = await Promise.all([attemptKey(key, token, purpose), mac(key, "otp-source", source ?? "")]);
   const command = selectAttempt(otpPrefix(ctx.now, id, sourceKey));
   const row = await ctx.binding.prepare(command.sql).bind(...command.params ?? []).first<AttemptRow>();
   return row?.id ? projectAttempt(row, token, ctx.now) : null;
@@ -134,7 +140,7 @@ export async function sendOtp(ctx: RequestScope, key: CryptoKey, input: Start, o
   // previous code. This avoids a preflight read and makes invalidation exact.
   const fallback = reissue ? synthetic ? String((fixtureCode + next) % 1_000_000).padStart(6, "0") : randomOtp(code) : code;
   const codeMac = (value: string) => mac(key, "otp-code", proof.id, proof.email, input.transport, value);
-  const seal = (value: string) => sealDelivery(deliveryKey, effectId, otpMessage(input.email, value, synthetic, options.language));
+  const seal = (value: string) => sealDelivery(deliveryKey, effectId, otpMessage(input.email, value, synthetic, options.language, input.purpose));
   const [sendProof, pendingCode, encrypted, previousTransportMac, fallbackCode, fallbackEncrypted] = await Promise.all([
     mac(key, "otp-send", proof.id, proof.email, proof.device, input.transport, next, reissue?.operationId ?? ""),
     codeMac(code), seal(code),
@@ -209,14 +215,14 @@ interface CodeCheck {
 }
 type RefusalRow = Pick<AttemptRow, "state" | "expires_at" | "lock_until" | "wrong">;
 
-// `purpose` keeps the proof of one use of a code from standing for another.
+// A code for anything but signing in counts only for the live session of the account that has its mailbox.
 async function checkCode(key: CryptoKey, now: number, token: string, { operationId, payload }: Verify, source: string | null,
-  purpose: "otp-verify" | "otp-confirm", session?: SessionAccess): Promise<CodeCheck> {
-  const proof = await proofFor(key, token, payload, source);
+  confirms?: { purpose: EmailPurpose; session: SessionAccess }): Promise<CodeCheck> {
+  const proof = await proofFor(key, token, { ...payload, purpose: confirms?.purpose }, source);
   const code = await mac(key, "otp-code", proof.id, proof.email, payload.transport, payload.code);
-  const verified = await mac(key, purpose, proof.id, proof.email, proof.device, payload.transport, operationId, code);
+  const verified = await mac(key, "otp-verify", proof.id, proof.email, proof.device, payload.transport, operationId, code);
   const claimed = `${verified}.${crypto.randomUUID()}`;
-  const prefix = otpPrefix(now, proof.id, proof.source, proof, session && { session, email: payload.email });
+  const prefix = otpPrefix(now, proof.id, proof.source, proof, confirms && { session: confirms.session, email: payload.email });
   const pending = `a.state = 'pending' AND a.expires_at > ${nowSql} AND (SELECT until FROM active_lock) IS NULL`;
   return {
     proof, verified,
@@ -266,8 +272,9 @@ function decodeRefusal(result: D1Result | undefined, now: number): CodeRefusal {
 }
 
 // For a command of an already signed-in account that needs a fresh proof of its mailbox. It starts no session.
-export async function confirmMailbox(ctx: RequestScope, key: CryptoKey, token: string, input: Verify, source: string | null, session: SessionAccess) {
-  const { statements, consumed, refusal } = await checkCode(key, ctx.now, token, input, source, "otp-confirm", session);
+export async function confirmMailbox(ctx: RequestScope, key: CryptoKey, token: string, input: Verify, source: string | null, session: SessionAccess,
+  purpose: EmailPurpose) {
+  const { statements, consumed, refusal } = await checkCode(key, ctx.now, token, input, source, { purpose, session });
   return { statements, consumed, refusal: refusal(), decodeRefusal: (result: D1Result | undefined) => decodeRefusal(result, ctx.now) };
 }
 
@@ -275,7 +282,7 @@ export async function verifyOtp(ctx: RequestScope, key: CryptoKey, token: string
   const { payload } = input;
   const now = ctx.now;
   const [{ proof, verified, statements, consumed, refusal }, emailKey] = await Promise.all([
-    checkCode(key, now, token, input, source, "otp-verify"), mailboxKey(key, payload.email),
+    checkCode(key, now, token, input, source), mailboxKey(key, payload.email),
   ]);
   const [sessionId, credential, revocationSecret] = await Promise.all([
     mac(key, "otp-session-id", verified), mac(key, "otp-session-secret", verified),
