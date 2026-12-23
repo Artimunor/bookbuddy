@@ -1,6 +1,6 @@
 import type { RequestSchema, ResponseSchema, RouteDefinition, RouteRequest, RouteResponse } from "@plannearby/api-contract";
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
-import { useCachedRead, useReloadGeneration, useRepository, useVisibilityGeneration } from "../repository/hooks";
+import { useCachedRead, useReloadGeneration, useRepository, useTopicRevision, useVisibilityGeneration } from "../repository/hooks";
 import { remoteCacheKind, remoteReadKey } from "../repository/remote-cache";
 import type { CachedRead, RemoteCacheKind } from "../repository/remote-cache";
 import type { ScopedRepository } from "../repository/repository";
@@ -13,7 +13,8 @@ export type RemoteAccess<Data, Cached = never> = (Exclude<ReadSnapshot<Data>, { 
 }) & { refresh: () => Promise<void>; seed: (data: Data, serverTime: number) => void };
 
 type ReadRoute<Input extends RequestSchema, Output extends ResponseSchema> = RouteDefinition<Input, Output> & { method: "GET" };
-type ReadOptions<Kind extends RemoteCacheKind> = { enabled?: boolean; loadOnMount?: boolean } & (
+/** `followShifts`: read again when a sync reports a change to the worker's shifts. */
+type ReadOptions<Kind extends RemoteCacheKind> = { enabled?: boolean; loadOnMount?: boolean; followShifts?: boolean } & (
   | { cache?: { kind: Kind }; isolatedFor?: never }
   | { cache?: never; isolatedFor: ReadIsolation }
 );
@@ -49,7 +50,7 @@ export function useSeedRemote() {
 export function useRemote<Input extends RequestSchema, Output extends ResponseSchema, Kind extends RemoteCacheKind = never>(
   route: RouteDefinition<Input, Output> & { method: "GET" },
   input: NoInfer<RouteRequest<Input>>,
-  { enabled = true, cache, loadOnMount = true, isolatedFor }: ReadOptions<Kind> = {},
+  { enabled = true, cache, loadOnMount = true, followShifts = false, isolatedFor }: ReadOptions<Kind> = {},
 ): RemoteAccess<RouteResponse<Output>, CachedRead<Kind>> {
   const { client, requests, connection, getConnection } = useApiAccess();
   const repository = useRepository();
@@ -64,6 +65,8 @@ export function useRemote<Input extends RequestSchema, Output extends ResponseSc
   const cached = useCachedRead(kind, allowed && connection.offline ? cacheKey : null);
   const visibility = useVisibilityGeneration(repo);
   const reload = useReloadGeneration(repo);
+  const shiftsRevision = useTopicRevision(repo, "shifts");
+  const shifts = followShifts ? shiftsRevision : undefined;
   const getFence = useCallback(() => ({ ...getConnection(), visibility: repo?.visibilityGeneration ?? 0 }), [getConnection, repo]);
   const entry = useMemo(() => key === null ? null : requests.read<RouteResponse<Output>>(repo ?? requests, route, key, isolatedFor),
     [requests, repo, route, key, client, publicRead, identity?.sessionId, identity?.contextId]);
@@ -86,9 +89,9 @@ export function useRemote<Input extends RequestSchema, Output extends ResponseSc
         }
       }
       return result;
-    }, { refresh, getConnection: getFence });
+    }, { refresh, revision: shifts, getConnection: getFence });
     // `entry` changes with the canonical input, not with a freshly allocated equivalent object.
-  }, [entry, client, requests, repo, route, getFence, kind, cacheKey]);
+  }, [entry, client, requests, repo, route, getFence, kind, cacheKey, shifts]);
   useEffect(() => { if (loadOnMount) void read(false); }, [read, loadOnMount, reload]);
   const refresh = useCallback(() => read(true), [read]);
   const seed = useCallback((data: RouteResponse<Output>, serverTime: number) => {

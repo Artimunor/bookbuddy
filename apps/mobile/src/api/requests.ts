@@ -85,6 +85,7 @@ export class RemoteRead<Data> {
   private confirmedAt: number | null = null;
   private fence: ReadFence | null = null;
   private inFlight: { fence: ReadFence; promise: Promise<void>; abort: AbortController } | null = null;
+  private revision: number | undefined;
   private readonly listeners = new Set<() => void>();
 
   constructor(private readonly now = Date.now) {}
@@ -122,15 +123,17 @@ export class RemoteRead<Data> {
     return true;
   }
 
-  load(call: Call<Data>, { refresh = false, getConnection }: { refresh?: boolean; getConnection: () => ReadFence }): Promise<void> {
+  /** `revision` counts the changes known to what is read: an answer asked for before the last one is not reused. */
+  load(call: Call<Data>, { refresh = false, revision, getConnection }: { refresh?: boolean; revision?: number; getConnection: () => ReadFence }): Promise<void> {
     const fence = getConnection();
-    if (this.inFlight && sameReadGeneration(this.inFlight.fence, fence)) return this.inFlight.promise;
+    const current = revision === undefined || revision === this.revision;
+    if (this.inFlight && current && sameReadGeneration(this.inFlight.fence, fence)) return this.inFlight.promise;
     if (fence.offline) {
       this.confirmedAt = null;
       this.publish(offlineRead);
       return Promise.resolve();
     }
-    if (!refresh && this.fence && sameReadGeneration(this.fence, fence) && this.snapshot.status === "ready" && !this.stale) return Promise.resolve();
+    if (!refresh && current && this.fence && sameReadGeneration(this.fence, fence) && this.snapshot.status === "ready" && !this.stale) return Promise.resolve();
     this.inFlight?.abort.abort();
     const abort = new AbortController();
     const stillConnected = () => {
@@ -155,6 +158,7 @@ export class RemoteRead<Data> {
         }
       });
     this.fence = fence;
+    this.revision = revision ?? this.revision;
     this.inFlight = { fence, promise: flight, abort };
     this.publish({ status: "loading", data: null, error: null, lastConfirmedAt: null });
     return flight;

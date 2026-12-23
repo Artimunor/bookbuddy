@@ -31,6 +31,28 @@ test("an unknown response retains both cursor and IDs: the next trigger reconcil
   } finally { database.close(); }
 });
 
+test("a sync announces a change to the worker's shifts once, after its last page, and nothing when no shift changed", async () => {
+  const { database, repository } = await testRepository();
+  try {
+    let announced = 0;
+    repository.subscribe("shifts", () => { announced++; });
+    const cancelled = { kind: "worker_field_shift", resourceId: "assignment" };
+    const pages = [
+      page("first", { mode: "snapshot", snapshotComplete: true, removals: [cancelled] }),
+      page("quiet", { mode: "delta", snapshotComplete: false, upserts: [notification("notice", null)] }),
+      page("more", { mode: "delta", snapshotComplete: false, hasMore: true, removals: [cancelled] }),
+      page("rest", { mode: "delta", snapshotComplete: false, removals: [{ kind: "shift_agenda", resourceId: "member" }] }),
+      page("still", { mode: "delta", snapshotComplete: false }),
+    ];
+    const runner = new SyncRunner(async () => ({ ok: true, data: pages.shift()!, meta: { requestId: "reply", serverTime: 970 } }));
+    for (const expected of [0, 0, 1, 1]) {
+      expect(await runner.refresh(repository)).toEqual({ status: "confirmed" });
+      expect(announced).toBe(expected);
+    }
+    expect(pages).toEqual([]);
+  } finally { database.close(); }
+});
+
 test("a proven unsent batch does not promote queued IDs to Checking or downgrade earlier unknown IDs", async () => {
   const { database, repository } = await testRepository();
   try {

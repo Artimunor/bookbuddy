@@ -33,7 +33,10 @@ export function useReloadGeneration(repo: ScopedRepository | null): number {
 }
 
 function useRevision(topic: RepositoryTopic): number {
-  const repo = useRepository();
+  return useTopicRevision(useRepository(), topic);
+}
+
+export function useTopicRevision(repo: ScopedRepository | null, topic: RepositoryTopic): number {
   const subscribe = useCallback((listener: () => void) => repo?.subscribe(topic, listener) ?? (() => {}), [repo, topic]);
   const snapshot = useCallback(() => repo?.revision(topic) ?? 0, [repo, topic]);
   return useSyncExternalStore(subscribe, snapshot, snapshot);

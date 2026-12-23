@@ -118,7 +118,9 @@ export interface SyncBatch {
   hasMoreOperations: boolean;
 }
 
-export type RepositoryTopic = "projection" | "drafts" | "outbox" | "media" | "receipts" | "attendance" | "progress";
+export type RepositoryTopic = "projection" | "drafts" | "outbox" | "media" | "receipts" | "attendance" | "progress"
+  /** A sync brought a change to the worker's shifts. What was read online before it may be out of date. */
+  | "shifts";
 interface RepositoryEvent { revision: number; listeners: Set<() => void> }
 
 const offlineBootstrapKey = "offline-bootstrap";
@@ -266,6 +268,7 @@ export class MobileRepository {
 export class ScopedRepository {
   private active = true;
   private snapshotHidden = false;
+  private shiftsChanged = false;
   private visibility = 0;
   private readable = 0;
   private readonly events = new Map<RepositoryTopic, RepositoryEvent>();
@@ -1006,6 +1009,12 @@ export class ScopedRepository {
       page.removals.some(({ kind }) => kind === "worker_field_shift");
     this.notify("projection", ...(page.outcomes.length ? ["outbox", "attendance"] as const : shiftChanged ? ["attendance"] as const : []));
     if (progressChanged) this.notify("progress");
+    // A snapshot lists every shift, changed or not; one that replaces an earlier scope makes every screen read again anyway.
+    if (page.mode === "delta" && [...page.upserts, ...page.removals].some(({ kind }) => kind === "shift_agenda" || kind === "worker_field_shift")) this.shiftsChanged = true;
+    if (this.shiftsChanged && !page.hasMore) {
+      this.shiftsChanged = false;
+      this.notify("shifts");
+    }
   }
 
   async saveStagedMedia(item: StagedMedia) {

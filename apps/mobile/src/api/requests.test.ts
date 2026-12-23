@@ -31,6 +31,23 @@ test("a read shares one flight and reuses a fresh result until explicitly refres
   expect(read.getSnapshot(getConnection()).data).toBe("value-3");
 });
 
+test("a change to what is read replaces a fresh answer and one still under way, once each", async () => {
+  let calls = 0;
+  const read = new RemoteRead<string>();
+  const held = Promise.withResolvers<ApiResult<string>>();
+  const send = async () => ++calls === 2 ? held.promise : success(`value-${calls}`);
+  const load = (revision: number) => read.load(send, { revision, getConnection: () => initialReadConnection });
+  await load(0);
+  await load(0);
+  expect(calls).toBe(1);
+  void load(1);
+  await load(2);
+  held.resolve(success("outdated"));
+  await load(2);
+  expect(calls).toBe(3);
+  expect(read.getSnapshot(initialReadConnection)).toMatchObject({ status: "ready", data: "value-3" });
+});
+
 test("a fast disconnect and reconnect hides a fresh ready result without requesting again", async () => {
   let connection = initialReadConnection;
   let calls = 0;
