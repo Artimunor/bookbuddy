@@ -1,7 +1,7 @@
 import { expect, spyOn, test } from "bun:test";
 import {
-  claimRequestRoute, createMediaReadGrantsRoute, expectedContextHeader, expectedSessionHeader, getJobRoute, getJobsRoute, getOpenRequestRoute,
-  offerJobHandoffRoute, openLinkRoute, operationIdHeader, resultSchema, submitRequestRoute, submitSupportRoute,
+  claimRequestRoute, createMediaReadGrantsRoute, expectedContextHeader, expectedSessionHeader, getHandoffRoute, getJobRequestRoute, getJobRoute,
+  getJobsRoute, getOpenRequestRoute, offerJobHandoffRoute, openLinkRoute, operationIdHeader, resultSchema, submitRequestRoute, submitSupportRoute,
 } from "@plannearby/api-contract";
 import { MAX_REQUESTS_PER_REQUESTER_PER_DAY } from "@plannearby/domain";
 import { createApp } from "../src/app";
@@ -17,7 +17,7 @@ const tuesday = Date.parse("2026-10-27T08:50:00Z");
 const hour = 60 * 60_000;
 const requestPayload = { placeId: "place", trade: "carpentry", originalText: "  Door needs a repair  ", arrivalArrangement: "requester" };
 
-async function fixture() {
+async function fixture(pairs?: string) {
   const db = await createTestD1();
   const app = createApp();
   const notices: (readonly string[])[] = [];
@@ -26,6 +26,7 @@ async function fixture() {
     LIVE: { getByName() { return { async publishInvalidation() {} }; } },
     R2_ACCOUNT_ID: "0123456789abcdef0123456789abcdef", R2_EVIDENCE_BUCKET: "evidence-fixture",
     R2_ACCESS_KEY_ID: "EXAMPLEKEY", R2_SECRET_ACCESS_KEY: "synthetic-test-key-for-sigv4",
+    DOCUMENT_TRANSLATION_PAIRS: pairs,
   } as unknown as Bindings;
   const execution = { waitUntil() {}, passThroughOnException() {} };
   const actors = ["customer", "other", "admin", "peer", "first", "second", "third", "rival"] as const;
@@ -132,7 +133,14 @@ async function fixture() {
     if (!result.ok) throw new Error(JSON.stringify(result));
     return result.data.grants[0]!.state;
   }
-  return { db, call, job, notices, submit, stagePhoto, readMedia };
+  const reads = (locales: Partial<Record<Actor, string>>) => db.batch(Object.entries(locales).map(([actor, locale]) =>
+    db.prepare("INSERT INTO account_preferences (account_id, reading_locale) VALUES (?, ?)").bind(actor, locale)));
+  const translate = (request: string, locale: string, text: string) => db.prepare(`INSERT INTO document_translations
+    (subject_kind, subject_id, target_locale, source_locale, content, provider, model, produced_at)
+    VALUES ('request', ?, ?, 'es', ?, 'google', 'nmt', 1)`).bind(request, locale, JSON.stringify({ text })).run();
+  const translationWork = async () => (await db.prepare(`SELECT dedupe_key FROM effect_outbox
+    WHERE kind = 'document_translation' ORDER BY dedupe_key`).all<{ dedupe_key: string }>()).results.map(({ dedupe_key }) => dedupe_key);
+  return { db, call, job, notices, submit, stagePhoto, readMedia, reads, translate, translationWork };
 }
 
 const command = (operationId: string) => ({ operationId, payload: {} });
@@ -372,8 +380,11 @@ test("the requester withdraws an unclaimed request once and its offers and files
     await f.stagePhoto();
     const open = await f.submit("submit-open", { attachmentIds: ["photo"] });
     const taken = await f.submit("submit-taken");
+    for (const { jobId } of [open, taken]) await f.translate(jobId, "pt-PT", "A porta precisa de arranjo");
+    const translated = async () => (await f.db.prepare("SELECT subject_id FROM document_translations").all()).results;
     const withdrawPath = `/requests/${open.jobId}/withdraw`;
     for (const actor of ["other", "first"] as const) expect((await f.call(withdrawPath, actor, command("intruder"))).status).toBe(404);
+    expect(await translated()).toHaveLength(2);
     const withdrawn = await f.call(withdrawPath, "customer", command("withdraw-open"));
     expect(withdrawn.body).toMatchObject({ data: { jobId: open.jobId, withdrawnAt: friday } });
     expect((await f.call(withdrawPath, "customer", command("withdraw-open"))).body).toMatchObject({ data: withdrawn.body.data });
@@ -382,6 +393,7 @@ test("the requester withdraws an unclaimed request once and its offers and files
       (SELECT delete_after FROM attachments WHERE id = 'photo') AS deleteAfter,
       (SELECT count(*) FROM notifications WHERE event_key = 'job_request_offered:' || ?1 AND read_at IS NULL) AS unread`)
       .bind(open.jobId).first()).toEqual({ open: 0, files: 0, deleteAfter: friday, unread: 0 });
+    expect(await translated()).toEqual([{ subject_id: taken.jobId }]);
     expect((await f.call(`/requests/${open.jobId}/claim`, "first", command("claim-open"))).status).toBe(404);
     expect((await f.call(`/requests/${open.jobId}`, "first")).status).toBe(404);
     expect(f.notices).toHaveLength(2);
@@ -390,6 +402,102 @@ test("the requester withdraws an unclaimed request once and its offers and files
     expect((await f.call(`/requests/${taken.jobId}/withdraw`, "customer", command("withdraw-taken"))).body)
       .toMatchObject({ error: { code: "CONFLICT", current: { kind: "request_taken" } } });
     expect(await f.db.prepare("SELECT state FROM jobs WHERE id = ?").bind(taken.jobId).first("state")).toBe("open");
+  } finally { f.db.close(); clock.mockRestore(); }
+});
+
+test("a written request is queued once per language its next readers use, and its translation follows it to the job", async () => {
+  const clock = spyOn(Date, "now").mockReturnValue(friday);
+  const f = await fixture('[["es","pt-PT"],["es","en-GB"],["es","fr-FR"]]');
+  try {
+    await f.reads({ customer: "fr-FR", first: "pt-PT", rival: "en-GB", second: "pt-pt", third: "fr-FR" });
+    const text = { originalText: "Gotea el grifo", originalLanguage: "es-MX" };
+    const { jobId } = await f.submit("submit", text);
+    expect((await f.submit("submit", text)).jobId).toBe(jobId);
+    const key = (locale: string) => `document-translation:request:${jobId}:${locale}`;
+    expect(await f.translationWork()).toEqual([key("en-gb"), key("pt-pt")]);
+    expect(f.notices.map((keys) => keys.length)).toEqual([4]); // Two offers and two translations share one wake.
+
+    const open = async (actor: "first" | "rival") => {
+      const opened = resultSchema(getOpenRequestRoute.output).parse((await f.call(`/requests/${jobId}`, actor)).body);
+      if (!opened.ok) throw new Error(opened.error.code);
+      return opened.data.job.request.translation;
+    };
+    const linked = async (kind: string, resource: string, context: string, actor: "first" | "third") => {
+      const token = await f.db.prepare("SELECT token FROM link_targets WHERE kind = ? AND resource_id = ? AND required_scope = ?")
+        .bind(kind, resource, context).first<string>("token");
+      return (await f.call(`/links/${token}`, actor)).body;
+    };
+    expect(await open("first")).toEqual({ status: "pending" });
+    await f.translate(jobId, "pt-PT", "A torneira pinga");
+    const ready = { status: "ready", language: "pt-PT", text: "A torneira pinga" } as const;
+    expect(await open("first")).toEqual(ready);
+    expect(await open("rival")).toEqual({ status: "pending" });
+    expect(await linked("job_request", jobId, "first-staff", "first"))
+      .toMatchObject({ data: { record: { job: { view: "open", request: { translation: ready } } } } });
+
+    const requestPath = `/jobs/${jobId}/request`;
+    expect((await f.call(requestPath, "first")).status).toBe(404);
+    expect((await f.call(`/requests/${jobId}/claim`, "first", command("claim"))).status).toBe(200);
+    expect(await f.translationWork()).toHaveLength(2);
+    expect(resultSchema(getJobRequestRoute.output).parse((await f.call(requestPath, "first")).body))
+      .toMatchObject({ ok: true, data: { siteZone: "Europe/Madrid", request: { originalText: text.originalText, translation: ready } } });
+    for (const actor of ["rival", "second", "third"] as const) expect((await f.call(requestPath, actor)).status).toBe(404);
+
+    const offered = resultSchema(offerJobHandoffRoute.output).parse((await f.call(`/jobs/${jobId}/handoffs`, "admin", {
+      operationId: "offer", expectedRevision: 0, payload: { recipientMembershipId: "third-member" },
+    })).body);
+    if (!offered.ok) throw new Error(offered.error.code);
+    const { handoffId } = offered.data;
+    expect(await f.translationWork()).toEqual([key("en-gb"), key("fr-fr"), key("pt-pt")]);
+    const intake = async (actor: "first" | "third") =>
+      resultSchema(getHandoffRoute.output).parse((await f.call(`/handoffs/${handoffId}`, actor)).body);
+    expect(await intake("third")).toMatchObject({ ok: true, data: { job: { request: { translation: { status: "pending" } } } } });
+    expect(await intake("first")).toMatchObject({ ok: true, data: { job: { request: { translation: ready } } } });
+    expect(await linked("job_handoff", handoffId, "third-staff", "third"))
+      .toMatchObject({ data: { record: { job: { view: "intake", request: { translation: { status: "pending" } } } } } });
+    expect((await f.call(`/jobs/${jobId}?view=intake`, "third")).body)
+      .toMatchObject({ data: { job: { request: { translation: { status: "pending" } } } } });
+
+    expect((await f.call(`/jobs/${jobId}/handoffs/${handoffId}/accept`, "third",
+      { operationId: "accept", expectedRevision: 1, payload: {} })).status).toBe(200);
+    expect((await f.call(requestPath, "first")).status).toBe(404);
+    expect((await f.call(requestPath, "third")).body).toMatchObject({ data: { request: { translation: { status: "pending" } } } });
+  } finally { f.db.close(); clock.mockRestore(); }
+});
+
+test("a claim queues the claimant's language when the request was sent before its pair was enabled", async () => {
+  const clock = spyOn(Date, "now").mockReturnValue(friday);
+  const f = await fixture('[["es","pt-PT"]]');
+  try {
+    const { jobId } = await f.submit("submit", { originalText: "Gotea el grifo", originalLanguage: "es" });
+    expect(await f.translationWork()).toEqual([]);
+    await f.reads({ first: "pt-PT" });
+    expect((await f.call(`/requests/${jobId}/claim`, "first", command("claim"))).status).toBe(200);
+    expect(await f.translationWork()).toEqual([`document-translation:request:${jobId}:pt-pt`]);
+  } finally { f.db.close(); clock.mockRestore(); }
+});
+
+const enabled = '[["es","pt-PT"]]';
+test.each([
+  ["no language pair", undefined, { originalLanguage: "es" }],
+  ["the reader's own language", enabled, { originalLanguage: "pt-BR" }],
+  ["an unknown source language", enabled, {}],
+  ["voice without text", enabled, { originalText: "", originalLanguage: "es", attachmentIds: ["voice"] }],
+])("nothing is queued for %s, at submit or at the claim", async (_case, pairs, payload) => {
+  const clock = spyOn(Date, "now").mockReturnValue(friday);
+  const f = await fixture(pairs);
+  try {
+    await f.reads({ first: "pt-PT" });
+    await f.db.batch([
+      f.db.prepare("INSERT INTO media_stages VALUES ('draft', 'customer-customer', 'request', 'place', 1, ?)").bind(tuesday),
+      f.db.prepare(`INSERT INTO attachments (id, stage_id, object_key, mime, bytes, duration_ms, state, etag, retention_class)
+        VALUES ('voice', 'draft', 'private-voice-key', 'audio/mp4', 1024, 1200, 'ready', 'voice-etag', 'unlinked')`),
+    ]);
+    const { jobId } = await f.submit("submit", payload);
+    expect((await f.call(`/requests/${jobId}`, "first")).body).toMatchObject({ data: { job: { request: { translation: null } } } });
+    expect((await f.call(`/requests/${jobId}/claim`, "first", command("claim"))).status).toBe(200);
+    expect((await f.call(`/jobs/${jobId}/request`, "first")).body).toMatchObject({ data: { request: { translation: null } } });
+    expect(await f.translationWork()).toEqual([]);
   } finally { f.db.close(); clock.mockRestore(); }
 });
 

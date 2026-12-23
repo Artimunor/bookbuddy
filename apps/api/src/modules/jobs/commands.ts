@@ -7,6 +7,7 @@ import type { CommandInput, CommandStatement } from "../../db/commit";
 import { bumpVisibilityEpoch, planOperation, receiptQuota, recordEffectIntents } from "../../db/operations";
 import type { OperationResult, OperationSpec } from "../../db/operations";
 import type { RequestScope } from "../../db/scope";
+import type { LanguagePair } from "../../providers/translate";
 import { accessClock, at, liveTerm, scopedStatement } from "../access/policy";
 import { loadDeliveryKey, mac, sealDelivery } from "../auth/crypto";
 import type { SessionAccess } from "../auth/session";
@@ -15,6 +16,7 @@ import { createLinkedNotifications } from "../links/notifications";
 import { stagedAttachmentSql } from "../media/policy";
 import { placeReadable } from "../places/policy";
 import { foreman } from "../schedule/policy";
+import { documentIntents } from "../translation/documents";
 import {
   foremanScope, handoffDeadlineSql, handoffRecipientAllowed, initialHandoffAllowed, latestHandoff,
   liveProviderHandoff, reofferAllowed, staffedOffsets,
@@ -92,6 +94,18 @@ function notification(access: SessionAccess, guard: CommandStatement, ref: strin
   };
 }
 
+// `source` is the language of a written request, or NULL. With no pair enabled the outbox insert stays as it was.
+function withRequestTranslation(effects: CommandStatement, request: string, source: CommandStatement, readers: CommandStatement,
+  pairs: readonly LanguagePair[], now: number): CommandStatement {
+  if (!pairs.length) return effects;
+  const intents = documentIntents("request", { sql: "?", params: [request] }, source, readers, pairs, now);
+  return { sql: `${effects.sql} UNION ALL ${intents.sql}`, params: [...effects.params ?? [], ...intents.params ?? []] };
+}
+
+const claimedRequestLanguage = (job: string): CommandStatement => ({
+  sql: "SELECT original_language FROM requests WHERE job_id = ? AND original_text IS NOT NULL", params: [job],
+});
+
 function syncJob(includeCustomers: boolean): string {
   return `SELECT 'job' AS kind, j.id AS resource_id, a.context_id AS partition_key, 'upsert' AS op, ${at} AS at FROM job_record j JOIN (
     ${adminScope("m.business_id = (SELECT business_id FROM job_record)")}
@@ -147,7 +161,7 @@ const requestTaken = "json_object('code', 'CONFLICT', 'current', json_object('ki
 const notFound = "json_object('code', 'NOT_FOUND')";
 
 // The request waits in open_requests until a claim seat takes it; nothing is offered to one business.
-export function planRequest(ctx: RequestScope, access: SessionAccess, input: SubmitRequest) {
+export function planRequest(ctx: RequestScope, access: SessionAccess, input: SubmitRequest, pairs: readonly LanguagePair[]) {
   const { payload, expectedRevision, operationId } = input;
   const originalText = payload.originalText?.trim() ? payload.originalText : null;
   const attachmentCount = payload.attachmentIds?.length ?? 0;
@@ -199,7 +213,9 @@ export function planRequest(ctx: RequestScope, access: SessionAccess, input: Sub
           ...notice.writes,
         ],
         changes: { sql: `WITH clock AS (SELECT ? AS at) ${notice.changes}`, params: [ctx.now, ...notice.params] },
-        effects: notice.effects,
+        effects: withRequestTranslation(notice.effects, id,
+          { sql: "?", params: [originalText === null ? null : payload.originalLanguage ?? null] },
+          { sql: `WITH clock AS (SELECT ? AS at) ${claimSeat("1")}`, params: [ctx.now] }, pairs, ctx.now),
       };
     },
   }, { sql: `SELECT json_object('jobId', x.id, 'reference', x.reference, 'submittedAt', x.submitted_at, 'journey', json(?)) FROM (
@@ -219,7 +235,9 @@ type Unversioned = RouteResponse<(typeof claimRequestRoute)["input"]>["body"];
 // The first claim inserts the job under the request's id and reference; every later claim finds no open row and writes nothing.
 // Only the claimant's own claimed job is ever projected, and only a seat that was offered the request learns it was taken:
 // any other id is NOT_FOUND, so the endpoint never confirms that a job exists.
-export function planClaim(ctx: RequestScope, access: SessionAccess, request: string, { operationId }: Unversioned) {
+export function planClaim(ctx: RequestScope, access: SessionAccess, request: string, { operationId }: Unversioned,
+  pairs: readonly LanguagePair[],
+) {
   const target: SessionAccess = { sql: `${access.sql},
     claimant AS MATERIALIZED (${claimSeat("c.id = (SELECT context_id FROM live_scope)")}),
     target_request AS MATERIALIZED (SELECT o.* FROM open_requests o JOIN places p ON p.id = o.place_id AND p.state = 'active' WHERE o.id = ?)`,
@@ -262,7 +280,10 @@ export function planClaim(ctx: RequestScope, access: SessionAccess, request: str
         changes: changesFor(ctx.now, request, `${syncJob(true)}
           UNION ALL SELECT 'notification', n.id, n.context_id, 'upsert', ${at} FROM notifications n WHERE n.event_key = ?
           UNION ALL ${notice.changes}`, offered, ...notice.params),
-        effects: notice.effects,
+        effects: withRequestTranslation(notice.effects, request, claimedRequestLanguage(request), {
+          sql: "SELECT m.account_id FROM jobs j JOIN memberships m ON m.id = j.accountable_foreman_membership_id WHERE j.id = ?",
+          params: [request],
+        }, pairs, ctx.now),
       };
     },
   }, { sql: `SELECT json_object('jobId', j.id, 'reference', j.reference, 'revision', j.revision) FROM jobs j
@@ -298,7 +319,7 @@ const handoffReceipt = (state: HandoffReceipt["state"], revision: number): Comma
   params: [revision],
 });
 
-export function planHandoffOffer(ctx: RequestScope, access: SessionAccess, job: string, input: Offer) {
+export function planHandoffOffer(ctx: RequestScope, access: SessionAccess, job: string, input: Offer, pairs: readonly LanguagePair[]) {
   const { expectedRevision, operationId, payload: { recipientMembershipId: member, reofferOfId, urgentCallConfirmed } } = input;
   const policy = urgentCallConfirmed ? "urgent" : "standard";
   const handoff = crypto.randomUUID();
@@ -338,7 +359,8 @@ export function planHandoffOffer(ctx: RequestScope, access: SessionAccess, job: 
       changes: changesFor(ctx.now, job, `${syncJob(false)} UNION ALL ${handoffChanges(offerRecipient, "upsert")}
         UNION ALL ${notice.changes}${reofferOfId === undefined ? "" : ` UNION ALL ${handoffChanges(offerRecipient, "remove")}`}`,
       handoff, handoff, ...notice.params, ...reofferOfId === undefined ? [] : [reofferOfId, reofferOfId]),
-      effects: notice.effects,
+      effects: withRequestTranslation(notice.effects, job, claimedRequestLanguage(job),
+        { sql: "SELECT account_id FROM memberships WHERE id = ?", params: [member] }, pairs, ctx.now),
       topics: [{ kind: "provider-job", opaqueId: job }],
     }; },
   }, handoffReceipt("offered", expectedRevision + 1), { revision: { sql: "SELECT revision FROM target_job", expected: expectedRevision } });

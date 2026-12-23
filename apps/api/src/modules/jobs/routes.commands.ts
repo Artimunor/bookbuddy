@@ -15,6 +15,7 @@ import { loadOtpKey } from "../auth/crypto";
 import { isTrustedOrigin, resolveSession, sessionCookieName } from "../auth/session";
 import type { SessionAccess } from "../auth/session";
 import { boundedBody, scheduleOperationSignals, transportFailure, transportSuccess } from "../sync/http";
+import { documentPairs } from "../translation/documents";
 import { planClaim, planHandoffDecision, planHandoffOffer, planRequest, planSupport, planWithdrawRequest, readOperation } from "./commands";
 import type { JobCommandResult } from "./commands";
 
@@ -37,7 +38,7 @@ async function respond(c: Context<ApiEnv>, ctx: RequestScope, plan: CommandPlan,
 }
 
 function post<Input extends { body: { operationId: string } }>(route: CommandRoute<Input>,
-  plan: (ctx: RequestScope, access: SessionAccess, input: Input) => Promise<CommandPlan> | ErrorBody,
+  plan: (ctx: RequestScope, access: SessionAccess, input: Input, env: ApiEnv["Bindings"]) => Promise<CommandPlan> | ErrorBody,
 ) {
   jobsCommandRoutes.post(route.path, async (c) => {
     const input = route.input.safeParse({ params: c.req.param(), body: await boundedBody(c.req.raw) });
@@ -45,15 +46,15 @@ function post<Input extends { body: { operationId: string } }>(route: CommandRou
     const ctx = openRequestScope(c.env.DB, c.var.requestId);
     const session = await resolveSession(c.req.raw, null, ctx.now);
     if (!session) return transportFailure(c, "UNAUTHENTICATED");
-    const command = await plan(ctx, accessClock(session, ctx.now), input.data);
+    const command = await plan(ctx, accessClock(session, ctx.now), input.data, c.env);
     return "code" in command ? transportFailure(c, command) : respond(c, ctx, command, route.output);
   });
 }
 
-post(submitRequestRoute, (ctx, access, { body }) => planRequest(ctx, access, body));
-post(claimRequestRoute, (ctx, access, { params, body }) => planClaim(ctx, access, params.r, body));
+post(submitRequestRoute, (ctx, access, { body }, env) => planRequest(ctx, access, body, documentPairs(env)));
+post(claimRequestRoute, (ctx, access, { params, body }, env) => planClaim(ctx, access, params.r, body, documentPairs(env)));
 post(withdrawRequestRoute, (ctx, access, { params, body }) => planWithdrawRequest(ctx, access, params.r, body));
-post(offerJobHandoffRoute, (ctx, access, { params, body }) => planHandoffOffer(ctx, access, params.j, body));
+post(offerJobHandoffRoute, (ctx, access, { params, body }, env) => planHandoffOffer(ctx, access, params.j, body, documentPairs(env)));
 post(acceptJobHandoffRoute, (ctx, access, { params, body }) => planHandoffDecision(ctx, access, params.j, params.h, body, "accepted"));
 post(declineJobHandoffRoute, (ctx, access, { params, body }) => planHandoffDecision(ctx, access, params.j, params.h, body, "declined"));
 post(withdrawJobHandoffRoute, (ctx, access, { params, body }) => planHandoffDecision(ctx, access, params.j, params.h, body, "withdrawn"));

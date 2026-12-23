@@ -21,7 +21,7 @@ export function openRequestIds(scope: string, filter: string): string {
 }
 
 // Offer notices are read so pending pushes stop; released files are left to the retention sweep
-// unless another record still links them.
+// unless another record still links them. Machine translations have no foreign key, so only this deletes them.
 function withdrawn(requests: CommandStatement, guard: CommandStatement, now: number): CommandStatement[] {
   const ids = requests.params ?? [], fence = guard.params ?? [];
   return [
@@ -31,6 +31,8 @@ function withdrawn(requests: CommandStatement, guard: CommandStatement, now: num
         SELECT attachment_id FROM open_request_attachments WHERE request_id IN (${requests.sql}))
       AND NOT ${attachmentHasLink("attachments.id", requests.sql)} AND ${guard.sql}`, params: [now, ...ids, ...ids, ...fence] },
     { sql: `DELETE FROM open_request_attachments WHERE request_id IN (${requests.sql}) AND ${guard.sql}`, params: [...ids, ...fence] },
+    { sql: `DELETE FROM document_translations WHERE subject_kind = 'request' AND subject_id IN (${requests.sql}) AND ${guard.sql}`,
+      params: [...ids, ...fence] },
     { sql: `DELETE FROM open_requests WHERE id IN (${requests.sql}) AND ${guard.sql}`, params: [...ids, ...fence] },
   ];
 }
