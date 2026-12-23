@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
-import { liveTopicName, parseLiveTopic } from "@plannearby/api-contract";
-import type { LiveFrame } from "@plannearby/api-contract";
+import { livePointsParam, liveTopicName, parseLiveTopic } from "@plannearby/api-contract";
+import type { LiveFrame, LivePosition } from "@plannearby/api-contract";
 import type { Bindings } from "../bindings";
 import { resolveSession } from "../modules/auth/session";
 import { liveAccess } from "./access";
@@ -34,6 +34,14 @@ export interface LiveAttachment {
   readonly leaseUntil: number;
   readonly bucket: string;
   readonly sequence: number;
+  readonly points: boolean;
+}
+
+export interface LivePositionDelivery {
+  readonly topicName: string;
+  readonly frame: LivePosition;
+  /** The contexts that may read this marker on the map now. */
+  readonly scopeIds: readonly string[];
 }
 
 type LiveSocket = { socket: WebSocket; attachment: LiveAttachment };
@@ -106,7 +114,8 @@ export class LiveTopic extends DurableObject<Bindings> {
   }
 
   override async fetch(request: Request): Promise<Response> {
-    const topic = parseLiveTopic(new URL(request.url).searchParams.get("topic"));
+    const { searchParams } = new URL(request.url);
+    const topic = parseLiveTopic(searchParams.get("topic"));
     if (request.method !== "GET" || request.headers.get("Upgrade")?.toLowerCase() !== "websocket" || !topic) {
       return new Response(null, { status: 404 });
     }
@@ -141,6 +150,7 @@ export class LiveTopic extends DurableObject<Bindings> {
       const { 0: client, 1: socket } = new WebSocketPair();
       const attachment: LiveAttachment = {
         sessionId: row.session_id, scopeId: row.scope_id, leaseUntil, bucket, sequence: admitted.sequence,
+        points: searchParams.get(livePointsParam) === "1",
       };
       admitted.replace?.close(1008);
       this.ctx.acceptWebSocket(socket, [topicTag, sessionTag]);
@@ -176,6 +186,18 @@ export class LiveTopic extends DurableObject<Bindings> {
   }
 
   async publishInvalidation(topicName: string, revokedScopeIds: readonly string[] = []): Promise<void> {
+    await this.#broadcast(topicName, () => INVALIDATION, revokedScopeIds);
+  }
+
+  // The position only passes through: nothing here may store or log it.
+  async publishPosition(deliveries: readonly LivePositionDelivery[]): Promise<void> {
+    for (const { topicName, frame, scopeIds } of deliveries) {
+      const position = JSON.stringify(frame satisfies LiveFrame);
+      await this.#broadcast(topicName, ({ points, scopeId }) => !points ? INVALIDATION : scopeIds.includes(scopeId) ? position : null);
+    }
+  }
+
+  async #broadcast(topicName: string, frameFor: (lease: LiveAttachment) => string | null, revokedScopeIds: readonly string[] = []): Promise<void> {
     const tag = await socketTag("topic", topicName);
     const now = Date.now();
     let closed = false;
@@ -187,7 +209,10 @@ export class LiveTopic extends DurableObject<Bindings> {
         if (!lease || !(lease.leaseUntil > now) || revokedScopeIds.includes(lease.scopeId)) {
           socket.close(1008);
           closed = true;
-        } else socket.send(INVALIDATION);
+          continue;
+        }
+        const frame = frameFor(lease);
+        if (frame !== null) socket.send(frame);
       } catch {
         // Transport can disappear during fan-out; one socket never blocks the others.
       }

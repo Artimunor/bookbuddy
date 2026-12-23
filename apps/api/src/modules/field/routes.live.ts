@@ -12,7 +12,7 @@ import { openRequestScope } from "../../db/scope";
 import type { RequestScope } from "../../db/scope";
 import { resolveSession } from "../auth/session";
 import type { SessionAccess } from "../auth/session";
-import { publishLiveTopics } from "../../realtime/topics";
+import { publishLiveTopics, publishPosition } from "../../realtime/topics";
 import { boundedBody, scheduleOperationSignals, transportFailure, transportSuccess } from "../sync/http";
 import { changeWork, publishUpdate, readVisitLive } from "./live";
 import { shareVisitLocation, stopVisitLocation } from "./live-location";
@@ -82,13 +82,12 @@ fieldLiveRoutes.put(shareVisitLocationRoute.path, async (c) => {
   const session = await resolveSession(c.req.raw, null, ctx.now);
   if (!session) return transportFailure(c, "UNAUTHENTICATED");
   const result = await shareVisitLocation(ctx, session, input.data.params.id, input.data.body);
-  if (result.status === "unauthenticated") return transportFailure(c, "UNAUTHENTICATED");
-  if (result.status === "not_found") return transportFailure(c, "NOT_FOUND");
-  if (result.topics?.length) {
-    try { c.executionCtx.waitUntil(Promise.allSettled(publishLiveTopics(c.env.LIVE, result.topics))); } catch { /* post-commit best effort */ }
+  if (result.status !== "ok") return transportFailure(c, result.status === "not_found" ? "NOT_FOUND" : "UNAUTHENTICATED");
+  if (result.deliveries.length) {
+    try { c.executionCtx.waitUntil(publishPosition(c.env.LIVE, result.deliveries).catch(() => undefined)); } catch { /* post-commit best effort */ }
   }
   return transportSuccess(c, shareVisitLocationRoute.output.parse({
-    visitId: input.data.params.id, sharing: true, expiresAt: result.expiresAt!,
+    visitId: input.data.params.id, sharing: true, expiresAt: result.expiresAt,
   }), ctx.now);
 });
 
@@ -100,7 +99,7 @@ fieldLiveRoutes.delete(stopVisitLocationRoute.path, async (c) => {
   if (!session) return transportFailure(c, "UNAUTHENTICATED");
   const result = await stopVisitLocation(ctx, session, input.data.params.id);
   if (result.status === "unauthenticated") return transportFailure(c, "UNAUTHENTICATED");
-  if (result.topics?.length) {
+  if (result.topics.length) {
     try { c.executionCtx.waitUntil(Promise.allSettled(publishLiveTopics(c.env.LIVE, result.topics))); } catch { /* post-commit best effort */ }
   }
   return transportSuccess(c, stopVisitLocationRoute.output.parse({

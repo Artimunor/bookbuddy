@@ -1,4 +1,8 @@
-import { expect, spyOn, test } from "bun:test";
+import { afterAll, expect, spyOn, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { getPlatformProxy } from "wrangler";
 import {
   cachedAssignmentBriefingSchema, customerLiveVisitSchema, foremanVisitControlSchema, operationIdHeader, resultSchema, syncRoute,
 } from "@plannearby/api-contract";
@@ -7,7 +11,9 @@ import { createApp } from "../src/app";
 import type { Bindings } from "../src/bindings";
 import { randomToken } from "../src/modules/auth/crypto";
 import { hashSessionCredential } from "../src/modules/auth/session";
+import type { LivePositionDelivery } from "../src/realtime/live-topic";
 import { createTestD1 } from "./d1";
+import type { TestD1 } from "./d1";
 
 const origin = "https://plannearby.test";
 const now = Date.parse("2026-11-24T08:00:00Z");
@@ -17,15 +23,19 @@ const end = now + 60 * minute;
 const roles = { customer: "customer", outside: "customer", foreman: "foreman", worker: "worker", helper: "worker", candidate: "worker" } as const;
 type Actor = keyof typeof roles;
 
-async function fixture() {
-  const db = await createTestD1();
+async function fixture(target?: D1Database & Pick<TestD1, "calls" | "close">) {
+  const db = target ?? await createTestD1();
   const app = createApp().onError((error) => { throw error; });
   const topics: string[] = [];
+  const positions: LivePositionDelivery[][] = [];
   const wakes: (readonly string[])[] = [];
   const env = {
     DB: db,
     SYNC_CURSOR_HMAC_KEY: "field-live-test-cursor-key-with-more-than-32-bytes",
-    LIVE: { getByName: () => ({ async publishInvalidation(name: string) { topics.push(name); } }) },
+    LIVE: { getByName: () => ({
+      async publishInvalidation(name: string) { topics.push(name); },
+      async publishPosition(deliveries: LivePositionDelivery[]) { positions.push(structuredClone(deliveries)); },
+    }) },
     EFFECTS: { async send({ workKeys }: { workKeys: readonly string[] }) { wakes.push(workKeys); } },
   } as unknown as Bindings;
   const execution = { waitUntil() {}, passThroughOnException() {} };
@@ -105,12 +115,13 @@ async function fixture() {
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
     return { status: response.status, body: await response.json() };
   }
-  async function rawCall(actor: Actor, method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: unknown) {
+  async function rawCall(actor: Actor, method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: unknown, operationId?: string) {
     const response = await app.request(`${origin}/api/v1${path}`, {
       method,
       headers: {
         Authorization: `Bearer ${credentials.find(({ actor: id }) => id === actor)!.token}`,
         ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...(operationId ? { [operationIdHeader]: operationId } : {}),
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     }, env, execution);
@@ -124,12 +135,34 @@ async function fixture() {
     if (!result.ok) throw new Error(`Sync failed: ${result.error.code}`);
     return result.data;
   }
-  return { db, call, rawCall, sync, wakes, topics };
+  // One point costs one statement and at most one Durable Object call.
+  async function ping(actor: Actor, latitude = 12.01) {
+    const query = db.calls.query, published = positions.length;
+    const response = await rawCall(actor, "PUT", locationPath, { latitude, longitude: 34.01 });
+    expect(positions.length - published).toBe(response.status === 200 ? 1 : 0);
+    expect(db.calls.query - query).toBe(response.status === 200 ? 1 : 2);
+    return { status: response.status, deliveries: response.status === 200 ? positions.at(-1)! : [] };
+  }
+  async function setOff(actor: Actor, assignment: string, expectedAudience: "crew_only" | "crew_and_customer") {
+    const at = Date.now(), id = `${assignment}-departed-${at}`;
+    const response = await rawCall(actor, "POST", `/assignments/${assignment}/depart`,
+      { operationId: id, payload: { id, band: { startsAt: at + minute, endsAt: at + 10 * minute }, expectedAudience } }, id);
+    expect(response.status).toBe(200);
+  }
+  async function map(actor: "customer" | "foreman") {
+    const response = await rawCall(actor, "GET", livePath);
+    return actor === "customer" ? customerLiveVisitSchema.parse(response.body.data).arrivalMap
+      : foremanVisitControlSchema.parse(response.body.data).arrivalMap;
+  }
+  const rows = async () => (await db.prepare("SELECT account_id FROM visit_live_locations ORDER BY account_id").all<{ account_id: string }>())
+    .results.map(({ account_id }) => account_id);
+  return { db, call, rawCall, sync, wakes, topics, positions, ping, setOff, map, rows };
 }
 
 const updatePath = "/visits/visit/updates";
 const workPath = "/visits/visit/start-work";
 const livePath = "/visits/visit/live";
+const locationPath = "/visits/visit/live-location";
 const safetyPath = "/safety/instruction";
 const briefingPath = "/assignments/assignment/briefing";
 const operation = (operationId: string, payload: unknown, expectedRevision?: number) => ({ operationId, payload, expectedRevision });
@@ -370,7 +403,6 @@ test("dropout removes live details and briefing access while preserving the work
 test("2-way live arrival map enforces foreman-represents-crew visibility, auto-purge on check-in/finish, and 15m TTL", async () => {
   const f = await fixture();
   const clock = spyOn(Date, "now").mockReturnValue(now);
-  const locationPath = "/visits/visit/live-location";
   try {
     // Before anyone opts in, zero coordinates are exposed on either projection.
     const initialCustomer = customerLiveVisitSchema.parse((await f.call("customer", livePath)).body.data);
@@ -381,25 +413,21 @@ test("2-way live arrival map enforces foreman-represents-crew visibility, auto-p
     // Outside actor cannot publish location on this visit.
     expect((await f.rawCall("outside", "PUT", locationPath, { latitude: 12.01, longitude: 34.01 })).status).toBe(404);
 
-    // Non-lead helper shares: visible to foreman individually, hidden from customer (no customer socket wake).
+    // A sole non-lead worker is the crew for the customer, without a name; the foreman sees who it is.
+    await f.setOff("helper", "second-assignment", "crew_only");
     expect((await f.rawCall("helper", "PUT", locationPath, { latitude: 12.02, longitude: 34.02, heading: 90, accuracyMeters: 12 })).status).toBe(200);
-    expect(f.topics).toEqual(["provider-job:job"]);
-    const customerAfterHelper = customerLiveVisitSchema.parse((await f.call("customer", livePath)).body.data);
-    expect(customerAfterHelper.arrivalMap).toBeNull();
-    const foremanAfterHelper = foremanVisitControlSchema.parse((await f.call("foreman", livePath)).body.data);
-    expect(foremanAfterHelper.arrivalMap?.travelers).toHaveLength(1);
-    expect(foremanAfterHelper.arrivalMap?.travelers[0]).toMatchObject({ role: "worker", label: "helper name", isViewer: false });
+    const crewMarker = { id: "crew:visit", role: "crew", label: "Provider", initials: "P", isViewer: false };
+    expect((await f.map("customer"))?.travelers).toMatchObject([{ ...crewMarker, latitude: 12.02, longitude: 34.02, heading: 90, accuracyMeters: 12,
+      updatedAt: now, expiresAt: now + 15 * minute }]);
+    expect((await f.map("foreman"))?.travelers).toMatchObject([{ id: "worker:helper", role: "worker", label: "helper name", isViewer: false }]);
 
-    // Lead worker shares: customer falls back to lead worker as the single crew marker before foreman shares.
-    f.topics.length = 0;
+    // The lead shares too and takes over the single crew marker.
+    await f.setOff("worker", "assignment", "crew_and_customer");
     expect((await f.rawCall("worker", "PUT", locationPath, { latitude: 12.015, longitude: 34.015, heading: 180 })).status).toBe(200);
-    expect(f.topics).toEqual(["provider-job:job", "customer-visit:visit"]);
-    const customerWithLead = customerLiveVisitSchema.parse((await f.call("customer", livePath)).body.data);
-    expect(customerWithLead.arrivalMap?.destination).toEqual({ latitude: 12, longitude: 34, label: "Villa" });
-    expect(customerWithLead.arrivalMap?.travelers).toHaveLength(1);
-    expect(customerWithLead.arrivalMap?.travelers[0]).toMatchObject({
-      role: "crew", label: "Provider", latitude: 12.015, longitude: 34.015, isViewer: false,
-    });
+    const customerWithLead = await f.map("customer");
+    expect(customerWithLead?.destination).toEqual({ latitude: 12, longitude: 34, label: "Villa" });
+    expect(customerWithLead?.travelers).toHaveLength(1);
+    expect(customerWithLead?.travelers).toMatchObject([{ ...crewMarker, latitude: 12.015, longitude: 34.015 }]);
 
     // Foreman opts in: foreman represents the crew for the customer (1 crew marker), while foreman sees all 3 individually.
     expect((await f.rawCall("foreman", "PUT", locationPath, { latitude: 12.008, longitude: 34.006, heading: 45 })).status).toBe(200);
@@ -456,3 +484,156 @@ test("2-way live arrival map enforces foreman-represents-crew visibility, auto-p
     expect(remaining?.n).toBe(0);
   } finally { clock.mockRestore(); f.db.close(); }
 });
+
+test("a worker's point needs a recorded departure and every refusal leaves no row", async () => {
+  const f = await fixture();
+  const clock = spyOn(Date, "now").mockReturnValue(now);
+  const refused = async (actor: Actor) => {
+    expect((await f.ping(actor)).status).toBe(404);
+    expect(await f.rows()).toEqual([]);
+  };
+  const arrive = (id: string, assignment: string, actor: Actor, at: number, state = "accepted") => f.db.prepare(`INSERT INTO attendance_events
+    (id, assignment_id, actor_id, kind, source, actual_at, captured_at, received_at, review_state, reason_code) VALUES (?, ?, ?, 'arrival', 'self', ?, ?, ?, ?, ?)`)
+    .bind(id, assignment, actor, at, at, at, state, state === "accepted" ? null : "out_of_window").run();
+  try {
+    await refused("worker");
+    await refused("candidate"); // Dropped from the visit.
+    await f.setOff("worker", "assignment", "crew_and_customer");
+    await f.setOff("helper", "second-assignment", "crew_only");
+    expect((await f.ping("worker")).status).toBe(200);
+
+    // The check-in commits after this point's request took its clock, and before its write.
+    await arrive("checked-in", "assignment", "worker", now + 5);
+    await refused("worker");
+
+    // A check-in under review also ends the trip; a new departure starts another.
+    clock.mockReturnValue(now + minute);
+    await arrive("flagged", "second-assignment", "helper", now + minute, "needs_review");
+    await refused("helper");
+    clock.mockReturnValue(now + 2 * minute);
+    await f.setOff("helper", "second-assignment", "crew_only");
+    expect((await f.ping("helper")).status).toBe(200);
+    expect((await f.rawCall("helper", "DELETE", locationPath)).status).toBe(200);
+    await f.db.prepare("UPDATE membership_roles SET revoked_at = ?, revoked_by = 'foreman' WHERE id = 'helper-role'").bind(now).run();
+    await refused("helper");
+
+    expect((await f.ping("customer")).status).toBe(200);
+    expect((await f.ping("foreman")).status).toBe(200);
+    await f.db.prepare("UPDATE visits SET state = 'finished' WHERE id = 'visit'").run();
+    for (const actor of ["customer", "foreman"] as const) await refused(actor);
+    await f.db.prepare("UPDATE sessions SET revoked_at = ? WHERE id = 'worker-session'").bind(now).run();
+    expect((await f.ping("worker")).status).toBe(401);
+  } finally { clock.mockRestore(); f.db.close(); }
+});
+
+test("the customer follows one unnamed crew marker, and each point reaches only those who may read it", async () => {
+  const f = await fixture();
+  const clock = spyOn(Date, "now").mockReturnValue(now);
+  const customerFrame = (deliveries: LivePositionDelivery[]) => deliveries.find(({ topicName }) => topicName === "customer-visit:visit");
+  try {
+    // A second shift gives the visit a second lead.
+    await f.db.batch([
+      f.db.prepare(`INSERT INTO shifts (id, visit_id, starts_at, ends_at, skill, briefing_language, state)
+        VALUES ('late-shift', 'visit', ?, ?, 'carpentry', 'es', 'planned')`).bind(start, end),
+      f.db.prepare("INSERT INTO shift_slots (id, shift_id, number, is_lead) VALUES ('late-lead', 'late-shift', 1, 1)"),
+      f.db.prepare(`INSERT INTO assignments (id, slot_id, worker_membership_id, source, state, confirmed_by, confirmed_at, starts_at, ends_at)
+        VALUES ('late-assignment', 'late-lead', 'candidate-member', 'ordinary', 'confirmed', 'foreman', 3, ?, ?)`).bind(start, end),
+    ]);
+    await f.setOff("helper", "second-assignment", "crew_only");
+    const sole = await f.ping("helper", 12.05);
+    const point = { kind: "position", visitId: "visit", latitude: 12.05, longitude: 34.01, heading: null, accuracyMeters: null,
+      updatedAt: now, expiresAt: now + 15 * minute };
+    expect(sole.deliveries).toEqual([
+      { topicName: "provider-job:job", scopeIds: ["foreman-context"], frame: { ...point, travelerId: "worker:helper" } },
+      { topicName: "customer-visit:visit", scopeIds: ["customer-context"], frame: { ...point, travelerId: "crew:visit" } },
+    ] as LivePositionDelivery[]);
+    expect(JSON.stringify([customerFrame(sole.deliveries), await f.map("customer")])).not.toContain("helper");
+
+    // Of two leads the one who set off first stays the marker, whoever reported last.
+    clock.mockReturnValue(now + minute);
+    await f.setOff("candidate", "late-assignment", "crew_and_customer");
+    expect(customerFrame((await f.ping("candidate", 12.04)).deliveries)).toBeDefined();
+    clock.mockReturnValue(now + 2 * minute);
+    await f.setOff("worker", "assignment", "crew_and_customer");
+    expect(customerFrame((await f.ping("worker", 12.03)).deliveries)).toBeUndefined();
+    expect((await f.map("customer"))?.travelers).toMatchObject([{ id: "crew:visit", latitude: 12.04 }]);
+    expect((await f.map("foreman"))?.travelers).toHaveLength(3);
+
+    // The foreman comes first, until their phone has been quiet for five minutes.
+    expect(customerFrame((await f.ping("foreman", 12.02)).deliveries)?.frame).toMatchObject({ travelerId: "crew:visit", latitude: 12.02 });
+    expect(customerFrame((await f.ping("candidate", 12.04)).deliveries)).toBeUndefined();
+    clock.mockReturnValue(now + 7 * minute);
+    expect(customerFrame((await f.ping("candidate", 12.035)).deliveries)?.frame).toMatchObject({ travelerId: "crew:visit", latitude: 12.035 });
+    expect((await f.map("customer"))?.travelers).toMatchObject([{ latitude: 12.035 }]);
+    expect(customerFrame((await f.ping("foreman", 12.015)).deliveries)).toBeDefined();
+
+    // Only the end of the followed marker concerns the customer.
+    f.topics.length = 0;
+    await f.rawCall("helper", "DELETE", locationPath);
+    expect(f.topics).toEqual(["provider-job:job"]);
+    f.topics.length = 0;
+    await f.rawCall("foreman", "DELETE", locationPath);
+    expect(f.topics).toEqual(["provider-job:job", "customer-visit:visit"]);
+
+    // A customer's own point goes to the foreman and back to that customer alone, even with others at the place.
+    await f.db.batch([
+      f.db.prepare("INSERT INTO place_people (place_id, account_id, verified_from, history_from) VALUES ('place', 'outside', 1, 1)"),
+      f.db.prepare("INSERT INTO place_grants (id, place_id, account_id, capability, issuer_id, valid_from) VALUES ('viewer', 'place', 'outside', 'view', 'customer', 1)"),
+    ]);
+    const own = (await f.ping("customer")).deliveries;
+    expect(own.map(({ topicName, scopeIds, frame }) => [topicName, scopeIds, frame.travelerId])).toEqual([
+      ["provider-job:job", ["foreman-context"], "customer:customer"], ["customer-visit:visit", ["customer-context"], "customer:customer"],
+    ]);
+    expect(customerFrame((await f.ping("candidate")).deliveries)?.scopeIds.toSorted()).toEqual(["customer-context", "outside-context"]);
+    await f.db.prepare("UPDATE place_grants SET revoked_at = ? WHERE id = 'viewer'").bind(now).run();
+    expect(customerFrame((await f.ping("candidate")).deliveries)?.scopeIds).toEqual(["customer-context"]);
+
+    // The first check-in of anyone closes the crew marker; the foreman keeps following the rest.
+    await f.rawCall("worker", "POST", "/assignments/assignment/attendance", { operationId: "check-in",
+      payload: { id: "check-in", kind: "arrival", source: "self", actualAt: now + 7 * minute, capturedAt: now + 7 * minute } }, "check-in");
+    expect(await f.rows()).toEqual(["candidate", "customer"]);
+    expect((await f.ping("candidate")).deliveries.map(({ topicName }) => topicName)).toEqual(["provider-job:job"]);
+    expect((await f.map("customer"))?.travelers.map(({ id }) => id)).toEqual(["customer:customer"]);
+    expect((await f.map("foreman"))?.travelers.map(({ id }) => id)).toEqual(["customer:customer", "worker:candidate"]);
+  } finally { clock.mockRestore(); f.db.close(); }
+});
+
+let disposeWorkerd: (() => Promise<void>) | undefined;
+afterAll(async () => { await disposeWorkerd?.(); });
+
+// Production D1 has refused statements that SQLite here accepts, for their size, depth or memory.
+test("the position write, its withdrawal and both maps run on workerd", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "field-live-workerd-"));
+  disposeWorkerd = () => rm(dir, { recursive: true, force: true });
+  const configPath = join(dir, "wrangler.json");
+  await Bun.write(configPath, JSON.stringify({ name: "field-live-test", compatibility_date: "2026-11-01",
+    d1_databases: [{ binding: "DB", database_name: "test", database_id: "test" }] }));
+  // In memory only: the developer's own local database under .wrangler is never opened.
+  const proxy = await getPlatformProxy<{ DB: D1Database }>({ configPath, persist: false, remoteBindings: false });
+  disposeWorkerd = async () => { await proxy.dispose(); await rm(dir, { recursive: true, force: true }); };
+  const workerd = proxy.env.DB;
+  const migrations = new URL("../migrations/", import.meta.url);
+  for (const file of [...new Bun.Glob("*.sql").scanSync(migrations.pathname)].sort()) {
+    await workerd.prepare(await Bun.file(new URL(file, migrations)).text()).run();
+  }
+  const calls = { prepare: 0, batch: 0, query: 0 };
+  const f = await fixture({
+    prepare(sql: string) { calls.query++; return workerd.prepare(sql); },
+    batch: (statements: D1PreparedStatement[]) => workerd.batch(statements), calls, close() {},
+  } as unknown as D1Database & Pick<TestD1, "calls" | "close">);
+  const clock = spyOn(Date, "now").mockReturnValue(now);
+  try {
+    expect((await f.ping("worker")).status).toBe(404);
+    await f.setOff("worker", "assignment", "crew_and_customer");
+    await f.setOff("helper", "second-assignment", "crew_only");
+    expect((await f.ping("helper")).deliveries).toHaveLength(2);
+    expect((await f.ping("worker", 12.03)).deliveries).toHaveLength(2);
+    expect((await f.ping("helper")).deliveries).toHaveLength(1);
+    expect((await f.map("customer"))?.travelers).toMatchObject([{ id: "crew:visit", label: "Provider", latitude: 12.03 }]);
+    expect((await f.map("foreman"))?.travelers.map(({ id }) => id)).toEqual(["worker:worker", "worker:helper"]);
+    f.topics.length = 0;
+    expect((await f.rawCall("worker", "DELETE", locationPath)).status).toBe(200);
+    expect(f.topics).toEqual(["provider-job:job", "customer-visit:visit"]);
+    expect(await f.rows()).toEqual(["helper"]);
+  } finally { clock.mockRestore(); }
+}, 30_000);

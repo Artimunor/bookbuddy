@@ -1,7 +1,7 @@
 import { liveTopicName } from "@plannearby/api-contract";
 import type { LiveTopicKey } from "@plannearby/api-contract";
 import type { Bindings } from "../bindings";
-import type { LiveTopic } from "./live-topic";
+import type { LivePositionDelivery, LiveTopic } from "./live-topic";
 
 export type LiveTopicSignal = LiveTopicKey & { readonly revokedScopeIds?: readonly string[] };
 
@@ -11,6 +11,11 @@ export function getLiveTopic(live: Bindings["LIVE"]): DurableObjectStub<LiveTopi
 
 export async function closeRevokedSession(live: Bindings["LIVE"] | undefined, sessionId: string): Promise<void> {
   if (live) await getLiveTopic(live).closeSession(sessionId);
+}
+
+// Every audience goes in one call: a trip sends a point several times a minute.
+export async function publishPosition(live: Bindings["LIVE"], deliveries: LivePositionDelivery[]): Promise<void> {
+  await getLiveTopic(live).publishPosition(deliveries);
 }
 
 export function publishLiveTopics(live: Bindings["LIVE"], topics: Iterable<LiveTopicSignal>): Promise<void>[] {

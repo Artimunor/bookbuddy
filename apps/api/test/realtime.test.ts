@@ -4,7 +4,7 @@ import { createApp } from "../src/app";
 import type { Bindings } from "../src/bindings";
 import { randomToken } from "../src/modules/auth/crypto";
 import { hashSessionCredential, sessionCookieName } from "../src/modules/auth/session";
-import type { LiveAttachment } from "../src/realtime/live-topic";
+import type { LiveAttachment, LivePositionDelivery } from "../src/realtime/live-topic";
 import { createTestD1 } from "./d1";
 
 // Bun supplies SQLite but not the Workers socket upgrade/hibernation primitives.
@@ -97,6 +97,10 @@ async function fixture() {
           calls.publish++;
           await topic.publishInvalidation(name, revokedScopeIds);
         },
+        async publishPosition(deliveries: LivePositionDelivery[]) {
+          calls.publish++;
+          await topic.publishPosition(structuredClone(deliveries));
+        },
         async closeSession(sessionId: string) { closedSessions.push(sessionId); await topic.closeSession(sessionId); },
       };
     } },
@@ -155,7 +159,7 @@ async function fixture() {
   } catch (error) { db.close(); throw error; }
 
   async function open(topic: string, person?: Person, mode: "bearer" | "cookie" | "untrusted" = "bearer",
-    expectedReads = 1, extra?: HeadersInit, expectedUpgrades = expectedReads) {
+    expectedReads = 1, extra?: HeadersInit, expectedUpgrades = expectedReads, points = false) {
     const before = { ...db.calls };
     const previousCalls = { ...calls };
     const headers = new Headers(extra);
@@ -165,7 +169,7 @@ async function fixture() {
       headers.set("Cookie", `${sessionCookieName}=${credentials.get(person)}`);
       headers.set("Origin", mode === "cookie" ? origin : "https://other.test");
     }
-    const response = await app.request(`${origin}/api/v1/live?topic=${encodeURIComponent(topic)}`, { headers }, env, ctx);
+    const response = await app.request(`${origin}/api/v1/live?topic=${encodeURIComponent(topic)}${points ? "&points=1" : ""}`, { headers }, env, ctx);
     expect(db.calls.query - before.query).toBe(expectedReads);
     expect(db.calls.prepare - before.prepare).toBe(expectedReads);
     expect(db.calls.batch).toBe(before.batch);
@@ -186,6 +190,17 @@ async function fixture() {
     expect(db.calls.query).toBe(before.query);
     return response;
   }
+  async function ping(person: Person) {
+    const before = { ...db.calls }, published = calls.publish;
+    const response = await app.request(`${origin}/api/v1/visits/visit/live-location`, {
+      method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${credentials.get(person)}` },
+      body: JSON.stringify({ latitude: 1.01, longitude: 2.02 }),
+    }, env, ctx);
+    expect(response.status).toBe(200);
+    await Promise.all(wakes.splice(0));
+    expect(db.calls).toEqual({ ...before, prepare: before.prepare + 1, query: before.query + 1 });
+    expect(calls.publish - published).toBe(1);
+  }
   async function addSessions(person: Person, count: number) {
     const tokens = Array.from({ length: count }, () => randomToken());
     await db.batch(await Promise.all(tokens.map(async (token, i) => db.prepare(`INSERT INTO sessions
@@ -194,7 +209,7 @@ async function fixture() {
       `extra-device-${i}`, now + 3_600_000))));
     return tokens;
   }
-  return { db, env, calls, objects, wakes, open, command, closedSessions, addSessions };
+  return { db, env, now, calls, objects, wakes, open, command, ping, closedSessions, addSessions };
 }
 
 test("live authenticates cookie and bearer, rejects unauthorized topics and never exposes a different scope", async () => {
@@ -226,7 +241,7 @@ test("cold thread catch-up is bounded and later committed hints reveal no projec
     expect(socket).toBeDefined();
     expect(socket!.messages).toHaveLength(1);
     expect(socket!.attachment).toEqual({ sessionId: "customer-session", scopeId: "customer-scope", leaseUntil: expect.any(Number),
-      bucket: "account:customer", sequence: 1 });
+      bucket: "account:customer", sequence: 1, points: false });
     const initial = parseLiveFrame(socket!.messages[0]);
     expect(initial).toMatchObject({ kind: "thread_catch_up", details: { id: "thread" }, page: { threadId: "thread",
       page: { hasMore: true, cursor: "before~3" } } });
@@ -455,4 +470,55 @@ test("a hibernation alarm reaps idle sockets at their leases and stops when none
     await object.topic.webSocketClose(last as unknown as WebSocket);
     expect(object.alarm).toMatchObject({ at: null, sets: 3, deletes: 1 });
   } finally { f.db.close(); clock.mockRestore(); }
+});
+
+test("positions reach only sockets that asked for them and may read the map; an older client keeps its hints", async () => {
+  const f = await fixture();
+  try {
+    await f.db.batch([
+      f.db.prepare(`INSERT INTO shifts (id,visit_id,starts_at,ends_at,skill,briefing_language,state)
+        VALUES ('shift','visit',?,?,'carpentry','en','planned')`).bind(f.now - 60_000, f.now + 60_000),
+      f.db.prepare("INSERT INTO shift_slots (id,shift_id,number,is_lead) VALUES ('slot','shift',1,0)"),
+      f.db.prepare(`INSERT INTO assignments (id,slot_id,worker_membership_id,source,state,confirmed_by,confirmed_at,starts_at,ends_at)
+        VALUES ('assignment','slot','worker-member','ordinary','confirmed','foreman',3,?,?)`).bind(f.now - 60_000, f.now + 60_000),
+      f.db.prepare(`INSERT INTO visit_activity_events (id,visit_id,assignment_id,actor_id,kind,at,band_start,band_end)
+        VALUES ('departed','visit','assignment','worker','setting_off',?,?,?)`).bind(f.now - 1000, f.now, f.now + 60_000),
+      f.db.prepare("INSERT INTO place_people (place_id,account_id,verified_from,history_from) VALUES ('place','outside',1,1)"),
+      f.db.prepare(`INSERT INTO requests (job_id,original_text,original_language,arrival_arrangement,submitted_at)
+        VALUES ('job','Request','en','requester',2)`),
+      f.db.prepare(`INSERT INTO place_grants (id,place_id,account_id,capability,issuer_id,valid_from)
+        VALUES ('viewer','place','outside','view','customer',1)`),
+    ]);
+    const open = async (topic: string, person: Person, points: boolean) =>
+      (await f.open(topic, person, "bearer", 1, undefined, 1, points)).socket!;
+    const customer = await open("customer-visit:visit", "customer", true);
+    const guest = await open("customer-visit:visit", "outside", true);
+    const foreman = await open("provider-job:job", "foreman", true);
+    const admin = await open("provider-job:job", "admin", true);
+    const inbox = await open("scope-inbox:customer-scope", "customer", true);
+    const older = [await open("customer-visit:visit", "customer", false), await open("provider-job:job", "foreman", false),
+      await open("provider-job:job", "admin", false)];
+    const sockets = [customer, guest, foreman, admin, inbox, ...older];
+    const received = async (person: Person) => {
+      for (const { messages } of sockets) messages.length = 0;
+      await f.ping(person);
+      return sockets.map(({ messages }) => messages.map((message) => {
+        const frame = parseLiveFrame(message);
+        return frame?.kind === "position" ? frame.travelerId : frame?.kind;
+      }));
+    };
+    const hints = [["invalidate"], ["invalidate"], ["invalidate"]];
+
+    expect(await received("worker")).toEqual([["crew:visit"], ["crew:visit"], ["worker:worker"], [], [], ...hints]);
+    expect(parseLiveFrame(customer.messages[0])).toMatchObject({ kind: "position", visitId: "visit", latitude: 1.01, longitude: 2.02,
+      heading: null, accuracyMeters: null });
+    expect(customer.messages[0]).not.toContain("worker");
+    expect(await received("customer")).toEqual([["customer:customer"], [], ["customer:customer"], [], [], ...hints]);
+
+    // Lost access takes effect on the next point, long before the socket's lease ends.
+    await f.db.prepare("UPDATE place_grants SET revoked_at = ? WHERE id = 'viewer'").bind(f.now).run();
+    expect(await received("worker")).toEqual([["crew:visit"], [], ["worker:worker"], [], [], ...hints]);
+    expect(guest.readyState).toBe(WebSocket.OPEN);
+    expect(JSON.stringify(sockets.map(({ attachment }) => attachment))).not.toMatch(/1\.01|2\.02|latitude/);
+  } finally { f.db.close(); }
 });

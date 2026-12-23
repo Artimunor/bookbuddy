@@ -139,7 +139,7 @@ function customerVisitSql(cursorAt: string, cursorId: string): string {
       AND c.submitted_at <= ${at} ORDER BY c.no DESC LIMIT 1),
     '$.moments', json(${jsonRows(`SELECT value FROM visit_page ORDER BY at DESC, id DESC LIMIT ${pageSize}`)}),
     '$.page', json(${pageSql("visit_page")}),
-    '$.arrivalMap', json(${customerArrivalMapSql(beforeOnSite)}))`);
+    '$.arrivalMap', json(${customerArrivalMapSql()}))`);
 }
 
 const crewControl = jsonRows(`SELECT json_object('assignmentId', crew.id, 'workerName', crew.name, 'state', crew.state,
