@@ -107,4 +107,4 @@ afterAll(async () => {
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
-}, { timeout: 10_000 });
+}, { timeout: 60_000 });
