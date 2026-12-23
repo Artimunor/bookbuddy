@@ -1,3 +1,4 @@
+import type { departAssignmentRoute, RouteRequest } from "@plannearby/api-contract";
 import { haversineMeters } from "@plannearby/domain";
 
 export const tripLimitMs = 3 * 60 * 60_000;
@@ -26,14 +27,21 @@ export type OffScreen = "continues" | "pauses" | "asks" | "refused";
 /**
  * `checkAt` is when `check()` would next change something without a position arriving.
  * `locked`: the app is locked over a trip of its last user. `trip` is then null, but `state` still says whether it runs.
- * `pending`: `trip` is captured already, but nothing is sent before its departure is accepted.
+ * `pending`: `trip` is captured already, but nothing is sent before its departure is recorded.
  */
-export type TripSnapshot = { trip: Trip | null; pending: boolean; state: TripState; checkAt: number | null; locked: boolean; offScreen: OffScreen };
+export type TripSnapshot = { trip: Trip | null; pending: boolean; departure: Departure | null; state: TripState; checkAt: number | null; locked: boolean; offScreen: OffScreen };
 
 /** "uncertain": no usable answer came back, so the request may still be carried out. */
 export type SendOutcome = "ok" | "not_found" | "unauthenticated" | "rate_limited" | "failed" | "uncertain";
-/** The only two requests a trip makes. */
+/** Its operation id makes a repetition safe: the server answers for the first one instead of recording a second. */
+export type DepartRequest = RouteRequest<(typeof departAssignmentRoute)["input"]>;
+/** "unanswered": it may have been recorded or not, which only the same request sent again can tell. */
+export type DepartAnswer = { readonly state: "recorded"; readonly at: number } | { readonly state: "refused" | "unanswered" };
+export type Departure = { readonly assignmentId: string } & (DepartAnswer | { readonly state: "sending" });
+
+/** The only requests a trip makes. */
 export interface TripRequests {
+  depart: (request: DepartRequest, signal: AbortSignal) => Promise<DepartAnswer>;
   send: (visitId: string, fix: Fix, signal: AbortSignal) => Promise<SendOutcome>;
   remove: (visitId: string, signal: AbortSignal) => Promise<SendOutcome>;
 }
@@ -89,9 +97,12 @@ function parseSaved(raw: string | null): Saved {
 export interface TripController {
   /**
    * Call it on the tap: phones let capture go on behind another app only if it began on screen.
-   * `departure` says whether the server has accepted that this person is on the way. Until then nothing is sent, and a refusal ends capture.
+   * With `departed`, nothing is sent before the last `depart()` is recorded, and capture ends if it is refused or unanswered at `closesAt`.
    */
-  start: (target: TripTarget, departure?: Promise<boolean>) => Promise<TripStart>;
+  start: (target: TripTarget, departed?: { closesAt: number }) => Promise<TripStart>;
+  /** Sent again unchanged on reconnecting, on returning to the app and by `retryDeparture`, until the server gives a definite answer. */
+  depart: (request: DepartRequest) => void;
+  retryDeparture: () => void;
   /** Ask the person for access. Call it only for something they just did. */
   request: () => Promise<boolean>;
   /** Capture ends at once. Resolves when the server has been asked to remove the point, or cannot be reached. */
@@ -118,8 +129,11 @@ export function createTripController({ capture, storage, now = Date.now }: {
   capture: TripCapture; storage: TripStorage; now?: () => number;
 }): TripController {
   let trip: SavedTrip | null = null;
-  /** Never saved, so that a restart cannot send before the departure is accepted. */
+  /** Never saved, so that a restart cannot send before the departure is recorded. */
   let pending: SavedTrip | null = null;
+  let pendingUntil = 0;
+  let departure: { accountId: string; contextId: string; request: DepartRequest; shown: Departure } | null = null;
+  let departing: { abort: AbortController; at: number } | null = null;
   let stops: PendingStop[] = [];
   let ready = false;
   let loading: Promise<void> | null = null;
@@ -145,7 +159,7 @@ export function createTripController({ capture, storage, now = Date.now }: {
   let busy = false;
   let lane: Promise<void> = Promise.resolve();
 
-  let snapshot: TripSnapshot = { trip: null, pending: false, state: "off", checkAt: null, locked: false, offScreen: capture.offScreen() };
+  let snapshot: TripSnapshot = { trip: null, pending: false, departure: null, state: "off", checkAt: null, locked: false, offScreen: capture.offScreen() };
   const listeners = new Set<() => void>();
 
   function within(since: number, ms: number) {
@@ -159,7 +173,7 @@ export function createTripController({ capture, storage, now = Date.now }: {
   }
 
   /** Only the account that shared a point can send or remove it. */
-  function keyTo({ accountId }: Owned): TripLink | null {
+  function keyTo({ accountId }: { accountId: string }): TripLink | null {
     return link?.accountId === accountId ? link : held?.accountId === accountId ? held : null;
   }
 
@@ -181,16 +195,18 @@ export function createTripController({ capture, storage, now = Date.now }: {
     const goneAt = Math.max(0, ...announced.map((stop) => stop.visibleUntil));
     const removing = goneAt > now();
     const turns = stops.filter(keyTo).flatMap((stop) => [stop.asked ? stop.doubtUntil : 0, held ? stop.visibleUntil : 0]).filter((at) => at > now());
-    const checkAt = Math.min(...turns, running ? (trip ?? current).startedAt + tripLimitMs : Infinity, freshUntil ?? Infinity, removing ? goneAt : Infinity);
+    const checkAt = Math.min(...turns, running ? (trip ?? current).startedAt + tripLimitMs : Infinity,
+      pending ? pendingUntil : Infinity, freshUntil ?? Infinity, removing ? goneAt : Infinity);
     const next: TripSnapshot = {
       trip: link ? current : null,
       pending: link !== null && pending !== null,
+      departure: link && departure ? departure.shown : null,
       state: running ? freshUntil === null ? "waiting" : "sharing" : removing ? "removing" : "off",
       checkAt: checkAt === Infinity ? null : checkAt,
       locked,
       offScreen: capture.offScreen(),
     };
-    if (next.trip === snapshot.trip && next.pending === snapshot.pending && next.state === snapshot.state && next.checkAt === snapshot.checkAt
+    if (next.trip === snapshot.trip && next.pending === snapshot.pending && next.departure === snapshot.departure && next.state === snapshot.state && next.checkAt === snapshot.checkAt
       && next.locked === snapshot.locked && next.offScreen === snapshot.offScreen) return;
     snapshot = next;
     for (const listener of listeners) listener();
@@ -241,10 +257,11 @@ export function createTripController({ capture, storage, now = Date.now }: {
   }
 
   function endExpired(): boolean {
-    const current = trip ?? pending;
-    if (!current || !expired(current)) return false;
-    if (current === pending) pending = null;
-    end();
+    const overdue = pending !== null && (expired(pending) || now() >= pendingUntil);
+    if (overdue) pending = null;
+    if (trip && expired(trip)) end();
+    else if (overdue) { follow(); publish(); }
+    else return false;
     return true;
   }
 
@@ -264,7 +281,57 @@ export function createTripController({ capture, storage, now = Date.now }: {
 
   /** Android pauses timers in the background and sets no network timeout, so any event has to give up on a request that hangs. */
   function giveUpOverdue() {
-    if (asking && !within(asking.at, requestLimitMs)) asking.abort.abort();
+    for (const flight of [asking, departing]) if (flight && !within(flight.at, requestLimitMs)) flight.abort.abort();
+  }
+
+  function forgetDeparture() {
+    departing?.abort.abort();
+    departing = null;
+    departure = null;
+  }
+
+  async function askDeparture() {
+    const current = departure;
+    const via = current && keyTo(current);
+    if (!via || current.shown.state === "recorded" || current.shown.state === "refused") return;
+    const { assignmentId } = current.shown;
+    departing?.abort.abort();
+    departing = null;
+    if (via.offline()) {
+      current.shown = { assignmentId, state: "unanswered" };
+      publish();
+      return;
+    }
+    const flight = departing = { abort: new AbortController(), at: now() };
+    const timer = setTimeout(() => flight.abort.abort(), requestLimitMs);
+    current.shown = { assignmentId, state: "sending" };
+    publish();
+    const answer = await via.depart(current.request, flight.abort.signal).catch(() => ({ state: "unanswered" }) as const);
+    clearTimeout(timer);
+    if (departing !== flight) return;
+    departing = null;
+    current.shown = { assignmentId, ...answer };
+    endExpired();
+    if (answer.state === "recorded" && pending) begin(pending);
+    else if (answer.state === "refused") {
+      pending = null;
+      dropHeld();
+      follow();
+    }
+    publish();
+  }
+
+  function retryDeparture() {
+    if (departure?.shown.state === "unanswered" || (departing && !within(departing.at, requestLimitMs))) void askDeparture();
+  }
+
+  function depart(request: DepartRequest) {
+    if (!link) return;
+    forgetDeparture();
+    pending = null;
+    follow();
+    departure = { accountId: link.accountId, contextId: link.contextId, request, shown: { assignmentId: request.params.id, state: "sending" } };
+    void askDeparture();
   }
 
   async function ask(request: (signal: AbortSignal) => Promise<SendOutcome>): Promise<SendOutcome> {
@@ -400,8 +467,9 @@ export function createTripController({ capture, storage, now = Date.now }: {
     dropHeld();
     if (link) {
       const { accountId, contextId } = link;
-      const foreign = (item: SavedTrip) => item.accountId !== accountId || item.contextId !== contextId;
+      const foreign = (item: { accountId: string; contextId: string }) => item.accountId !== accountId || item.contextId !== contextId;
       if (pending && foreign(pending)) pending = null;
+      if (departure && foreign(departure)) forgetDeparture();
       if (trip && (foreign(trip) || expired(trip))) end();
       // Without its account's credential nobody can remove a point; the server hides it once it expires.
       if (!stops.every(keyTo)) stops = stops.filter(keyTo);
@@ -438,31 +506,28 @@ export function createTripController({ capture, storage, now = Date.now }: {
     publish();
   }
 
-  async function start(target: TripTarget, departure?: Promise<boolean>): Promise<TripStart> {
+  async function start(target: TripTarget, departed?: { closesAt: number }): Promise<TripStart> {
+    const awaited = departed ? departure : null;
     await load();
     if (!await request()) return "denied";
-    if (!link) return "unavailable";
+    if (!link || (departed && (!awaited || awaited !== departure || awaited.shown.state === "refused"))) return "unavailable";
     if (trip?.visitId === target.visitId) return "started";
     const next: SavedTrip = { ...target, startedAt: now(), accountId: link.accountId, contextId: link.contextId };
-    if (!departure) {
+    if (!departed || awaited?.shown.state === "recorded") {
       begin(next);
       return "started";
     }
     pending = next;
+    pendingUntil = departed.closesAt;
     follow();
     publish();
-    void departure.catch(() => false).then((accepted) => {
-      if (pending !== next) return;
-      if (accepted) { begin(next); return; }
-      pending = null;
-      follow();
-      publish();
-    });
     return "started";
   }
 
   return {
     start,
+    depart,
+    retryDeparture,
     request,
     stop,
     getSnapshot: () => snapshot,
@@ -472,6 +537,7 @@ export function createTripController({ capture, storage, now = Date.now }: {
     },
     unsettled: () => !ready || trip !== null || pending !== null || stops.length > 0,
     setLink(next: TripLink | null) {
+      const unreachable = departure !== null && keyTo(departure) === null;
       if (ready && link && link.accountId !== next?.accountId) held = link;
       else if (held?.accountId === next?.accountId) held = null;
       link = next;
@@ -479,15 +545,22 @@ export function createTripController({ capture, storage, now = Date.now }: {
       if (next || held) locked = !next;
       if (ready) settle();
       else void load();
+      if (unreachable) retryDeparture();
     },
     forget() {
+      forgetDeparture();
       link = null;
       held = null;
       locked = false;
       if (ready) endAll(false);
     },
     setOnline(next: boolean) {
-      if (next) { attemptedAt = null; settle(); }
+      if (next) {
+        attemptedAt = null;
+        settle();
+        // Whatever was under way when the connection dropped may never be answered.
+        void askDeparture();
+      }
       else { reached = false; publish(); }
     },
     setForeground(next: boolean) {
@@ -495,6 +568,7 @@ export function createTripController({ capture, storage, now = Date.now }: {
       foreground = next;
       if (next) void review(release ? trip ?? pending : null);
       settle();
+      if (next) retryDeparture();
     },
     check() {
       giveUpOverdue();

@@ -14,8 +14,8 @@ export { initialShare, rememberShare } from "./runtime";
 const useSnapshot = () => useSyncExternalStore(trips.subscribe, trips.getSnapshot, trips.getSnapshot);
 
 export function useTrip() {
-  const { trip, pending, state, offScreen } = useSnapshot();
-  return { trip, pending, state, offScreen, start: trips.start, stop: trips.stop, requestAccess: trips.request };
+  const { trip, pending, departure, state, offScreen } = useSnapshot();
+  return { trip, pending, departure, state, offScreen, start: trips.start, depart: trips.depart, retryDeparture: trips.retryDeparture, stop: trips.stop, requestAccess: trips.request };
 }
 
 /** Says what this device really does with a shared trip once the app leaves the screen. */

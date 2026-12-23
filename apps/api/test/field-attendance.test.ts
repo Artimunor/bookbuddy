@@ -406,6 +406,7 @@ test.each(["worker", "lead"] as const)("the %s setting off first gives the custo
     await data(await trips[first]("first"), departAssignmentRoute.output);
     expect(await notices(f)).toEqual([crewDeparted]);
     await data(await trips[first]("first"), departAssignmentRoute.output); // The phone retries an unanswered send.
+    expect(await f.db.prepare("SELECT count(*) AS total FROM visit_activity_events WHERE kind = 'setting_off'").first("total")).toBe(1);
     await data(await trips[first]("changed-estimate"), departAssignmentRoute.output);
     await data(await trips[first === "worker" ? "lead" : "worker"]("second"), departAssignmentRoute.output);
     expect(await notices(f)).toEqual([crewDeparted]);

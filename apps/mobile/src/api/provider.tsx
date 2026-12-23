@@ -25,7 +25,7 @@ interface ApiAccess {
   isOffline: () => boolean;
   bindSession: (credential: string | null, sessionId: string | null, uiLocale: string | null, contextId: string | null) => void;
   setRequestLocale: (locale: LocaleTag) => void;
-  /** A shared trip outlives the app's lock, so its two requests keep the credential of the session they were made in. */
+  /** A shared trip outlives the app's lock, so its requests keep the credential of the session they were made in. */
   holdTripRequests: () => TripRequests | null;
 }
 const ApiContext = createContext<ApiAccess | null>(null);

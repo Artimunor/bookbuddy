@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createAccountChoice } from "../account-choice";
-import { createTripController, lateSendMs, pointLifeMs, rateLimitedMs, requestLimitMs, tripLimitMs, type Fix, type OffScreen, type SendOutcome, type TripLink } from "./controller";
+import { createTripController, lateSendMs, pointLifeMs, rateLimitedMs, requestLimitMs, tripLimitMs, type DepartAnswer, type DepartRequest, type Fix, type OffScreen, type SendOutcome, type TripLink } from "./controller";
 
 const second = 1_000;
 const minute = 60 * second;
@@ -16,6 +16,8 @@ function phone(background = false) {
     prompt: null as OffScreen | null,
     answer: (_request: string, _signal: AbortSignal): SendOutcome | Promise<SendOutcome> => "ok",
     requests: [] as string[],
+    departed: (async () => ({ state: "refused" })) as (request: DepartRequest, signal: AbortSignal) => Promise<DepartAnswer>,
+    departures: [] as DepartRequest[],
     watches: new Set<{ onFix: (fix: Fix) => void; onEnd: (reason: "refused" | "lost") => void }>(),
   };
   let read: OffScreen = world.offScreen;
@@ -45,6 +47,7 @@ function phone(background = false) {
   const request = async (name: string, signal: AbortSignal) => { world.requests.push(name); return world.answer(name, signal); };
   const link = (accountId = "worker", contextId = "crew"): TripLink => ({
     accountId, contextId, offline: () => world.offline,
+    depart: (request, signal) => { world.departures.push(request); return world.departed(request, signal); },
     send: (visitId, _fix, signal) => request(`send ${visitId}`, signal), remove: (visitId, signal) => request(`remove ${visitId}`, signal),
   });
   const connect = (trips: { setOnline: (online: boolean) => void }, online: boolean) => { world.offline = !online; trips.setOnline(online); };
@@ -689,19 +692,44 @@ test("another account signing in over the lock ends the trip, and only its own c
   expect(trips.getSnapshot()).toMatchObject({ trip: { visitId: "own" }, state: "sharing" });
 });
 
+const departRequest = (visit = "visit"): DepartRequest => ({ params: { id: `${visit}-assignment` },
+  body: { operationId: `${visit}-op`, payload: { id: `${visit}-departure`, band: { startsAt: 1, endsAt: 2 }, expectedAudience: "crew_only" } } } as DepartRequest);
+
 /** The worker taps "On my way" and the server has not answered yet. */
-async function departing(background = true) {
-  const kit = phone(background);
+async function departing() {
+  const kit = phone(true);
+  const { world } = kit;
   const trips = kit.launch();
   trips.setLink(kit.link());
-  let answer = (_accepted: boolean) => {};
-  const departure = new Promise<boolean>((resolve) => { answer = resolve; });
-  expect(await trips.start({ visitId: "visit" }, departure)).toBe("started");
+  const answers: ((answer: DepartAnswer) => void)[] = [];
+  world.departed = (_request, signal) => new Promise((resolve) => {
+    answers.push(resolve);
+    signal.addEventListener("abort", () => resolve({ state: "unanswered" }));
+  });
+  trips.depart(departRequest());
+  expect(await trips.start({ visitId: "visit" }, { closesAt: world.clock + 60 * minute })).toBe("started");
   await settle();
-  return { ...kit, trips, answer };
+  return { ...kit, trips, answer: async (state: "recorded" | "refused" | "unanswered") => {
+    answers.at(-1)!(state === "recorded" ? { state, at: world.clock } : { state });
+    await settle();
+  } };
 }
 
-test("maps opened before the server answers: capture is already on, and the first position leaves once the departure is accepted", async () => {
+/** Records each operation once, however often it arrives, and tells the customer about the first. */
+function server(world: Awaited<ReturnType<typeof departing>>["world"]) {
+  const recorded = new Map<string, number>();
+  const notices: string[] = [];
+  world.departed = async ({ body: { operationId } }) => {
+    const known = recorded.get(operationId);
+    if (known !== undefined) return { state: "recorded", at: known };
+    if (!recorded.size) notices.push(operationId);
+    recorded.set(operationId, world.clock);
+    return { state: "recorded", at: world.clock };
+  };
+  return { recorded, notices };
+}
+
+test("maps opened before the server answers: capture is already on, and the first position leaves once the departure is recorded", async () => {
   const { world, trips, answer, move } = await departing();
   expect(world.watches.size).toBe(1);
   trips.setForeground(false);
@@ -710,11 +738,10 @@ test("maps opened before the server answers: capture is already on, and the firs
   await move(1);
   expect(world.requests).toEqual([]);
   expect(world.stored).toBeNull();
-  expect(trips.getSnapshot()).toMatchObject({ trip: { visitId: "visit" }, pending: true, state: "waiting" });
-  answer(true);
-  await settle();
+  expect(trips.getSnapshot()).toMatchObject({ trip: { visitId: "visit" }, pending: true, state: "waiting", departure: { state: "sending" } });
+  await answer("recorded");
   expect(world.requests).toEqual(["send visit"]);
-  expect(trips.getSnapshot()).toMatchObject({ trip: { visitId: "visit" }, pending: false, state: "sharing" });
+  expect(trips.getSnapshot()).toMatchObject({ trip: { visitId: "visit" }, pending: false, state: "sharing", departure: { state: "recorded", at: world.clock } });
   world.clock += 20 * second;
   await move(2);
   expect(world.requests).toEqual(["send visit", "send visit"]);
@@ -724,18 +751,145 @@ test("a refused departure ends capture and sends nothing, neither held nor later
   const { world, trips, answer, move } = await departing();
   await move(0);
   const watch = [...world.watches][0]!;
-  answer(false);
-  await settle();
+  await answer("refused");
   expect(world.watches.size).toBe(0);
   watch.onFix({ latitude: 39, longitude: -9, heading: null, accuracyMeters: 5, at: world.clock });
   trips.setOnline(true);
+  trips.retryDeparture();
   await settle();
+  expect(world.departures).toHaveLength(1);
   expect(world.requests).toEqual([]);
-  expect(trips.getSnapshot()).toMatchObject({ trip: null, pending: false, state: "off" });
+  expect(trips.getSnapshot()).toMatchObject({ trip: null, pending: false, state: "off", departure: { state: "refused" } });
   expect(trips.unsettled()).toBe(false);
 });
 
-test("a stop, a sign-out or a role switch before the answer wins over a later acceptance", async () => {
+test("a departure that was recorded although its answer was lost is confirmed on reconnecting, and starts sharing", async () => {
+  const { world, trips, answer, move, connect } = await departing();
+  const { recorded, notices } = server(world);
+  await world.departed(departRequest(), new AbortController().signal);
+  world.departures.length = 0;
+  await answer("unanswered");
+  connect(trips, false);
+  trips.setForeground(false);
+  await move(0);
+  world.clock += 20 * second;
+  await move(1);
+  expect(world.departures).toEqual([]);
+  expect(world.requests).toEqual([]);
+  expect(world.stored).toBeNull();
+  expect(trips.getSnapshot()).toMatchObject({ trip: { visitId: "visit" }, pending: true, departure: { state: "unanswered" } });
+  connect(trips, true);
+  await settle();
+  expect(world.departures).toEqual([departRequest()]);
+  expect(world.requests).toEqual(["send visit"]);
+  connect(trips, true);
+  trips.setForeground(true);
+  trips.retryDeparture();
+  await settle();
+  expect(world.departures).toHaveLength(1);
+  expect([...recorded.keys()]).toEqual(["visit-op"]);
+  expect(notices).toEqual(["visit-op"]);
+});
+
+test("a departure that never arrived is sent again unchanged on return and by the button, once each, until it is recorded", async () => {
+  const { world, trips, answer, move } = await departing();
+  await answer("unanswered");
+  const { recorded, notices } = server(world);
+  const working = world.departed;
+  world.departed = async () => ({ state: "unanswered" });
+  trips.setForeground(false);
+  await move(0);
+  trips.check();
+  await settle();
+  expect(world.departures).toHaveLength(1);
+  trips.setForeground(true);
+  await settle();
+  expect(world.departures).toHaveLength(2);
+  expect(trips.getSnapshot()).toMatchObject({ pending: true, departure: { state: "unanswered" } });
+  world.departed = working;
+  trips.retryDeparture();
+  await settle();
+  expect(world.departures).toEqual([departRequest(), departRequest(), departRequest()]);
+  expect(world.requests).toEqual(["send visit"]);
+  expect(recorded.size).toBe(1);
+  expect(notices).toHaveLength(1);
+});
+
+test("with timers paused, a departure that hangs is given up after its limit, and a reconnect does not wait for it", async () => {
+  const { world, trips, move } = await departing();
+  trips.setForeground(false);
+  world.clock += requestLimitMs - 1;
+  await move(0);
+  expect(trips.getSnapshot().departure?.state).toBe("sending");
+  world.clock += 1;
+  await move(0);
+  expect(trips.getSnapshot()).toMatchObject({ pending: true, departure: { state: "unanswered" } });
+  trips.retryDeparture();
+  await settle();
+  const { recorded } = server(world);
+  trips.setOnline(true);
+  await settle();
+  expect(world.departures).toHaveLength(3);
+  expect(recorded.size).toBe(1);
+  expect(trips.getSnapshot()).toMatchObject({ pending: false, departure: { state: "recorded" } });
+});
+
+test("a reconnect of the locked phone sends the departure again and then shares", async () => {
+  const { world, trips, link, answer, move } = await departing();
+  await answer("unanswered");
+  trips.setForeground(false);
+  trips.setLink(null);
+  await move(0);
+  expect(trips.getSnapshot()).toMatchObject({ trip: null, departure: null, state: "waiting", locked: true });
+  const { recorded, notices } = server(world);
+  trips.setOnline(true);
+  await settle();
+  expect(world.requests).toEqual(["send visit"]);
+  trips.setForeground(true);
+  trips.setLink(link());
+  await settle();
+  expect(world.departures).toHaveLength(2);
+  expect(recorded.size).toBe(1);
+  expect(notices).toHaveLength(1);
+  expect(trips.getSnapshot()).toMatchObject({ trip: { visitId: "visit" }, state: "sharing", departure: { state: "recorded" } });
+});
+
+test("a departure without sharing leaves the locked app no credential and is sent again after the unlock", async () => {
+  const { world, launch, link } = phone(true);
+  const trips = launch();
+  trips.setLink(link());
+  world.departed = async () => ({ state: "unanswered" });
+  trips.depart(departRequest());
+  await settle();
+  trips.setLink(null);
+  trips.setOnline(true);
+  await settle();
+  expect(world.departures).toHaveLength(1);
+  server(world);
+  trips.setLink(link());
+  await settle();
+  expect(world.departures).toHaveLength(2);
+  expect(trips.getSnapshot()).toMatchObject({ trip: null, state: "off", departure: { state: "recorded" } });
+  expect(world.watches.size).toBe(0);
+});
+
+test("a stop while the departure is unanswered ends sharing for good, and the departure is still recorded once", async () => {
+  const { world, trips, answer, move } = await departing();
+  await move(0);
+  await answer("unanswered");
+  await trips.stop();
+  expect(world.watches.size).toBe(0);
+  expect(trips.getSnapshot()).toMatchObject({ trip: null, pending: false, state: "off", departure: { state: "unanswered" } });
+  const { recorded } = server(world);
+  trips.setOnline(true);
+  await settle();
+  await move(1);
+  expect(recorded.size).toBe(1);
+  expect(world.watches.size).toBe(0);
+  expect(world.requests).toEqual([]);
+});
+
+test("a stop, a sign-out or a role switch before the answer wins over a later recording", async () => {
   for (const leave of ["stop", "forget", "switch"] as const) {
     const { world, trips, link, answer, move } = await departing();
     await move(0);
@@ -743,28 +897,50 @@ test("a stop, a sign-out or a role switch before the answer wins over a later ac
     else if (leave === "forget") trips.forget();
     else trips.setLink(link("worker", "foreman"));
     expect(world.watches.size).toBe(0);
-    answer(true);
+    await answer("recorded");
+    trips.setOnline(true);
     await settle();
     await move(1);
+    expect(world.departures).toHaveLength(1);
     expect(world.requests).toEqual([]);
     expect(trips.getSnapshot()).toMatchObject({ trip: null, state: "off" });
   }
 });
 
-test("a departure for the next visit replaces the running trip only once it is accepted", async () => {
-  for (const accepted of [true, false]) {
+test("the closing of the trip window ends a pending trip", async () => {
+  const { world, trips, answer, move } = await departing();
+  await answer("unanswered");
+  const closesAt = trips.getSnapshot().checkAt!;
+  expect(closesAt).toBe(world.clock + 60 * minute);
+  world.clock = closesAt - 1;
+  await move(0);
+  expect(world.watches.size).toBe(1);
+  world.clock = closesAt;
+  await move(0);
+  expect(world.watches.size).toBe(0);
+  server(world);
+  trips.setOnline(true);
+  await settle();
+  expect(world.requests).toEqual([]);
+  expect(trips.getSnapshot()).toMatchObject({ trip: null, state: "off" });
+});
+
+test("a departure for the next visit replaces the running trip only once it is recorded", async () => {
+  for (const state of ["recorded", "refused"] as const) {
     const { world, trips, move } = await sharing(true);
-    let answer = (_accepted: boolean) => {};
-    await trips.start({ visitId: "next" }, new Promise((resolve) => { answer = resolve; }));
+    let answer = (_answer: DepartAnswer) => {};
+    world.departed = () => new Promise((resolve) => { answer = resolve; });
+    trips.depart(departRequest("next"));
+    await trips.start({ visitId: "next" }, { closesAt: world.clock + 60 * minute });
     world.clock += 20 * second;
     await move(1);
     expect(world.requests).toEqual(["send visit"]);
-    answer(accepted);
+    answer(state === "recorded" ? { state, at: world.clock } : { state });
     await settle();
     world.clock += 20 * second;
     await move(2);
     expect(world.watches.size).toBe(1);
-    expect(world.requests).toEqual(accepted ? ["send visit", "remove visit", "send next"] : ["send visit", "send visit"]);
+    expect(world.requests).toEqual(state === "recorded" ? ["send visit", "remove visit", "send next"] : ["send visit", "send visit"]);
   }
 });
 
