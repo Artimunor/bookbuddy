@@ -8,11 +8,14 @@ const maxFixAgeMs = 30_000;
 const maxAccuracyMeters = 200;
 const liveForMs = 90_000;
 const clockSlackMs = 60_000;
+/** How long the server shows a point that nothing replaces. */
+export const pointLifeMs = 15 * 60_000;
 
 export type Fix = { latitude: number; longitude: number; heading: number | null; accuracyMeters: number | null; at: number };
 export type TripTarget = { visitId: string; assignmentId?: string };
 export type Trip = TripTarget & { startedAt: number };
-export type TripState = "off" | "waiting" | "sharing";
+/** "removing": sharing has ended, but others may still see the last point. */
+export type TripState = "off" | "waiting" | "sharing" | "removing";
 export type TripStart = "started" | "denied" | "unavailable";
 /** `checkAt` is when `check()` would next change something without a position arriving. */
 export type TripSnapshot = { trip: Trip | null; state: TripState; checkAt: number | null };
@@ -37,13 +40,16 @@ export interface TripStorage {
   remove: () => Promise<void>;
 }
 
-type PendingStop = { visitId: string; accountId: string };
-type SavedTrip = Trip & PendingStop & { contextId: string };
+type Owned = { visitId: string; accountId: string };
+type PendingStop = Owned & { visibleUntil: number };
+type SavedTrip = Trip & Owned & { contextId: string };
 type Saved = { trip: SavedTrip | null; stops: PendingStop[] };
 
-const isStop = (value: unknown): value is PendingStop => !!value && typeof value === "object"
+const isOwned = (value: unknown): value is Owned => !!value && typeof value === "object"
   && "visitId" in value && typeof value.visitId === "string" && "accountId" in value && typeof value.accountId === "string";
-const isTrip = (value: unknown): value is SavedTrip => isStop(value)
+const isStop = (value: unknown): value is PendingStop => isOwned(value)
+  && "visibleUntil" in value && Number.isSafeInteger(value.visibleUntil);
+const isTrip = (value: unknown): value is SavedTrip => isOwned(value)
   && "contextId" in value && typeof value.contextId === "string" && "startedAt" in value && Number.isSafeInteger(value.startedAt)
   && (!("assignmentId" in value) || typeof value.assignmentId === "string");
 
@@ -94,6 +100,7 @@ export function createTripController({ capture, storage, now = Date.now }: {
   let sent: { fix: Fix; at: number } | null = null;
   let attemptedAt: number | null = null;
   let reached = false;
+  let visibleUntil = 0;
   let stopsDue = false;
   let busy = false;
   let lane: Promise<void> = Promise.resolve();
@@ -115,10 +122,12 @@ export function createTripController({ capture, storage, now = Date.now }: {
     // Without its session a trip neither sends nor belongs to whoever is looking at the screen.
     const shown = link ? trip : null;
     const freshUntil = shown && reached && sent && within(sent.at, liveForMs) ? sent.at + liveForMs : null;
+    const goneAt = link && !shown ? Math.max(0, ...stops.map((stop) => stop.visibleUntil)) : 0;
+    const removing = goneAt > now();
     const next: TripSnapshot = {
       trip: shown,
-      state: !shown ? "off" : freshUntil === null ? "waiting" : "sharing",
-      checkAt: shown && Math.min(shown.startedAt + tripLimitMs, freshUntil ?? Infinity),
+      state: shown ? freshUntil === null ? "waiting" : "sharing" : removing ? "removing" : "off",
+      checkAt: shown ? Math.min(shown.startedAt + tripLimitMs, freshUntil ?? Infinity) : removing ? goneAt : null,
     };
     if (next.trip === snapshot.trip && next.state === snapshot.state && next.checkAt === snapshot.checkAt) return;
     snapshot = next;
@@ -138,6 +147,8 @@ export function createTripController({ capture, storage, now = Date.now }: {
       const saved = parseSaved(raw);
       written = raw;
       ({ trip, stops } = saved);
+      // Send times are not saved, so assume a point was sent just before the app closed.
+      if (trip) visibleUntil = Math.min(now(), trip.startedAt + tripLimitMs) + pointLifeMs;
     }).catch(() => undefined).then(() => { ready = true; settle(); });
   }
 
@@ -146,7 +157,7 @@ export function createTripController({ capture, storage, now = Date.now }: {
     if (!trip) return;
     const { visitId, accountId } = trip;
     trip = null;
-    stops = [...stops.filter((stop) => stop.visitId !== visitId), { visitId, accountId }];
+    stops = [...stops.filter((stop) => stop.visitId !== visitId), { visitId, accountId, visibleUntil }];
     stopsDue = deliver;
     follow();
     save();
@@ -204,6 +215,16 @@ export function createTripController({ capture, storage, now = Date.now }: {
     attemptedAt = now();
     latest = null;
     const outcome = await via.send(current.visitId, fix).catch(() => "failed" as const);
+    // A send that seems to have failed may still have arrived.
+    if (outcome === "ok" || outcome === "failed") {
+      const until = now() + pointLifeMs;
+      if (trip?.visitId === current.visitId) visibleUntil = until;
+      else {
+        stops = stops.map((stop) => stop.visitId === current.visitId ? { ...stop, visibleUntil: until } : stop);
+        save();
+        publish();
+      }
+    }
     if (trip !== current) return;
     if (outcome === "ok") {
       sent = { fix, at: now() };
@@ -218,6 +239,7 @@ export function createTripController({ capture, storage, now = Date.now }: {
     if (outcome === "ok" || outcome === "not_found") {
       stops = stops.filter((item) => item !== stop);
       save();
+      publish();
     } else if (link === via) stopsDue = false;
   }
 
@@ -273,6 +295,7 @@ export function createTripController({ capture, storage, now = Date.now }: {
     if (!link) return "unavailable";
     if (trip?.visitId === target.visitId) return "started";
     end();
+    visibleUntil = stops.find((item) => item.visitId === target.visitId)?.visibleUntil ?? 0;
     trip = { ...target, startedAt: now(), accountId: link.accountId, contextId: link.contextId };
     stops = stops.filter((item) => item.visitId !== target.visitId);
     save();

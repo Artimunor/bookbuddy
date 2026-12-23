@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createTripController, tripLimitMs, type Fix, type SendOutcome, type TripLink } from "./controller";
+import { createTripController, pointLifeMs, tripLimitMs, type Fix, type SendOutcome, type TripLink } from "./controller";
 
 const second = 1_000;
 const minute = 60 * second;
@@ -138,12 +138,13 @@ test("a stop during a send waits for it, removes the point and lets no later pos
   await move(2);
   const stopped = trips.stop();
   expect(world.watches.size).toBe(0);
-  expect(trips.getSnapshot().state).toBe("off");
+  expect(trips.getSnapshot()).toMatchObject({ trip: null, state: "removing" });
   watch.onFix({ latitude: 39, longitude: -9, heading: null, accuracyMeters: 5, at: world.clock });
   await settle();
   expect(world.requests).toEqual(["send visit"]);
   answer("ok");
   await stopped;
+  expect(trips.getSnapshot().state).toBe("off");
   expect(world.requests).toEqual(["send visit", "remove visit"]);
   expect(world.stored).toBeNull();
 });
@@ -153,7 +154,7 @@ test("a stop made offline survives a restart and is delivered on reconnecting, o
   trips.setOnline(false);
   await trips.stop();
   expect(world.requests).toEqual([]);
-  expect(JSON.parse(world.stored!)).toEqual({ trip: null, stops: [{ visitId: "visit", accountId: "worker" }] });
+  expect(JSON.parse(world.stored!)).toEqual({ trip: null, stops: [{ visitId: "visit", accountId: "worker", visibleUntil: world.clock + pointLifeMs }] });
   const reopened = launch();
   reopened.setOnline(false);
   reopened.setLink(link());
@@ -165,6 +166,47 @@ test("a stop made offline survives a restart and is delivered on reconnecting, o
   await settle();
   expect(world.requests).toEqual(["remove visit"]);
   expect(world.stored).toBeNull();
+});
+
+test("after an offline stop the last point is reported until its removal is confirmed", async () => {
+  const { world, trips, move } = await sharing();
+  trips.setOnline(false);
+  await trips.stop();
+  expect(trips.getSnapshot()).toMatchObject({ trip: null, state: "removing" });
+  world.answer = () => "failed";
+  trips.setOnline(true);
+  await settle();
+  expect(trips.getSnapshot().state).toBe("removing");
+  await move(3);
+  expect(world.watches.size).toBe(0);
+  world.answer = () => "ok";
+  trips.setOnline(true);
+  await settle();
+  expect(trips.getSnapshot()).toEqual({ trip: null, state: "off", checkAt: null });
+  expect(world.requests).toEqual(["remove visit", "remove visit"]);
+});
+
+test("after an offline stop the last point is reported until it expires, 15 minutes after the last accepted send", async () => {
+  const { world, trips, launch, link } = await sharing();
+  const expiresAt = world.clock + pointLifeMs;
+  world.clock += 4 * minute;
+  trips.setOnline(false);
+  await trips.stop();
+  expect(trips.getSnapshot()).toEqual({ trip: null, state: "removing", checkAt: expiresAt });
+  const reopened = launch();
+  reopened.setOnline(false);
+  reopened.setLink(link());
+  await settle();
+  world.clock = expiresAt - 1;
+  reopened.check();
+  expect(reopened.getSnapshot().state).toBe("removing");
+  world.clock += 1;
+  reopened.check();
+  expect(reopened.getSnapshot().state).toBe("off");
+  expect(world.watches.size).toBe(0);
+  reopened.setOnline(true);
+  await settle();
+  expect(world.requests).toEqual(["remove visit"]);
 });
 
 test("a refused stop is retried on reopening rather than in a loop", async () => {
@@ -225,7 +267,7 @@ test("checking in stops the trip while its record is still offline", async () =>
   // w-06 calls stop() on the tap, before the attendance record is even saved.
   void trips.stop();
   expect(world.watches.size).toBe(0);
-  expect(trips.getSnapshot().state).toBe("off");
+  expect(trips.getSnapshot().trip).toBeNull();
   await move(4);
   trips.setOnline(true);
   await settle();

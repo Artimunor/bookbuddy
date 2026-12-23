@@ -76,9 +76,9 @@ function TripBar() {
   const t = useT();
   const { color, space } = useBeaconTheme();
   const { fontScale } = useWindowDimensions();
-  if (!trip) return null;
+  if (state === "off") return null;
   const sharing = state === "sharing";
-  const stacked = fontScale >= 1.5;
+  const stacked = !!trip && fontScale >= 1.5;
   return (
     <View style={{
       flexShrink: 0,
@@ -93,9 +93,9 @@ function TripBar() {
       borderBottomWidth: 1,
     }}>
       <Copy variant="label" style={{ color: sharing ? color.successInk : color.attentionInk, ...(!stacked && { flex: 1 }) }}>
-        {sharing ? t("mobile.trip.sharing") : t("mobile.trip.waiting")}
+        {!trip ? t("mobile.trip.removing") : sharing ? t("mobile.trip.sharing") : t("mobile.trip.waiting")}
       </Copy>
-      <Button variant="quiet" label={t("mobile.trip.stop")} accessibilityLabel={t("mobile.liveMap.stopAction")} onPress={() => { void stop(); }} />
+      {trip && <Button variant="quiet" label={t("mobile.trip.stop")} accessibilityLabel={t("mobile.liveMap.stopAction")} onPress={() => { void stop(); }} />}
     </View>
   );
 }
