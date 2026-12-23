@@ -11,7 +11,9 @@ export interface D1CallCounts {
 
 // SQLite's local defaults are looser than deployed D1. Each db.batch item is
 // still subject to these limits: https://developers.cloudflare.com/d1/platform/limits/
-const tokens = /--[^\r\n]*|\/\*[\s\S]*?(?:\*\/|$)|'(?:[^']|'')*'|"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\]|[$A-Za-z0-9_\u0080-\uffff]+|[();]/g;
+const opaque = /--[^\r\n]*|\/\*[\s\S]*?(?:\*\/|$)|'(?:[^']|'')*'|"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\]/;
+const tokens = new RegExp(`${opaque.source}|[$A-Za-z0-9_\\u0080-\\uffff]+|[();]`, "g");
+const placeholders = new RegExp(`${opaque.source}|\\?(\\d*)`, "g");
 
 function d1Limit(message: string, sql: string, offset = 0): never {
   const error = new RangeError(`D1 statement ${message}: ${sql.slice(Math.max(0, offset - 80), offset + 160).trim()}`);
@@ -53,6 +55,20 @@ function toSqlite(value: unknown): SQLQueryBindings {
   throw new TypeError("Unsupported D1 bind value");
 }
 
+// D1 binds every JavaScript number as REAL, while bun:sqlite binds whole numbers as INTEGER,
+// which hides division, typeof and text conversions that go wrong in production. The sum
+// keeps the parameter free of the column affinity a CAST would give it.
+function bindReals(sql: string, params: readonly SQLQueryBindings[]): string {
+  if (!params.some((value) => typeof value === "number")) return sql;
+  let last = 0;
+  return sql.replace(placeholders, (token: string, position?: string) => {
+    if (position === undefined) return token;
+    const index = position ? Number(position) : last + 1;
+    last = Math.max(last, index);
+    return typeof params[index - 1] === "number" ? `(${token} + 0.0)` : token;
+  });
+}
+
 function fromSqlite(value: unknown): unknown {
   return value instanceof Uint8Array ? Array.from(value) : value;
 }
@@ -62,7 +78,8 @@ class SqliteStatement implements D1PreparedStatement {
 
   bind(...values: unknown[]): D1PreparedStatement {
     if (values.length > 100) d1Limit(`has ${values.length} bound parameters (max 100)`, this.sql);
-    return new SqliteStatement(this.owner, this.sql, values.map(toSqlite));
+    const params = values.map(toSqlite);
+    return new SqliteStatement(this.owner, bindReals(this.sql, params), params);
   }
 
   async first<T = Record<string, unknown>>(colName?: string): Promise<T | null> {
