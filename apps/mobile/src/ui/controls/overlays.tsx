@@ -1,9 +1,10 @@
 import { native } from "@plannearby/design-tokens";
-import { useEffect, useId, useRef, type ComponentRef, type ReactNode, type RefObject } from "react";
+import { useContext, useEffect, useId, useRef, type ComponentRef, type ReactNode, type RefObject } from "react";
 import { AccessibilityInfo, Keyboard, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useBeaconTheme } from "../theme";
 import { Button, type ButtonVariant, type ControlAction } from "./actions";
+import { ScreenNoticeContext } from "./screen";
 import { Copy, controlMetrics } from "./shared";
 
 export type OverlayProps = {
@@ -61,6 +62,7 @@ function Overlay({ visible, title, subtitle, closeLabel, onClose, children, retu
   const { height, fontScale } = useWindowDimensions();
   // Let even the footer scroll on a short display or with very large text.
   const scrollFooter = height < 520 || fontScale >= 1.5;
+  const notice = useContext(ScreenNoticeContext);
   const titleId = useId();
   const titleRef = useRef<ComponentRef<typeof View>>(null);
   const wasVisible = useRef(false);
@@ -136,6 +138,7 @@ function Overlay({ visible, title, subtitle, closeLabel, onClose, children, retu
               </View>
               {scrollFooter && footer}
             </ScrollView>
+            {sheet && notice}
             {!scrollFooter && footer}
           </View>
         </KeyboardAvoidingView>

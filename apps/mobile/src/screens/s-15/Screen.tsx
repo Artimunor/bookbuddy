@@ -2,7 +2,7 @@ import { mediaScopeSchema } from "@plannearby/api-contract";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import type { Href } from "expo-router";
 import type { ComponentRef, ReactNode } from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, ActivityIndicator, Platform, ScrollView, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useT } from "../../i18n";
@@ -10,7 +10,7 @@ import { SentDraftMedia, useMediaRead } from "../../media";
 import { useDraftMediaActions } from "../../media/attach";
 import type { MediaPreviewText } from "../../media/provider";
 import { useMediaPreviewDetails } from "../../media/read";
-import { Button } from "../../ui/controls";
+import { Button, ScreenNoticeContext } from "../../ui/controls";
 import { Stamp } from "../../ui/live/Stamp";
 import { readingLanguageLabel } from "../s-12/language";
 import { Copy } from "../../ui/controls/shared";
@@ -105,11 +105,13 @@ export function PreviewFrame({ title, context, close, children, dock }: {
   const { color, space } = useBeaconTheme();
   const { fontScale, height } = useWindowDimensions();
   const scrollDock = fontScale >= 1.5 || height < 520;
+  const notice = useContext(ScreenNoticeContext);
   const heading = useRef<ComponentRef<typeof View>>(null);
   useEffect(() => {
     if (Platform.OS !== "web" && heading.current) AccessibilityInfo.sendAccessibilityEvent(heading.current, "focus");
   }, []);
   return <SafeAreaView accessibilityViewIsModal style={{ flex: 1, backgroundColor: color.canvas }}>
+    {notice}
     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: space.contentInset,
       paddingVertical: space.grid[2], gap: space.grid[3] }}>
       <View style={{ flex: 1, minWidth: 0 }}>

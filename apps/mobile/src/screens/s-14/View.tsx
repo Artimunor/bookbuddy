@@ -1,12 +1,12 @@
 import { native } from "@plannearby/design-tokens";
 import { SymbolView } from "expo-symbols";
 import type { ComponentProps, ComponentRef, ReactNode } from "react";
-import { useEffect, useRef } from "react";
+import { useContext, useEffect, useRef } from "react";
 import { AccessibilityInfo, I18nManager, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useT } from "../../i18n";
 import { mediaClock } from "../../media/time";
-import { Button } from "../../ui/controls";
+import { Button, ScreenNoticeContext } from "../../ui/controls";
 import { Copy, Target, controlMetrics } from "../../ui/controls/shared";
 import { useBeaconTheme } from "../../ui/theme";
 
@@ -24,6 +24,7 @@ export function AttachPanel({ title, destination, onClose, closeDisabled, childr
   const { color, space, radius, scheme } = useBeaconTheme();
   const { height, fontScale } = useWindowDimensions();
   const scrollDock = height < 520 || fontScale >= 1.5;
+  const notice = useContext(ScreenNoticeContext);
   const heading = useRef<ComponentRef<typeof View>>(null);
   useEffect(() => {
     if (Platform.OS !== "web" && heading.current) AccessibilityInfo.sendAccessibilityEvent(heading.current, "focus");
@@ -48,6 +49,7 @@ export function AttachPanel({ title, destination, onClose, closeDisabled, childr
         {children}
         {scrollDock && dock}
       </ScrollView>
+      {notice}
       {!scrollDock && dock}
     </SafeAreaView>
   </View>;

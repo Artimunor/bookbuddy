@@ -10,6 +10,7 @@ import { SessionProvider, useSession } from "../session";
 import { DisplaySettingsProvider } from "../screens/s-12/preferences";
 import { pushPath, refreshPush } from "../system/push";
 import { StatusCardHost } from "../system/status-cards";
+import { TripHost } from "../system/trip";
 
 function PushResponses() {
   const router = useRouter();
@@ -43,12 +44,14 @@ export default function RootLayout() {
           <DisplaySettingsProvider>
             <PushResponses />
             <StatusCardHost />
-            <MediaTransferProvider>
-              <Stack screenOptions={{ headerShown: false }}>
-                <Stack.Screen name="(sheets)" options={{ presentation: "formSheet" }} />
-                <Stack.Screen name="(modals)" options={{ presentation: "fullScreenModal" }} />
-              </Stack>
-            </MediaTransferProvider>
+            <TripHost>
+              <MediaTransferProvider>
+                <Stack screenOptions={{ headerShown: false }}>
+                  <Stack.Screen name="(sheets)" options={{ presentation: "formSheet" }} />
+                  <Stack.Screen name="(modals)" options={{ presentation: "fullScreenModal" }} />
+                </Stack>
+              </MediaTransferProvider>
+            </TripHost>
           </DisplaySettingsProvider>
         </LocaleProvider>
       </SessionProvider>

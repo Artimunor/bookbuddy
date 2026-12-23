@@ -1,5 +1,5 @@
 import { native } from "@plannearby/design-tokens";
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useBeaconTheme } from "../theme";
@@ -7,6 +7,9 @@ import { Button, type ControlAction } from "./actions";
 import { usePullRefresh } from "./pull-refresh";
 import { Copy, Target, controlMetrics } from "./shared";
 import { ScreenSkeleton } from "./skeleton";
+
+/** Shown in the flow of every screen and sheet, so it never covers a dock, the keyboard or content. */
+export const ScreenNoticeContext = createContext<ReactNode>(null);
 
 export type ScreenHeaderProps = {
   title: string;
@@ -84,6 +87,7 @@ export function Screen({ children, dock, scroll = true, loading = false, onRefre
     paddingBottom: dock ? space.grid[8] : space.grid[6],
     gap: controlMetrics(field).controlGap,
   };
+  const notice = useContext(ScreenNoticeContext);
   const refreshControl = usePullRefresh(scroll ? onRefresh : undefined);
   const skeleton = scroll && loading && <ScreenSkeleton />;
   const scrollDock = scroll && (height < 520 || fontScale >= 1.5);
@@ -94,6 +98,7 @@ export function Screen({ children, dock, scroll = true, loading = false, onRefre
   );
   return (
     <SafeAreaView edges={["top", "left", "right"]} style={[styles.fill, { backgroundColor: color.canvas }, lighting.canvas]}>
+      {notice}
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.fill}>
         {scroll ? (
           <ScrollView style={styles.fill} keyboardShouldPersistTaps="handled" refreshControl={refreshControl}>
