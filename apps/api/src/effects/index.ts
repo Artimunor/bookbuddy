@@ -9,6 +9,7 @@ import type { MailMessage, MailResult } from "../providers/mail";
 import type { ExpoFetch } from "../providers/expo-push";
 import { createGoogleTranslation } from "../providers/translate";
 import type { TranslationFetch } from "../providers/translate";
+import { dispatchDocuments, documentTranslationEffect } from "./document-translation";
 import { dispatchPush, pushNotificationEffect, pushPrefixes, remainingPush, sweepPushReceipts, terminalPushState } from "./push";
 import { chatTranslationEffect, dispatchTranslation, publishTranslationHints, recoverTranslations } from "./translate";
 import type { TranslationThread } from "./translate";
@@ -43,7 +44,7 @@ const mailKinds = mailHandlers.map(({ kind }) => `'${kind}'`).join(", ");
 const storedMailKinds = mailHandlers.filter((h) => !h.claimResource).map(({ kind }) => `'${kind}'`).join(", ");
 const mailByKind = new Map(mailHandlers.map((handler) => [handler.kind, handler]));
 const mailEligible = `CASE e.kind ${mailHandlers.map((h) => `WHEN '${h.kind}' THEN (${h.eligible})`).join(" ")} ELSE 0 END`;
-const handlers: readonly ClaimDefinition[] = [...mailHandlers, pushNotificationEffect, chatTranslationEffect];
+const handlers: readonly ClaimDefinition[] = [...mailHandlers, pushNotificationEffect, chatTranslationEffect, documentTranslationEffect];
 const knownKinds = handlers.map(({ kind }) => `'${kind}'`).join(", ");
 const eligible = `CASE e.kind ${handlers.map((h) => `WHEN '${h.kind}' THEN (${h.eligible})`).join(" ")} ELSE 0 END`;
 const scrub = `CASE kind ${handlers.map((h) => `WHEN '${h.kind}' THEN (${h.scrub})`).join(" ")} ELSE resource_ref END`;
@@ -52,8 +53,9 @@ const claimResource = `CASE e.kind ${handlers.filter((h) => h.claimResource)
 const maxClaim = 32;
 const maxMailClaim = 16;
 // Per invocation, reserve 1 D1 claim, up to 16 D1 mail starts, 1 D1
-// result, up to 32 translation requests, 1 token exchange and 96 hints, plus 4
-// scheduled receipt calls. Mail and Expo sends share the remaining 17 slots.
+// result, up to 32 chat and document translation requests together, 1 token
+// exchange and 96 hints, plus 4 scheduled receipt calls. Mail and Expo sends
+// share the remaining 17 slots.
 const mailAndPushSlots = maxMailClaim + 1;
 const maxMailAttempts = 3;
 const mailRetryDelayMs = 60_000;
@@ -130,23 +132,30 @@ export async function runEffectBatch(env: Bindings, keys: readonly string[] | nu
     return;
   }
 
-  const mailJobs: ClaimedRow[] = [], pushJobs: ClaimedEffect[] = [], translationJobs: ClaimedEffect[] = [];
+  const mailJobs: ClaimedRow[] = [], pushJobs: ClaimedEffect[] = [], translationJobs: ClaimedEffect[] = [], documentJobs: ClaimedEffect[] = [];
   for (const job of claimed) {
     if (job.kind === chatTranslationEffect.kind) translationJobs.push(job);
+    else if (job.kind === documentTranslationEffect.kind) documentJobs.push(job);
     else if (job.kind === pushNotificationEffect.kind) pushJobs.push(job);
     else mailJobs.push(job);
   }
-  const [mailResult, pushResult, translationResult] = await Promise.allSettled([
+  const google = translationJobs.length || documentJobs.length ? createGoogleTranslation(env, translationFetch) : null;
+  const chat = dispatchTranslation(env, translationJobs, claim, google);
+  // Documents take over the chat lane's connections, even after chat failed.
+  const documents = Promise.allSettled([chat]).then(() => dispatchDocuments(env, documentJobs, claim, google));
+  const [mailResult, pushResult, translationResult, documentResult] = await Promise.allSettled([
     dispatchMail(env, mailJobs, claim, steward),
     dispatchPush(env, pushJobs, claim, now, expoFetch),
-    dispatchTranslation(env, translationJobs, claim, translationJobs.length ? createGoogleTranslation(env, translationFetch) : null),
+    chat,
+    documents,
   ]);
   // A provider lane that threw unexpectedly leaves its open claims for the
   // expiry sweep. It must not discard the results from another lane.
   const mail = mailResult.status === "fulfilled" ? mailResult.value : [];
   const push = pushResult.status === "fulfilled" ? pushResult.value : undefined;
   const translation = translationResult.status === "fulfilled" ? translationResult.value : undefined;
-  const outcomes = [...mail, ...push?.outcomes ?? [], ...translation?.outcomes ?? []];
+  const documented = documentResult.status === "fulfilled" ? documentResult.value : undefined;
+  const outcomes = [...mail, ...push?.outcomes ?? [], ...translation?.outcomes ?? [], ...documented?.outcomes ?? []];
   if (outcomes.length === 0) {
     if (recovered.length) await publishTranslationHints(env, recovered);
     return;
@@ -170,6 +179,7 @@ export async function runEffectBatch(env: Bindings, keys: readonly string[] | nu
   const saved = await db.batch([
     ...(translation?.statement ? [translation.statement] : []),
     ...push?.statements ?? [],
+    ...documented?.statements ?? [],
     db.prepare(`${claimClock}, outcomes AS (${outcomeRows}), matching AS MATERIALIZED (
         SELECT e.id, e.kind, e.dedupe_key, e.expires_at, o.state AS outcome, c.push_through, c.result_code AS prior_result,
           CASE WHEN c.result_code = 'unknown' THEN coalesce(o.stored_ref, e.resource_ref) ELSE e.resource_ref END AS resource_ref
