@@ -6,6 +6,7 @@ import type { AttendanceProgress } from "../../repository/attendance";
 import { useAttendanceStatus, useOutbox, useRepository } from "../../repository/hooks";
 import { useSync } from "../../sync/provider";
 import { shiftCardSource, useStatusCards } from "../../system/status-cards";
+import { useTrip } from "../../system/trip";
 import { Button, Card, Dock, Sheet } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
 import { HoldBanner } from "../../ui/live/HoldBanner";
@@ -27,6 +28,7 @@ function AttendanceRoute() {
   const t = useT();
   const { preferences, active, start, stop, changePreferences } = useStatusCards();
   const card = active?.target.kind === "worker_shift" && active.target.id === f.assignmentId ? active : null;
+  const { trip, stop: stopTrip } = useTrip();
   const [cardBusy, setCardBusy] = useState(false); const [cardFailed, setCardFailed] = useState(false);
   const foregroundEpoch = useRef(0);
   const automatic = useRef<string | null>(null);
@@ -67,6 +69,8 @@ function AttendanceRoute() {
   }
   async function record() {
     if (!eligible || guard.current || !repository) return;
+    // Checking in ends the way there, whatever becomes of the record itself.
+    if (event === "arrival" && trip?.visitId === f.data?.visitId) void stopTrip();
     guard.current = true; setChosenEvent(event); setSaving(true); setFailure(false); const at = Date.now();
     const epoch = foregroundEpoch.current;
     const startAfterReceipt = event === "arrival" && !f.offline && preferences.statusCardsEnabled && preferences.workerOptIn === true && AppState.currentState === "active";
