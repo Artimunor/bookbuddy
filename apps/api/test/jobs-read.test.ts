@@ -1,5 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
-import { getBusinessOverviewRoute, getHandoffRoute, getHomeRoute, getJobRoute, getJobsRoute, getVisitLiveRoute, notificationsRoute, resultSchema, syncRoute } from "@plannearby/api-contract";
+import { getBusinessOverviewRoute, getHandoffRoute, getHomeRoute, getJobRequestRoute, getJobRoute, getJobsRoute, getVisitLiveRoute, notificationsRoute, resultSchema, syncRoute } from "@plannearby/api-contract";
 import { createApp } from "../src/app";
 import type { Bindings } from "../src/bindings";
 import { randomToken } from "../src/modules/auth/crypto";
@@ -420,6 +420,30 @@ test("handoff lookup permits the accountable foreman without granting a reply be
     expect((await f.request("/links/transfer-token", "recipient")).body).toMatchObject({
       data: { kind: "unavailable", reason: "removed" },
     });
+  } finally { f.db.close(); date.mockRestore(); }
+});
+
+test("after a claim only the job's current foreman reads the request, without the arrival details", async () => {
+  const date = spyOn(Date, "now").mockReturnValue(now);
+  const f = await fixture();
+  try {
+    const path = "/jobs/mine/request";
+    const mine = await f.request(path, "foreman");
+    const request = { submitted: { at: old, by: "owner" }, originalText: "Door needs repair", originalLanguage: "en",
+      attachmentIds: [], translation: null, photos: [], originalVoice: null };
+    expect(mine).toMatchObject({ status: 200, body: { ok: true } });
+    expect((mine.body as { data: unknown }).data).toEqual({ siteZone: "Europe/Madrid", request });
+    expect(resultSchema(getJobRequestRoute.output).parse(mine.body)).toMatchObject({ ok: true });
+    for (const reader of ["recipient", "worker", "admin", "owner", "other"] as const) {
+      expect(await f.request(path, reader)).toMatchObject({ status: 404, body: noAccess });
+    }
+    expect(await f.request("/jobs/unknown/request", "foreman")).toMatchObject({ status: 404, body: noAccess });
+
+    await f.db.prepare("UPDATE jobs SET accountable_foreman_membership_id = 'recipient-member' WHERE id = 'mine'").run();
+    expect(await f.request(path, "foreman")).toMatchObject({ status: 404, body: noAccess });
+    expect(await f.request(path, "recipient")).toMatchObject({ status: 200, body: { data: { request: { originalText: "Door needs repair" } } } });
+    await f.db.prepare("UPDATE membership_roles SET revoked_at = ?, revoked_by = 'admin' WHERE id = 'recipient-role'").bind(now).run();
+    expect(await f.request(path, "recipient")).toMatchObject({ status: 404, body: noAccess });
   } finally { f.db.close(); date.mockRestore(); }
 });
 

@@ -1,4 +1,4 @@
-import type { HomeProjection, JobCaseSummary, JobCompletionSummary, JobDetail, JobRatingState, JobRequestText } from "@plannearby/api-contract";
+import type { HomeProjection, JobCaseSummary, JobCompletionSummary, JobDetail, JobRatingState, JobRequest, JobRequestText } from "@plannearby/api-contract";
 import { AFTERCARE_TARGETS } from "@plannearby/domain";
 import type { BillPaymentStatus, ChangeVersionState, QuoteVersionState } from "@plannearby/domain";
 import type { CommandStatement } from "../../db/commit";
@@ -18,6 +18,7 @@ import type { UnreadCounts } from "../notifications/unread";
 import { placeCapability } from "../places/policy";
 import { approvedVersion, noWithdrawal } from "../schedule/policy";
 import { workerHomeOffers } from "../schedule/shifts";
+import { documentTranslation } from "../translation/documents";
 import { foremanScope, handoffPreviewDeadlinesSql, handoffRecipientAllowed, initialHandoffAllowed, latestHandoff,
   liveProviderHandoff, reofferAllowed, withHandoffClock } from "./handoff-policy";
 import {
@@ -299,18 +300,22 @@ function jobPacket(mode: ReadMode, linked = false): string {
         'contactName', r.arrival_contact_name, 'safeNote', r.safe_note) END)` : ""})`;
 }
 
+// Needs the job as `j`, its request as `r`, its requester as `customer` and the reader's scope as `s`.
+const jobRequestPacket = `json_object(
+  'submitted', json_object('at', r.submitted_at, 'by', ${displayName("customer")}),
+  'originalText', r.original_text, 'originalLanguage', r.original_language,
+  'translation', ${documentTranslation("request", "j.id", "s.account_id")},
+  'attachments', json(${jsonRows(`json_object('attachmentId', a.id, 'durationMs', a.duration_ms,
+    'availability', CASE WHEN ${readyAttachmentSql("a")} AND ${mediaLinkAvailable("j.id", "a.id", "ordinary")}
+      THEN 'available' ELSE 'unavailable' END)`,
+  `FROM request_attachments link JOIN attachments a ON a.id = link.attachment_id
+    WHERE link.job_id = j.id ORDER BY link.attachment_id`)}))`;
+
 function intakePacket(detail: boolean, reply = "'available'"): string {
   return `json_object('source', 'handoff', ${headingSql("j", placeZone)}, ${journeySql("j", at)},
     'position', json_object('rank', 0, 'time', h.expires_at, 'id', h.id),
     'revision', j.revision, 'town', area.name, 'customerName', ${displayName("customer")}, 'handoff', ${handoffJson("h", at)}
-    ${detail ? `, 'reply', ${reply}, 'request', json(CASE WHEN r.job_id IS NOT NULL THEN json_object(
-      'submitted', json_object('at', r.submitted_at, 'by', ${displayName("customer")}),
-      'originalText', r.original_text, 'originalLanguage', r.original_language,
-      'attachments', json(${jsonRows(`json_object('attachmentId', a.id, 'durationMs', a.duration_ms,
-        'availability', CASE WHEN ${readyAttachmentSql("a")} AND ${mediaLinkAvailable("j.id", "a.id", "ordinary")}
-          THEN 'available' ELSE 'unavailable' END)`,
-      `FROM request_attachments link JOIN attachments a ON a.id = link.attachment_id
-        WHERE link.job_id = j.id ORDER BY link.attachment_id`)})) END)` : ""})`;
+    ${detail ? `, 'reply', ${reply}, 'request', json(CASE WHEN r.job_id IS NOT NULL THEN ${jobRequestPacket} END)` : ""})`;
 }
 
 const openJourney = "'state', 'open', 'quoted', 0, 'booked', 0, 'reached', 0, 'signedOff', 0, 'paymentMatched', 0";
@@ -325,6 +330,7 @@ function openPacket(zone: string, detail: boolean): string {
     'approximatePin', json_object('latitude', round(p.pin ->> '$.latitude', 2), 'longitude', round(p.pin ->> '$.longitude', 2))
     ${detail ? `, 'request', json_object('submitted', json_object('at', o.submitted_at, 'by', NULL),
       'originalText', o.original_text, 'originalLanguage', o.original_language,
+      'translation', ${documentTranslation("request", "o.id", "s.account_id")},
       'attachments', json(${jsonRows(`json_object('attachmentId', a.id, 'durationMs', a.duration_ms,
         'availability', CASE WHEN ${readyAttachmentSql("a")} THEN 'available' ELSE 'unavailable' END)`,
       `FROM open_request_attachments link JOIN attachments a ON a.id = link.attachment_id
@@ -542,7 +548,7 @@ function read(access: SessionAccess, mode: ReadMode, options: {
       'jobs', json(${mode === "intake" ? "'[]'" : jsonRows(jobPacket(mode, !!link), `FROM (${selected}) j ${jobRowFrom} ORDER BY j.rank, j.time, j.id`)}),
       'incoming', json(${intakeFilter === "0" ? "'[]'" : jsonRows("u.payload", `FROM (
         SELECT ${intakePacket(mode === "intake")} AS payload, k.rank, k.time, k.id FROM intake k ${intakeRowFrom}
-          ${mode === "intake" ? "LEFT JOIN requests r ON r.job_id = j.id" : ""}
+          ${mode === "intake" ? "CROSS JOIN reader s LEFT JOIN requests r ON r.job_id = j.id" : ""}
           WHERE ${mode === "list" ? segment === "incoming" ? after("k") : "0" : "1"}
         UNION ALL
         SELECT ${openPacket("s.site_zone", false)}, k.rank, k.time, k.resource_id FROM open_intake k ${openRowFrom} CROSS JOIN reader s
@@ -583,10 +589,10 @@ export function projectJobLinkSql(job: string, scope: string, visit: string): st
 // Notification tokens open only the still-live offer. The authenticated
 // resource lookup can also show a closed handoff to the accountable foreman.
 export function projectIntakeLinkSql(handoff: string, scope: string): string {
-  return `(WITH intake_scope AS (SELECT ${scope}.context_id AS context_id, ${scope}.role AS role, ${scope}.business_id AS business_id)
+  return `(WITH intake_scope AS (SELECT ${scope}.account_id AS account_id, ${scope}.context_id AS context_id, ${scope}.role AS role, ${scope}.business_id AS business_id)
     SELECT ${intakePacket(true)} FROM (SELECT resource_id AS id FROM (
       ${scopedIntakeIds("intake_scope", at, `h.id = ${handoff}`)}
-    )) k ${intakeRowFrom} LEFT JOIN requests r ON r.job_id = j.id)`;
+    )) k ${intakeRowFrom} CROSS JOIN intake_scope s LEFT JOIN requests r ON r.job_id = j.id)`;
 }
 
 export function readHandoff(access: SessionAccess, id: string): CommandStatement {
@@ -601,9 +607,18 @@ export function readHandoff(access: SessionAccess, id: string): CommandStatement
         OR j.accountable_foreman_membership_id = ${currentMembership("s", at)})) AS value FROM acting_session`, id);
 }
 
+// The hub's own scope decides who reads: the accountable foreman and a granted backup, never a former or another foreman.
+export function readJobRequest(access: SessionAccess, id: string): CommandStatement {
+  return scopedStatement(access, `, request_input(id) AS (VALUES (?)), job_places AS (${customerPlaces("live_scope", at)})
+    SELECT (SELECT json_object('siteZone', ${placeZone}, 'request', ${jobRequestPacket})
+      FROM (${scopedJobIds("live_scope", "job_places", at, "s.role = 'foreman' AND j.id = (SELECT id FROM request_input)")}) k
+      JOIN jobs j ON j.id = k.resource_id JOIN requests r ON r.job_id = j.id ${jobFrom} CROSS JOIN live_scope s) AS value
+    FROM acting_session`, id);
+}
+
 // Both the offer link and GET /requests/:r open a request only through the reader's claim seat.
 export function projectOpenRequestLinkSql(request: string, scope: string): string {
-  return `(WITH open_scope AS (SELECT ${scope}.context_id AS context_id, ${scope}.role AS role, ${scope}.business_id AS business_id)
+  return `(WITH open_scope AS (SELECT ${scope}.account_id AS account_id, ${scope}.context_id AS context_id, ${scope}.role AS role, ${scope}.business_id AS business_id)
     SELECT ${openPacket(seatZone, true)} FROM (${openRequestIds("open_scope", `o.id = ${request}`)}) k ${openRowFrom}
     CROSS JOIN open_scope s)`;
 }
@@ -666,6 +681,7 @@ interface Job extends Heading, JourneyRow {
 }
 interface RequestRow {
   submitted: { at: number; by: string | null }; originalText: string | null; originalLanguage: string | null;
+  translation: JobRequest["request"]["translation"];
   attachments: { attachmentId: string; durationMs: number | null; availability: "available" | "unavailable" }[];
 }
 export interface Intake extends Heading, JourneyRow {
@@ -870,7 +886,7 @@ function requestDetail(request: RequestRow) {
   const voice = request.attachments.find(({ durationMs }) => durationMs !== null);
   return {
     submitted: request.submitted, originalText: request.originalText, originalLanguage: request.originalLanguage,
-    attachmentIds: request.attachments.map(({ attachmentId }) => attachmentId), translation: null,
+    attachmentIds: request.attachments.map(({ attachmentId }) => attachmentId), translation: request.translation,
     photos: request.attachments.flatMap(({ attachmentId, durationMs, availability }) => durationMs === null ? [{ attachmentId, availability }] : []),
     originalVoice: voice ? { ...voice, language: request.originalLanguage } : null,
   };
@@ -884,6 +900,11 @@ export function projectIntake(row: Intake | undefined) {
 
 export function projectOpenRequest(row: OpenIntake | null) {
   return row?.request ? { audience: "foreman", job: { ...incomingCard(row), view: "open", request: requestDetail(row.request) } } : null;
+}
+
+export function projectJobRequest(value: string) {
+  const { siteZone, request } = JSON.parse(value) as { siteZone: string; request: RequestRow };
+  return { siteZone, request: requestDetail(request) };
 }
 
 export const projectHandoff = (value: string) => projectIntake(JSON.parse(value) as Intake);

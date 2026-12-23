@@ -1,4 +1,4 @@
-import { getHandoffRoute, getHomeRoute, getJobRoute, getJobsRoute, getOpenRequestRoute } from "@plannearby/api-contract";
+import { getHandoffRoute, getHomeRoute, getJobRequestRoute, getJobRoute, getJobsRoute, getOpenRequestRoute } from "@plannearby/api-contract";
 import type { ResponseSchema } from "@plannearby/api-contract";
 import { Hono } from "hono";
 import type { Context } from "hono";
@@ -12,8 +12,8 @@ import { resolveSession } from "../auth/session";
 import type { SessionAccess } from "../auth/session";
 import { transportFailure, transportSuccess } from "../sync/http";
 import {
-  decodeJobRows, jobPosition, projectHandoff, projectHome, projectJob, projectJobs, projectOpenRequest, readHandoff, readHome, readJob,
-  readJobs, readOpenRequest,
+  decodeJobRows, jobPosition, projectHandoff, projectHome, projectJob, projectJobRequest, projectJobs, projectOpenRequest, readHandoff,
+  readHome, readJob, readJobRequest, readJobs, readOpenRequest,
 } from "./read";
 import type { OpenIntake } from "./read";
 
@@ -64,6 +64,12 @@ jobsReadRoutes.get(getJobRoute.path, (c) => {
   if (!position) return transportFailure(c, "VALIDATION_FAILED");
   return readResponse(c, (access, now) => readJob(withCaseSteward(access, c.env.CASE_STEWARD_ACCOUNT_ID), now, j, view, position),
     (value, now) => projectJob(decodeJobRows(value), view, now), getJobRoute.output);
+});
+
+jobsReadRoutes.get(getJobRequestRoute.path, (c) => {
+  const input = getJobRequestRoute.input.safeParse({ params: c.req.param() });
+  if (!input.success) return transportFailure(c, "VALIDATION_FAILED");
+  return readResponse(c, (access) => readJobRequest(access, input.data.params.j), projectJobRequest, getJobRequestRoute.output);
 });
 
 jobsReadRoutes.get(getHandoffRoute.path, (c) => {
