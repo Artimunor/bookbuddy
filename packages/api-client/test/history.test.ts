@@ -8,10 +8,11 @@ const device = { email: "claire@example.test", deviceId: "browser", transport: "
 const preview: AccountHistory = {
   asOf: now + serverAhead,
   groups: { places: ["place-a", "place-b"], notices: ["notice"], posts: [], uploads: ["upload"], availability: [], live_location: [], check_in_locations: [] },
+  names: { "place-a": "Beach flat", "place-b": "Office" },
   kept: { jobs: 2, attendance: 5, messages: 3, ratings: 1 },
   hiddenBefore: null,
 };
-const left: AccountHistory = { ...preview, groups: { ...preview.groups, places: [], notices: [] } };
+const left: AccountHistory = { ...preview, names: {}, groups: { ...preview.groups, places: [], notices: [] } };
 const token = (letter: string) => letter.repeat(42) + "A";
 
 beforeEach(() => { setSystemTime(now); });

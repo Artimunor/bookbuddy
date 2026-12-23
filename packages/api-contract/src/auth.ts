@@ -151,6 +151,8 @@ export const accountHistorySchema = z.object({
   // Send both back with the deletion: nothing that this person was not shown is deleted.
   asOf: timestampSchema,
   groups: z.object(historyGroups),
+  // By id: the name of each listed place, and the service each listed ad is about.
+  names: z.record(idSchema, z.string()),
   // Stays, because other people rely on it.
   kept: z.object({ jobs: count, attendance: count, messages: count, ratings: count }),
   hiddenBefore: timestampSchema.nullable(),

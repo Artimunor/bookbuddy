@@ -50,7 +50,7 @@ const hourMs = 3_600_000;
 const deletable = {
   // Every condition is about rows that must not exist, so removing the place's own rows one table at a time keeps it true.
   // An active place also opens the sessions market, and with it the bookings made there.
-  places: `SELECT p.id FROM places p WHERE p.owner_id = ${me} AND p.state <> 'restricted' AND NOT ${held("place", "p.id")}
+  places: `SELECT p.id, p.alias AS name FROM places p WHERE p.owner_id = ${me} AND p.state <> 'restricted' AND NOT ${held("place", "p.id")}
     AND (p.state <> 'active' OR NOT EXISTS (SELECT 1 FROM session_bookings booked WHERE booked.booker_id = p.owner_id))
     AND NOT EXISTS (SELECT 1 FROM jobs WHERE place_id = p.id) AND NOT EXISTS (SELECT 1 FROM open_requests WHERE place_id = p.id)
     AND NOT EXISTS (SELECT 1 FROM invitations WHERE place_id = p.id)
@@ -66,7 +66,7 @@ const deletable = {
     OR (n.read_at <= ${asOf} AND NOT (n.kind = '${chatNoticeKind}'
       AND EXISTS (SELECT 1 FROM link_targets l WHERE l.token = n.link_token AND l.expires_at > ${at}))))`,
   // A team post belongs to the business.
-  posts: `SELECT l.id FROM market_listings l WHERE l.author_id = ${me} AND l.kind <> 'team' AND l.published_at <= ${asOf}`,
+  posts: `SELECT l.id, l.service AS name FROM market_listings l WHERE l.author_id = ${me} AND l.kind <> 'team' AND l.published_at <= ${asOf}`,
   uploads: `SELECT a.id FROM ${own("media_stages", "stage")} JOIN attachments a ON a.stage_id = stage.id
     WHERE own.account_id = ${me} AND coalesce(a.created_at, stage.created_at) <= ${asOf} AND a.state <> 'expired'
       AND (a.delete_after IS NULL OR a.delete_after > ${at}) AND NOT ${attachmentHasLink("a.id")} AND NOT ${held("attachment", "a.id")}`,
@@ -105,11 +105,19 @@ const kept = {
 const objectOf = (groups: Record<string, string>, value: (rows: string) => string) =>
   `json_object(${Object.entries(groups).map(([name, rows]) => `'${name}', ${value(rows)}`).join(", ")})`;
 const shown = (rows: string) => `json((SELECT json_group_array(id) FROM (${rows} LIMIT ${historyGroupLimit})))`;
+// Listed once for both the ids and the names, so that they cannot differ and nothing is read twice.
+const named = ["places", "posts"] as const satisfies readonly HistoryGroup[];
+const namedRows = `named AS MATERIALIZED (${named.map((group) =>
+  `SELECT '${group}' AS kind, id, name FROM (${deletable[group]} LIMIT ${historyGroupLimit})`).join(" UNION ALL ")})`;
+const listed: Record<HistoryGroup, string> = {
+  ...deletable, ...Object.fromEntries(named.map((group) => [group, `SELECT id FROM named WHERE kind = '${group}'`])),
+};
 // The switch covers all of an account's own lists at once, so every row holds the same time.
 const hiddenBefore = `(SELECT max(hidden.hidden_before) FROM ${own("history_visibility", "hidden")} WHERE own.account_id = ${me})`;
 
 export const readHistory = (session: SessionAccess, now: number): CommandStatement => scopedStatement(historyAccess(session, now, now),
-  `SELECT json_object('asOf', ?, 'groups', ${objectOf(deletable, shown)}, 'kept', ${objectOf(kept, count)}, 'hiddenBefore', ${hiddenBefore}) AS value
+  `, ${namedRows} SELECT json_object('asOf', ?, 'groups', ${objectOf(listed, shown)},
+    'names', json((SELECT json_group_object(id, name) FROM named)), 'kept', ${objectOf(kept, count)}, 'hiddenBefore', ${hiddenBefore}) AS value
     FROM acting_session`, now);
 
 export const decodeHistory = (row: unknown): AccountHistory | null =>

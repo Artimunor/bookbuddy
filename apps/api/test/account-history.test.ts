@@ -221,7 +221,8 @@ test.each([
 ] as const)("%s deletes every group: exactly the counted rows go, and every other row of every table stays as it was", async (person, expected, counts, kept) => {
   const f = await fixture();
   const seen = await f.history(person);
-  expect({ ...seen, groups: sizes(seen) }).toEqual({ asOf: instant, groups: counts, kept, hiddenBefore: null });
+  expect({ ...seen, groups: sizes(seen) }).toEqual({ asOf: instant, groups: counts, kept, hiddenBefore: null,
+    names: { [`${person}-unused`]: "Home", [`${person}-post`]: "Doors" } });
   const siteLog = async () => (await (await f.request("mateo", `/visits/${ids.visit}/log?locations=1`)).json() as { data: unknown }).data;
   const log = JSON.stringify(await siteLog());
   expect(log).toContain('"sharedLocation"');
@@ -234,7 +235,7 @@ test.each([
   expect(f.db.calls.batch - calls.batch).toBe(1);
   expect(f.db.calls.query - calls.query).toBe(0);
   expect(f.db.calls.prepare - calls.prepare).toBeLessThanOrEqual(24);
-  expect(result).toEqual({ status: "deleted", history: { ...seen, groups: Object.fromEntries(all.map((group) => [group, []])) } } as never);
+  expect(result).toEqual({ status: "deleted", history: { ...seen, names: {}, groups: Object.fromEntries(all.map((group) => [group, []])) } } as never);
 
   const after = await dump(f.db);
   const changed = difference(before, after);
