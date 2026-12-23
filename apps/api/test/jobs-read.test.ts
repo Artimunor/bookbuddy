@@ -246,6 +246,38 @@ test("Now identifies the selected visit even when an earlier same-day visit is s
   } finally { f.db.close(); clock.mockRestore(); }
 });
 
+test("the job read names the visit whose trip is open, from the evening before midnight until three hours after its end", async () => {
+  // 01:00 to 02:00 on the 25th in Madrid.
+  const start = Date.UTC(2026, 10, 25), end = start + 60 * minute;
+  const clock = spyOn(Date, "now");
+  const f = await fixture();
+  try {
+    await f.db.batch([
+      f.db.prepare("UPDATE place_people SET verified_from = 1, history_from = 1 WHERE account_id = 'viewer'"),
+      f.db.prepare("UPDATE requests SET submitted_at = 2 WHERE job_id = 'mine'"),
+      f.db.prepare("UPDATE visit_windows SET proposed_at = 1, confirmed_at = 2, starts_at = ?, ends_at = ? WHERE id = 'window'").bind(start, end),
+    ]);
+    const tripVisit = { visitId: "visit", window: { startsAt: start, endsAt: end } };
+    const read = async (user: User, moment: number) => {
+      clock.mockReturnValue(moment);
+      const result = resultSchema(getJobRoute.output).parse((await f.request("/jobs/mine", user)).body);
+      if (!result.ok || !("view" in result.data.job) || result.data.job.view !== "whole") throw new Error("Expected the whole job");
+      return result.data.job;
+    };
+    for (const user of ["owner", "viewer", "foreman"] as const) {
+      for (const moment of [start - 150 * minute, start - 180 * minute]) expect(await read(user, moment)).toMatchObject({ tripVisit, nextVisit: tripVisit });
+      for (const moment of [end, end + 180 * minute - 1]) expect(await read(user, moment)).toMatchObject({ tripVisit, nextVisit: null });
+      for (const moment of [start - 180 * minute - 1, end + 180 * minute]) expect(await read(user, moment)).not.toHaveProperty("tripVisit");
+    }
+    for (const moment of [start - 150 * minute, end + minute]) {
+      expect(await read("owner", moment)).toMatchObject({ hasTodayView: true, todayVisitId: "visit", visit: { visitId: "visit" } });
+      expect((await f.request("/jobs/mine?view=today", "owner")).status).toBe(200);
+    }
+    await f.db.prepare("UPDATE visits SET state = 'finished' WHERE id = 'visit'").run();
+    expect(await read("foreman", end + minute)).not.toHaveProperty("tripVisit");
+  } finally { f.db.close(); clock.mockRestore(); }
+});
+
 test("staff reads separate accountability, active intake, business oversight, and absent worker assignment", async () => {
   const date = spyOn(Date, "now").mockReturnValue(now);
   const f = await fixture();

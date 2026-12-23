@@ -110,8 +110,9 @@ export function JobHome() {
   }, [id, jobs, generation, location.state, bootstrap?.sessionId, activeContext?.contextId]);
   const visitLinks = job ? jobHomeVisitLinks(job) : null;
   const nextVisit = job?.nextVisit;
-  const todayWindow = job && !job.visit && visitLinks?.live && nextVisit && nextVisit.visitId === job.todayVisitId &&
-    (job.live || visitOnSiteDay(nextVisit.window, job.siteZone, Date.now())) ? nextVisit.window : undefined;
+  const todayWindow = !job || job.visit || !visitLinks?.live ? undefined : job.tripVisit?.window
+    ?? (nextVisit && nextVisit.visitId === job.todayVisitId && (job.live || visitOnSiteDay(nextVisit.window, job.siteZone, Date.now()))
+      ? nextVisit.window : undefined);
   const waiting = job?.nextStep?.kind === "wait_for_provider";
   const withdrawing = withdraw.state === "sending" || withdraw.state === "checking";
   const action = job ? nextAction(job) : null;
@@ -141,7 +142,7 @@ export function JobHome() {
     {job && <><header className="space-y-1"><h1 className="text-page-title" dir="auto">{jobTitle(t, job.title, job.reference)}</h1><p className="text-supporting text-muted"><bdi>{job.reference}</bdi> · <bdi>{job.place.alias}</bdi></p>
         {job.siteAddress !== undefined && <p className="text-supporting text-muted" dir="auto">{job.siteAddress ?? t("shared.job.addressNotRecorded")}</p>}</header>
       {visitLinks?.live && claimed(job)
-        ? <><VisitSummaryCard item={job} to={visitLinks.live} t={t} locale={locale} viewerZone={viewerZone} bookedWindow={todayWindow} live={job.live} />{actionButton}</>
+        ? <><VisitSummaryCard item={job} to={visitLinks.live} t={t} locale={locale} viewerZone={viewerZone} bookedWindow={todayWindow} live={job.live || !!job.tripVisit} />{actionButton}</>
         : <Card><div className="space-y-3">
           <p className="text-supporting text-muted" dir="auto">{job.providerName ?? t("web.portal.work.waitingForProvider")}</p>
           <h2 className="text-page-title">{job.journey.cancelled ? t("web.portal.work.cancelled") : stageLabel(t, job.journey.step)}</h2>

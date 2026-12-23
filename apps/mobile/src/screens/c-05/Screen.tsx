@@ -21,7 +21,7 @@ import { readingLanguageLabel } from "../s-12/language";
 import { confirmAction } from "../s-17/confirmAction";
 import { requestDraftHref } from "../c-02/draft";
 import { useRepository } from "../../repository/hooks";
-import { hubManage, hubPrimary, hubRecords, jobRoot, messagesPath, requestAgainDraft, showVisitRow, type HubRecord, type Job, type PrimaryLabel } from "./hub";
+import { followedVisitId, hubManage, hubPrimary, hubRecords, jobRoot, messagesPath, requestAgainDraft, showVisitRow, type HubRecord, type Job, type PrimaryLabel } from "./hub";
 
 type Moment = Job["history"]["items"][number];
 type T = Translator<"mobile">["t"];
@@ -67,8 +67,9 @@ export default function JobHomeScreen() {
   }, [fromSwitch, remote.error, router]);
   const job = remote.data?.audience === "customer" && remote.data.job.view === "whole" ? remote.data.job : null;
   const lastVisit = useRef<{ jobId: string; visitId: string } | null>(null);
-  if (job?.hasTodayView && job.nextVisit) lastVisit.current = { jobId: job.jobId, visitId: job.nextVisit.visitId };
-  const liveVisitId = job?.hasTodayView ? job.nextVisit?.visitId : remote.status === "offline" && lastVisit.current?.jobId === jobId ? lastVisit.current.visitId : undefined;
+  const followed = job ? followedVisitId(job) : undefined;
+  if (job && followed) lastVisit.current = { jobId: job.jobId, visitId: followed };
+  const liveVisitId = job ? followed : remote.status === "offline" && lastVisit.current?.jobId === jobId ? lastVisit.current.visitId : undefined;
   const subscribedVisit = liveVisitId ?? (remote.status === "loading" && lastVisit.current?.jobId === jobId ? lastVisit.current?.visitId : undefined);
   const retryLive = useLiveHints(view === "whole" && subscribedVisit ? { kind: "customer-visit", opaqueId: subscribedVisit } : null, remote.refresh);
   const withdraw = useCommand(withdrawRequestRoute, { resourceId: jobId });

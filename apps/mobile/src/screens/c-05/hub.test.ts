@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { idSchemaFor, jobDetailSchema } from "@plannearby/api-contract";
 import { testRepository } from "../../repository/sqlite.test-kit";
-import { hubManage, hubPrimary, hubRecords, inboxPath, messagesPath, requestAgainDraft, showVisitRow, type Job } from "./hub";
+import { followedVisitId, hubManage, hubPrimary, hubRecords, inboxPath, messagesPath, requestAgainDraft, showVisitRow, type Job } from "./hub";
 
 const at = Date.UTC(2026, 10, 23, 7, 14);
 const visit = { visitId: idSchemaFor<"visit">().parse("visit-1"), window: { startsAt: at + 86_400_000, endsAt: at + 90_000_000 } };
@@ -80,6 +80,14 @@ test("report needs the server's canReport, cancel needs an open claimed job with
   expect(hubManage(job({ ...booked, state: "cancelled", journey: { step: "booked", cancelled: true, complete: false } })).cancel).toBeNull();
   expect(hubManage(job({ ...booked, providerName: null })).cancel).toBeNull();
   expect(hubManage(job()).cancel).toBeNull();
+});
+
+test("the live view follows the visit whose trip is open, also when it is no longer the next one", () => {
+  const late = { ...visit, visitId: "visit-late" };
+  expect(followedVisitId(job({ tripVisit: late, hasTodayView: true }))).toBe(late.visitId as never);
+  expect(followedVisitId(job({ tripVisit: late, nextVisit: visit, hasTodayView: true }))).toBe(late.visitId as never);
+  expect(followedVisitId(job({ nextVisit: visit, hasTodayView: true }))).toBe(visit.visitId);
+  expect(followedVisitId(job({ nextVisit: visit }))).toBeUndefined();
 });
 
 test("request again carries the words and the place and nothing else", () => {

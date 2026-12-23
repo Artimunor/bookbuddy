@@ -1,5 +1,5 @@
 import type { HomeProjection, JobCaseSummary, JobCompletionSummary, JobDetail, JobRatingState, JobRequest, JobRequestText } from "@plannearby/api-contract";
-import { AFTERCARE_TARGETS } from "@plannearby/domain";
+import { AFTERCARE_TARGETS, withinVisitTrip } from "@plannearby/domain";
 import type { BillPaymentStatus, ChangeVersionState, QuoteVersionState } from "@plannearby/domain";
 import type { CommandStatement } from "../../db/commit";
 import { scalar } from "../../db/subquery";
@@ -924,14 +924,16 @@ export function projectJob(rows: ReadRows, view: View, now: number, exactVisit =
   const job = rows.jobs[0];
   if (!job) return null;
   const today = job.state === "cancelled" ? undefined : exactVisit ? job.today?.[0]
-    : job.today?.find((visit) => isLive(visit, now)) ?? job.today?.find((visit) => onSiteDay(visit, job.siteZone!, now));
+    : job.today?.find((visit) => isLive(visit, now)) ?? job.today?.find((visit) => !visit.finished && withinVisitTrip(visit, now))
+      ?? job.today?.find((visit) => onSiteDay(visit, job.siteZone!, now));
+  const trip = today && !today.finished && withinVisitTrip(today, now) ? { tripVisit: booking(today) } : {};
   switch (audience) {
     case "customer": {
       const { quote, change, completion, customerBill } = job;
       if (view === "today") return today ? { audience, job: { ...customerLive(job, today), view,
         nextStep: customerStep(job, now), crewNames: [] } } : null;
       return { audience, job: { ...customerCard(job, now), view, revision: job.revision, hasTodayView: !!today,
-        ...(today?.opening ? { todayVisitId: today.visitId } : {}),
+        ...(today?.opening ? { todayVisitId: today.visitId, ...trip } : {}),
         ...(today?.opening?.summary ? { visit: { visitId: today.visitId, ...today.opening.summary } } : {}),
         attachmentIds: job.attachmentIds ?? [],
         quote: quote && { versionId: quote.versionId, version: quote.version, state: quote.state, total: { minor: quote.minor, currency: "EUR" },
@@ -958,7 +960,7 @@ export function projectJob(rows: ReadRows, view: View, now: number, exactVisit =
         ...foremanCard(job, now), view, revision: job.revision,
         // Installed apps require `address`; only `siteAddress` can say that it was not recorded.
         address: job.siteAddress ?? "—", siteAddress: job.siteAddress ?? null, arrival: job.arrival, chatThreadId: null,
-        visits: job.visits, quote: job.foremanQuote, change: job.foremanChange, bill: job.foremanBill, history: projectHistory(rows.history),
+        ...trip, visits: job.visits, quote: job.foremanQuote, change: job.foremanChange, bill: job.foremanBill, history: projectHistory(rows.history),
       } };
     }
     case "provider_admin": return view === "today" ? today && { audience, job: { ...providerCard(job), view, live: providerLive(job, now) } }

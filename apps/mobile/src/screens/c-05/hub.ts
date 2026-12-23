@@ -84,6 +84,11 @@ export function hubManage(job: Job): HubManage {
   };
 }
 
+/** The visit the "today" view follows. A late trip outlives `nextVisit`, and one after midnight opens the evening before. */
+export function followedVisitId(job: Job) {
+  return job.tripVisit?.visitId ?? (job.hasTodayView ? job.nextVisit?.visitId : undefined);
+}
+
 export function showVisitRow(job: Job): boolean {
   if (job.nextVisit) return true;
   if (job.quote?.state === "approved") return true;

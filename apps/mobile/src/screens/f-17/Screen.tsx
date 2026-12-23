@@ -40,7 +40,7 @@ export default function ShareUpdateScreen() {
   useFocusEffect(useCallback(() => { setFocused(true); return () => setFocused(false); }, []));
   const jobRead = useRemote(getJobRoute, { params: { j: jobId ?? "" }, query: { view: "whole" } }, { enabled: !!jobId && !hint });
   const job = jobRead.data?.audience === "foreman" && jobRead.data.job.view === "whole" ? jobRead.data.job : null;
-  const visitId = hint ?? job?.nextVisit?.visitId;
+  const visitId = hint ?? (job?.tripVisit ?? job?.nextVisit)?.visitId;
   const visitRead = useRemote(getVisitLiveRoute, { params: { id: visitId ?? "" } }, { enabled: !!visitId });
   const current = visitRead.data && "workGate" in visitRead.data && visitRead.data.job.id === jobId ? visitRead.data : null;
   const status = hint ? visitRead.status : jobRead.status !== "ready" ? jobRead.status : !visitId ? "error" : visitRead.status;

@@ -42,13 +42,13 @@ function JobControlRoute({ jobId, fromSwitch }: { jobId: string; fromSwitch: boo
   const jobRead = useRemote(getJobRoute, { params: { j: jobId ?? "" }, query: { view: "whole" } }, { enabled: !!jobId });
   const jobData = useHeldRead(jobRead)?.data;
   const job = jobData?.audience === "foreman" && jobData.job.view === "whole" ? jobData.job : null;
-  const visitWindow = job?.nextVisit?.window;
-  const now = visitWindow && job ? format.siteTime(Date.now(), job.siteZone) : null;
-  const scheduled = visitWindow && job ? format.siteTime(visitWindow.startsAt, job.siteZone) : null;
+  const booking = job?.tripVisit ?? job?.nextVisit;
+  const now = booking && job ? format.siteTime(Date.now(), job.siteZone) : null;
+  const scheduled = booking && job ? format.siteTime(booking.window.startsAt, job.siteZone) : null;
   const siteToday = now?.kind === "available" && scheduled?.kind === "available" && now.site.date === scheduled.site.date;
   const preSignOff = job && !job.journey.cancelled && job.journey.step !== "signed_off" && job.journey.step !== "paid";
-  const view = viewOverride ?? (preSignOff && (job.live || siteToday) ? "today" : "whole");
-  const visitId = view === "today" ? job?.nextVisit?.visitId : undefined;
+  const view = viewOverride ?? (preSignOff && (job.live || job.tripVisit || siteToday) ? "today" : "whole");
+  const visitId = view === "today" ? booking?.visitId : undefined;
   const firstCursor = job?.history?.page.hasMore ? job.history.page.cursor : null;
   const pagination = pageAccess?.firstCursor === firstCursor ? pageAccess : undefined;
   const earlierRead = useRemote(getJobRoute, { params: { j: jobId ?? "" }, query: { view: "whole", cursor: pagination?.cursor } }, { enabled: !!pagination && !!jobId });
@@ -158,7 +158,7 @@ export function JobControlView({ job, visit, status, visitStatus, busy, checking
   return <Screen title={job?.title ?? t("mobile.foremanHome.untitled")} subtitle={job ? `${job.reference} · ${job.place.alias}` : undefined} navigation={{ kind: "back", label: t("mobile.crewSchedule.back"), onPress: onBack }} dock={dock}>
     {!job && (status === "idle" || status === "loading") && <Copy>{t("mobile.foremanHome.loading")}</Copy>}{status === "offline" && <Copy>{t("mobile.foremanHome.offline")}</Copy>}{status === "error" && <><Copy>{t("mobile.jobControl.error")}</Copy><Button label={t("mobile.foremanHome.retry")} onPress={onRetry} /></>}
     {job && <>
-      {job.nextVisit && <SegmentedControl label={t("mobile.liveVisit.views")} hideLabel value={view} onChange={onView ?? setPreviewView} options={[{ value: "today", label: t("mobile.jobControl.today") }, { value: "whole", label: t("mobile.jobControl.whole") }]} />}
+      {(job.tripVisit || job.nextVisit) && <SegmentedControl label={t("mobile.liveVisit.views")} hideLabel value={view} onChange={onView ?? setPreviewView} options={[{ value: "today", label: t("mobile.jobControl.today") }, { value: "whole", label: t("mobile.jobControl.whole") }]} />}
       {job.flags.includes("crew_gap") && <Badge label={t("mobile.foremanHome.gap")} tone="critical" />}
       {job.flags.includes("open_problem") && <Badge label={t("mobile.jobHome.problemOpen")} tone="critical" />}
       {job.flags.includes("open_change") && <Card><Copy>{t("mobile.jobControl.changePending")}</Copy></Card>}
@@ -223,7 +223,7 @@ export function JobControlView({ job, visit, status, visitStatus, busy, checking
           })}
         </Card>
       </>}
-      {!visit && job.nextVisit && <><Copy>{visitStatus === "offline" ? t("mobile.foremanHome.offline") : visitStatus === "error" ? t("mobile.jobControl.error") : t("mobile.foremanHome.loading")}</Copy>{visitStatus === "error" && <Button label={t("mobile.foremanHome.retry")} onPress={onRetry} />}</>}
+      {!visit && (job.tripVisit || job.nextVisit) && <><Copy>{visitStatus === "offline" ? t("mobile.foremanHome.offline") : visitStatus === "error" ? t("mobile.jobControl.error") : t("mobile.foremanHome.loading")}</Copy>{visitStatus === "error" && <Button label={t("mobile.foremanHome.retry")} onPress={onRetry} />}</>}
       {!hasSignedOff && visit?.work?.kind === "work_finished" && <Copy>{t("mobile.jobControl.awaiting")}</Copy>}
       </>}
       {!hasSignedOff && assignmentShift && !assignmentSlot && <Copy>{t("mobile.jobControl.assignUnavailable")}</Copy>}
