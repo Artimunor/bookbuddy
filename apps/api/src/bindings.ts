@@ -13,6 +13,8 @@ export interface Bindings extends AuthBindings, TranslationBindings {
   R2_ACCESS_KEY_ID?: string;
   R2_SECRET_ACCESS_KEY?: string;
   LIVE: DurableObjectNamespace<LiveTopic>;
+  // Caps the points one session may send. Without it, as in the Bun demo, nothing is capped.
+  LIVE_LOCATION_LIMIT?: RateLimit;
   EFFECTS: Queue<EffectsWake>;
   SYNC_CURSOR_HMAC_KEY?: string;
   PUBLIC_APP_ORIGIN?: string;

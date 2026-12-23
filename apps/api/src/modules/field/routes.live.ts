@@ -81,6 +81,10 @@ fieldLiveRoutes.put(shareVisitLocationRoute.path, async (c) => {
   const ctx = openRequestScope(c.env.DB, c.var.requestId);
   const session = await resolveSession(c.req.raw, null, ctx.now);
   if (!session) return transportFailure(c, "UNAUTHENTICATED");
+  // Before D1, where an accepted point costs a write and a call to the object that carries all live traffic. The first
+  // session parameter is the credential's hash, one per signed-in device.
+  const limited = await c.env.LIVE_LOCATION_LIMIT?.limit({ key: String(session.params[0]) });
+  if (limited?.success === false) return transportFailure(c, "RATE_LIMITED");
   const result = await shareVisitLocation(ctx, session, input.data.params.id, input.data.body);
   if (result.status !== "ok") return transportFailure(c, result.status === "not_found" ? "NOT_FOUND" : "UNAUTHENTICATED");
   if (result.deliveries.length) {
