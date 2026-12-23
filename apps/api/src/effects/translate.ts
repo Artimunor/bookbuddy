@@ -2,10 +2,10 @@ import type { Bindings } from "../bindings";
 import { chatParticipants, chatTargets, entryVisible } from "../modules/chat/policy";
 import { latestTranslationWork, translationEffectKind } from "../modules/chat/translation";
 import {
-  createGoogleTranslation, enabledTranslationPairs, translationMaxBytes, translationMaxCharacters, translationMaxTexts,
-  translationModel, translationProvider, translationText, translationTextBytes,
+  enabledTranslationPairs, translationMaxBytes, translationMaxCharacters, translationMaxTexts, translationModel,
+  translationProvider, translationText, translationTextBytes, unsupportedMessageControls,
 } from "../providers/translate";
-import type { LanguagePair, TranslationFetch } from "../providers/translate";
+import type { LanguagePair, TranslationProvider } from "../providers/translate";
 import { publishLiveTopics } from "../realtime/topics";
 import type { ClaimedEffect } from ".";
 import type { EffectOutcome } from "./push";
@@ -60,15 +60,42 @@ export function recoverTranslations(db: D1Database, target: string, keyArgs: rea
 }
 
 interface TranslationInput { source: string; target: string; text: string; names: string[] }
-interface Item { id: string; text: string; bytes: number }
+interface RequestSize { texts: number; characters: number; bytes: number }
+interface Item extends RequestSize { id: string; text: string }
 interface Result extends EffectOutcome { text?: string; provider?: string; model?: string }
+// Chat and documents run in turn, so both fit inside one claim's lease.
+export const translationLaneMs = 20_000;
 
-export async function dispatchTranslation(env: Bindings, jobs: readonly ClaimedEffect[], claim: string, fetcher?: TranslationFetch): Promise<{
-  outcomes: EffectOutcome[]; statement: D1PreparedStatement | null;
-}> {
+// Fills each request with whole items of one pair, in order. An item over the limit is the caller's to refuse.
+export async function sendByPair<T extends RequestSize, R>(groups: ReadonlyMap<LanguagePair, readonly T[]>, limit: RequestSize,
+  send: (pair: LanguagePair, items: readonly T[]) => Promise<R[]>): Promise<R[]> {
+  const requests: { pair: LanguagePair; items: T[] }[] = [];
+  for (const [pair, items] of groups) {
+    let current: T[] = [], texts = 0, characters = 0, bytes = 0;
+    for (const item of items) {
+      if (current.length && (texts + item.texts > limit.texts || characters + item.characters > limit.characters || bytes + item.bytes > limit.bytes)) {
+        requests.push({ pair, items: current });
+        current = [];
+        texts = characters = bytes = 0;
+      }
+      current.push(item);
+      texts += item.texts;
+      characters += item.characters;
+      bytes += item.bytes;
+    }
+    if (current.length) requests.push({ pair, items: current });
+  }
+  const results: R[] = [];
+  // Leave three outgoing connection slots for one mail start/send and two Expo batches.
+  for (let offset = 0; offset < requests.length; offset += 3) {
+    for (const settled of await Promise.all(requests.slice(offset, offset + 3).map(({ pair, items }) => send(pair, items)))) results.push(...settled);
+  }
+  return results;
+}
+
+export async function dispatchTranslation(env: Bindings, jobs: readonly ClaimedEffect[], claim: string,
+  provider: TranslationProvider | null): Promise<{ outcomes: EffectOutcome[]; statement: D1PreparedStatement | null }> {
   if (jobs.length === 0) return { outcomes: [], statement: null };
-  const credential = env.GOOGLE_TRANSLATION_CREDENTIAL?.trim();
-  const provider = credential ? createGoogleTranslation(env, fetcher) : null;
   const pairs = new Map(enabledTranslationPairs(env).map((pair) => [pairKey(...pair), pair]));
   const groups = new Map<LanguagePair, Item[]>();
   const outcomes: Result[] = [];
@@ -78,41 +105,26 @@ export async function dispatchTranslation(env: Bindings, jobs: readonly ClaimedE
     const pair = pairs.get(pairKey(source, target));
     const text = pair && names.length <= 128 ? translationText(original, names) : null;
     if (!pair || !text) { outcomes.push({ id: job.id, state: "skipped" }); continue; }
-    if (!provider || !credential) { outcomes.push({ id: job.id, state: "failed" }); continue; }
+    if (!provider) { outcomes.push({ id: job.id, state: "failed" }); continue; }
     const bytes = translationTextBytes(text);
     if (text.length > translationMaxCharacters || bytes > translationMaxBytes) {
       outcomes.push({ id: job.id, state: "skipped" }); continue;
     }
     const list = groups.get(pair);
-    const item = { id: job.id, text, bytes };
+    const item = { id: job.id, text, texts: 1, characters: text.length, bytes };
     if (list) list.push(item); else groups.set(pair, [item]);
   }
-  if (provider && credential) {
-    const batches: { pair: LanguagePair; items: Item[] }[] = [];
-    for (const [pair, items] of groups) {
-      let current: Item[] = [], bytes = 0, characters = 0;
-      for (const item of items) {
-        if (current.length === translationMaxTexts || bytes + item.bytes > translationMaxBytes || characters + item.text.length > translationMaxCharacters) {
-          batches.push({ pair, items: current });
-          current = [];
-          bytes = characters = 0;
-        }
-        current.push(item);
-        bytes += item.bytes;
-        characters += item.text.length;
-      }
-      if (current.length) batches.push({ pair, items: current });
-    }
-    // Leave three outgoing connection slots for one mail start/send and two Expo batches.
-    for (let offset = 0; offset < batches.length; offset += 3) {
-      const settled = await Promise.all(batches.slice(offset, offset + 3).map(async ({ pair, items }) => {
-        const result = await provider.translate(pair, items.map(({ text }) => text), credential);
-        return items.map(({ id }, index): Result => result.state === "ready"
-          ? { id, state: "delivered", text: result.texts[index]!, provider: translationProvider, model: translationModel }
-          : { id, state: result.state === "uncharged" ? "failed" : "unknown", provider: translationProvider, model: translationModel });
-      }));
-      for (const batch of settled) outcomes.push(...batch);
-    }
+  if (provider) {
+    const signal = AbortSignal.timeout(translationLaneMs);
+    const limit = { texts: translationMaxTexts, characters: translationMaxCharacters, bytes: translationMaxBytes };
+    outcomes.push(...await sendByPair(groups, limit, async (pair, items) => {
+      const result = await provider.translate(pair, items.map(({ text }) => text), signal);
+      const texts = result.state === "ready" && result.texts.every((text) => text.trim() && !unsupportedMessageControls.test(text)
+        && translationTextBytes(text) <= 48_000) ? result.texts : null;
+      return items.map(({ id }, index): Result => texts
+        ? { id, state: "delivered", text: texts[index]!, provider: translationProvider, model: translationModel }
+        : { id, state: result.state === "uncharged" ? "failed" : "unknown", provider: translationProvider, model: translationModel });
+    }));
   }
   const statement = env.DB.prepare(`WITH results AS MATERIALIZED (
       SELECT ce.root_id, ce.revision, (${targetRef}) AS target_locale,

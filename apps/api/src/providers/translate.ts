@@ -1,12 +1,13 @@
 import { looksLikeAccessCode } from "@plannearby/domain";
+import { forgetGoogleToken, googleAccessToken, parseServiceAccount } from "./google-token";
 
 export interface TranslationBindings {
   /** JSON array of [source locale, target locale]; absent means originals only. */
   CHAT_TRANSLATION_PAIRS?: string;
   /** Same format, for requests, quotes, changes and terms. Separate because their text needs its own processor approval. */
   DOCUMENT_TRANSLATION_PAIRS?: string;
-  // Production uses the EU Advanced endpoint with a provisioned bearer token.
-  // v2 is an explicit Basic API-key mode for isolated demonstrations.
+  // Production uses the EU Advanced endpoint; its credential is a service account's JSON key.
+  // v2 is an explicit Basic API-key mode for isolated demonstrations, and never carries documents.
   GOOGLE_TRANSLATION_MODE?: "v3" | "v2";
   GOOGLE_TRANSLATION_PROJECT?: string;
   GOOGLE_TRANSLATION_CREDENTIAL?: string;
@@ -61,55 +62,65 @@ export const translationMaxTexts = 128;
 const encoder = new TextEncoder();
 export const translationTextBytes = (text: string) => encoder.encode(JSON.stringify(text)).byteLength + 1;
 
-export type TranslationOutcome = { state: "ready"; texts: string[] } | { state: "uncharged" | "unknown" };
+// "uncharged" and "throttled" translated nothing. "unknown" may have been billed, so it is never repeated.
+export type TranslationOutcome = { state: "ready"; texts: string[] } | { state: "uncharged" | "throttled" | "unknown" };
 export interface TranslationProvider {
-  translate(pair: LanguagePair, texts: readonly string[], credential: string): Promise<TranslationOutcome>;
+  /** Whether text stays on the EU endpoint. */
+  readonly regional: boolean;
+  /** `ready` promises one string per text, in order; callers check the content. */
+  translate(pair: LanguagePair, texts: readonly string[], signal: AbortSignal, format?: "text" | "html"): Promise<TranslationOutcome>;
 }
 
+/** Null when the credential or project is missing or malformed. */
 export function createGoogleTranslation(config: TranslationBindings, fetcher: TranslationFetch = fetch): TranslationProvider | null {
+  const credential = config.GOOGLE_TRANSLATION_CREDENTIAL?.trim();
+  if (!credential) return null;
   const basic = config.GOOGLE_TRANSLATION_MODE === "v2";
   const project = config.GOOGLE_TRANSLATION_PROJECT;
   if (!basic && (!project || !/^[a-z0-9][a-z0-9-]{0,62}$/.test(project))) return null;
+  const account = basic ? null : parseServiceAccount(credential);
+  if (!basic && !account) return null;
   const endpoint = basic ? "https://translation.googleapis.com/language/translate/v2"
     : `https://translate-eu.googleapis.com/v3/projects/${project}/locations/eu:translateText`;
-  const signal = AbortSignal.timeout(20_000);
-  return { async translate([source, target], texts, credential) {
-    if (signal.aborted) return { state: "uncharged" };
-    const body = basic ? { q: texts, source, target, format: "text", model: "nmt" }
-      : { contents: texts, sourceLanguageCode: source, targetLanguageCode: target, mimeType: "text/plain" };
+  // Parallel calls share one exchange, and a failed one is not repeated within the invocation.
+  let token: Promise<string | null> | undefined;
+  return { regional: !basic, async translate([source, target], texts, signal, format = "text") {
+    const bearer = account && await (token ??= googleAccessToken(account, fetcher, signal));
+    if (signal.aborted || (account && !bearer)) return { state: "uncharged" };
+    const body = basic ? { q: texts, source, target, format, model: "nmt" }
+      : { contents: texts, sourceLanguageCode: source, targetLanguageCode: target, mimeType: `text/${format === "text" ? "plain" : "html"}` };
     try {
       const response = await fetcher(endpoint, {
-        method: "POST", redirect: "error", signal,
-        headers: { "Content-Type": "application/json", ...(basic ? { "X-Goog-Api-Key": credential } : { Authorization: `Bearer ${credential}` }) },
+        // workerd rejects redirect: "error"; manual also keeps the credential from another host.
+        method: "POST", redirect: "manual", signal,
+        headers: { "Content-Type": "application/json", ...(bearer ? { Authorization: `Bearer ${bearer}` } : { "X-Goog-Api-Key": credential }) },
         body: JSON.stringify(body),
       });
-      // Only authentication/authorization rejection is known not to have
-      // translated any characters. Treat server/transport/shape errors as unknown.
+      // Only these rejections are known not to have translated any characters.
+      // Treat server/transport/shape errors as unknown.
       if (!response.ok) {
         await response.body?.cancel();
-        return { state: response.status === 401 || response.status === 403 ? "uncharged" : "unknown" };
+        if (response.status === 401 && bearer) forgetGoogleToken(bearer);
+        return { state: response.status === 401 || response.status === 403 ? "uncharged" : response.status === 429 ? "throttled" : "unknown" };
       }
       const payload = await response.json() as { translations?: unknown; data?: { translations?: unknown } };
       const results = basic ? payload?.data?.translations : payload?.translations;
       if (!Array.isArray(results) || results.length !== texts.length) return { state: "unknown" };
       const translated = results.map((result: { translatedText?: unknown } | null) => result?.translatedText);
-      if (!translated.every((text): text is string => typeof text === "string" && Boolean(text.trim()))) return { state: "unknown" };
-      const plain = basic ? translated.map(plainBasicText) : translated;
-      if (plain.some((text) => !text.trim() || unsupportedMessageControls.test(text) || translationTextBytes(text) > 48_000)) {
-        return { state: "unknown" };
-      }
-      return { state: "ready", texts: plain };
+      if (!translated.every((text): text is string => typeof text === "string")) return { state: "unknown" };
+      // Basic may HTML-escape output even for a plain text input.
+      return { state: "ready", texts: basic && format === "text" ? translated.map(decodeHtml) : translated };
     } catch {
       return { state: "unknown" };
     }
   } };
 }
 
-// Basic may HTML-escape output even for a plain text input. Decode one layer.
-function plainBasicText(value: string): string {
-  return value.replace(/&(amp|lt|gt|quot|apos|#\d{1,7}|#x[\da-f]{1,6});/gi, (entity, content: string) => {
+/** Decodes one layer of the entities Google writes. */
+export function decodeHtml(value: string): string {
+  return value.replace(/&(amp|lt|gt|quot|apos|nbsp|#\d{1,7}|#x[\da-f]{1,6});/gi, (entity, content: string) => {
     const path = content.toLowerCase();
-    if (path[0] !== "#") return ({ amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" } as Record<string, string>)[path] ?? entity;
+    if (path[0] !== "#") return ({ amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: "\u00a0" } as Record<string, string>)[path] ?? entity;
     const code = path[1] === "x" ? Number.parseInt(path.slice(2), 16) : Number(path.slice(1));
     return code > 0 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff) ? String.fromCodePoint(code) : entity;
   });

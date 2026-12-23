@@ -19,6 +19,11 @@ const base = "https://plannearby.test/api/v1";
 const job = "chat-job";
 const noAccess = { ok: false, error: { code: "NOT_FOUND" } };
 
+const { privateKey } = await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048,
+  publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"]) as CryptoKeyPair;
+const serviceAccount = JSON.stringify({ client_email: "chat@isolated.example",
+  private_key: btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.exportKey("pkcs8", privateKey) as ArrayBuffer))) });
+
 async function fixture() {
   const db = await createTestD1();
   const now = Date.now();
@@ -28,7 +33,7 @@ async function fixture() {
   const env = {
     DB: db, SYNC_CURSOR_HMAC_KEY: "isolated-chat-tests-cursor-key-over-32-chars",
     CHAT_TRANSLATION_PAIRS: '[["en","pt-PT"],["en","es"],["en","en-GB"]]',
-    GOOGLE_TRANSLATION_PROJECT: "isolated-chat-project", GOOGLE_TRANSLATION_CREDENTIAL: "fake-bearer-token",
+    GOOGLE_TRANSLATION_PROJECT: "isolated-chat-project", GOOGLE_TRANSLATION_CREDENTIAL: serviceAccount,
     EFFECTS: { async send({ workKeys }: { workKeys: string[] }) { wakes.push(workKeys); } },
     LIVE: { getByName() { return { async publishInvalidation(name: string) { hints.push(name); } }; } },
   } as unknown as Bindings;
@@ -98,7 +103,9 @@ async function fixture() {
   }
   async function consume(keys: string[], fetcher: TranslationFetch, expectsResult = true) {
     const { batch, query } = db.calls;
-    await runEffectBatch(env, keys, Date.now(), undefined, fetcher);
+    await runEffectBatch(env, keys, Date.now(), undefined, (async (url: string, init?: RequestInit) =>
+      url === "https://oauth2.googleapis.com/token" ? Response.json({ access_token: "fake-bearer-token", expires_in: 3600 })
+        : fetcher(url, init)) as TranslationFetch);
     expect(db.calls.batch - batch).toBe(expectsResult ? 2 : 1);
     expect(db.calls.query - query).toBe(0);
   }

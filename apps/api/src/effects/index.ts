@@ -7,6 +7,7 @@ import type { Bindings } from "../bindings";
 import { createMailDelivery } from "../providers/mail";
 import type { MailMessage, MailResult } from "../providers/mail";
 import type { ExpoFetch } from "../providers/expo-push";
+import { createGoogleTranslation } from "../providers/translate";
 import type { TranslationFetch } from "../providers/translate";
 import { dispatchPush, pushNotificationEffect, pushPrefixes, remainingPush, sweepPushReceipts, terminalPushState } from "./push";
 import { chatTranslationEffect, dispatchTranslation, publishTranslationHints, recoverTranslations } from "./translate";
@@ -51,8 +52,8 @@ const claimResource = `CASE e.kind ${handlers.filter((h) => h.claimResource)
 const maxClaim = 32;
 const maxMailClaim = 16;
 // Per invocation, reserve 1 D1 claim, up to 16 D1 mail starts, 1 D1
-// result, up to 32 translation requests and 96 hints, plus 4 scheduled
-// receipt calls. Mail and Expo sends share the remaining 17 slots.
+// result, up to 32 translation requests, 1 token exchange and 96 hints, plus 4
+// scheduled receipt calls. Mail and Expo sends share the remaining 17 slots.
 const mailAndPushSlots = maxMailClaim + 1;
 const maxMailAttempts = 3;
 const mailRetryDelayMs = 60_000;
@@ -138,7 +139,7 @@ export async function runEffectBatch(env: Bindings, keys: readonly string[] | nu
   const [mailResult, pushResult, translationResult] = await Promise.allSettled([
     dispatchMail(env, mailJobs, claim, steward),
     dispatchPush(env, pushJobs, claim, now, expoFetch),
-    dispatchTranslation(env, translationJobs, claim, translationFetch),
+    dispatchTranslation(env, translationJobs, claim, translationJobs.length ? createGoogleTranslation(env, translationFetch) : null),
   ]);
   // A provider lane that threw unexpectedly leaves its open claims for the
   // expiry sweep. It must not discard the results from another lane.
