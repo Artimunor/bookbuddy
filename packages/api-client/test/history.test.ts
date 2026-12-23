@@ -159,8 +159,16 @@ test("a used or replaced code needs a new attempt", async () => {
 test("a lock is shown in this device's time and deletes nothing", async () => {
   const { controller, purged, state } = await atCode({ error: { code: "RATE_LIMITED", retryAt: now + serverAhead + 15 * minute }, status: 429 });
   await controller.confirm("000000");
-  expect(state().problem).toEqual({ kind: "wait", until: now + 15 * minute });
+  expect(state().problem).toEqual({ kind: "wait", request: "deletion", until: now + 15 * minute });
   expect(purged).toEqual([]);
+});
+
+test("too many requests for a code leave the last one usable", async () => {
+  const { controller, state } = await atCode({ error: { code: "RATE_LIMITED", retryAt: now + serverAhead + 20 * minute }, status: 429 }, deleted);
+  await controller.resend();
+  expect(state().problem).toEqual({ kind: "wait", request: "code", until: now + 20 * minute });
+  await controller.confirm("123456");
+  expect(state().step).toBe("done");
 });
 
 test("an entry that no longer qualifies stays without failing the rest, and is not offered again", async () => {

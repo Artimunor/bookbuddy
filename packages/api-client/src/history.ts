@@ -41,8 +41,8 @@ export type HistoryProblem =
   | { kind: "expired" }
   /** The code was used or replaced by a newer one. `resend` asks for another. */
   | { kind: "code_unusable" }
-  /** Too many codes or wrong tries. */
-  | { kind: "wait"; until: number | null };
+  /** Too many codes were asked for, and the last one still works; or too many wrong tries, and none does. */
+  | { kind: "wait"; request: "code" | "deletion"; until: number | null };
 
 export type HistoryState = {
   step: "choose" | "code" | "done";
@@ -104,9 +104,9 @@ export function createHistoryController({ client, device, newOperationId, newAtt
     attempt = starting = resending = null;
   }
 
-  function refused(error: Failure): HistoryProblem {
+  function refused(error: Failure, request: "code" | "deletion"): HistoryProblem {
     if (error.code === "UNAUTHENTICATED") onUnauthenticated?.();
-    if (error.code === "RATE_LIMITED") return { kind: "wait", until: error.retryAt === undefined ? null : onDevice(error.retryAt) };
+    if (error.code === "RATE_LIMITED") return { kind: "wait", request, until: error.retryAt === undefined ? null : onDevice(error.retryAt) };
     return { kind: "failed" };
   }
 
@@ -114,7 +114,11 @@ export function createHistoryController({ client, device, newOperationId, newAtt
     if (state.busy || state.step !== "choose") return;
     set({ busy: "load", problem: null });
     const result = await client.getHistory();
-    if (!result.ok) { set({ busy: null, problem: refused(result.error) }); return; }
+    if (!result.ok) {
+      if (result.error.code === "UNAUTHENTICATED") onUnauthenticated?.();
+      set({ busy: null, problem: { kind: "failed" } });
+      return;
+    }
     clockOffset = result.meta.serverTime - Date.now();
     set({ busy: null, history: result.data, chosen: state.chosen.filter((group) => result.data.groups[group].length > 0) });
   }
@@ -134,7 +138,7 @@ export function createHistoryController({ client, device, newOperationId, newAtt
       if (error.code === "CONFLICT" || error.code === "NOT_FOUND") {
         forgetCode();
         set({ busy: null, code: null, problem: { kind: "code_unusable" } });
-      } else set({ busy: null, problem: refused(error) });
+      } else set({ busy: null, problem: refused(error, "code") });
       return;
     }
     forgetCode();
@@ -147,7 +151,7 @@ export function createHistoryController({ client, device, newOperationId, newAtt
     attempt = result.data;
     set({
       busy: null, step: "code", code: { expiresAt: onDevice(expiresAt), resendAt: onDevice(resendAt) },
-      problem: status === "locked" ? { kind: "wait", until: retryAt === null ? null : onDevice(retryAt) } : status === "expired" ? { kind: "expired" } : null,
+      problem: status === "locked" ? { kind: "wait", request: "deletion", until: retryAt === null ? null : onDevice(retryAt) } : status === "expired" ? { kind: "expired" } : null,
     });
   }
 
@@ -181,7 +185,7 @@ export function createHistoryController({ client, device, newOperationId, newAtt
       if (result.error.code === "CONFLICT" || result.error.code === "NOT_FOUND") {
         forgetCode();
         set({ busy: null, code: null, problem: { kind: "code_unusable" } });
-      } else set({ busy: null, problem: refused(result.error) });
+      } else set({ busy: null, problem: refused(result.error, "deletion") });
       return;
     }
     if (result.data.status === "wrong_code") { set({ busy: null, problem: { kind: "wrong_code", triesLeft: result.data.triesLeft } }); return; }
@@ -219,7 +223,7 @@ export function createHistoryController({ client, device, newOperationId, newAtt
     visibility = null;
     if (result.ok) set({ busy: null, history: { ...state.history, hiddenBefore: result.data.hiddenBefore } });
     else {
-      refused(result.error);
+      if (result.error.code === "UNAUTHENTICATED") onUnauthenticated?.();
       set({ busy: null, visibilityProblem: "failed" });
     }
   }
