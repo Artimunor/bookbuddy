@@ -143,7 +143,7 @@ function useGroups(history: AccountHistory) {
   return (group: HistoryGroup) => {
     const { length } = history.groups[group];
     const { label, detail } = copy[group];
-    return { label, detail, counted: `${label} · ${number.format(length)}`, limit: length >= historyGroupLimit ? t("shared.history.countLimit", { count: length }) : null };
+    return { label, detail, counted: `${label}\u00a0·\u00a0${number.format(length)}`, limit: length >= historyGroupLimit ? t("shared.history.countLimit", { count: length }) : null };
   };
 }
 
