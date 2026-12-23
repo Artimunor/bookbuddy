@@ -1,5 +1,6 @@
 import { errorBodySchema, mediaLimits, mediaStageIdSchema, operationIdSchema, submitRequestRoute, syncLimits, syncOperationSchema } from "@plannearby/api-contract";
-import type { ActiveContext, ErrorBody, LocalePreferences, OpOutcome, OperationId, ProgressPhotoOutcome, SessionBootstrap, SubmitRequest, SyncOp, SyncPage } from "@plannearby/api-contract";
+import type { ActiveContext, AttendanceLocationInput, ErrorBody, LocalePreferences, OpOutcome, OperationId, ProgressPhotoOutcome, SessionBootstrap, SubmitRequest, SyncOp, SyncPage } from "@plannearby/api-contract";
+import { savesAttendanceLocation } from "@plannearby/domain";
 import { fitsDraft } from "../media/types";
 import type { AttachmentId, MediaCancellation, MediaTransfer, NewMediaTransfer, RecoveryProbe, TransferProgress, TransferQuery } from "../media/types";
 import { offlineBootstrapIsFresh, offlineBootstrapSchema } from "../session/offline-bootstrap";
@@ -119,6 +120,15 @@ export type RepositoryTopic = "projection" | "drafts" | "outbox" | "media" | "re
 interface RepositoryEvent { revision: number; listeners: Set<() => void> }
 
 const offlineBootstrapKey = "offline-bootstrap";
+
+/** An answered check-in or check-out is never sent again, so this phone has no more use for its point. */
+function withoutLocation(value: string): string {
+  const operation = JSON.parse(value) as SyncOp;
+  if (operation.kind !== "attendance" || !operation.payload.location) return value;
+  const { location: _location, ...payload } = operation.payload;
+  return JSON.stringify({ ...operation, payload });
+}
+
 async function clearCachedAccount(db: Rows, account: { account_id: string }) {
   await db.remove(projection, account);
   await db.remove(syncState, account);
@@ -613,7 +623,7 @@ export class ScopedRepository {
       const [pending] = await db.select(outbox, key);
       const previous = pending ?? (operation.kind === "attendance" ? (await db.select(attendanceReceipts, key))[0] : undefined);
       if (previous) {
-        if (previous.value !== value) throw new Error("An operation ID cannot be reused with different input");
+        if (withoutLocation(previous.value) !== withoutLocation(value)) throw new Error("An operation ID cannot be reused with different input");
         return false;
       }
       await db.put(outbox, { ...key, value, status: "queued", created_at: this.now(), error: null, send_reviewed: 0 });
@@ -621,6 +631,20 @@ export class ScopedRepository {
     });
     if (changed) this.notify("outbox", ...(operation.kind === "attendance" ? ["attendance" as const] : []));
     return parsedId;
+  }
+
+  /** Adds the point to a check-in or check-out that is still waiting here. Once it may have been sent, the server keeps its first version. */
+  async attachAttendanceLocation(operationId: string, location: AttendanceLocationInput): Promise<boolean> {
+    return this.write(async (db) => {
+      const key = { ...this.partition, operation_id: operationId, status: "queued" as const };
+      const [row] = await db.select(outbox, key);
+      const operation = row && JSON.parse(row.value) as SyncOp;
+      if (operation?.kind !== "attendance" || operation.payload.location || !savesAttendanceLocation(location, operation.payload.capturedAt)) return false;
+      const next = syncOperationSchema.parse({ ...operation, payload: { ...operation.payload, location } });
+      if (next.kind !== "attendance" || !next.payload.location) return false;
+      await db.update(outbox, key, { value: JSON.stringify(next) });
+      return true;
+    });
   }
 
   async removeUnsentOperation(operationId: string): Promise<boolean> {
@@ -924,7 +948,7 @@ export class ScopedRepository {
         }
         if (outcome.status !== "rejected") {
           if (operation.kind === "attendance") await db.put(attendanceReceipts, {
-            ...key, assignment_id: operation.payload.assignmentId, created_at: row.created_at, value: row.value,
+            ...key, assignment_id: operation.payload.assignmentId, created_at: row.created_at, value: withoutLocation(row.value),
             result_ref: outcome.status === "unchanged" ? null : outcome.resultRef,
           });
           await db.remove(outbox, key);
@@ -932,7 +956,7 @@ export class ScopedRepository {
         else {
           const error = errorBodySchema.parse(outcome.error);
           const conflict = error.code === "CONFLICT" || error.code === "STALE_REVISION" || error.code === "OPERATION_ID_REUSED";
-          await db.update(outbox, key, { status: conflict ? "conflict" : "rejected", error: JSON.stringify(error) });
+          await db.update(outbox, key, { status: conflict ? "conflict" : "rejected", error: JSON.stringify(error), value: withoutLocation(row.value) });
         }
       }
       await db.put(syncState, {

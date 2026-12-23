@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createShareChoice } from "./choice";
+import { createAccountChoice } from "../account-choice";
 import { createTripController, lateSendMs, pointLifeMs, rateLimitedMs, requestLimitMs, tripLimitMs, type Fix, type OffScreen, type SendOutcome, type TripLink } from "./controller";
 
 const second = 1_000;
@@ -578,7 +578,7 @@ test("access withdrawn in Settings ends a trip whose watch went on", async () =>
 
 test("each account keeps its own last answer to sharing", async () => {
   const saved = new Map<string, string>();
-  const choice = createShareChoice({ read: async (key) => saved.get(key) ?? null, write: async (key, value) => { saved.set(key, value); } });
+  const choice = createAccountChoice("share", { read: async (key) => saved.get(key) ?? null, write: async (key, value) => { saved.set(key, value); } });
   await choice.write("worker", false);
   expect(await choice.read("worker")).toBe(false);
   expect(await choice.read("somebody")).toBeNull();

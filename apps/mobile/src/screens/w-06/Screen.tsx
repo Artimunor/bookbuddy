@@ -1,13 +1,15 @@
 import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { AppState, View } from "react-native";
+import { AppState, Linking, View } from "react-native";
 import { useFormat, useT } from "../../i18n";
 import type { AttendanceProgress } from "../../repository/attendance";
 import { useAttendanceStatus, useOutbox, useRepository } from "../../repository/hooks";
+import { useSession } from "../../session";
 import { useSync } from "../../sync/provider";
+import { addLocation, usePointChoice, type PointChoice } from "../../system/check-in-location";
 import { shiftCardSource, useStatusCards } from "../../system/status-cards";
 import { useTrip } from "../../system/trip";
-import { Button, Card, Dock, Sheet } from "../../ui/controls";
+import { Button, Card, Dock, Sheet, SwitchRow } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
 import { HoldBanner } from "../../ui/live/HoldBanner";
 import { BeaconThemeProvider, useBeaconTheme } from "../../ui/theme";
@@ -16,6 +18,7 @@ import { LiveShiftView, useFieldShift, type FieldShift } from "../w-04/Screen";
 import { attendanceInReview, mayCheckInAgain } from "../w-04/arrival";
 
 type Event = "arrival" | "departure";
+type PointState = "adding" | "added" | "missed";
 export default function AttendanceScreen() { return <BeaconThemeProvider field><AttendanceRoute /></BeaconThemeProvider>; }
 function AttendanceRoute() {
   const f = useFieldShift(); const router = useRouter(); const { event: requested } = useLocalSearchParams<{ event?: string }>();
@@ -25,6 +28,8 @@ function AttendanceRoute() {
   const arrivalOnServer = !!f.data?.attendance.arrival || !!review;
   const event: Event = chosenEvent ?? (requested === "departure" ? "departure" : requested === "arrival" ? "arrival" : status.arrival || arrivalOnServer ? "departure" : "arrival");
   const [saving, setSaving] = useState(false); const [failure, setFailure] = useState(false); const [saved, setSaved] = useState<AttendanceProgress | null>(null); const guard = useRef(false);
+  const pointChoice = usePointChoice(useSession().session?.accountId);
+  const [point, setPoint] = useState<PointState | null>(null);
   const t = useT();
   const { preferences, active, start, stop, changePreferences } = useStatusCards();
   const card = active?.target.kind === "worker_shift" && active.target.id === f.assignmentId ? active : null;
@@ -83,6 +88,10 @@ function AttendanceRoute() {
       enqueued = true;
       if (startAfterReceipt && epoch === foregroundEpoch.current && AppState.currentState === "active") automatic.current = id;
       setSaved({ status: "saved_on_device", operationId: id, eventId: id, actualAt: at, capturedAt: at, receivedAt: null, error: null });
+      if (pointChoice?.on) {
+        setPoint("adding");
+        setPoint(await addLocation(repository, id, at) ? "added" : "missed");
+      }
       if (!f.offline) await sync.refresh();
     } catch { if (!enqueued) setFailure(true); } finally { setSaving(false); guard.current = false; }
   }
@@ -92,9 +101,9 @@ function AttendanceRoute() {
     {!card && preferences.workerOptIn === null && <Button variant="quiet" label={t("mobile.statusCards.notNow")} disabled={cardBusy} onPress={() => { void changeCard(false); }} />}
     {cardFailed && <Copy accessibilityRole="alert">{t("mobile.statusCards.unavailable")}</Copy>}
   </Card> : undefined;
-  return <><LiveShiftView {...f} attendance={status} onBack={back} onNavigate={path => router.push(path as Href)} onRetry={() => void f.refresh()} /><AttendanceSheet data={f.data} event={event} progress={progress} offline={f.offline} lastConfirmedAt={f.lastConfirmedAt} eligible={eligible} bothInReview={bothInReview} busy={saving} failed={failure} cardControls={cardControls} now={Date.now()} onRecord={() => void record()} onClose={back} /></>;
+  return <><LiveShiftView {...f} attendance={status} onBack={back} onNavigate={path => router.push(path as Href)} onRetry={() => void f.refresh()} /><AttendanceSheet data={f.data} event={event} progress={progress} offline={f.offline} lastConfirmedAt={f.lastConfirmedAt} eligible={eligible} bothInReview={bothInReview} busy={saving} failed={failure} pointChoice={pointChoice} point={point} cardControls={cardControls} now={Date.now()} onRecord={() => void record()} onClose={back} /></>;
 }
-export function AttendanceSheet(p: { data: FieldShift | null; event: Event; progress: AttendanceProgress | null; offline: boolean; lastConfirmedAt: number | null; eligible: boolean; bothInReview: boolean; busy: boolean; failed: boolean; cardControls?: ReactNode; now: number; onRecord: () => void; onClose: () => void }) {
+export function AttendanceSheet(p: { data: FieldShift | null; event: Event; progress: AttendanceProgress | null; offline: boolean; lastConfirmedAt: number | null; eligible: boolean; bothInReview: boolean; busy: boolean; failed: boolean; pointChoice: PointChoice | null; point: PointState | null; cardControls?: ReactNode; now: number; onRecord: () => void; onClose: () => void }) {
   const t = useT(); const format = useFormat(); const { color, radius, space } = useBeaconTheme();
   const d = p.data; const zone = d?.siteZone; const at = p.progress?.actualAt ?? p.now; const hold = d?.holds.some(h => h.state === "active") ?? false;
   const clock = format.siteTime(at, zone);
@@ -102,7 +111,7 @@ export function AttendanceSheet(p: { data: FieldShift | null; event: Event; prog
   const confirmed = p.lastConfirmedAt != null ? format.lines(p.lastConfirmedAt, zone)?.site : null;
   const place = d?.job && "placeAlias" in d.job && typeof d.job.placeAlias === "string" ? d.job.placeAlias : null;
   const title = p.event === "arrival" ? t("mobile.liveShift.checkIn") : t("mobile.liveShift.checkOut");
-  const result = p.progress?.status === "recorded" ? t("mobile.liveShift.recorded") : p.busy && !p.offline ? t("mobile.liveShift.checking") : p.progress?.status === "saved_on_device" ? t("mobile.liveShift.saved") : p.progress?.status === "checking" || p.progress?.status === "sent" ? t("mobile.liveShift.checking") : p.progress ? t("mobile.liveShift.needsReview") : null;
+  const result = p.progress?.status === "recorded" ? t("mobile.liveShift.recorded") : p.busy && !p.offline && p.point !== "adding" ? t("mobile.liveShift.checking") : p.progress?.status === "saved_on_device" ? t("mobile.liveShift.saved") : p.progress?.status === "checking" || p.progress?.status === "sent" ? t("mobile.liveShift.checking") : p.progress ? t("mobile.liveShift.needsReview") : null;
   return <Sheet visible title={title} closeLabel={t("mobile.liveShift.close")} onClose={p.onClose} dock={<Dock primary={p.progress ? { label: t("mobile.liveShift.backToShift"), onPress: p.onClose } : { label: p.event === "arrival" ? t("mobile.liveShift.recordIn") : t("mobile.liveShift.recordOut"), onPress: p.onRecord, disabled: !p.eligible || p.busy, busy: p.busy, live: !p.offline }} />}>
     {d && <>
       <Copy variant="supporting" style={{ color: color.muted }}>{d.job.reference} · {d.job.title ?? d.task}</Copy>
@@ -121,6 +130,15 @@ export function AttendanceSheet(p: { data: FieldShift | null; event: Event; prog
       {p.bothInReview && <Copy>{t("mobile.liveShift.bothTimesReviewed")}</Copy>}
       {p.progress?.status === "saved_on_device" && (!p.busy || p.offline) && <Copy>{t("mobile.liveShift.notSentYet", { name: d.foremanName })}</Copy>}
       {p.progress?.status === "recorded" && p.progress.receivedAt && <Copy>{t("mobile.liveShift.receivedAt", { time: format.lines(p.progress.receivedAt, zone)?.site ?? "" })}</Copy>}
+      {p.point && <Copy accessibilityLiveRegion="polite">{p.point === "adding" ? t("mobile.liveShift.locationAdding") : p.point === "added" ? t("mobile.liveShift.locationAdded") : t("mobile.liveShift.locationMissed")}</Copy>}
+      {p.pointChoice && p.eligible && <Card dense>
+        <SwitchRow glyph="pin" label={p.event === "arrival" ? t("mobile.liveShift.saveLocationIn") : t("mobile.liveShift.saveLocationOut")} description={t("mobile.liveShift.saveLocationHint")}
+          value={p.pointChoice.on} disabled={p.busy || p.pointChoice.asking} onValueChange={p.pointChoice.change} />
+        {p.pointChoice.refused && <>
+          <Copy accessibilityRole="alert">{t("mobile.liveShift.saveLocationRefused")}</Copy>
+          <Button variant="quiet" label={t("mobile.media.openSettings")} onPress={() => { void Linking.openSettings(); }} />
+        </>}
+      </Card>}
       <View style={{ flexDirection: "row", alignItems: "flex-start", padding: space.grid[3], gap: space.grid[3], borderRadius: radius.card, backgroundColor: color.successSoft }}>
         <Copy variant="label" aria-hidden style={{ color: color.successInk }}>✓</Copy>
         <Copy variant="supporting" style={{ color: color.successInk, flex: 1 }}>{t("mobile.liveShift.noLocation")}</Copy>

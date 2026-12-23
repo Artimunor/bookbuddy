@@ -1,12 +1,12 @@
 import { localPreferenceStorage } from "../../i18n/storage";
+import { createAccountChoice } from "../account-choice";
 import { capture } from "./capture";
-import { createShareChoice } from "./choice";
 import { createTripController } from "./controller";
 
 export { describeTrip } from "./capture";
 
 const key = "plannearby-trip-v1";
-const choice = createShareChoice(localPreferenceStorage);
+const choice = createAccountChoice("plannearby-trip-share-v1", localPreferenceStorage);
 
 /** The switch must not promise what the phone already refuses, nor switch on someone whose answer cannot be read. */
 export async function initialShare(accountId: string, byDefault: boolean) {
