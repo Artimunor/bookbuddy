@@ -6,6 +6,7 @@
   "shared.action.retry": "Bandyti dar kartą",
   "shared.action.save": "Išsaugoti",
   "shared.app.name": "Plan Nearby",
+  "shared.job.addressNotRecorded": "Adresas neužregistruotas",
   "shared.liveMap.crew": "Komanda",
   "shared.liveMap.customer": "Klientas",
   "shared.liveMap.distanceKm": "Maždaug {km, number} km tiesia linija",

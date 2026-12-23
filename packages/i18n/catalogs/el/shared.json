@@ -6,6 +6,7 @@
   "shared.action.retry": "Επανάληψη",
   "shared.action.save": "Αποθήκευση",
   "shared.app.name": "Plan Nearby",
+  "shared.job.addressNotRecorded": "Η διεύθυνση δεν καταγράφηκε",
   "shared.liveMap.crew": "Συνεργείο",
   "shared.liveMap.customer": "Πελάτης",
   "shared.liveMap.distanceKm": "Περίπου {km, number} χλμ. μακριά σε ευθεία γραμμή",

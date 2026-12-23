@@ -6,6 +6,7 @@
   "shared.action.retry": "Prøv på nytt",
   "shared.action.save": "Lagre",
   "shared.app.name": "Plan Nearby",
+  "shared.job.addressNotRecorded": "Adresse ikke registrert",
   "shared.liveMap.crew": "Mannskap",
   "shared.liveMap.customer": "Kunde",
   "shared.liveMap.distanceKm": "Omtrent {km, number} km unna i rett linje",

@@ -6,6 +6,7 @@
   "shared.action.retry": "Újra",
   "shared.action.save": "Mentés",
   "shared.app.name": "Plan Nearby",
+  "shared.job.addressNotRecorded": "A cím nincs rögzítve",
   "shared.liveMap.crew": "Csapat",
   "shared.liveMap.customer": "Ügyfél",
   "shared.liveMap.distanceKm": "Légvonalban körülbelül {km, number} km-re",

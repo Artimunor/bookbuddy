@@ -6,6 +6,7 @@
   "shared.action.retry": "Reîncearcă",
   "shared.action.save": "Salvează",
   "shared.app.name": "Plan Nearby",
+  "shared.job.addressNotRecorded": "Adresă neînregistrată",
   "shared.liveMap.crew": "Echipă",
   "shared.liveMap.customer": "Client",
   "shared.liveMap.distanceKm": "La aproximativ {km, number} km în linie dreaptă",

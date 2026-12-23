@@ -6,6 +6,7 @@
   "shared.action.retry": "Опитай отново",
   "shared.action.save": "Запази",
   "shared.app.name": "Plan Nearby",
+  "shared.job.addressNotRecorded": "Адресът не е записан",
   "shared.liveMap.crew": "Екип",
   "shared.liveMap.customer": "Клиент",
   "shared.liveMap.distanceKm": "На около {km, number} км по права линия",

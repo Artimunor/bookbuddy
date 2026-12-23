@@ -6,6 +6,7 @@
   "shared.action.retry": "Yritä uudelleen",
   "shared.action.save": "Tallenna",
   "shared.app.name": "Plan Nearby",
+  "shared.job.addressNotRecorded": "Osoitetta ei ole kirjattu",
   "shared.liveMap.crew": "Työryhmä",
   "shared.liveMap.customer": "Asiakas",
   "shared.liveMap.distanceKm": "Noin {km, number} km linnuntietä",

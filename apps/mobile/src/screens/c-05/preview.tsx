@@ -7,7 +7,7 @@ const approvalAt = Date.UTC(2026, 10, 23, 7, 20);
 const booked = Date.UTC(2026, 10, 24, 8);
 const detail = jobDetailSchema.parse({ audience: "customer", job: {
   view: "whole", jobId: "job-1042", reference: "BB-1042", title: "Terrace door repair", siteZone: "Europe/Madrid",
-  place: { placeId: "villa-mar", alias: "Villa Mar" }, state: "open", journey: { step: "quoted", cancelled: false, complete: false },
+  place: { placeId: "villa-mar", alias: "Villa Mar" }, siteAddress: "Calle del Mar 12, 03730 Xàbia", state: "open", journey: { step: "quoted", cancelled: false, complete: false },
   nextVisit: null, finalAt: null, providerName: "Reformas Ruiz", nextStep: { kind: "review_quote", recordId: "quote-1", at: null, waitingOn: null }, live: false,
   revision: 1, hasTodayView: false, quote: { versionId: "quote-1", version: 1, total: { minor: 24000, currency: "EUR" }, state: "issued", sent: { at: issued, by: "Mateo Ruiz" }, approved: null },
   foremanName: null, crew: null, cancellation: null, chatThreadId: "thread-1", change: null, openCase: null, bill: null,
@@ -44,10 +44,11 @@ const withdrawal = contractNoticeSchema.parse({
 export const previews: ScreenPreview[] = [
   { id: "C-05", state: "quote-ready", render: () => <JobHomeView {...props} job={job} status="ready" /> },
   { id: "C-05", state: "requested", render: () => <JobHomeView {...props} job={{ ...job, quote: null, foremanName: null, chatThreadId: null, journey: { step: "requested", cancelled: false, complete: false }, nextStep: { kind: "wait_for_quote", recordId: null, at: null, waitingOn: null } }} status="ready" /> },
-  { id: "C-05", state: "waiting-for-provider", render: () => <JobHomeView {...props} onWithdraw={() => {}} job={{ ...job, siteZone: null, providerName: null, quote: null, foremanName: null, chatThreadId: null, journey: { step: "requested", cancelled: false, complete: false }, nextStep: { kind: "wait_for_provider", recordId: null, at: null, waitingOn: null } }} status="ready" /> },
+  { id: "C-05", state: "waiting-for-provider", render: () => <JobHomeView {...props} onWithdraw={() => {}} job={{ ...job, siteAddress: undefined, siteZone: null, providerName: null, quote: null, foremanName: null, chatThreadId: null, journey: { step: "requested", cancelled: false, complete: false }, nextStep: { kind: "wait_for_provider", recordId: null, at: null, waitingOn: null } }} status="ready" /> },
   { id: "C-05", state: "booked", render: () => <JobHomeView {...props} job={confirmedJob} status="ready" /> },
   { id: "C-05", state: "signed-off", render: () => <JobHomeView {...props} job={{ ...confirmedJob, journey: { step: "signed_off", cancelled: false, complete: false }, nextStep: { kind: "see_bill", recordId: "bill-1", at: null, waitingOn: null }, bill: { billId: idSchemaFor<"bill">().parse("bill-1"), total: { minor: 24000, currency: "EUR" }, status: "due" } }} status="ready" /> },
   { id: "C-05", state: "closed", render: () => <JobHomeView {...props} job={{ ...confirmedJob, state: "closed", journey: { step: "paid", cancelled: false, complete: true }, nextStep: null }} status="ready" /> },
+  { id: "C-05", state: "address-not-recorded", render: () => <JobHomeView {...props} job={{ ...confirmedJob, siteAddress: null, state: "closed", nextVisit: null, journey: { step: "paid", cancelled: false, complete: true }, nextStep: null }} status="ready" /> },
   { id: "C-05", state: "sign-off", render: () => <JobHomeView {...props} job={{ ...confirmedJob, journey: { step: "signed_off", cancelled: false, complete: false }, nextStep: { kind: "sign_off", recordId: "completion-1", at: null, waitingOn: null }, completion: { completionId: idSchemaFor<"completion">().parse("completion-1"), state: "submitted", canSignOff: true } }} status="ready" /> },
   { id: "C-05", state: "records", render: () => <JobHomeView {...props} onRequestAgain={noop} job={{
     ...confirmedJob, state: "closed", journey: { step: "paid", cancelled: false, complete: true }, nextStep: { kind: "rate_job", recordId: null, at: null, waitingOn: null },

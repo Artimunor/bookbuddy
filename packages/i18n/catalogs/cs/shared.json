@@ -6,6 +6,7 @@
   "shared.action.retry": "Zkusit znovu",
   "shared.action.save": "Uložit",
   "shared.app.name": "Plan Nearby",
+  "shared.job.addressNotRecorded": "Adresa nezaznamenána",
   "shared.liveMap.crew": "Tým",
   "shared.liveMap.customer": "Zákazník",
   "shared.liveMap.distanceKm": "Asi {km, number} km vzdušnou čarou",

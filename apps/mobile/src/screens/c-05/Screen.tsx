@@ -183,7 +183,7 @@ export function JobHomeView({ job, status, twoClock = false, onBack, onRetry, on
           <ListRow glyph="●" label={lead ?? t("mobile.jobHome.crewConfirmed")} description={lead ? t("mobile.jobHome.crewLeadCount", { count: crew.count }) : t("mobile.jobHome.crewCount", { count: crew.count })} onPress={chat} />
           {readable.foremanName && readable.foremanName !== lead && <ListRow label={readable.foremanName} description={t("mobile.jobHome.foreman")} onPress={chat} />}
         </>}
-        <ListRow label={t("mobile.jobHome.place")} description={readable.place.alias} onPress={() => onNavigate(`/c/places/${readable.place.placeId}`)} />
+        <ListRow label={t("mobile.jobHome.place")} description={[readable.place.alias, readable.siteAddress === null ? t("shared.job.addressNotRecorded") : readable.siteAddress].filter(Boolean).join("\n")} onPress={() => onNavigate(`/c/places/${readable.place.placeId}`)} />
       </Card>
       {!!records.length && <>
         <Copy variant="sectionTitle" accessibilityRole="header">{t("mobile.jobHome.records")}</Copy>

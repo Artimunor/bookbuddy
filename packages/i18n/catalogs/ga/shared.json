@@ -6,6 +6,7 @@
   "shared.action.retry": "Bain triail eile as",
   "shared.action.save": "Sábháil",
   "shared.app.name": "Plan Nearby",
+  "shared.job.addressNotRecorded": "Seoladh gan taifeadadh",
   "shared.liveMap.crew": "Criú",
   "shared.liveMap.customer": "Custaiméir",
   "shared.liveMap.distanceKm": "Thart ar {km, number} km ar shiúl i líne dhíreach",

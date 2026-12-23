@@ -6,6 +6,7 @@
   "shared.action.retry": "Opnieuw proberen",
   "shared.action.save": "Opslaan",
   "shared.app.name": "Plan Nearby",
+  "shared.job.addressNotRecorded": "Adres niet geregistreerd",
   "shared.liveMap.crew": "Ploeg",
   "shared.liveMap.customer": "Klant",
   "shared.liveMap.distanceKm": "Ongeveer {km, number} km hemelsbreed",

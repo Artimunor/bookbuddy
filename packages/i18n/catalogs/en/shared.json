@@ -6,6 +6,7 @@
   "shared.action.retry": "Retry",
   "shared.action.save": "Save",
   "shared.app.name": "Plan Nearby",
+  "shared.job.addressNotRecorded": "Address not recorded",
   "shared.liveMap.crew": "Crew",
   "shared.liveMap.customer": "Customer",
   "shared.liveMap.distanceKm": "About {km, number} km away in a straight line",

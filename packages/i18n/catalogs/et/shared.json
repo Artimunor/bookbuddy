@@ -6,6 +6,7 @@
   "shared.action.retry": "Proovi uuesti",
   "shared.action.save": "Salvesta",
   "shared.app.name": "Plan Nearby",
+  "shared.job.addressNotRecorded": "Aadress pole registreeritud",
   "shared.liveMap.crew": "Meeskond",
   "shared.liveMap.customer": "Klient",
   "shared.liveMap.distanceKm": "Linnulennult umbes {km, number} km kaugusel",

@@ -138,7 +138,8 @@ export function JobHome() {
   return <Frame title={job ? jobTitle(t, job.title, job.reference) : t("web.portal.work.untitled")}><Link to="/portal/bookings">{t("web.portal.work.bookings")}</Link>
     {!job && !failed && <LoadingState label={t("web.portal.work.loading")} />}
     {failed && <ErrorState title={t("web.portal.work.failed")} retryLabel={t("web.portal.work.retry")} onRetry={() => setGeneration((n) => n + 1)} />}
-    {job && <><header className="space-y-1"><h1 className="text-page-title" dir="auto">{jobTitle(t, job.title, job.reference)}</h1><p className="text-supporting text-muted"><bdi>{job.reference}</bdi> · <bdi>{job.place.alias}</bdi></p></header>
+    {job && <><header className="space-y-1"><h1 className="text-page-title" dir="auto">{jobTitle(t, job.title, job.reference)}</h1><p className="text-supporting text-muted"><bdi>{job.reference}</bdi> · <bdi>{job.place.alias}</bdi></p>
+        {job.siteAddress !== undefined && <p className="text-supporting text-muted" dir="auto">{job.siteAddress ?? t("shared.job.addressNotRecorded")}</p>}</header>
       {visitLinks?.live && claimed(job)
         ? <><VisitSummaryCard item={job} to={visitLinks.live} t={t} locale={locale} viewerZone={viewerZone} bookedWindow={todayWindow} live={job.live} />{actionButton}</>
         : <Card><div className="space-y-3">

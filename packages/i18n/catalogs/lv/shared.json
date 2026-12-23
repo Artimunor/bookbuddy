@@ -6,6 +6,7 @@
   "shared.action.retry": "Mēģināt vēlreiz",
   "shared.action.save": "Saglabāt",
   "shared.app.name": "Plan Nearby",
+  "shared.job.addressNotRecorded": "Adrese nav reģistrēta",
   "shared.liveMap.crew": "Brigāde",
   "shared.liveMap.customer": "Klients",
   "shared.liveMap.distanceKm": "Aptuveni {km, number} km taisnā līnijā",

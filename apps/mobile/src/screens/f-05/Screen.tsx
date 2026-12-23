@@ -173,6 +173,8 @@ export function JobControlView({ job, visit, status, visitStatus, busy, checking
         <BillCard bill={bill} payee={payee} sent={billSent} paid={paid} siteZone={job.siteZone} ready={status === "ready"} canSwitchToProvider={canSwitchToProvider}
           onSwitch={() => onNavigate(`/switch-role?jobId=${encodeURIComponent(job.jobId)}`)} />
         <Card>
+          {/* An older API sends only `address`. */}
+          <ListRow glyph="⌖" label={job.place.alias} description={job.siteAddress === undefined ? job.address : job.siteAddress ?? t("shared.job.addressNotRecorded")} />
           <VersionRow kind="quote" version={job.quote} root={root} history={job.history?.items} onNavigate={onNavigate} siteZone={job.siteZone} />
           {job.change && <VersionRow kind="change" version={job.change} root={root} history={job.history?.items} onNavigate={onNavigate} siteZone={job.siteZone} />}
           {(job.nextVisit || (job.quote?.state === "approved" && !job.journey.cancelled && !hasSignedOff)) &&

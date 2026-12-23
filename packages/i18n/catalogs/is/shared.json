@@ -6,6 +6,7 @@
   "shared.action.retry": "Reyna aftur",
   "shared.action.save": "Vista",
   "shared.app.name": "Plan Nearby",
+  "shared.job.addressNotRecorded": "Heimilisfang ekki skráð",
   "shared.liveMap.crew": "Vinnuflokkur",
   "shared.liveMap.customer": "Viðskiptavinur",
   "shared.liveMap.distanceKm": "Um {km, number} km í beinni línu",

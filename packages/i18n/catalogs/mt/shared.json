@@ -6,6 +6,7 @@
   "shared.action.retry": "Erġa’ pprova",
   "shared.action.save": "Issejvja",
   "shared.app.name": "Plan Nearby",
+  "shared.job.addressNotRecorded": "Indirizz mhux irreġistrat",
   "shared.liveMap.crew": "Tim",
   "shared.liveMap.customer": "Klijent",
   "shared.liveMap.distanceKm": "Madwar {km, number} km ’il bogħod f’linja dritta",

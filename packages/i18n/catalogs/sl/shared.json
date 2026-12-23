@@ -6,6 +6,7 @@
   "shared.action.retry": "Poskusi znova",
   "shared.action.save": "Shrani",
   "shared.app.name": "Plan Nearby",
+  "shared.job.addressNotRecorded": "Naslov ni zabeležen",
   "shared.liveMap.crew": "Ekipa",
   "shared.liveMap.customer": "Stranka",
   "shared.liveMap.distanceKm": "Približno {km, number} km zračne razdalje",

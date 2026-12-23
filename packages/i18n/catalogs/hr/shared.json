@@ -6,6 +6,7 @@
   "shared.action.retry": "Pokušaj ponovno",
   "shared.action.save": "Spremi",
   "shared.app.name": "Plan Nearby",
+  "shared.job.addressNotRecorded": "Adresa nije evidentirana",
   "shared.liveMap.crew": "Ekipa",
   "shared.liveMap.customer": "Korisnik",
   "shared.liveMap.distanceKm": "Oko {km, number} km zračne linije",
