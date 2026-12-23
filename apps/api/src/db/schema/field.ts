@@ -5,7 +5,7 @@ import {
 } from "@plannearby/domain";
 import type { TeachBackChecklist } from "@plannearby/domain";
 import { sql } from "drizzle-orm";
-import { check, foreignKey, index, integer, primaryKey, sqliteTable, text, unique, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { check, foreignKey, index, integer, primaryKey, real, sqliteTable, text, unique, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { accounts } from "./identity";
 import { jobs } from "./jobs";
 import { visits, visitWindows } from "./schedule";
@@ -37,6 +37,25 @@ export const attendanceEvents = sqliteTable("attendance_events", {
   uniqueIndex("attendance_events_accepted_successor").on(t.correctsId).where(sql`${t.reviewState} = 'accepted' AND ${t.correctsId} IS NOT NULL`),
   index("attendance_events_assignment_time").on(t.assignmentId, t.actualAt, t.id),
   index("attendance_events_corrects").on(t.assignmentId, t.correctsId).where(sql`${t.correctsId} IS NOT NULL`),
+]);
+
+// SQL-only triggers in 0023 keep a point private to its own event, let it be shared once and keep a shared distance.
+export const attendanceLocations = sqliteTable("attendance_locations", {
+  eventId: text("event_id").notNull().primaryKey().references(() => attendanceEvents.id),
+  accountId: text("account_id").notNull().references(() => accounts.id),
+  latitude: real(),
+  longitude: real(),
+  accuracyMeters: real("accuracy_meters").notNull(),
+  fixedAt: integer("fixed_at").notNull(),
+  distanceMeters: integer("distance_meters").notNull(),
+  sharedAt: integer("shared_at"),
+}, (t) => [
+  check("attendance_locations_point", sql`(${t.latitude} IS NULL) = (${t.longitude} IS NULL) AND (${t.latitude} IS NOT NULL OR ${t.sharedAt} IS NOT NULL)
+    AND (${t.latitude} IS NULL OR (${t.latitude} BETWEEN -90 AND 90 AND ${t.longitude} BETWEEN -180 AND 180))`),
+  check("attendance_locations_values", sql`${t.accuracyMeters} BETWEEN 0 AND 100 AND ${t.distanceMeters} >= 0
+    AND typeof(${t.fixedAt}) = 'integer' AND typeof(${t.distanceMeters}) = 'integer'
+    AND (${t.sharedAt} IS NULL OR typeof(${t.sharedAt}) = 'integer')`),
+  index("attendance_locations_account").on(t.accountId, t.fixedAt, t.eventId),
 ]);
 
 export const attendanceCorrectionRequests = sqliteTable("attendance_correction_requests", {
