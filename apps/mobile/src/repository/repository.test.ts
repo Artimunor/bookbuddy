@@ -108,13 +108,14 @@ test("stores only allowlisted GET fields and rejects a detail route as a cache s
     const key = remoteReadKey("home", getHomeRoute, input)!;
     expect(key).not.toContain("drop-address");
     await repository.saveCachedRead("home", key, { audience: "customer", unreadCount: 1,
-      place: { placeId: "place1", alias: "drop-address", siteZone: "Europe/Lisbon" },
+      place: { placeId: "place1", alias: "drop-address" },
       upcoming: [], liveVisits: [], recent: [], decisions: [],
       paymentInstructions: "drop-iban", receivedMedia: [{ url: "drop-media" }],
     }, 990, repository.visibilityGeneration);
     expect(await repository.getCachedRead("home", key)).toMatchObject({
-      confirmedAt: 990, data: { audience: "customer", place: { placeId: "place1", siteZone: "Europe/Lisbon" } },
+      confirmedAt: 990, data: { audience: "customer", place: { placeId: "place1" } },
     });
+    expect((await repository.getCachedRead("home", key))?.data).toHaveProperty("place", { placeId: "place1" });
     const saved = database.query<{ value: string }, []>("SELECT value FROM projection").get()!.value;
     expect(saved).not.toContain("drop-");
     expect(saved).not.toContain("alias");
