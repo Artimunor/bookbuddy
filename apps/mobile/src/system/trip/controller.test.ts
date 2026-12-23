@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createTripController, pointLifeMs, tripLimitMs, type Fix, type SendOutcome, type TripLink } from "./controller";
+import { createTripController, lateSendMs, pointLifeMs, rateLimitedMs, tripLimitMs, type Fix, type SendOutcome, type TripLink } from "./controller";
 
 const second = 1_000;
 const minute = 60 * second;
@@ -154,7 +154,7 @@ test("a stop made offline survives a restart and is delivered on reconnecting, o
   trips.setOnline(false);
   await trips.stop();
   expect(world.requests).toEqual([]);
-  expect(JSON.parse(world.stored!)).toEqual({ trip: null, stops: [{ visitId: "visit", accountId: "worker", visibleUntil: world.clock + pointLifeMs }] });
+  expect(JSON.parse(world.stored!)).toEqual({ trip: null, stops: [{ visitId: "visit", accountId: "worker", visibleUntil: world.clock + pointLifeMs, doubtUntil: 0, asked: false }] });
   const reopened = launch();
   reopened.setOnline(false);
   reopened.setLink(link());
@@ -207,6 +207,87 @@ test("after an offline stop the last point is reported until it expires, 15 minu
   reopened.setOnline(true);
   await settle();
   expect(world.requests).toEqual(["remove visit"]);
+});
+
+test("a stop after an uncertain send removes the point again once that send can no longer arrive", async () => {
+  const { world, trips, move } = await sharing();
+  world.answer = (name) => name.startsWith("send") ? "uncertain" : "ok";
+  world.clock += 20 * second;
+  await move(1);
+  const doubtUntil = world.clock + lateSendMs;
+  // A later accepted send does not recall the one in doubt.
+  world.answer = () => "ok";
+  world.clock += 20 * second;
+  await move(2);
+  world.requests.length = 0;
+  await trips.stop();
+  expect(world.requests).toEqual(["remove visit"]);
+  expect(trips.getSnapshot()).toEqual({ trip: null, state: "removing", checkAt: doubtUntil });
+  trips.setOnline(true);
+  world.clock = doubtUntil - 1;
+  trips.check();
+  await settle();
+  expect(world.requests).toEqual(["remove visit"]);
+  world.clock = doubtUntil;
+  trips.check();
+  await settle();
+  expect(world.requests).toEqual(["remove visit", "remove visit"]);
+  expect(trips.getSnapshot()).toEqual({ trip: null, state: "off", checkAt: null });
+  expect(world.stored).toBeNull();
+});
+
+test("a stop during a send that turns out uncertain is repeated, also after a restart", async () => {
+  const { world, trips, launch, link, move } = await sharing();
+  let answer = (_outcome: SendOutcome) => {};
+  world.answer = (name) => name.startsWith("send") ? new Promise((resolve) => { answer = resolve; }) : "ok";
+  world.clock += 20 * second;
+  await move(1);
+  const stopped = trips.stop();
+  world.clock += 15 * second;
+  answer("uncertain");
+  await stopped;
+  expect(world.requests).toEqual(["send visit", "remove visit"]);
+  const reopened = launch();
+  reopened.setLink(link());
+  await settle();
+  expect(world.requests).toEqual(["send visit", "remove visit"]);
+  world.clock = reopened.getSnapshot().checkAt!;
+  reopened.check();
+  await settle();
+  expect(world.requests).toEqual(["send visit", "remove visit", "remove visit"]);
+  expect(world.stored).toBeNull();
+});
+
+test("a stop made after an uncertain send can no longer arrive is sent once", async () => {
+  const { world, trips, move } = await sharing();
+  world.answer = (name) => name.startsWith("send") ? "uncertain" : "ok";
+  world.clock += 20 * second;
+  await move(1);
+  world.clock += lateSendMs;
+  await trips.stop();
+  expect(world.requests).toEqual(["send visit", "remove visit"]);
+  expect(world.stored).toBeNull();
+});
+
+test("a rate-limited send keeps the trip and holds the next one back, also through a reopening", async () => {
+  const { world, trips, move } = await sharing();
+  world.answer = () => "rate_limited";
+  world.clock += 20 * second;
+  await move(1);
+  expect(trips.getSnapshot()).toMatchObject({ trip: { visitId: "visit" }, state: "waiting" });
+  world.answer = () => "ok";
+  world.clock += rateLimitedMs - 1;
+  trips.setForeground(false);
+  trips.setForeground(true);
+  await settle();
+  await move(3);
+  expect(world.requests).toEqual(["send visit"]);
+  world.clock += 1;
+  await move(3);
+  expect(world.requests).toEqual(["send visit", "send visit"]);
+  expect(trips.getSnapshot().state).toBe("sharing");
+  await trips.stop();
+  expect(world.requests).toEqual(["send visit", "send visit", "remove visit"]);
 });
 
 test("a refused stop is retried on reopening rather than in a loop", async () => {
@@ -287,7 +368,7 @@ test("a trip ends after three hours, with or without positions", async () => {
 
   const later = await sharing();
   later.world.watches.clear();
-  later.world.clock += tripLimitMs;
+  later.world.clock += tripLimitMs + lateSendMs;
   const reopened = later.launch();
   reopened.setLink(later.link());
   await settle();

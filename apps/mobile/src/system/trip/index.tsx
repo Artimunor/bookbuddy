@@ -31,7 +31,9 @@ function tripRequests(client: ApiClient, requests: RequestBook): Pick<TripLink, 
     try {
       const result = await call(abort.signal);
       if (result.ok) return "ok";
+      if ("delivery" in result.error) return result.error.delivery === "unknown" ? "uncertain" : "failed";
       if (result.error.code === "NOT_FOUND") return "not_found";
+      if (result.error.code === "RATE_LIMITED") return "rate_limited";
       // A relock drops the credential before React removes this link; that refusal says nothing about the trip.
       return result.error.code === "UNAUTHENTICATED" && requests.active ? "unauthenticated" : "failed";
     } finally { clearTimeout(timeout); }
