@@ -78,6 +78,7 @@ export const routes: RouteObject[] = [
           { path: "places", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/places")).Places }) },
           { path: "places/:id", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/places")).PlaceDetail }) },
           { path: "settings", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/settings")).Settings }) },
+          { path: "settings/history", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/settings/history")).DeleteHistory }) },
           { path: "notifications", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/notifications")).Notifications }) },
           { path: "messages", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/messages")).Messages }) },
           { path: "messages/:id", caseSensitive: true, lazy: async () => ({ Component: (await import("../portal/messages")).Thread }) },

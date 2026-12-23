@@ -1,7 +1,8 @@
 import type { AccountSettingsPatch } from "@plannearby/api-contract";
 import { enabledLocales, type LocaleTag } from "@plannearby/i18n/locales";
+import { Link } from "react-router";
 import { saveLocalePreference } from "../../public/locale";
-import { Button, Card, SegmentedControl, Select, SwitchRow } from "../../ui";
+import { Button, Card, Glyph, SegmentedControl, Select, SwitchRow } from "../../ui";
 import { Frame, SignOutControl, usePortal } from "../now/common";
 import { usePortalAuth } from "../session";
 import { usePendingOperation } from "../session/pending-operation";
@@ -38,6 +39,10 @@ export function Settings() {
     </Card>
     {command.state === "failed" && <p role="alert">{t("web.portal.auth.notSaved")}</p>}{command.state === "checking" && <><p role="status">{t("web.portal.auth.uncertain")}</p><Button onClick={command.check}>{t("web.portal.work.checkAgain")}</Button></>}<p>{t("web.portal.ps.unchangedTerms")}</p>
     <PendingReceiptNotice state={command.state} />
+    <Card><Link to="/portal/settings/history" className="flex min-h-11 items-center justify-between gap-3">
+      <span className="min-w-0"><span className="block text-label">{t("shared.history.title")}</span><span className="block text-supporting text-muted">{t("shared.history.hint")}</span></span>
+      <Glyph name="chevron" />
+    </Link></Card>
     <Card><SignOutControl /></Card>
   </Frame>;
 }

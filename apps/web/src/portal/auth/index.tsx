@@ -7,45 +7,19 @@ import { localizedPath } from "../../entry/public-paths";
 import { BrandLockup } from "../../public/brand";
 import { LocaleDropdown } from "../../public/LocaleDropdown";
 import { ActionLink, Button, Card, CodeField, Dock, ErrorState, LoadingState, Select, SwitchRow, TextField, TwoClock } from "../../ui";
+import { useClock } from "../clock";
 import { useOffline } from "../offline";
 import { usePortalAuth, useSession } from "../session";
 import { usePendingOperation } from "../session/pending-operation";
 import { PendingReceiptNotice } from "../session/pending-receipt";
 import { formatPortalClock, formatViewerTime } from "../time";
-import { authDraft, sanitizeNextTarget, type Device } from "./flow";
+import { attemptToken, authDraft, deviceId, sanitizeNextTarget, type Device } from "./flow";
 import "./styles.css";
 
-const deviceId = (() => {
-  const fresh = crypto.randomUUID();
-  try {
-    const stored = localStorage.getItem("plannearby.otp-device-id.v1");
-    if (stored && /^[a-z0-9-]{36}$/i.test(stored)) return stored;
-    localStorage.setItem("plannearby.otp-device-id.v1", fresh);
-  } catch { /* Storage may be unavailable; the ID is not a credential. */ }
-  return fresh;
-})();
-function attemptToken() {
-  const bytes = crypto.getRandomValues(new Uint8Array(32));
-  return btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
-}
 function useDestination() {
   const [params] = useSearchParams();
   const next = sanitizeNextTarget(params.get("next"));
   return { next, query: `?next=${encodeURIComponent(next)}` };
-}
-function useClock(deadline: number, offset = 0) {
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    setNow(Date.now());
-    if (deadline <= Date.now() + offset) return;
-    const timer = window.setInterval(() => {
-      const current = Date.now();
-      setNow(current);
-      if (current + offset >= deadline) window.clearInterval(timer);
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [deadline, offset]);
-  return Math.max(0, deadline - now - offset);
 }
 function Frame({ step, children }: { step: 1 | 2 | 3; children: ReactNode }) {
   const { locale, setGuestLocale, bootstrap } = useSession();

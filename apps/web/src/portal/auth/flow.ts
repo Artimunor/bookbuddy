@@ -17,3 +17,18 @@ export function sanitizeNextTarget(value: string | null): string {
   }
   return "/portal/now";
 }
+
+export const deviceId = (() => {
+  const fresh = crypto.randomUUID();
+  try {
+    const stored = localStorage.getItem("plannearby.otp-device-id.v1");
+    if (stored && /^[a-z0-9-]{36}$/i.test(stored)) return stored;
+    localStorage.setItem("plannearby.otp-device-id.v1", fresh);
+  } catch { /* Storage may be unavailable; the ID is not a credential. */ }
+  return fresh;
+})();
+
+export function attemptToken() {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+}
