@@ -401,13 +401,14 @@ export function LiveArrivalMap({
             <Text style={[type.supporting, { color: color.muted }]}>{copy.sharePrompt}</Text>
           </View>
         </View>
-        <View style={styles.shareBar}>
+        <View style={[styles.inviteBar, { gap: space.grid[2] }]}>
           <Pressable
             accessibilityRole="button"
             disabled={busy}
             onPress={() => onToggleShare(!isSharing)}
             style={({ pressed }) => [
               styles.shareButton,
+              styles.inviteButton,
               {
                 backgroundColor: isSharing ? color.criticalSoft : pressed ? color.brandPressed : color.brand,
                 borderRadius: radius.pill,
@@ -420,7 +421,7 @@ export function LiveArrivalMap({
               {isSharing ? copy.stop : copy.share}
             </Text>
           </Pressable>
-          <Text style={[type.caption, { color: color.muted, flex: 1 }]}>{copy.privacyNote}</Text>
+          <Text style={[type.caption, { color: color.muted }]}>{copy.privacyNote}</Text>
         </View>
         {error ? <Text style={[type.caption, { color: color.criticalInk }]}>{error}</Text> : null}
       </View>
@@ -937,6 +938,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
     flexWrap: "wrap",
     gap: 8,
+  },
+  // The privacy note is a paragraph, so it sits under the action at full card width instead of beside it.
+  inviteBar: {
+    alignItems: "stretch",
+  },
+  inviteButton: {
+    alignSelf: "flex-start",
+    flexShrink: 0,
+    maxWidth: "100%",
   },
   sharingStatusPill: {
     flexDirection: "row",
