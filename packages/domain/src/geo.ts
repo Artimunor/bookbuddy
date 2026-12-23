@@ -38,7 +38,7 @@ export function cartoBasemapTileUrls(apiKey: string | undefined): { readonly lig
   };
 }
 
-const EARTH_RADIUS_METERS = 6_371_000;
+export const EARTH_RADIUS_METERS = 6_371_000;
 const MAX_MERCATOR_LAT = 85.05112878;
 const TILE_SIZE = 256;
 

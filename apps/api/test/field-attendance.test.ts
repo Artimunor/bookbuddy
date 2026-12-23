@@ -1,10 +1,10 @@
 import { expect, spyOn, test } from "bun:test";
 import {
-  departAssignmentRoute, getVisitLiveRoute, getVisitLogRoute, getWorkerFieldShiftRoute, listShiftsRoute, notificationsRoute, openLinkRoute, operationIdHeader, recordAssignmentProgressRoute,
-  recordAttendanceRoute, requestAttendanceCorrectionRoute, resultSchema, syncLimits, syncProgressPhotoLimit, syncRoute,
+  departAssignmentRoute, getVisitLiveRoute, getVisitLogRoute, getWorkerFieldShiftRoute, listAttendanceLocationsRoute, listShiftsRoute, notificationsRoute, openLinkRoute, operationIdHeader, recordAssignmentProgressRoute,
+  recordAttendanceRoute, removeAttendanceLocationRoute, requestAttendanceCorrectionRoute, resultSchema, shareAttendanceLocationRoute, syncLimits, syncProgressPhotoLimit, syncRoute,
 } from "@plannearby/api-contract";
 import type { ResponseSchema } from "@plannearby/api-contract";
-import { ATTENDANCE_REVIEW_POLICY } from "@plannearby/domain";
+import { ATTENDANCE_LOCATION_POLICY, ATTENDANCE_REVIEW_POLICY, haversineMeters } from "@plannearby/domain";
 import { createApp } from "../src/app";
 import type { Bindings } from "../src/bindings";
 import { runEffectBatch } from "../src/effects";
@@ -187,7 +187,7 @@ test("attendance enforces order, named assignment, review bounds and a location-
       expect((await f.request("worker", "/assignments/assignment/attendance", "POST", body, "location")).status).toBe(422);
     }
     expect((await f.request("worker", "/sync", "POST", { contextId: "worker-context", cursor: null, operations: [
-      { kind: "attendance", operationId: "location", payload: { ...arrival, assignmentId: "assignment", location: [0, 0] } },
+      { kind: "attendance", operationId: "location", payload: { ...arrival, assignmentId: "assignment", latitude: 0 } },
     ] })).status).toBe(422);
     expect(f.db.calls).toEqual(calls);
     expect(await f.db.prepare("SELECT count(*) AS events FROM attendance_events").first()).toEqual({ events: 3 });
@@ -535,6 +535,190 @@ test("assisted attendance and corrections require verified authority and keep th
     expect(request).toMatchObject({ state: "requested", assignmentId: "assignment", requestedByName: "Mateo Ruiz" });
     await f.db.prepare("UPDATE business_grants SET revoked_at = ? WHERE id = 'correction-grant'").bind(Date.now()).run();
     expect((await f.command("attendance", "assisted-op", arrival, "foreman")).status).toBe(404);
+  } finally { f.db.close(); }
+});
+
+const near = { latitude: 0.0004, longitude: -0.0003 };
+
+async function presenceFixture() {
+  const f = await fieldFixture();
+  // Every real account has a customer context; share and remove run in it.
+  await f.db.batch((["worker", "lead", "foreman"] as const).map((id) =>
+    f.db.prepare("INSERT INTO account_contexts (id, account_id, role) VALUES (?, ?, 'customer')").bind(`${id}-own`, id)));
+  const operation = (id: string, kind: "arrival" | "departure", actualAt: number, location?: unknown, assignmentId = "assignment") => ({
+    kind: "attendance", operationId: `${id}-op`, payload: { ...capture(id, kind, actualAt), assignmentId, ...(location === undefined ? {} : { location }) },
+  });
+  return { ...f, operation,
+    at: (actualAt: number, change = {}) => ({ ...near, accuracyMeters: 12.5, fixedAt: actualAt + 1_000, ...change }),
+    statuses: async (operations: readonly unknown[], person: Person = "worker") =>
+      (await data(await f.sync(null, operations, person), syncRoute.output)).outcomes.map(({ status }) => status),
+    list: async (person: Person = "worker", cursor?: string) => data(await f.request(person,
+      `/account/attendance-locations${cursor ? `?cursor=${cursor}` : ""}`, "GET"), listAttendanceLocationsRoute.output),
+    decide: (action: "share" | "remove", id: string, person: Person = "worker", operationId = `${action}-${id}`) =>
+      f.batchRequest(person, `/account/attendance-locations/${id}/${action}`, { operationId, payload: {} }, operationId),
+    async log() {
+      const log = await data(await f.request("foreman", "/visits/visit/log", "GET"), getVisitLogRoute.output);
+      if (log.view !== "all") throw new Error("Expected private log");
+      return log.stamps.filter((stamp) => stamp.kind === "attendance");
+    },
+    points: async () => (await f.db.prepare("SELECT event_id AS id, latitude, distance_meters AS distance FROM attendance_locations ORDER BY 1").all()).results,
+  };
+}
+
+test("a saved location is the worker's alone: the site log is the same for none, unshared and removed", async () => {
+  const f = await presenceFixture();
+  try {
+    expect(await f.statuses([f.operation("in", "arrival", f.startsAt, f.at(f.startsAt))])).toEqual(["committed"]);
+    expect(await f.statuses([f.operation("lead-in", "arrival", f.startsAt, undefined, "lead-assignment")], "lead")).toEqual(["committed"]);
+    const saved = { id: "in", kind: "arrival", actualAt: f.startsAt, jobReference: "BB-1042", siteZone: "Europe/Madrid", point: near,
+      distanceMeters: Math.round(haversineMeters(near, { latitude: 0, longitude: 0 })), accuracyMeters: 12.5, fixedAt: f.startsAt + 1_000, sharedAt: null };
+    expect(await f.list()).toEqual({ locations: [saved], page: { cursor: null, hasMore: false } } as never);
+
+    const read = async () => (await (await f.request("foreman", "/visits/visit/log", "GET")).json() as { data: unknown }).data;
+    const unshared = await read();
+    const [first, second] = await f.log();
+    expect(Object.keys(first!)).toEqual(Object.keys(second!));
+    expect(JSON.stringify(unshared)).not.toMatch(/ocation|istance/);
+    const hints = f.hints.length;
+    expect(await data(await f.decide("remove", "in"), removeAttendanceLocationRoute.output)).toEqual({ id: "in", location: null } as never);
+    expect(f.hints).toHaveLength(hints);
+    expect(await f.points()).toEqual([]);
+    expect(JSON.stringify(await read())).toBe(JSON.stringify(unshared));
+
+    // A lost answer: the same removal again, and a check-in that is sent again, change nothing.
+    expect(await data(await f.decide("remove", "in"), removeAttendanceLocationRoute.output)).toEqual({ id: "in", location: null } as never);
+    expect(await f.statuses([f.operation("in", "arrival", f.startsAt, f.at(f.startsAt))])).toEqual(["replayed"]);
+    expect(await f.points()).toEqual([]);
+    expect((await f.decide("share", "in")).status).toBe(404);
+  } finally { f.db.close(); }
+});
+
+test("sharing gives the foreman the distance and never the point; erasing the point afterwards leaves the distance", async () => {
+  const f = await presenceFixture();
+  try {
+    await f.statuses([f.operation("in", "arrival", f.startsAt, f.at(f.startsAt))]);
+    const hints = f.hints.length;
+    const shared = await data(await f.decide("share", "in"), shareAttendanceLocationRoute.output);
+    expect(shared).toMatchObject({ id: "in", point: near, sharedAt: expect.any(Number) });
+    expect(f.hints.slice(hints)).toEqual(["provider-job:job"]);
+    expect(await data(await f.decide("share", "in", "worker", "share-again"), shareAttendanceLocationRoute.output)).toEqual(shared);
+    const [entry] = await f.log();
+    expect(entry).toMatchObject({ customerUpdateId: expect.any(String), sharedLocation: {
+      distanceMeters: shared.distanceMeters, accuracyMeters: 12.5, fixedAt: shared.fixedAt, sharedAt: shared.sharedAt } });
+    expect(JSON.stringify(entry)).not.toMatch(/latitude|longitude|0\.000/);
+    const customer = await (await f.request("foreman", "/visits/visit/log?view=customer", "GET")).text();
+    expect(customer).not.toMatch(/ocation|istance/);
+
+    expect(await data(await f.decide("remove", "in"), removeAttendanceLocationRoute.output)).toEqual({ id: "in", location: { ...shared, point: null } });
+    expect(await f.log()).toEqual([entry!]);
+    expect((await f.list()).locations).toEqual([{ ...shared, point: null }]);
+  } finally { f.db.close(); }
+});
+
+test("attendance is accepted whatever is wrong with its location", async () => {
+  const f = await presenceFixture();
+  try {
+    const { maxAccuracyMeters, maxFixOffsetMs } = ATTENDANCE_LOCATION_POLICY;
+    const captured = f.startsAt + 15;
+    const left = [null, [0, 0], "here", { ...near }, f.at(0, { latitude: 91 }), f.at(captured, { accuracyMeters: -1 }), f.at(captured, { mocked: true }),
+      f.at(0, { fixedAt: captured + maxFixOffsetMs + 1 }), f.at(0, { fixedAt: captured - maxFixOffsetMs - 1 }),
+      f.at(captured, { accuracyMeters: maxAccuracyMeters + 0.1 })];
+    const operations = left.map((location, index) => f.operation(`left-${index}`, "arrival", f.startsAt, location));
+    // The first is accepted; later ones with their own time are duplicates, recorded for review.
+    operations.forEach(({ payload }, index) => { payload.actualAt += index; });
+    for (const part of [operations.slice(0, 5), operations.slice(5)]) expect(await f.statuses(part)).toEqual(part.map(() => "committed"));
+    expect(await f.points()).toEqual([]);
+
+    const edge = { accuracyMeters: maxAccuracyMeters, fixedAt: captured + 100 + maxFixOffsetMs };
+    expect(await f.statuses([f.operation("edge", "arrival", f.startsAt + 100, f.at(0, edge))])).toEqual(["committed"]);
+    expect(await f.db.prepare("SELECT review_state FROM attendance_events WHERE id = 'edge'").first("review_state")).toBe("needs_review");
+    expect(await f.points()).toMatchObject([{ id: "edge" }]);
+    await f.db.prepare("UPDATE jobs SET site_address = 'Elsewhere', site_pin = NULL").run();
+    expect(await f.statuses([f.operation("out", "departure", f.startsAt + minute, f.at(f.startsAt + minute))])).toEqual(["committed"]);
+    expect(await f.points()).toMatchObject([{ id: "edge" }]);
+  } finally { f.db.close(); }
+});
+
+test("the first location sent with an event stays, and eight of them fit one sync", async () => {
+  const f = await presenceFixture();
+  try {
+    const first = f.operation("in", "arrival", f.startsAt, f.at(f.startsAt));
+    const other = { ...first, payload: { ...first.payload, location: f.at(f.startsAt, { latitude: 1 }) } };
+    expect(await f.statuses([first, other, { ...other, operationId: "other-op" }])).toEqual(["committed", "replayed", "unchanged"]);
+    expect(await f.points()).toMatchObject([{ id: "in", latitude: near.latitude }]);
+    const before = f.db.calls.prepare;
+    const many = Array.from({ length: syncLimits.operations }, (_, i) => f.operation(`more-${i}`, "arrival", f.startsAt + 1 + i, f.at(f.startsAt)));
+    expect(await f.statuses(many)).toEqual(many.map(() => "committed"));
+    expect(f.db.calls.prepare - before).toBeLessThanOrEqual(7 * syncLimits.operations + 3);
+    expect(await f.points()).toHaveLength(1 + syncLimits.operations);
+    const receipts = await f.db.prepare("SELECT input_hash FROM operation_receipts WHERE operation_id = 'in-op'").first("input_hash");
+    const bare = await presenceFixture();
+    try {
+      await bare.statuses([{ ...first, payload: { ...first.payload, location: undefined } }]);
+      expect(await bare.db.prepare("SELECT input_hash FROM operation_receipts WHERE operation_id = 'in-op'").first("input_hash")).toBe(receipts);
+    } finally { bare.db.close(); }
+  } finally { f.db.close(); }
+});
+
+test("the distance is taken from the job's own pin at receipt", async () => {
+  const f = await presenceFixture();
+  try {
+    await f.statuses([f.operation("in", "arrival", f.startsAt, f.at(f.startsAt))]);
+    const [arrival] = await f.points();
+    await f.db.prepare("UPDATE jobs SET state = 'closed', closed_at = ?").bind(Date.now()).run();
+    await f.db.prepare(`UPDATE places SET normalized_address = 'Moved', address_revision = 1, pin = '{"latitude":10,"longitude":10}'`).run();
+    await f.statuses([f.operation("out", "departure", f.startsAt + minute, f.at(f.startsAt + minute))]);
+    expect(await f.points()).toEqual([arrival, { ...arrival, id: "out" }]);
+  } finally { f.db.close(); }
+});
+
+test("only the account that saved a location reaches it, also after leaving the business", async () => {
+  const f = await presenceFixture();
+  try {
+    await f.statuses([f.operation("in", "arrival", f.startsAt, f.at(f.startsAt)), f.operation("out", "departure", f.startsAt + minute, f.at(f.startsAt + minute))]);
+    for (const person of ["lead", "foreman", "customer"] as const) {
+      expect((await f.list(person)).locations).toEqual([]);
+      for (const action of ["share", "remove"] as const) expect((await f.decide(action, "in", person)).status).toBe(404);
+    }
+    expect((await f.decide("remove", "missing")).status).toBe(404);
+    expect(await f.points()).toHaveLength(2);
+
+    await f.db.batch([
+      f.db.prepare("UPDATE membership_roles SET revoked_at = ?, revoked_by = 'foreman' WHERE id = 'worker-grant'").bind(Date.now()),
+      f.db.prepare("UPDATE memberships SET state = 'revoked' WHERE id = 'worker-member'"),
+    ]);
+    expect((await f.list()).locations.map(({ id }) => id)).toEqual(["out", "in"] as never);
+    await data(await f.decide("share", "in"), shareAttendanceLocationRoute.output);
+    await data(await f.decide("remove", "out"), removeAttendanceLocationRoute.output);
+    expect((await f.log()).map(({ sharedLocation }) => sharedLocation !== undefined)).toEqual([false, true]);
+  } finally { f.db.close(); }
+});
+
+test("assisted attendance never carries a location", async () => {
+  const f = await presenceFixture();
+  try {
+    const assisted = { ...capture("assisted", "arrival", f.startsAt), source: "assisted", location: f.at(f.startsAt) };
+    expect((await f.request("foreman", "/assignments/assignment/attendance", "POST", { operationId: "op", payload: assisted }, "op")).status).toBe(422);
+    expect((await f.request("worker", "/sync", "POST", { contextId: "worker-context", cursor: null, operations: [
+      { kind: "attendance", operationId: "op", payload: { ...assisted, assignmentId: "assignment" } }] })).status).toBe(422);
+    expect(await f.points()).toEqual([]);
+  } finally { f.db.close(); }
+});
+
+test("saved locations are read fifty at a time, newest first", async () => {
+  const f = await presenceFixture();
+  try {
+    await f.db.batch([
+      f.db.prepare(`INSERT INTO attendance_events (id, assignment_id, actor_id, kind, source, actual_at, captured_at, received_at, review_state, reason_code)
+        SELECT 'e-' || value, 'assignment', 'worker', 'arrival', 'self', 1, 1, 1, 'needs_review', 'duplicate_event' FROM json_each(?)`)
+        .bind(JSON.stringify(Array.from({ length: 51 }, (_, index) => 100 + index))),
+      f.db.prepare(`INSERT INTO attendance_locations (event_id, account_id, latitude, longitude, accuracy_meters, fixed_at, distance_meters)
+        SELECT id, actor_id, 0, 0, 1, 1, 1 FROM attendance_events`),
+    ]);
+    const page = await f.list();
+    expect(page.locations.map(({ id }) => String(id))).toEqual(Array.from({ length: 50 }, (_, index) => `e-${150 - index}`));
+    expect(page.page.hasMore).toBe(true);
+    expect(await f.list("worker", page.page.cursor!)).toMatchObject({ locations: [{ id: "e-100" }], page: { hasMore: false, cursor: null } });
   } finally { f.db.close(); }
 });
 

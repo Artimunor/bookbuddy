@@ -4,7 +4,7 @@ import {
   accountIdSchema, attachmentIdSchema, commandInputSchema, errorBodySchema, idSchema, localeTagSchema,
   operationIdSchema, revisionSchema, scopeHeaderSchema, timestampSchema,
 } from "./common";
-import { syncProgressPhotoLimit, syncProgressPhotosSchema } from "./field";
+import { attendanceLocationInputSchema, syncProgressPhotoLimit, syncProgressPhotosSchema } from "./field";
 import { defineRoute } from "./route";
 import { syncPageSchema, syncRequestSchema } from "./sync-envelope";
 
@@ -28,6 +28,8 @@ export const syncOperationSchema = z.discriminatedUnion("kind", [
   commandInputSchema(z.strictObject({
     id: idSchema, assignmentId: idSchema, kind: z.enum(ATTENDANCE_KINDS),
     actualAt: timestampSchema, capturedAt: timestampSchema,
+    // One bad field here would refuse the whole request, so a point that does not parse is dropped and the attendance stands.
+    location: attendanceLocationInputSchema.optional().catch(undefined),
   })).extend({ kind: z.literal("attendance") }).strict(),
   commandInputSchema(z.strictObject({
     id: idSchema, threadId: idSchema, sourceLanguage: localeTagSchema,

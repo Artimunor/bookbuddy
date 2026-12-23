@@ -144,7 +144,7 @@ function captureAccess(access: SessionAccess, capture: Capture): SessionAccess {
     `, params: [...access.params, capture.id, capture.kind, capture.source, capture.actualAt, capture.capturedAt] };
 }
 
-function withTopics(plan: CommandInput<OperationResult>, customerIndex: number | null, mutationIndex = 1): CommandInput<OperationResult> {
+export function withTopics(plan: CommandInput<OperationResult>, customerIndex: number | null, mutationIndex = 1): CommandInput<OperationResult> {
   return { statements: plan.statements, decode(rows) {
     const result = plan.decode(rows);
     if (result.outcome.status !== "committed") return result;
@@ -157,7 +157,8 @@ function withTopics(plan: CommandInput<OperationResult>, customerIndex: number |
   } };
 }
 
-async function planAttendance(ctx: Clock, session: SessionAccess, assignmentId: string, operationId: OperationId, capture: Capture) {
+export async function planAttendance(ctx: Clock, session: SessionAccess, assignmentId: string, operationId: OperationId, capture: Capture,
+  alsoWrite?: (guard: CommandStatement) => CommandStatement) {
   const access = captureAccess(assignmentAccess(session, ctx.now, assignmentId, capture.source === "assisted" ? "assistant" : "worker"), capture);
   const publishes = capture.kind === "arrival";
   const plan = await planOperation(ctx, {
@@ -176,21 +177,16 @@ async function planAttendance(ctx: Clock, session: SessionAccess, assignmentId: 
         SELECT ?, f.visit_id, 'on_site', e.actual_at, e.received_at FROM field_actor f
         JOIN attendance_events e ON e.id = ? AND e.assignment_id = f.id AND e.review_state = 'accepted'
         WHERE f.visit_state = 'booked' AND NOT EXISTS (SELECT 1 FROM customer_updates u WHERE u.visit_id = f.visit_id AND u.kind = 'on_site')
-          AND ${guard.sql} RETURNING visit_id`, crypto.randomUUID(), capture.id, ...guard.params ?? [])] : [])],
+          AND ${guard.sql} RETURNING visit_id`, crypto.randomUUID(), capture.id, ...guard.params ?? [])] : []),
+      ...(alsoWrite ? [alsoWrite(guard)] : [])],
       changes: shiftChanges(access),
     }),
   });
-  // Worst case: six statements per attendance operation, leaving one feed statement at eight ops.
+  // Seven statements at most, so eight attendance operations stay well inside the sync batch's statementBudget.
   return { plan: withTopics(plan, publishes && capture.actualAt <= ctx.now ? 2 : null), access };
 }
 
-export const attendanceSyncOperation = syncOperation("attendance", async ({ access, now }, { operationId, payload }) => {
-  const { assignmentId, ...capture } = payload;
-  const { plan } = await planAttendance({ now }, access, assignmentId, operationId, { ...capture, source: "self" });
-  return plan;
-});
-
-function withValue(plan: CommandInput<OperationResult>, select: CommandStatement): CommandInput<FieldCommand> {
+export function withValue(plan: CommandInput<OperationResult>, select: CommandStatement): CommandInput<FieldCommand> {
   return { statements: [...plan.statements, select], decode(rows) {
     const operation = plan.decode(rows);
     const row = rows[plan.statements.length]?.results[0] as { value: string | null } | undefined;

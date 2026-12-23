@@ -1,6 +1,7 @@
 import {
-  departAssignmentRoute, getVisitLogRoute, getWorkerFieldShiftRoute, idSchema, operationIdHeader, recordAssignmentProgressRoute,
-  recordAttendanceRoute, requestAttendanceCorrectionRoute,
+  departAssignmentRoute, getVisitLogRoute, getWorkerFieldShiftRoute, idSchema, listAttendanceLocationsRoute, operationIdHeader,
+  recordAssignmentProgressRoute, recordAttendanceRoute, removeAttendanceLocationRoute, requestAttendanceCorrectionRoute,
+  shareAttendanceLocationRoute,
 } from "@plannearby/api-contract";
 import type { OpOutcome, ResponseSchema, RouteResponse } from "@plannearby/api-contract";
 import { Hono } from "hono";
@@ -16,6 +17,7 @@ import { foreman, publishedCustomerUpdate, scheduleAccess, targetId } from "../s
 import { boundedBody, scheduleOperationSignals, transportFailure, transportSuccess } from "../sync/http";
 import { attendanceEventValue, correctionValue, departAssignment, estimateValue, readWorkerFieldShift, readyPhotoSql,
   recordAssignmentProgress, recordAttendance, requestAttendanceCorrection, workValue } from "./attendance";
+import { listAttendanceLocations, removeAttendanceLocation, sharedLocationPatch, shareAttendanceLocation } from "./attendance-locations";
 import { customerStampSql, foremanControlSql } from "./live";
 
 export const attendanceRoutes = new Hono<ApiEnv>();
@@ -45,13 +47,13 @@ function get<Input>(route: Definition<Input>, plan: (session: SessionAccess, now
 function command<Input extends { body: { operationId: string } }>(route: Definition<Input>,
   plan: (ctx: { now: number }, session: SessionAccess, input: Input) =>
     CommandInput<{ operation: OperationResult; value: string | null }> | Promise<CommandInput<{ operation: OperationResult; value: string | null }>>,
-  project?: (value: unknown, outcome: OpOutcome["status"]) => unknown,
+  project?: (value: unknown, outcome: OpOutcome["status"]) => unknown, mode: "active" | "account" = "active",
 ) {
   attendanceRoutes.post(route.path, async (c) => {
     const input = route.input.safeParse({ params: c.req.param(), body: await boundedBody(c.req.raw) });
     if (!input.success || input.data.body.operationId !== c.req.header(operationIdHeader)) return transportFailure(c, "VALIDATION_FAILED");
     const ctx = openRequestScope(c.env.DB, c.var.requestId);
-    const session = await resolveSession(c.req.raw, null, ctx.now);
+    const session = await resolveSession(c.req.raw, null, ctx.now, undefined, mode);
     if (!session) return transportFailure(c, "UNAUTHENTICATED");
     const { operation, value } = await commitCommand(ctx, prepareCommand(ctx, await plan(ctx, session, input.data)));
     if (operation.outcome.status === "rejected") return transportFailure(c, operation.outcome.error);
@@ -82,11 +84,11 @@ function readVisitLog(session: SessionAccess, now: number, { params, query }: Lo
     WHERE u.kind <> 'photo' OR EXISTS (SELECT 1 FROM update_attachments link WHERE link.update_id = u.id)`;
   const photoReady = readyPhotoSql("media");
   const privateRows = `
-    SELECT e.actual_at AS at, 'attendance' AS source, e.id, json_object('kind', 'attendance', 'at', e.actual_at,
+    SELECT e.actual_at AS at, 'attendance' AS source, e.id, json_patch(json_object('kind', 'attendance', 'at', e.actual_at,
       'actorName', ${displayName("actor")}, 'customerUpdateId', (SELECT id FROM on_site_origin WHERE event_id = e.id),
-      'event', ${attendanceEventValue("e", displayName("actor"))}) AS value
+      'event', ${attendanceEventValue("e", displayName("actor"))}), ${sharedLocationPatch("location")}) AS value
     FROM log_assignments a JOIN attendance_events e ON e.assignment_id = a.id AND e.received_at <= ${at}
-    JOIN accounts actor ON actor.id = e.actor_id
+    JOIN accounts actor ON actor.id = e.actor_id LEFT JOIN attendance_locations location ON location.event_id = e.id
     UNION ALL SELECT r.requested_at, 'correction_request', r.id, json_object('kind', 'correction_request', 'at', r.requested_at,
       'actorName', ${displayName("actor")}, 'customerUpdateId', NULL, 'request', ${correctionValue("r", displayName("actor"))})
     FROM log_assignments a JOIN attendance_correction_requests r ON r.assignment_id = a.id AND r.requested_at <= ${at}
@@ -155,3 +157,7 @@ command(recordAttendanceRoute, recordAttendance, (value, outcome) =>
   typeof value === "object" && value !== null ? { ...value, outcome: outcome === "committed" ? "recorded" : "existing" } : value);
 command(requestAttendanceCorrectionRoute, requestAttendanceCorrection);
 command(recordAssignmentProgressRoute, recordAssignmentProgress);
+get(listAttendanceLocationsRoute, listAttendanceLocations);
+// Account-wide, so a worker still decides about their own locations after leaving the business.
+command(shareAttendanceLocationRoute, shareAttendanceLocation, undefined, "account");
+command(removeAttendanceLocationRoute, removeAttendanceLocation, undefined, "account");

@@ -224,9 +224,14 @@ export const foremanVisitControlSchema = z.strictObject({
   permittedUpdates: z.array(shareKind),
   arrivalMap: arrivalMapSchema.nullable().optional(),
 });
+const locationMeasure = { distanceMeters: z.int().nonnegative(), accuracyMeters: z.number().nonnegative(), fixedAt: timestampSchema };
 const privateLogFields = { at: timestampSchema, actorName: displayText, customerUpdateId: updateId.nullable() };
 const logEntry = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("attendance"), ...privateLogFields, event: attendanceEventSchema }),
+  z.strictObject({
+    kind: z.literal("attendance"), ...privateLogFields, event: attendanceEventSchema,
+    // Absent alike when no location was saved, when it is still private and when it was removed before sharing.
+    sharedLocation: z.strictObject({ ...locationMeasure, sharedAt: timestampSchema }).optional(),
+  }),
   z.strictObject({ kind: z.literal("correction_request"), ...privateLogFields, request: correctionRequest }),
   z.strictObject({ kind: z.literal("setting_off"), ...privateLogFields, assignmentId, estimate: estimateReceipt }),
   z.strictObject({ kind: z.literal("work"), ...privateLogFields, activity: workStamp }),
@@ -245,6 +250,14 @@ export const visitLogSchema = z.discriminatedUnion("view", [
   }),
   z.strictObject({ view: z.literal("customer"), visitId, siteZone, stamps: z.array(customerUpdateSchema), page: paginationSchema }),
 ]);
+
+export const attendanceLocationInputSchema = geoPointSchema.extend({ accuracyMeters: z.number().nonnegative(), fixedAt: timestampSchema });
+// Only the worker who saved it reads this. `point` is null once they erased it from a shared record.
+export const savedAttendanceLocationSchema = z.strictObject({
+  id: attendanceEventId, kind: z.enum(ATTENDANCE_KINDS), actualAt: timestampSchema, jobReference: jobHeading.shape.reference, siteZone,
+  point: geoPointSchema.nullable(), ...locationMeasure, sharedAt: timestampSchema.nullable(),
+});
+const attendanceLocationCommand = z.object({ params: z.object({ id: attendanceEventId }), body: commandInputSchema(z.strictObject({})) });
 
 export const attendanceCaptureSchema = z.strictObject({
   id: attendanceEventId, kind: z.enum(ATTENDANCE_KINDS), actualAt: timestampSchema, capturedAt: timestampSchema,
@@ -312,6 +325,20 @@ export const recordAttendanceRoute = defineRoute({
 export const requestAttendanceCorrectionRoute = defineRoute({
   method: "POST", path: "/assignments/:id/request-correction", auth: "context", command: true,
   input: z.object({ params: assignmentParams, body: commandInputSchema(correctionPayload) }), output: correctionRequest,
+});
+export const listAttendanceLocationsRoute = defineRoute({
+  method: "GET", path: "/account/attendance-locations", auth: "session",
+  input: z.object({ query: paginationInputSchema.optional() }),
+  output: z.strictObject({ locations: z.array(savedAttendanceLocationSchema), page: paginationSchema }),
+});
+export const shareAttendanceLocationRoute = defineRoute({
+  method: "POST", path: "/account/attendance-locations/:id/share", auth: "session", command: true,
+  input: attendanceLocationCommand, output: savedAttendanceLocationSchema,
+});
+export const removeAttendanceLocationRoute = defineRoute({
+  method: "POST", path: "/account/attendance-locations/:id/remove", auth: "session", command: true,
+  // A shared record stays, without its point; a private one is gone.
+  input: attendanceLocationCommand, output: z.strictObject({ id: attendanceEventId, location: savedAttendanceLocationSchema.nullable() }),
 });
 export const recordAssignmentProgressRoute = defineRoute({
   method: "POST", path: "/assignments/:id/progress", auth: "context", command: true,
@@ -394,6 +421,8 @@ export type VisitLog = z.output<typeof visitLogSchema>;
 export type ForemanVisitControl = z.output<typeof foremanVisitControlSchema>;
 export type WorkerFieldShift = z.output<typeof workerFieldShiftSchema>;
 export type AttendanceEvent = z.output<typeof attendanceEventSchema>;
+export type AttendanceLocationInput = z.output<typeof attendanceLocationInputSchema>;
+export type SavedAttendanceLocation = z.output<typeof savedAttendanceLocationSchema>;
 export type AssignmentBriefing = z.output<typeof assignmentBriefingSchema>;
 export type CachedAssignmentBriefing = z.output<typeof cachedAssignmentBriefingSchema>;
 export type SafetyInstruction = z.output<typeof safetyInstructionSchema>;

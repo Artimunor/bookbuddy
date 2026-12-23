@@ -1,8 +1,8 @@
 import {
   acknowledgeSafetyInstructionRoute, askSafetyQuestionRoute, departAssignmentRoute, finishVisitWorkRoute, getAssignmentBriefingRoute,
   getSafetyInstructionRoute, getVisitLiveRoute, getVisitLogRoute, getWorkerFieldShiftRoute, issueSafetyInstructionRoute,
-  publishVisitUpdateRoute, recordAssignmentProgressRoute, recordAttendanceRoute, recordSafetyTeachBackRoute,
-  requestAttendanceCorrectionRoute, startVisitWorkRoute,
+  listAttendanceLocationsRoute, publishVisitUpdateRoute, recordAssignmentProgressRoute, recordAttendanceRoute, recordSafetyTeachBackRoute,
+  removeAttendanceLocationRoute, requestAttendanceCorrectionRoute, shareAttendanceLocationRoute, startVisitWorkRoute,
 } from "@plannearby/api-contract";
 import type { RouteRequest } from "@plannearby/api-contract";
 import type { ApiClient, RequestOptions } from "./client";
@@ -20,6 +20,12 @@ export function createFieldClient(api: ApiClient) {
       api.request(recordAttendanceRoute, { params: { id }, body }, options),
     requestAttendanceCorrection: (id: string, body: RouteRequest<typeof requestAttendanceCorrectionRoute.input>["body"], options?: RequestOptions) =>
       api.request(requestAttendanceCorrectionRoute, { params: { id }, body }, options),
+    listAttendanceLocations: (query?: RouteRequest<typeof listAttendanceLocationsRoute.input>["query"], options?: RequestOptions) =>
+      api.request(listAttendanceLocationsRoute, { query }, options),
+    shareAttendanceLocation: (id: string, body: RouteRequest<typeof shareAttendanceLocationRoute.input>["body"], options?: RequestOptions) =>
+      api.request(shareAttendanceLocationRoute, { params: { id }, body }, options),
+    removeAttendanceLocation: (id: string, body: RouteRequest<typeof removeAttendanceLocationRoute.input>["body"], options?: RequestOptions) =>
+      api.request(removeAttendanceLocationRoute, { params: { id }, body }, options),
     recordAssignmentProgress: (id: string, body: RouteRequest<typeof recordAssignmentProgressRoute.input>["body"], options?: RequestOptions) =>
       api.request(recordAssignmentProgressRoute, { params: { id }, body }, options),
     startVisitWork: (id: string, body: RouteRequest<typeof startVisitWorkRoute.input>["body"], options?: RequestOptions) =>
