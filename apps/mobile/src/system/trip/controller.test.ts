@@ -822,7 +822,8 @@ test("with timers paused, a departure that hangs is given up after its limit, an
   await move(0);
   expect(trips.getSnapshot().departure?.state).toBe("sending");
   world.clock += 1;
-  await move(0);
+  trips.check();
+  await settle();
   expect(trips.getSnapshot()).toMatchObject({ pending: true, departure: { state: "unanswered" } });
   trips.retryDeparture();
   await settle();
@@ -832,6 +833,58 @@ test("with timers paused, a departure that hangs is given up after its limit, an
   expect(world.departures).toHaveLength(3);
   expect(recorded.size).toBe(1);
   expect(trips.getSnapshot()).toMatchObject({ pending: false, departure: { state: "recorded" } });
+});
+
+test("off screen with the server down and the network still reported, positions retry the departure at most every 15 s until sharing starts", async () => {
+  const { world, trips, move } = await departing();
+  trips.setForeground(false);
+  world.clock += requestLimitMs;
+  await move(0);
+  expect(world.departures).toHaveLength(2);
+  world.departed = async () => ({ state: "unanswered" });
+  for (let step = 0; step < 12; step++) {
+    world.clock += 5 * second;
+    await move(step);
+  }
+  expect(world.departures).toHaveLength(6);
+  expect(world.requests).toEqual([]);
+  const { recorded, notices } = server(world);
+  for (let step = 0; step < 6; step++) {
+    world.clock += 5 * second;
+    await move(step);
+  }
+  expect(world.departures).toEqual(Array.from({ length: 7 }, () => departRequest()));
+  expect([...recorded.keys()]).toEqual(["visit-op"]);
+  expect(notices).toEqual(["visit-op"]);
+  expect(trips.getSnapshot()).toMatchObject({ pending: false, state: "sharing" });
+  expect(world.requests[0]).toBe("send visit");
+});
+
+test("a check-in drops the unanswered departure, shared or not, and never one of another assignment", async () => {
+  for (const shared of [true, false]) {
+    const { world, trips, answer, move } = await departing();
+    if (!shared) await trips.stop();
+    await answer("unanswered");
+    const { recorded } = server(world);
+    trips.dropDeparture("visit-assignment");
+    expect(world.watches.size).toBe(0);
+    trips.setOnline(true);
+    trips.setForeground(false);
+    trips.setForeground(true);
+    trips.retryDeparture();
+    await settle();
+    await move(1);
+    expect(recorded.size).toBe(0);
+    expect(world.requests).toEqual([]);
+    expect(trips.getSnapshot()).toMatchObject({ trip: null, departure: null, state: "off" });
+  }
+  const { world, trips, answer } = await departing();
+  await answer("unanswered");
+  const { recorded } = server(world);
+  trips.dropDeparture("other-assignment");
+  trips.setOnline(true);
+  await settle();
+  expect(recorded.size).toBe(1);
 });
 
 test("a reconnect of the locked phone sends the departure again and then shares", async () => {

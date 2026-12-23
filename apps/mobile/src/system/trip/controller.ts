@@ -100,9 +100,11 @@ export interface TripController {
    * With `departed`, nothing is sent before the last `depart()` is recorded, and capture ends if it is refused or unanswered at `closesAt`.
    */
   start: (target: TripTarget, departed?: { closesAt: number }) => Promise<TripStart>;
-  /** Sent again unchanged on reconnecting, on returning to the app and by `retryDeparture`, until the server gives a definite answer. */
+  /** Sent again unchanged on reconnecting, on returning to the app and by `retryDeparture`, and with the positions of a pending trip, until the server gives a definite answer. */
   depart: (request: DepartRequest) => void;
   retryDeparture: () => void;
+  /** Call it at check-in, shared trip or not: a departure recorded after that would announce somebody who is already there. */
+  dropDeparture: (assignmentId: string) => void;
   /** Ask the person for access. Call it only for something they just did. */
   request: () => Promise<boolean>;
   /** Capture ends at once. Resolves when the server has been asked to remove the point, or cannot be reached. */
@@ -134,6 +136,7 @@ export function createTripController({ capture, storage, now = Date.now }: {
   let pendingUntil = 0;
   let departure: { accountId: string; contextId: string; request: DepartRequest; shown: Departure } | null = null;
   let departing: { abort: AbortController; at: number } | null = null;
+  let departedAt = 0;
   let stops: PendingStop[] = [];
   let ready = false;
   let loading: Promise<void> | null = null;
@@ -297,12 +300,13 @@ export function createTripController({ capture, storage, now = Date.now }: {
     const { assignmentId } = current.shown;
     departing?.abort.abort();
     departing = null;
+    departedAt = now();
     if (via.offline()) {
       current.shown = { assignmentId, state: "unanswered" };
       publish();
       return;
     }
-    const flight = departing = { abort: new AbortController(), at: now() };
+    const flight = departing = { abort: new AbortController(), at: departedAt };
     const timer = setTimeout(() => flight.abort.abort(), requestLimitMs);
     current.shown = { assignmentId, state: "sending" };
     publish();
@@ -323,6 +327,15 @@ export function createTripController({ capture, storage, now = Date.now }: {
 
   function retryDeparture() {
     if (departure?.shown.state === "unanswered" || (departing && !within(departing.at, requestLimitMs))) void askDeparture();
+  }
+
+  function dropDeparture(assignmentId: string) {
+    if (departure?.shown.assignmentId !== assignmentId) return;
+    forgetDeparture();
+    pending = null;
+    dropHeld();
+    follow();
+    publish();
   }
 
   function depart(request: DepartRequest) {
@@ -346,6 +359,8 @@ export function createTripController({ capture, storage, now = Date.now }: {
   function take(fix: Fix) {
     giveUpOverdue();
     if (!endExpired()) {
+      // On a weak signal behind another app, positions are the only event left to try again on.
+      if (pending && !within(departedAt, requestLimitMs)) retryDeparture();
       if (now() - fix.at > maxFixAgeMs || (fix.accuracyMeters !== null && fix.accuracyMeters > maxAccuracyMeters)) return;
       latest = fix;
     }
@@ -528,6 +543,7 @@ export function createTripController({ capture, storage, now = Date.now }: {
     start,
     depart,
     retryDeparture,
+    dropDeparture,
     request,
     stop,
     getSnapshot: () => snapshot,

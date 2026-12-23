@@ -33,7 +33,7 @@ function AttendanceRoute() {
   const t = useT();
   const { preferences, active, start, stop, changePreferences } = useStatusCards();
   const card = active?.target.kind === "worker_shift" && active.target.id === f.assignmentId ? active : null;
-  const { trip, stop: stopTrip } = useTrip();
+  const { trip, stop: stopTrip, dropDeparture } = useTrip();
   const [cardBusy, setCardBusy] = useState(false); const [cardFailed, setCardFailed] = useState(false);
   const foregroundEpoch = useRef(0);
   const automatic = useRef<string | null>(null);
@@ -75,7 +75,10 @@ function AttendanceRoute() {
   async function record() {
     if (!eligible || guard.current || !repository) return;
     // Checking in ends the way there, whatever becomes of the record itself.
-    if (event === "arrival" && trip?.visitId === f.data?.visitId) void stopTrip();
+    if (event === "arrival") {
+      dropDeparture(f.assignmentId);
+      if (trip?.visitId === f.data?.visitId) void stopTrip();
+    }
     guard.current = true; setChosenEvent(event); setSaving(true); setFailure(false); const at = Date.now();
     const epoch = foregroundEpoch.current;
     const startAfterReceipt = event === "arrival" && !f.offline && preferences.statusCardsEnabled && preferences.workerOptIn === true && AppState.currentState === "active";
