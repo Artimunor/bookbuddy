@@ -45,7 +45,7 @@ export function LiveShiftView(p: { data: FieldShift | null; shiftId: string; ass
   const arrival = p.attendance.arrival ?? (d?.attendance.arrival ? { status: "recorded" as const, actualAt: d.attendance.arrival.actualAt } : review ? { status: "needs_review" as const } : null);
   const departure = p.attendance.departure ?? (d?.attendance.departure ? { status: "recorded" as const, actualAt: d.attendance.departure.actualAt } : review === "both" ? { status: "needs_review" as const } : null);
   const confirmedArrival = arrival?.status === "recorded"; const confirmedDeparture = departure?.status === "recorded";
-  const now = p.now ?? Date.now(); const travel = tripEstimate(d); const depart = departEntry(d, { arrived: !!arrival, held: hold }, now);
+  const now = p.now ?? Date.now(); const travel = arrival?.status === "needs_review" ? null : tripEstimate(d); const depart = departEntry(d, { arrived: !!arrival, held: hold }, now);
   const current: 0 | 1 | 2 | 3 | 4 = confirmedDeparture ? 4 : d?.work?.kind === "work_started" ? 3 : confirmedArrival ? 2 : travel ? 1 : 0;
   const label = !active ? t("mobile.liveShift.cancelled") : confirmedDeparture ? t("mobile.liveShift.departed") : hold && confirmedArrival ? t("mobile.liveShift.attendanceOnly") : confirmedArrival && d && now >= d.bookedWindow.endsAt ? t("mobile.liveShift.checkoutDue") : current === 3 ? t("mobile.liveShift.working") : confirmedArrival ? t("mobile.liveShift.onSite") : travel ? t("mobile.liveShift.onWay") : t("mobile.liveShift.confirmed");
   const zone = d?.siteZone;

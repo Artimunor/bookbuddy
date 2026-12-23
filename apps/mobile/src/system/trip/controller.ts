@@ -123,6 +123,21 @@ export interface TripController {
   check: () => void;
 }
 
+/** Runs `run` once for every departure recorded from now on, whichever attempt was the one answered. */
+export function onDepartureRecorded({ getSnapshot, subscribe }: Pick<TripController, "getSnapshot" | "subscribe">, run: () => void): () => void {
+  const recorded = () => {
+    const { departure } = getSnapshot();
+    return departure?.state === "recorded" ? `${departure.assignmentId}:${departure.at}` : null;
+  };
+  let last = recorded();
+  return subscribe(() => {
+    const next = recorded();
+    if (next === null || next === last) return;
+    last = next;
+    run();
+  });
+}
+
 /**
  * The one trip this phone may be sharing. Everything is driven by positions and app events, because
  * Android pauses JavaScript timers in the background.

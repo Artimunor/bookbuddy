@@ -14,7 +14,8 @@ import { useBeaconTheme } from "../../ui/theme";
 import { siteWindow } from "../c-01/clock";
 import { useRefreshable } from "../c-01/refreshable";
 import { MarketEntry } from "../market/Entry";
-import { nowProgress, urgentShift, type NowProgress } from "./progress";
+import { currentShift, needsWorker, nowProgress, sameDay, type NowProgress } from "./progress";
+import { refreshNow } from "./refresh";
 import { readingLanguageLabel } from "../s-12/language";
 import { useSessionHostOffers } from "../w-03/SessionOffer";
 import { Deadline, useClock } from "../w-03/Screen";
@@ -22,32 +23,18 @@ import { Deadline, useClock } from "../w-03/Screen";
 type Home = Extract<HomeProjection, { audience: "worker" }>;
 type CachedHome = Extract<CachedRead<"home">, { audience: "worker" }>;
 type Status = "idle" | "loading" | "ready" | "error" | "offline";
-const dayFormatters = new Map<string, Intl.DateTimeFormat>();
-function sameDay(a: number, b: number, zone: string) {
-  try {
-    let f = dayFormatters.get(zone);
-    if (!f) {
-      f = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" });
-      dayFormatters.set(zone, f);
-    }
-    return f.format(a) === f.format(b);
-  } catch {
-    return false;
-  }
-}
 const capsuleStates = { 0: "crewConfirmed", 1: "onTheWay", 2: "onSite", 4: "finished" } as const satisfies Record<NowProgress, string>;
 type Agenda = ShiftAgenda | CachedRead<"shift_agenda">;
 function todayShift(home: Home | CachedHome | null, agenda: Agenda | null, now: number) {
   const current = home?.assignment && home.assignment.assignment.state === "confirmed" && sameDay(home.assignment.assignment.window.startsAt, now, home.assignment.siteZone) ? home.assignment : null;
-  const upcoming = !current && agenda?.segment === "upcoming" ? agenda.rows.filter(row => sameDay(row.shift.startsAt, now, row.shift.siteZone)) : [];
-  const urgent = urgentShift(upcoming, now);
-  const offer = !current && !urgent ? home?.offers[0] : null;
-  const shift = urgent ?? (!offer ? upcoming[0] : null);
+  const row = !current && agenda?.segment === "upcoming" ? currentShift(agenda.rows, now) : undefined;
+  const offer = !current && !(row && needsWorker(row)) ? home?.offers[0] : null;
+  const shift = offer ? null : row;
   return { current, offer, shift, assignmentId: current?.assignment.assignmentId ?? shift?.assignment.id };
 }
 export default function NowScreen() {
-  const home = useRefreshable(useRemote(getHomeRoute, { query: {} }, { cache: { kind: "home" } }));
-  const agenda = useRefreshable(useRemote(listShiftsRoute, { query: { segment: "upcoming" } }, { cache: { kind: "shift_agenda" } }));
+  const home = useRefreshable(useRemote(getHomeRoute, { query: {} }, { cache: { kind: "home" }, followShifts: true }));
+  const agenda = useRefreshable(useRemote(listShiftsRoute, { query: { segment: "upcoming" } }, { cache: { kind: "shift_agenda" }, followShifts: true }));
   const { remote: hostOffersRead } = useSessionHostOffers();
   const hostOffers = useRefreshable(hostOffersRead);
   const router = useRouter(); const { bootstrap } = useSession(); const { entries } = useOutbox(); const data = home.data?.audience === "worker" ? home.data : null;
@@ -57,7 +44,7 @@ export default function NowScreen() {
   return <NowView data={data} status={home.status} lastConfirmedAt={home.lastConfirmedAt} agenda={agenda.data}
     hostOffers={hostOffers.status === "ready" ? hostOffers.data.offers : undefined} progress={nowProgress(fieldShift)}
     pendingCount={entries.filter(entry => entry.status === "queued").length} name={bootstrap?.account.displayName ?? ""} now={now}
-    onRetry={() => void home.refresh()} onRefresh={() => Promise.all([home.refresh(), agenda.refresh(), hostOffers.refresh(), sync.refresh()])} onNavigate={path => router.push(path as Href)} />;
+    onRetry={() => void home.refresh()} onRefresh={() => refreshNow([home, agenda, hostOffers], sync)} onNavigate={path => router.push(path as Href)} />;
 }
 export function NowView(p: { data: Home | CachedHome | null; status: Status; lastConfirmedAt: number | null; agenda: Agenda | null; hostOffers?: readonly WorkerSessionHostOffer[]; progress: NowProgress; pendingCount?: number; name: string; now: number; onRetry: () => void; onRefresh?: () => Promise<unknown>; onNavigate: (path: string) => void }) {
   const t = useT(); const format = useFormat(); const { color, field, radius, space } = useBeaconTheme(); const d = p.data; const zone = d?.siteZone;

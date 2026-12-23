@@ -4,10 +4,11 @@ import { useState } from "react";
 import { useRemote, type CachedRead } from "../../api";
 import { useFormat, useT } from "../../i18n";
 import { Button, Card, Screen, SegmentedControl } from "../../ui/controls";
-import { useRepository, useVisibilityGeneration } from "../../repository/hooks";
+import { useProjectionList, useRepository, useTopicRevision, useVisibilityGeneration } from "../../repository/hooks";
 import { Copy } from "../../ui/controls/shared";
 import { siteWindow } from "../c-01/clock";
 import { useRefreshable } from "../c-01/refreshable";
+import { nowProgress, type NowProgress } from "../w-01/progress";
 
 type Segment = ShiftAgenda["segment"];
 type Status = "idle" | "loading" | "ready" | "error" | "offline";
@@ -21,16 +22,22 @@ export default function ShiftsScreen() {
 function Shifts({ segment, onSegment }: { segment: Segment; onSegment: (segment: Segment) => void }) {
   const [cursor, setCursor] = useState<string | undefined>();
   const [previous, setPrevious] = useState<Array<Agenda["rows"][number]>>([]);
-  const remote = useRefreshable(useRemote(listShiftsRoute, { query: { segment, cursor } }, { cache: { kind: "shift_agenda" } }), `${segment}:${cursor ?? ""}`);
+  const changes = useTopicRevision(useRepository(), "shifts");
+  const [seen, setSeen] = useState(changes);
+  // Rows of earlier pages are not read again, so a change starts over from the first page.
+  if (seen !== changes) { setSeen(changes); setPrevious([]); setCursor(undefined); }
+  const remote = useRefreshable(useRemote(listShiftsRoute, { query: { segment, cursor } }, { cache: { kind: "shift_agenda" }, followShifts: true }), `${segment}:${cursor ?? ""}`);
+  const own = useProjectionList("worker_field_shift");
   const router = useRouter();
-  return <ShiftsView data={remote.data} previous={previous} status={remote.status} lastConfirmedAt={remote.lastConfirmedAt} segment={segment} onSegment={next => { setPrevious([]); setCursor(undefined); onSegment(next); }} onRetry={() => void remote.refresh()}
+  return <ShiftsView data={remote.data} progress={assignmentId => nowProgress(own.find(({ id }) => id === assignmentId))} previous={previous} status={remote.status} lastConfirmedAt={remote.lastConfirmedAt} segment={segment} onSegment={next => { setPrevious([]); setCursor(undefined); onSegment(next); }} onRetry={() => void remote.refresh()}
     // Pages after the first were appended to older ones; a pull goes back to the first page, which the read refreshes once it is stale.
     onRefresh={() => { if (!cursor) return remote.refresh(); setPrevious([]); setCursor(undefined); return Promise.resolve(); }} onMore={() => { if (remote.status !== "ready" || !remote.data.hasMore || !remote.data.cursor) return; const page = remote.data; setPrevious(rows => [...rows, ...page.rows]); setCursor(page.cursor!); }} onNavigate={path => router.push(path as Href)} />;
 }
-export function ShiftsView({ data, previous = [], status, lastConfirmedAt, segment, onSegment, onRetry, onRefresh, onMore, onNavigate }: { data: Agenda | null; previous?: Array<Agenda["rows"][number]>; status: Status; lastConfirmedAt: number | null; segment: Segment; onSegment: (s: Segment) => void; onRetry: () => void; onRefresh?: () => Promise<unknown>; onMore?: () => void; onNavigate: (path: string) => void }) {
+export function ShiftsView({ data, progress = () => 0, previous = [], status, lastConfirmedAt, segment, onSegment, onRetry, onRefresh, onMore, onNavigate }: { data: Agenda | null; progress?: (assignmentId: string) => NowProgress; previous?: Array<Agenda["rows"][number]>; status: Status; lastConfirmedAt: number | null; segment: Segment; onSegment: (s: Segment) => void; onRetry: () => void; onRefresh?: () => Promise<unknown>; onMore?: () => void; onNavigate: (path: string) => void }) {
   const t = useT(); const format = useFormat();
   const labels = { upcoming: t("mobile.crewSchedule.upcoming"), offers: t("mobile.crewSchedule.offers"), past: t("mobile.crewSchedule.past") };
   const outcomes = { completed: t("mobile.foremanHome.finished"), cancelled: t("mobile.customerHome.cancelled"), dropped: t("mobile.foremanHome.dropped"), released: t("mobile.crewSchedule.assignmentReleased") };
+  const stages: Record<NowProgress, string> = { 0: t("mobile.crewSchedule.confirmed"), 1: t("mobile.liveShift.onWay"), 2: t("mobile.liveShift.onSite"), 4: t("mobile.liveShift.departed") };
   const rows = [...(status === "offline" ? [] : previous), ...(data?.segment === segment ? data.rows : [])];
   const loading = status === "idle" || status === "loading";
   return <Screen title={t("mobile.crewSchedule.shifts")} loading={loading && !rows.length} onRefresh={onRefresh}>
@@ -48,7 +55,7 @@ export function ShiftsView({ data, previous = [], status, lastConfirmedAt, segme
         return <Card key={row.assignment.id}>
           <Copy variant="sectionTitle">{s.job.title}</Copy><Copy variant="supporting">{[s.job.reference, when].filter(Boolean).join(" · ")}</Copy>
           <Copy>{"task" in s && typeof s.task === "string" ? s.task : s.skill}</Copy>
-          <Copy>{"outcome" in row ? outcomes[row.outcome] : t("mobile.crewSchedule.confirmed")}</Copy>
+          <Copy>{"outcome" in row ? outcomes[row.outcome] : stages[progress(row.assignment.id)]}</Copy>
           {!("outcome" in row) && <Button label={t("mobile.crewSchedule.openShift")} variant="quiet" onPress={() => onNavigate(`/w/shifts/${s.id}?assignmentId=${encodeURIComponent(row.assignment.id)}`)} />}
         </Card>;
       }

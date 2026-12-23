@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createAccountChoice } from "../account-choice";
-import { createTripController, lateSendMs, pointLifeMs, rateLimitedMs, requestLimitMs, tripLimitMs, type DepartAnswer, type DepartRequest, type Fix, type OffScreen, type SendOutcome, type TripLink } from "./controller";
+import { createTripController, lateSendMs, onDepartureRecorded, pointLifeMs, rateLimitedMs, requestLimitMs, tripLimitMs, type DepartAnswer, type DepartRequest, type Fix, type OffScreen, type SendOutcome, type TripLink } from "./controller";
 
 const second = 1_000;
 const minute = 60 * second;
@@ -745,6 +745,46 @@ test("maps opened before the server answers: capture is already on, and the firs
   world.clock += 20 * second;
   await move(2);
   expect(world.requests).toEqual(["send visit", "send visit"]);
+});
+
+test("an accepted departure syncs exactly once, answered at once or by a resend, and a refused one never", async () => {
+  const syncs = (trips: Parameters<typeof onDepartureRecorded>[0]) => {
+    const counted = { count: 0, stop: () => {} };
+    counted.stop = onDepartureRecorded(trips, () => { counted.count++; });
+    return counted;
+  };
+  const first = await departing();
+  const counted = syncs(first.trips);
+  expect(counted.count).toBe(0);
+  await first.answer("recorded");
+  expect(counted.count).toBe(1);
+  await first.move(1);
+  first.world.clock += 20 * second;
+  await first.move(2);
+  first.trips.setForeground(false);
+  first.trips.setForeground(true);
+  await settle();
+  expect(counted.count).toBe(1);
+  counted.stop();
+  // Mounted again, it does not repeat a departure that is already known.
+  const again = syncs(first.trips);
+  first.world.clock += 20 * second;
+  await first.move(3);
+  expect(again.count).toBe(0);
+
+  const lost = await departing();
+  const resent = syncs(lost.trips);
+  await lost.answer("unanswered");
+  expect(resent.count).toBe(0);
+  server(lost.world);
+  lost.trips.retryDeparture();
+  await settle();
+  expect(resent.count).toBe(1);
+
+  const refused = await departing();
+  const none = syncs(refused.trips);
+  await refused.answer("refused");
+  expect(none.count).toBe(0);
 });
 
 test("a refused departure ends capture and sends nothing, neither held nor later", async () => {

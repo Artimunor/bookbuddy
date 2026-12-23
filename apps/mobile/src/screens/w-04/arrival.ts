@@ -2,7 +2,7 @@ import type { WorkerFieldShift } from "@plannearby/api-contract";
 import { ATTENDANCE_REVIEW_POLICY, visitTripRange } from "@plannearby/domain";
 import type { AttendanceProgress } from "../../repository/attendance";
 
-type ReviewedShift = Pick<WorkerFieldShift, "nextAction"> & {
+export type ReviewedShift = Pick<WorkerFieldShift, "nextAction"> & {
   attendance: { arrival: object | null; departure: object | null; pendingReviewEventIds: readonly string[] };
   bookedWindow: { startsAt: number; endsAt: number };
   work: { kind: string } | null;

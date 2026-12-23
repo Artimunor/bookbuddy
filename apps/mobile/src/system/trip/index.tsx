@@ -7,7 +7,7 @@ import { useSync } from "../../sync";
 import { Button, ScreenNoticeContext } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
 import { useBeaconTheme } from "../../ui/theme";
-import type { TripLink } from "./controller";
+import { onDepartureRecorded, type TripLink } from "./controller";
 import { describeTrip, trips } from "./runtime";
 
 export { initialShare, rememberShare } from "./runtime";
@@ -58,10 +58,8 @@ export function TripHost({ children }: { children: ReactNode }) {
   const sync = useSync();
   const refreshSync = useRef(sync.refresh);
   refreshSync.current = sync.refresh;
-  const { departure } = useSnapshot();
-  // The worker's own shift, and with it every Now page, learns of an accepted departure only through a sync; one per answer, also when a resend is the one answered.
-  const recorded = departure?.state === "recorded" ? `${departure.assignmentId}:${departure.at}` : null;
-  useEffect(() => { if (recorded) void refreshSync.current(); }, [recorded]);
+  // The worker's own shift, and with it every Now page, learns of an accepted departure only through a sync.
+  useEffect(() => onDepartureRecorded(trips, () => { void refreshSync.current(); }), []);
   const { checkAt } = useSnapshot();
   useEffect(() => {
     if (checkAt === null) return;
