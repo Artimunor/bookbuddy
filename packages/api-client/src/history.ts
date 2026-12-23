@@ -176,10 +176,16 @@ export function createHistoryController({ client, device, newOperationId, newAtt
     await sendCode(() => client.resend(attemptId, body));
   }
 
-  async function sendDeletion(body: DeleteBody) {
+  async function sendDeletion(body: DeleteBody, repeated: boolean) {
     set({ busy: "deletion", problem: null });
     const result = await client.deleteHistory(body);
-    if (!result.ok && lost(result.error)) { set({ busy: null, problem: { kind: "unconfirmed", request: "deletion" } }); return; }
+    // A repeat that never left, or that a session ended since then may not make, says nothing about the first request.
+    const unheard = !result.ok && (lost(result.error) || repeated && !["CONFLICT", "NOT_FOUND", "RATE_LIMITED"].includes(result.error.code));
+    if (unheard) {
+      if (result.error.code === "UNAUTHENTICATED") onUnauthenticated?.();
+      set({ busy: null, problem: { kind: "unconfirmed", request: "deletion" } });
+      return;
+    }
     deletion = null;
     if (!result.ok) {
       if (result.error.code === "CONFLICT" || result.error.code === "NOT_FOUND") {
@@ -202,11 +208,11 @@ export function createHistoryController({ client, device, newOperationId, newAtt
     const groups: DeleteBody["payload"]["groups"] = {};
     for (const group of state.chosen) groups[group] = state.history.groups[group];
     deletion = { operationId: newOperationId(), payload: { ...device, groups, asOf: state.history.asOf, attempt: attempt.attemptId, code } };
-    await sendDeletion(deletion);
+    await sendDeletion(deletion, false);
   }
 
   async function retryDeletion() {
-    if (!state.busy && deletion) await sendDeletion(deletion);
+    if (!state.busy && deletion) await sendDeletion(deletion, true);
   }
 
   function back() {

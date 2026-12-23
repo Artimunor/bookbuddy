@@ -30,17 +30,22 @@ const attempt = (change: Partial<EmailAttempt> = {}): Answer => () => ({ data: {
 const deleted: Answer = { data: { status: "deleted", history: left } };
 
 /** Answers through the real typed client, so that a body the contract refuses never reaches `calls`. */
-function screen(...answers: Answer[]) {
+function screen(...answers: (Answer | "unsent")[]) {
   const calls: { path: string; body: Sent }[] = [];
   const purged: string[][] = [];
   let signedOut = 0, ids = 0, tokens = 0;
   const controller = createHistoryController({
     client: createAuthClient(createApiClient({
-      baseUrl: "/api/v1", getSession: () => null, getLocale: () => "en",
+      baseUrl: "/api/v1", getLocale: () => "en",
+      getSession: () => {
+        if (answers[0] !== "unsent") return null;
+        answers.shift();
+        throw new Error("The session cannot be read");
+      },
       async fetch(url, init) {
         calls.push({ path: url.replace("/api/v1", ""), body: init.body ? JSON.parse(String(init.body)) : undefined });
         const next = answers.shift();
-        if (!next) throw new Error(`Unexpected request to ${url}`);
+        if (!next || next === "unsent") throw new Error(`Unexpected request to ${url}`);
         if (next === "lost") throw new TypeError("Connection lost");
         const answer = typeof next === "function" ? next() : next;
         return "data" in answer
@@ -54,7 +59,7 @@ function screen(...answers: Answer[]) {
   return { controller, calls, purged, state: controller.getState, signedOut: () => signedOut };
 }
 
-async function atCode(...answers: Answer[]) {
+async function atCode(...answers: (Answer | "unsent")[]) {
   const view = screen({ data: preview }, attempt(), ...answers);
   await view.controller.load();
   view.controller.choose("places", true);
@@ -119,6 +124,31 @@ test("a lost answer to a deletion repeats the identical request, and nothing els
   expect(calls).toEqual([calls[0]!, calls[0]!, calls[0]!]);
   expect(state()).toMatchObject({ step: "done", deleted: ["places", "notices"] });
   expect(purged).toHaveLength(1);
+});
+
+test("after a lost answer, an ended session or a repeat that never left does not say that nothing was deleted", async () => {
+  const { controller, calls, purged, state, signedOut } = await atCode(lost, "unsent", { error: { code: "UNAUTHENTICATED" }, status: 401 }, deleted);
+  const unconfirmed = { step: "code", busy: null, problem: { kind: "unconfirmed", request: "deletion" } };
+  await controller.confirm("123456");
+  await controller.retryDeletion();
+  expect(state()).toMatchObject(unconfirmed);
+  expect(calls).toHaveLength(1);
+  await controller.retryDeletion();
+  expect(state()).toMatchObject(unconfirmed);
+  expect(signedOut()).toBe(1);
+  // Signed in again, the same request still tells what happened.
+  await controller.retryDeletion();
+  expect(calls).toEqual([calls[0]!, calls[0]!, calls[0]!]);
+  expect(state().step).toBe("done");
+  expect(purged).toHaveLength(1);
+});
+
+test("a first request that never left or was refused did delete nothing", async () => {
+  const { controller, state } = await atCode("unsent", { error: { code: "UNAUTHENTICATED" }, status: 401 });
+  await controller.confirm("123456");
+  expect(state().problem).toEqual({ kind: "failed" });
+  await controller.confirm("123456");
+  expect(state().problem).toEqual({ kind: "failed" });
 });
 
 test("a wrong code deletes nothing, and the next try is a new request", async () => {
