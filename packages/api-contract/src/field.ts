@@ -231,7 +231,7 @@ const logEntry = z.discriminatedUnion("kind", [
     kind: z.literal("attendance"), ...privateLogFields, event: attendanceEventSchema,
     // Sent only where the query asks with locations=1: apps installed before it refuse the whole log over an unknown key.
     // Absent alike when no location was saved, when it is still private and when it was removed before sharing.
-    sharedLocation: z.strictObject({ ...locationMeasure, sharedAt: timestampSchema }).optional(),
+    sharedLocation: z.strictObject(locationMeasure).optional(),
   }),
   z.strictObject({ kind: z.literal("correction_request"), ...privateLogFields, request: correctionRequest }),
   z.strictObject({ kind: z.literal("setting_off"), ...privateLogFields, assignmentId, estimate: estimateReceipt }),

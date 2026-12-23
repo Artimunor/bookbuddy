@@ -613,7 +613,7 @@ test("sharing gives the foreman the distance and never the point; erasing the po
     const [entry] = await f.log();
     expect(shared).toMatchObject({ distanceMeters: 56, sharedDistanceMeters: 60 });
     expect(entry).toEqual({ ...unflagged[0]!, sharedLocation: {
-      distanceMeters: 60, accuracyMeters: 12.5, fixedAt: shared.fixedAt, sharedAt: shared.sharedAt! } } as never);
+      distanceMeters: 60, accuracyMeters: 12.5, fixedAt: shared.fixedAt } } as never);
     expect(JSON.stringify(entry)).not.toMatch(/latitude|longitude|0\.000/);
     const customer = await (await f.request("foreman", "/visits/visit/log?view=customer&locations=1", "GET")).text();
     expect(customer).not.toMatch(/ocation|istance/);

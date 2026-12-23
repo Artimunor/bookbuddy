@@ -46,7 +46,7 @@ const sharedDistance = (l: string) => `CASE WHEN ${l}.distance_meters < 1000 THE
 
 /** Merges into a site-log entry. An absent key looks the same whatever the reason. */
 export const sharedLocationPatch = (l: string) => `CASE WHEN ${l}.shared_at IS NOT NULL THEN json_object('sharedLocation', json_object(
-  'distanceMeters', ${sharedDistance(l)}, 'accuracyMeters', ${l}.accuracy_meters, 'fixedAt', ${l}.fixed_at, 'sharedAt', ${l}.shared_at)) ELSE '{}' END`;
+  'distanceMeters', ${sharedDistance(l)}, 'accuracyMeters', ${l}.accuracy_meters, 'fixedAt', ${l}.fixed_at)) ELSE '{}' END`;
 
 const savedLocation = `json_object('id', e.id, 'kind', e.kind, 'actualAt', e.actual_at, 'jobReference', j.reference, 'siteZone', j.site_zone,
   'point', json(CASE WHEN l.latitude IS NOT NULL THEN json_object('latitude', l.latitude, 'longitude', l.longitude) END),
