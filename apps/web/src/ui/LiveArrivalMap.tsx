@@ -166,6 +166,7 @@ export function LiveArrivalMap({
   const { width: w, height: h, centerWorldX, centerWorldY } = viewport;
   const destPt = projectToViewport(map.destination, viewport);
   const anyLive = positioned.some(({ step }) => step === "live");
+  const ownLive = positioned.some(({ marker, step }) => marker.isViewer && step === "live");
   // A new view replaces its markers. Within one view a moved marker glides.
   const view = `${viewport.zoom}/${centerWorldX}/${centerWorldY}/${w}`;
   const ox = -(((centerWorldX % 72) + 72) % 72);
@@ -287,8 +288,8 @@ export function LiveArrivalMap({
         {(() => {
           const dx = Math.max(18, Math.min(w - 18, destPt.x));
           const dy = Math.max(18, Math.min(h - 18, destPt.y));
-          const hasTravelerBelow = positioned.some((t) => t.y > dy + 6);
-          const labelAbove = dy > 52 && (dy > h - 48 || hasTravelerBelow);
+          const crowded = (side: 1 | -1) => positioned.some((t) => Math.abs(t.x - dx) < 72 && (t.y - dy) * side > 0 && (t.y - dy) * side < 60);
+          const labelAbove = dy > 52 && (dy > h - 48 || (crowded(1) && !crowded(-1)));
           return (
             <div
               className="bb-map-dest-pin"
@@ -395,7 +396,7 @@ export function LiveArrivalMap({
       {onToggleShare ? (
         <div className="bb-map-footer">
           <div className="bb-map-share-row">
-            {isSharing ? (
+            {isSharing && ownLive ? (
               <span className="bb-badge bb-tone" data-tone="success">{copy.sharing}</span>
             ) : null}
             <button

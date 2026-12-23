@@ -731,7 +731,7 @@ export function LiveArrivalMap({
       {onToggleShare ? (
         <View style={[styles.footerSection, { borderTopColor: color.separator, paddingTop: space.grid[3], gap: space.grid[2] }]}>
           <View style={styles.shareBar}>
-            {isSharing ? (
+            {isSharing && live.some(({ marker }) => marker.isViewer) ? (
               <View style={[styles.sharingStatusPill, { backgroundColor: color.successSoft, borderRadius: radius.pill }]}>
                 <View style={[styles.statusDot, { backgroundColor: color.successInk }]} />
                 <Text style={[type.caption, { color: color.successInk, fontWeight: "700" }]}>{copy.sharing}</Text>
