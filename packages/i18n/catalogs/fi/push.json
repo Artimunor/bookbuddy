@@ -1,6 +1,8 @@
 {
   "push.coverOffer.body": "Sinulle on tuuraustarjous. Tarkista se avaamalla Plan Nearby.",
   "push.crewDeparted.body": "Työryhmä on matkalla. Seuraa käyntiä avaamalla Plan Nearby.",
+  "push.deleteHistory.body": "Koodisi on {code}. Kun syötät sen, Plan Nearby -sovelluksessa valitsemasi historia poistetaan pysyvästi. Tätä ei voi perua. Koodi on voimassa 10 minuuttia sen pyytämisestä. Jos et ole pyytänyt poistamaan mitään, älä syötä koodia äläkä anna sitä kenellekään.",
+  "push.deleteHistory.subject": "Koodi Plan Nearby -historiasi poistamiseen",
   "push.generic.body": "Sinulla on uusi päivitys.",
   "push.generic.title": "Plan Nearby",
   "push.placeInvite.body": "Sinulle on kutsu. Tarkista se avaamalla Plan Nearby."

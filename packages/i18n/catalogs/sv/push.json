@@ -1,6 +1,8 @@
 {
   "push.coverOffer.body": "Du har fått ett inhoppserbjudande. Öppna Plan Nearby för att granska det.",
   "push.crewDeparted.body": "Teamet är på väg. Öppna Plan Nearby för att följa besöket.",
+  "push.deleteHistory.body": "Din kod är {code}. När du anger den raderas historiken som du har valt i Plan Nearby för gott. Det går inte att ångra. Koden gäller i 10 minuter efter att du bad om den. Om du inte har bett om att radera något ska du inte ange koden eller ge den till någon.",
+  "push.deleteHistory.subject": "Kod för att radera din historik i Plan Nearby",
   "push.generic.body": "Du har en uppdatering.",
   "push.generic.title": "Plan Nearby",
   "push.placeInvite.body": "Du har fått en inbjudan. Öppna Plan Nearby för att granska den."

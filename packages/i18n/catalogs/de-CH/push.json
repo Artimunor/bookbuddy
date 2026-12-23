@@ -1,6 +1,8 @@
 {
   "push.coverOffer.body": "Sie haben ein Vertretungsangebot. Öffnen Sie Plan Nearby, um es zu prüfen.",
   "push.crewDeparted.body": "Das Team ist unterwegs. Öffne Plan Nearby, um den Besuch zu verfolgen.",
+  "push.deleteHistory.body": "Dein Code lautet {code}. Wenn du ihn eingibst, wird der Verlauf, den du in Plan Nearby ausgewählt hast, endgültig gelöscht. Das lässt sich nicht rückgängig machen. Der Code ist ab der Anforderung 10 Minuten gültig. Wenn du nichts löschen wolltest, gib diesen Code nicht ein und gib ihn an niemanden weiter.",
+  "push.deleteHistory.subject": "Code zum Löschen deines Verlaufs in Plan Nearby",
   "push.generic.body": "Es gibt eine Aktualisierung.",
   "push.generic.title": "Plan Nearby",
   "push.placeInvite.body": "Sie haben eine Einladung. Öffnen Sie Plan Nearby, um sie zu prüfen."

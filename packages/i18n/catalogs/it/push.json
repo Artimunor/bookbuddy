@@ -1,6 +1,8 @@
 {
   "push.coverOffer.body": "Hai un’offerta di sostituzione. Apri Plan Nearby per esaminarla.",
   "push.crewDeparted.body": "La squadra è in arrivo. Apri Plan Nearby per seguire la visita.",
+  "push.deleteHistory.body": "Il tuo codice è {code}. Inserendolo elimini definitivamente la cronologia che hai selezionato in Plan Nearby. L’operazione non può essere annullata. Il codice è valido per 10 minuti dalla richiesta. Se non hai chiesto di eliminare nulla, non inserire questo codice e non darlo a nessuno.",
+  "push.deleteHistory.subject": "Codice per eliminare la tua cronologia di Plan Nearby",
   "push.generic.body": "Hai un aggiornamento.",
   "push.generic.title": "Plan Nearby",
   "push.placeInvite.body": "Hai un invito. Apri Plan Nearby per esaminarlo."

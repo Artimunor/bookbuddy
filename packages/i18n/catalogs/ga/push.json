@@ -1,6 +1,8 @@
 {
   "push.coverOffer.body": "Tá tairiscint ionadaíochta agat. Oscail Plan Nearby chun í a athbhreithniú.",
   "push.crewDeparted.body": "Tá an criú ar an mbealach. Oscail Plan Nearby chun an chuairt a leanúint.",
+  "push.deleteHistory.body": "Is é {code} do chód. Má chuireann tú isteach é, scriosfar go buan an stair a roghnaigh tú in Plan Nearby. Ní féidir é seo a chealú. Tá an cód bailí ar feadh 10 nóiméad tar éis duit é a iarraidh. Murar iarr tú aon rud a scriosadh, ná cuir an cód seo isteach agus ná tabhair d’aon duine é.",
+  "push.deleteHistory.subject": "Cód chun do stair in Plan Nearby a scriosadh",
   "push.generic.body": "Tá nuashonrú agat.",
   "push.generic.title": "Plan Nearby",
   "push.placeInvite.body": "Tá cuireadh agat. Oscail Plan Nearby chun é a athbhreithniú."

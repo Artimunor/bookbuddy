@@ -2345,6 +2345,8 @@
   "mobile.you.worker": "Worker role name.",
   "push.coverOffer.body": "Lock-screen prompt for the intended worker. Do not identify the shift, location or customer; opening the app does not accept the offer.",
   "push.crewDeparted.body": "Lock-screen push body for the customer when the first crew member sets off for a booked visit. Never include a worker or company name, an address or a time: the phone's lock screen may show it to anyone.",
+  "push.deleteHistory.body": "Plain-text email with the code that confirms Delete history. {code} is six digits. It must say that entering the code permanently deletes the selected history, so nobody can be talked into reading it out as a sign-in code. Not everything is deleted, only what the person selected.",
+  "push.deleteHistory.subject": "Subject of the email with the code that confirms Delete history. It must not read like a sign-in code.",
   "push.generic.body": "Generic lock-screen push body for a new update. Never include a name, address, amount or message content.",
   "push.generic.title": "App title displayed on the lock screen. Keep the brand unchanged.",
   "push.placeInvite.body": "Lock-screen prompt for an invitation. Does not identify the property or sender.",

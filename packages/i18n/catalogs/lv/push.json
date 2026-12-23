@@ -1,6 +1,8 @@
 {
   "push.coverOffer.body": "Jums ir aizvietošanas piedāvājums. Atveriet Plan Nearby, lai to pārskatītu.",
   "push.crewDeparted.body": "Brigāde ir ceļā. Atveriet Plan Nearby, lai sekotu apmeklējumam.",
+  "push.deleteHistory.body": "Jūsu kods ir {code}. To ievadot, vēsture, ko atlasījāt lietotnē Plan Nearby, tiks neatgriezeniski dzēsta. To nevar atsaukt. Kods ir derīgs 10 minūtes pēc tā pieprasīšanas. Ja nelūdzāt neko dzēst, neievadiet šo kodu un nevienam to nedodiet.",
+  "push.deleteHistory.subject": "Kods jūsu Plan Nearby vēstures dzēšanai",
   "push.generic.body": "Jums ir atjauninājums.",
   "push.generic.title": "Plan Nearby",
   "push.placeInvite.body": "Jums ir uzaicinājums. Atveriet Plan Nearby, lai to pārskatītu."

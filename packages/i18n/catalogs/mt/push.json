@@ -1,6 +1,8 @@
 {
   "push.coverOffer.body": "Għandek offerta ta’ sostituzzjoni. Iftaħ Plan Nearby biex tirrevediha.",
   "push.crewDeparted.body": "It-tim fi triqtu. Iftaħ Plan Nearby biex issegwi ż-żjara.",
+  "push.deleteHistory.body": "Il-kodiċi tiegħek hu {code}. Jekk iddaħħlu, l-istorja li għażilt fi Plan Nearby titħassar għalkollox. Dan ma jistax jitreġġa’ lura. Il-kodiċi jibqa’ validu għal 10 minuti minn meta tkun tlabtu. Jekk ma tlabtx li tħassar xejn, iddaħħalx dan il-kodiċi u tagħtih lil ħadd.",
+  "push.deleteHistory.subject": "Kodiċi biex tħassar l-istorja tiegħek fi Plan Nearby",
   "push.generic.body": "Għandek aġġornament.",
   "push.generic.title": "Plan Nearby",
   "push.placeInvite.body": "Għandek stedina. Iftaħ Plan Nearby biex tirrevediha."

@@ -1,6 +1,8 @@
 {
   "push.coverOffer.body": "Máte nabídku záskoku. Otevřete Plan Nearby a zkontrolujte ji.",
   "push.crewDeparted.body": "Tým je na cestě. Návštěvu můžete sledovat v Plan Nearby.",
+  "push.deleteHistory.body": "Váš kód je {code}. Jeho zadáním trvale smažete historii, kterou jste vybrali v Plan Nearby. Tuto akci nelze vrátit zpět. Kód platí 10 minut od vyžádání. Pokud jste o žádné smazání nežádali, kód nezadávejte a nikomu ho nesdělujte.",
+  "push.deleteHistory.subject": "Kód ke smazání vaší historie v Plan Nearby",
   "push.generic.body": "Máte novou aktualizaci.",
   "push.generic.title": "Plan Nearby",
   "push.placeInvite.body": "Máte pozvánku. Otevřete Plan Nearby a prohlédněte si ji."

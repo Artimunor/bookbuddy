@@ -1,6 +1,8 @@
 {
   "push.coverOffer.body": "Turite pavadavimo pasiūlymą. Atidarykite „Plan Nearby“, kad peržiūrėtumėte.",
   "push.crewDeparted.body": "Komanda jau pakeliui. Atidarykite „Plan Nearby“ ir stebėkite vizitą.",
+  "push.deleteHistory.body": "Jūsų kodas: {code}. Jį įvedus, istorija, kurią pasirinkote programoje „Plan Nearby“, bus ištrinta visam laikui. To atšaukti negalima. Kodas galioja 10 minučių nuo tada, kai jo paprašėte. Jei neprašėte nieko ištrinti, šio kodo neįveskite ir niekam jo neduokite.",
+  "push.deleteHistory.subject": "Kodas jūsų „Plan Nearby“ istorijai ištrinti",
   "push.generic.body": "Turite atnaujinimą.",
   "push.generic.title": "Plan Nearby",
   "push.placeInvite.body": "Turite kvietimą. Atidarykite „Plan Nearby“, kad peržiūrėtumėte."

@@ -1,6 +1,8 @@
 {
   "push.coverOffer.body": "Þú átt tilboð um afleysingu. Opnaðu Plan Nearby til að skoða það.",
   "push.crewDeparted.body": "Vinnuflokkurinn er á leiðinni. Opnaðu Plan Nearby til að fylgjast með heimsókninni.",
+  "push.deleteHistory.body": "Kóðinn þinn er {code}. Þegar hann er sleginn inn er sögunni sem þú valdir í Plan Nearby eytt endanlega. Ekki er hægt að afturkalla það. Kóðinn gildir í 10 mínútur frá því að þú baðst um hann. Ef þú baðst ekki um að eyða neinu skaltu ekki slá þennan kóða inn og ekki gefa hann neinum.",
+  "push.deleteHistory.subject": "Kóði til að eyða sögunni þinni í Plan Nearby",
   "push.generic.body": "Þú átt nýja uppfærslu.",
   "push.generic.title": "Plan Nearby",
   "push.placeInvite.body": "Þú átt boð. Opnaðu Plan Nearby til að skoða það."

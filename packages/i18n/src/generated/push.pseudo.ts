@@ -5,6 +5,8 @@ export default {
   "ar-XB": {
     "push.coverOffer.body": [{"type":0,"value":"\u202eYou have a cover offer. Open Plan Nearby to review it.\u202c"}],
     "push.crewDeparted.body": [{"type":0,"value":"\u202eThe crew is on the way. Open Plan Nearby to follow the visit.\u202c"}],
+    "push.deleteHistory.body": [{"type":0,"value":"\u202eYour code is\u202c "},{"type":1,"value":"code"},{"type":0,"value":"\u202e. Entering it permanently deletes the history you selected in Plan Nearby. This cannot be undone. The code is valid for 10 minutes after you requested it. If you did not ask to delete anything, do not enter this code or give it to anyone.\u202c"}],
+    "push.deleteHistory.subject": [{"type":0,"value":"\u202eCode to delete your Plan Nearby history\u202c"}],
     "push.generic.body": [{"type":0,"value":"\u202eYou have an update.\u202c"}],
     "push.generic.title": [{"type":0,"value":"\u202ePlan Nearby\u202c"}],
     "push.placeInvite.body": [{"type":0,"value":"\u202eYou have an invitation. Open Plan Nearby to review it.\u202c"}],
@@ -12,6 +14,8 @@ export default {
   "en-XA": {
     "push.coverOffer.body": [{"type":0,"value":"Ÿôü ħáṽë á çôṽëř ôƒƒëř. Ôþëñ Þľáñ Ñëářƀÿ ţô řëṽïëŵ ïţ.~~~~~~~~~~~~~~~~~~~~~~"}],
     "push.crewDeparted.body": [{"type":0,"value":"Ţħë çřëŵ ïš ôñ ţħë ŵáÿ. Ôþëñ Þľáñ Ñëářƀÿ ţô ƒôľľôŵ ţħë ṽïšïţ.~~~~~~~~~~~~~~~~~~~~~~~~"}],
+    "push.deleteHistory.body": [{"type":0,"value":"Ÿôüř çôďë ïš~~~~~ "},{"type":1,"value":"code"},{"type":0,"value":". Ëñţëřïñğ ïţ þëřṁáñëñţľÿ ďëľëţëš ţħë ħïšţôřÿ ÿôü šëľëçţëď ïñ Þľáñ Ñëářƀÿ. Ţħïš çáññôţ ƀë üñďôñë. Ţħë çôďë ïš ṽáľïď ƒôř 10 ṁïñüţëš áƒţëř ÿôü řëɋüëšţëď ïţ. Ïƒ ÿôü ďïď ñôţ ášķ ţô ďëľëţë áñÿţħïñğ, ďô ñôţ ëñţëř ţħïš çôďë ôř ğïṽë ïţ ţô áñÿôñë.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~"}],
+    "push.deleteHistory.subject": [{"type":0,"value":"Çôďë ţô ďëľëţë ÿôüř Þľáñ Ñëářƀÿ ħïšţôřÿ~~~~~~~~~~~~~~~~"}],
     "push.generic.body": [{"type":0,"value":"Ÿôü ħáṽë áñ üþďáţë.~~~~~~~~"}],
     "push.generic.title": [{"type":0,"value":"Þľáñ Ñëářƀÿ~~~~"}],
     "push.placeInvite.body": [{"type":0,"value":"Ÿôü ħáṽë áñ ïñṽïţáţïôñ. Ôþëñ Þľáñ Ñëářƀÿ ţô řëṽïëŵ ïţ.~~~~~~~~~~~~~~~~~~~~~~"}],

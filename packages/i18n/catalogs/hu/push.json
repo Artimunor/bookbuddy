@@ -1,6 +1,8 @@
 {
   "push.coverOffer.body": "Helyettesítési ajánlatod érkezett. Nyisd meg a Plan Nearby alkalmazást a megtekintéséhez.",
   "push.crewDeparted.body": "A csapat úton van. A látogatás követéséhez nyisd meg a Plan Nearby alkalmazást.",
+  "push.deleteHistory.body": "A kódod: {code}. A megadásával véglegesen törlöd a Plan Nearby alkalmazásban kiválasztott előzményeidet. Ez nem vonható vissza. A kód a kéréstől számított 10 percig érvényes. Ha nem kérted semminek a törlését, ne add meg ezt a kódot, és ne oszd meg senkivel.",
+  "push.deleteHistory.subject": "Kód a Plan Nearby-előzményeid törléséhez",
   "push.generic.body": "Új frissítés érkezett.",
   "push.generic.title": "Plan Nearby",
   "push.placeInvite.body": "Meghívód érkezett. Nyisd meg a Plan Nearby alkalmazást a megtekintéséhez."

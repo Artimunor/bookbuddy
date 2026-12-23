@@ -5,6 +5,8 @@ export default {
   "bg": {
     "push.coverOffer.body": [{"type":0,"value":"Имате предложение за заместване. Отворете Plan Nearby, за да го прегледате."}],
     "push.crewDeparted.body": [{"type":0,"value":"Екипът е на път. Отворете Plan Nearby, за да следите посещението."}],
+    "push.deleteHistory.body": [{"type":0,"value":"Кодът ви е "},{"type":1,"value":"code"},{"type":0,"value":". Въвеждането му изтрива окончателно избраната от вас история в Plan Nearby. Това не може да бъде отменено. Кодът е валиден 10 минути, след като го поискате. Ако не сте искали да изтривате нищо, не въвеждайте този код и не го давайте на никого."}],
+    "push.deleteHistory.subject": [{"type":0,"value":"Код за изтриване на историята ви в Plan Nearby"}],
     "push.generic.body": [{"type":0,"value":"Имате актуализация."}],
     "push.generic.title": [{"type":0,"value":"Plan Nearby"}],
     "push.placeInvite.body": [{"type":0,"value":"Имате покана. Отворете Plan Nearby, за да я прегледате."}],
@@ -12,6 +14,8 @@ export default {
   "cs": {
     "push.coverOffer.body": [{"type":0,"value":"Máte nabídku záskoku. Otevřete Plan Nearby a zkontrolujte ji."}],
     "push.crewDeparted.body": [{"type":0,"value":"Tým je na cestě. Návštěvu můžete sledovat v Plan Nearby."}],
+    "push.deleteHistory.body": [{"type":0,"value":"Váš kód je "},{"type":1,"value":"code"},{"type":0,"value":". Jeho zadáním trvale smažete historii, kterou jste vybrali v Plan Nearby. Tuto akci nelze vrátit zpět. Kód platí 10 minut od vyžádání. Pokud jste o žádné smazání nežádali, kód nezadávejte a nikomu ho nesdělujte."}],
+    "push.deleteHistory.subject": [{"type":0,"value":"Kód ke smazání vaší historie v Plan Nearby"}],
     "push.generic.body": [{"type":0,"value":"Máte novou aktualizaci."}],
     "push.generic.title": [{"type":0,"value":"Plan Nearby"}],
     "push.placeInvite.body": [{"type":0,"value":"Máte pozvánku. Otevřete Plan Nearby a prohlédněte si ji."}],
@@ -19,6 +23,8 @@ export default {
   "da": {
     "push.coverOffer.body": [{"type":0,"value":"Du har et afløsertilbud. Åbn Plan Nearby for at gennemgå det."}],
     "push.crewDeparted.body": [{"type":0,"value":"Holdet er på vej. Åbn Plan Nearby for at følge besøget."}],
+    "push.deleteHistory.body": [{"type":0,"value":"Din kode er "},{"type":1,"value":"code"},{"type":0,"value":". Når du indtaster den, slettes den historik, du har valgt i Plan Nearby, permanent. Det kan ikke fortrydes. Koden gælder i 10 minutter, efter at du bad om den. Hvis du ikke har bedt om at slette noget, må du ikke indtaste koden eller give den til nogen."}],
+    "push.deleteHistory.subject": [{"type":0,"value":"Kode til at slette din historik i Plan Nearby"}],
     "push.generic.body": [{"type":0,"value":"Du har en opdatering."}],
     "push.generic.title": [{"type":0,"value":"Plan Nearby"}],
     "push.placeInvite.body": [{"type":0,"value":"Du har en invitation. Åbn Plan Nearby for at gennemgå den."}],
@@ -26,6 +32,8 @@ export default {
   "de": {
     "push.coverOffer.body": [{"type":0,"value":"Sie haben ein Vertretungsangebot. Öffnen Sie Plan Nearby, um es zu prüfen."}],
     "push.crewDeparted.body": [{"type":0,"value":"Das Team ist unterwegs. Öffne Plan Nearby, um den Besuch zu verfolgen."}],
+    "push.deleteHistory.body": [{"type":0,"value":"Dein Code lautet "},{"type":1,"value":"code"},{"type":0,"value":". Wenn du ihn eingibst, wird der Verlauf, den du in Plan Nearby ausgewählt hast, endgültig gelöscht. Das lässt sich nicht rückgängig machen. Der Code ist ab der Anforderung 10 Minuten gültig. Wenn du nichts löschen wolltest, gib diesen Code nicht ein und gib ihn an niemanden weiter."}],
+    "push.deleteHistory.subject": [{"type":0,"value":"Code zum Löschen deines Verlaufs in Plan Nearby"}],
     "push.generic.body": [{"type":0,"value":"Es gibt eine Aktualisierung."}],
     "push.generic.title": [{"type":0,"value":"Plan Nearby"}],
     "push.placeInvite.body": [{"type":0,"value":"Sie haben eine Einladung. Öffnen Sie Plan Nearby, um sie zu prüfen."}],
@@ -33,6 +41,8 @@ export default {
   "de-CH": {
     "push.coverOffer.body": [{"type":0,"value":"Sie haben ein Vertretungsangebot. Öffnen Sie Plan Nearby, um es zu prüfen."}],
     "push.crewDeparted.body": [{"type":0,"value":"Das Team ist unterwegs. Öffne Plan Nearby, um den Besuch zu verfolgen."}],
+    "push.deleteHistory.body": [{"type":0,"value":"Dein Code lautet "},{"type":1,"value":"code"},{"type":0,"value":". Wenn du ihn eingibst, wird der Verlauf, den du in Plan Nearby ausgewählt hast, endgültig gelöscht. Das lässt sich nicht rückgängig machen. Der Code ist ab der Anforderung 10 Minuten gültig. Wenn du nichts löschen wolltest, gib diesen Code nicht ein und gib ihn an niemanden weiter."}],
+    "push.deleteHistory.subject": [{"type":0,"value":"Code zum Löschen deines Verlaufs in Plan Nearby"}],
     "push.generic.body": [{"type":0,"value":"Es gibt eine Aktualisierung."}],
     "push.generic.title": [{"type":0,"value":"Plan Nearby"}],
     "push.placeInvite.body": [{"type":0,"value":"Sie haben eine Einladung. Öffnen Sie Plan Nearby, um sie zu prüfen."}],
@@ -40,6 +50,8 @@ export default {
   "el": {
     "push.coverOffer.body": [{"type":0,"value":"Έχετε μια προσφορά κάλυψης. Ανοίξτε το Plan Nearby για να την εξετάσετε."}],
     "push.crewDeparted.body": [{"type":0,"value":"Το συνεργείο είναι καθ’ οδόν. Ανοίξτε το Plan Nearby για να παρακολουθήσετε την επίσκεψη."}],
+    "push.deleteHistory.body": [{"type":0,"value":"Ο κωδικός σας είναι "},{"type":1,"value":"code"},{"type":0,"value":". Η εισαγωγή του διαγράφει οριστικά το ιστορικό που επιλέξατε στο Plan Nearby. Η ενέργεια δεν μπορεί να αναιρεθεί. Ο κωδικός ισχύει για 10 λεπτά από τη στιγμή που τον ζητήσατε. Αν δεν ζητήσατε να διαγραφεί κάτι, μην εισαγάγετε αυτόν τον κωδικό και μην τον δώσετε σε κανέναν."}],
+    "push.deleteHistory.subject": [{"type":0,"value":"Κωδικός για τη διαγραφή του ιστορικού σας στο Plan Nearby"}],
     "push.generic.body": [{"type":0,"value":"Έχετε μια ενημέρωση."}],
     "push.generic.title": [{"type":0,"value":"Plan Nearby"}],
     "push.placeInvite.body": [{"type":0,"value":"Έχετε μια πρόσκληση. Ανοίξτε το Plan Nearby για να την εξετάσετε."}],
@@ -47,6 +59,8 @@ export default {
   "en": {
     "push.coverOffer.body": [{"type":0,"value":"You have a cover offer. Open Plan Nearby to review it."}],
     "push.crewDeparted.body": [{"type":0,"value":"The crew is on the way. Open Plan Nearby to follow the visit."}],
+    "push.deleteHistory.body": [{"type":0,"value":"Your code is "},{"type":1,"value":"code"},{"type":0,"value":". Entering it permanently deletes the history you selected in Plan Nearby. This cannot be undone. The code is valid for 10 minutes after you requested it. If you did not ask to delete anything, do not enter this code or give it to anyone."}],
+    "push.deleteHistory.subject": [{"type":0,"value":"Code to delete your Plan Nearby history"}],
     "push.generic.body": [{"type":0,"value":"You have an update."}],
     "push.generic.title": [{"type":0,"value":"Plan Nearby"}],
     "push.placeInvite.body": [{"type":0,"value":"You have an invitation. Open Plan Nearby to review it."}],
@@ -54,6 +68,8 @@ export default {
   "es": {
     "push.coverOffer.body": [{"type":0,"value":"Tienes una oferta de cobertura. Abre Plan Nearby para revisarla."}],
     "push.crewDeparted.body": [{"type":0,"value":"El equipo está en camino. Abre Plan Nearby para seguir la visita."}],
+    "push.deleteHistory.body": [{"type":0,"value":"Tu código es "},{"type":1,"value":"code"},{"type":0,"value":". Al introducirlo se borra definitivamente el historial que has seleccionado en Plan Nearby. No se puede deshacer. El código es válido durante 10 minutos desde que lo pediste. Si no has pedido borrar nada, no introduzcas este código ni se lo des a nadie."}],
+    "push.deleteHistory.subject": [{"type":0,"value":"Código para borrar tu historial de Plan Nearby"}],
     "push.generic.body": [{"type":0,"value":"Tienes una actualización."}],
     "push.generic.title": [{"type":0,"value":"Plan Nearby"}],
     "push.placeInvite.body": [{"type":0,"value":"Tienes una invitación. Abre Plan Nearby para revisarla."}],
@@ -61,6 +77,8 @@ export default {
   "et": {
     "push.coverOffer.body": [{"type":0,"value":"Sul on asenduspakkumine. Ava Plan Nearby, et see üle vaadata."}],
     "push.crewDeparted.body": [{"type":0,"value":"Meeskond on teel. Külastuse jälgimiseks ava Plan Nearby."}],
+    "push.deleteHistory.body": [{"type":0,"value":"Sinu kood on "},{"type":1,"value":"code"},{"type":0,"value":". Selle sisestamine kustutab jäädavalt ajaloo, mille valisid rakenduses Plan Nearby. Seda ei saa tagasi võtta. Kood kehtib 10 minutit alates selle küsimisest. Kui sa ei palunud midagi kustutada, ära sisesta seda koodi ega anna seda kellelegi."}],
+    "push.deleteHistory.subject": [{"type":0,"value":"Kood sinu Plan Nearby ajaloo kustutamiseks"}],
     "push.generic.body": [{"type":0,"value":"Sul on uuendus."}],
     "push.generic.title": [{"type":0,"value":"Plan Nearby"}],
     "push.placeInvite.body": [{"type":0,"value":"Sul on kutse. Ava Plan Nearby, et see üle vaadata."}],
@@ -68,6 +86,8 @@ export default {
   "fi": {
     "push.coverOffer.body": [{"type":0,"value":"Sinulle on tuuraustarjous. Tarkista se avaamalla Plan Nearby."}],
     "push.crewDeparted.body": [{"type":0,"value":"Työryhmä on matkalla. Seuraa käyntiä avaamalla Plan Nearby."}],
+    "push.deleteHistory.body": [{"type":0,"value":"Koodisi on "},{"type":1,"value":"code"},{"type":0,"value":". Kun syötät sen, Plan Nearby -sovelluksessa valitsemasi historia poistetaan pysyvästi. Tätä ei voi perua. Koodi on voimassa 10 minuuttia sen pyytämisestä. Jos et ole pyytänyt poistamaan mitään, älä syötä koodia äläkä anna sitä kenellekään."}],
+    "push.deleteHistory.subject": [{"type":0,"value":"Koodi Plan Nearby -historiasi poistamiseen"}],
     "push.generic.body": [{"type":0,"value":"Sinulla on uusi päivitys."}],
     "push.generic.title": [{"type":0,"value":"Plan Nearby"}],
     "push.placeInvite.body": [{"type":0,"value":"Sinulle on kutsu. Tarkista se avaamalla Plan Nearby."}],
@@ -75,6 +95,8 @@ export default {
   "fr": {
     "push.coverOffer.body": [{"type":0,"value":"Vous avez reçu une proposition de remplacement. Ouvrez Plan Nearby pour la consulter."}],
     "push.crewDeparted.body": [{"type":0,"value":"L’équipe est en route. Ouvrez Plan Nearby pour suivre la visite."}],
+    "push.deleteHistory.body": [{"type":0,"value":"Votre code est "},{"type":1,"value":"code"},{"type":0,"value":". Le saisir supprime définitivement l’historique que vous avez sélectionné dans Plan Nearby. Cette action est irréversible. Le code est valable 10 minutes à compter de votre demande. Si vous n’avez pas demandé de suppression, ne saisissez pas ce code et ne le communiquez à personne."}],
+    "push.deleteHistory.subject": [{"type":0,"value":"Code pour supprimer votre historique Plan Nearby"}],
     "push.generic.body": [{"type":0,"value":"Vous avez une mise à jour."}],
     "push.generic.title": [{"type":0,"value":"Plan Nearby"}],
     "push.placeInvite.body": [{"type":0,"value":"Vous avez reçu une invitation. Ouvrez Plan Nearby pour la consulter."}],
@@ -82,6 +104,8 @@ export default {
   "ga": {
     "push.coverOffer.body": [{"type":0,"value":"Tá tairiscint ionadaíochta agat. Oscail Plan Nearby chun í a athbhreithniú."}],
     "push.crewDeparted.body": [{"type":0,"value":"Tá an criú ar an mbealach. Oscail Plan Nearby chun an chuairt a leanúint."}],
+    "push.deleteHistory.body": [{"type":0,"value":"Is é "},{"type":1,"value":"code"},{"type":0,"value":" do chód. Má chuireann tú isteach é, scriosfar go buan an stair a roghnaigh tú in Plan Nearby. Ní féidir é seo a chealú. Tá an cód bailí ar feadh 10 nóiméad tar éis duit é a iarraidh. Murar iarr tú aon rud a scriosadh, ná cuir an cód seo isteach agus ná tabhair d’aon duine é."}],
+    "push.deleteHistory.subject": [{"type":0,"value":"Cód chun do stair in Plan Nearby a scriosadh"}],
     "push.generic.body": [{"type":0,"value":"Tá nuashonrú agat."}],
     "push.generic.title": [{"type":0,"value":"Plan Nearby"}],
     "push.placeInvite.body": [{"type":0,"value":"Tá cuireadh agat. Oscail Plan Nearby chun é a athbhreithniú."}],
@@ -89,6 +113,8 @@ export default {
   "hr": {
     "push.coverOffer.body": [{"type":0,"value":"Imate ponudu za zamjenu. Otvorite Plan Nearby kako biste je pregledali."}],
     "push.crewDeparted.body": [{"type":0,"value":"Ekipa je na putu. Otvorite Plan Nearby da biste pratili posjet."}],
+    "push.deleteHistory.body": [{"type":0,"value":"Vaš kod je "},{"type":1,"value":"code"},{"type":0,"value":". Njegovim unosom trajno se briše povijest koju ste odabrali u aplikaciji Plan Nearby. To se ne može poništiti. Kod vrijedi 10 minuta od trenutka kad ste ga zatražili. Ako niste tražili brisanje, nemojte unositi ovaj kod i nikome ga nemojte dati."}],
+    "push.deleteHistory.subject": [{"type":0,"value":"Kod za brisanje vaše povijesti u aplikaciji Plan Nearby"}],
     "push.generic.body": [{"type":0,"value":"Imate novu obavijest."}],
     "push.generic.title": [{"type":0,"value":"Plan Nearby"}],
     "push.placeInvite.body": [{"type":0,"value":"Imate pozivnicu. Otvorite Plan Nearby kako biste je pregledali."}],
@@ -96,6 +122,8 @@ export default {
   "hu": {
     "push.coverOffer.body": [{"type":0,"value":"Helyettesítési ajánlatod érkezett. Nyisd meg a Plan Nearby alkalmazást a megtekintéséhez."}],
     "push.crewDeparted.body": [{"type":0,"value":"A csapat úton van. A látogatás követéséhez nyisd meg a Plan Nearby alkalmazást."}],
+    "push.deleteHistory.body": [{"type":0,"value":"A kódod: "},{"type":1,"value":"code"},{"type":0,"value":". A megadásával véglegesen törlöd a Plan Nearby alkalmazásban kiválasztott előzményeidet. Ez nem vonható vissza. A kód a kéréstől számított 10 percig érvényes. Ha nem kérted semminek a törlését, ne add meg ezt a kódot, és ne oszd meg senkivel."}],
+    "push.deleteHistory.subject": [{"type":0,"value":"Kód a Plan Nearby-előzményeid törléséhez"}],
     "push.generic.body": [{"type":0,"value":"Új frissítés érkezett."}],
     "push.generic.title": [{"type":0,"value":"Plan Nearby"}],
     "push.placeInvite.body": [{"type":0,"value":"Meghívód érkezett. Nyisd meg a Plan Nearby alkalmazást a megtekintéséhez."}],
@@ -103,6 +131,8 @@ export default {
   "is": {
     "push.coverOffer.body": [{"type":0,"value":"Þú átt tilboð um afleysingu. Opnaðu Plan Nearby til að skoða það."}],
     "push.crewDeparted.body": [{"type":0,"value":"Vinnuflokkurinn er á leiðinni. Opnaðu Plan Nearby til að fylgjast með heimsókninni."}],
+    "push.deleteHistory.body": [{"type":0,"value":"Kóðinn þinn er "},{"type":1,"value":"code"},{"type":0,"value":". Þegar hann er sleginn inn er sögunni sem þú valdir í Plan Nearby eytt endanlega. Ekki er hægt að afturkalla það. Kóðinn gildir í 10 mínútur frá því að þú baðst um hann. Ef þú baðst ekki um að eyða neinu skaltu ekki slá þennan kóða inn og ekki gefa hann neinum."}],
+    "push.deleteHistory.subject": [{"type":0,"value":"Kóði til að eyða sögunni þinni í Plan Nearby"}],
     "push.generic.body": [{"type":0,"value":"Þú átt nýja uppfærslu."}],
     "push.generic.title": [{"type":0,"value":"Plan Nearby"}],
     "push.placeInvite.body": [{"type":0,"value":"Þú átt boð. Opnaðu Plan Nearby til að skoða það."}],
@@ -110,6 +140,8 @@ export default {
   "it": {
     "push.coverOffer.body": [{"type":0,"value":"Hai un’offerta di sostituzione. Apri Plan Nearby per esaminarla."}],
     "push.crewDeparted.body": [{"type":0,"value":"La squadra è in arrivo. Apri Plan Nearby per seguire la visita."}],
+    "push.deleteHistory.body": [{"type":0,"value":"Il tuo codice è "},{"type":1,"value":"code"},{"type":0,"value":". Inserendolo elimini definitivamente la cronologia che hai selezionato in Plan Nearby. L’operazione non può essere annullata. Il codice è valido per 10 minuti dalla richiesta. Se non hai chiesto di eliminare nulla, non inserire questo codice e non darlo a nessuno."}],
+    "push.deleteHistory.subject": [{"type":0,"value":"Codice per eliminare la tua cronologia di Plan Nearby"}],
     "push.generic.body": [{"type":0,"value":"Hai un aggiornamento."}],
     "push.generic.title": [{"type":0,"value":"Plan Nearby"}],
     "push.placeInvite.body": [{"type":0,"value":"Hai un invito. Apri Plan Nearby per esaminarlo."}],
@@ -117,6 +149,8 @@ export default {
   "lt": {
     "push.coverOffer.body": [{"type":0,"value":"Turite pavadavimo pasiūlymą. Atidarykite „Plan Nearby“, kad peržiūrėtumėte."}],
     "push.crewDeparted.body": [{"type":0,"value":"Komanda jau pakeliui. Atidarykite „Plan Nearby“ ir stebėkite vizitą."}],
+    "push.deleteHistory.body": [{"type":0,"value":"Jūsų kodas: "},{"type":1,"value":"code"},{"type":0,"value":". Jį įvedus, istorija, kurią pasirinkote programoje „Plan Nearby“, bus ištrinta visam laikui. To atšaukti negalima. Kodas galioja 10 minučių nuo tada, kai jo paprašėte. Jei neprašėte nieko ištrinti, šio kodo neįveskite ir niekam jo neduokite."}],
+    "push.deleteHistory.subject": [{"type":0,"value":"Kodas jūsų „Plan Nearby“ istorijai ištrinti"}],
     "push.generic.body": [{"type":0,"value":"Turite atnaujinimą."}],
     "push.generic.title": [{"type":0,"value":"Plan Nearby"}],
     "push.placeInvite.body": [{"type":0,"value":"Turite kvietimą. Atidarykite „Plan Nearby“, kad peržiūrėtumėte."}],
@@ -124,6 +158,8 @@ export default {
   "lv": {
     "push.coverOffer.body": [{"type":0,"value":"Jums ir aizvietošanas piedāvājums. Atveriet Plan Nearby, lai to pārskatītu."}],
     "push.crewDeparted.body": [{"type":0,"value":"Brigāde ir ceļā. Atveriet Plan Nearby, lai sekotu apmeklējumam."}],
+    "push.deleteHistory.body": [{"type":0,"value":"Jūsu kods ir "},{"type":1,"value":"code"},{"type":0,"value":". To ievadot, vēsture, ko atlasījāt lietotnē Plan Nearby, tiks neatgriezeniski dzēsta. To nevar atsaukt. Kods ir derīgs 10 minūtes pēc tā pieprasīšanas. Ja nelūdzāt neko dzēst, neievadiet šo kodu un nevienam to nedodiet."}],
+    "push.deleteHistory.subject": [{"type":0,"value":"Kods jūsu Plan Nearby vēstures dzēšanai"}],
     "push.generic.body": [{"type":0,"value":"Jums ir atjauninājums."}],
     "push.generic.title": [{"type":0,"value":"Plan Nearby"}],
     "push.placeInvite.body": [{"type":0,"value":"Jums ir uzaicinājums. Atveriet Plan Nearby, lai to pārskatītu."}],
@@ -131,6 +167,8 @@ export default {
   "mt": {
     "push.coverOffer.body": [{"type":0,"value":"Għandek offerta ta’ sostituzzjoni. Iftaħ Plan Nearby biex tirrevediha."}],
     "push.crewDeparted.body": [{"type":0,"value":"It-tim fi triqtu. Iftaħ Plan Nearby biex issegwi ż-żjara."}],
+    "push.deleteHistory.body": [{"type":0,"value":"Il-kodiċi tiegħek hu "},{"type":1,"value":"code"},{"type":0,"value":". Jekk iddaħħlu, l-istorja li għażilt fi Plan Nearby titħassar għalkollox. Dan ma jistax jitreġġa’ lura. Il-kodiċi jibqa’ validu għal 10 minuti minn meta tkun tlabtu. Jekk ma tlabtx li tħassar xejn, iddaħħalx dan il-kodiċi u tagħtih lil ħadd."}],
+    "push.deleteHistory.subject": [{"type":0,"value":"Kodiċi biex tħassar l-istorja tiegħek fi Plan Nearby"}],
     "push.generic.body": [{"type":0,"value":"Għandek aġġornament."}],
     "push.generic.title": [{"type":0,"value":"Plan Nearby"}],
     "push.placeInvite.body": [{"type":0,"value":"Għandek stedina. Iftaħ Plan Nearby biex tirrevediha."}],
@@ -138,6 +176,8 @@ export default {
   "nb": {
     "push.coverOffer.body": [{"type":0,"value":"Du har et vikartilbud. Åpne Plan Nearby for å se gjennom det."}],
     "push.crewDeparted.body": [{"type":0,"value":"Mannskapet er på vei. Åpne Plan Nearby for å følge besøket."}],
+    "push.deleteHistory.body": [{"type":0,"value":"Koden din er "},{"type":1,"value":"code"},{"type":0,"value":". Når du skriver den inn, slettes historikken du har valgt i Plan Nearby, for godt. Dette kan ikke angres. Koden er gyldig i 10 minutter etter at du ba om den. Hvis du ikke har bedt om å slette noe, må du ikke skrive inn koden eller gi den til noen."}],
+    "push.deleteHistory.subject": [{"type":0,"value":"Kode for å slette historikken din i Plan Nearby"}],
     "push.generic.body": [{"type":0,"value":"Du har en oppdatering."}],
     "push.generic.title": [{"type":0,"value":"Plan Nearby"}],
     "push.placeInvite.body": [{"type":0,"value":"Du har en invitasjon. Åpne Plan Nearby for å se gjennom den."}],
@@ -145,6 +185,8 @@ export default {
   "nl": {
     "push.coverOffer.body": [{"type":0,"value":"Je hebt een vervangingsaanbod ontvangen. Open Plan Nearby om het te bekijken."}],
     "push.crewDeparted.body": [{"type":0,"value":"De ploeg is onderweg. Open Plan Nearby om het bezoek te volgen."}],
+    "push.deleteHistory.body": [{"type":0,"value":"Je code is "},{"type":1,"value":"code"},{"type":0,"value":". Als je deze invoert, wordt de geschiedenis die je in Plan Nearby hebt geselecteerd definitief verwijderd. Dit kan niet ongedaan worden gemaakt. De code is geldig tot 10 minuten nadat je erom hebt gevraagd. Heb je niet gevraagd om iets te verwijderen, voer deze code dan niet in en geef hem aan niemand."}],
+    "push.deleteHistory.subject": [{"type":0,"value":"Code om je geschiedenis in Plan Nearby te verwijderen"}],
     "push.generic.body": [{"type":0,"value":"Je hebt een update."}],
     "push.generic.title": [{"type":0,"value":"Plan Nearby"}],
     "push.placeInvite.body": [{"type":0,"value":"Je hebt een uitnodiging ontvangen. Open Plan Nearby om deze te bekijken."}],
@@ -152,6 +194,8 @@ export default {
   "pl": {
     "push.coverOffer.body": [{"type":0,"value":"Masz ofertę zastępstwa. Otwórz Plan Nearby, aby ją przejrzeć."}],
     "push.crewDeparted.body": [{"type":0,"value":"Ekipa jest w drodze. Otwórz Plan Nearby, aby śledzić wizytę."}],
+    "push.deleteHistory.body": [{"type":0,"value":"Twój kod to "},{"type":1,"value":"code"},{"type":0,"value":". Jego wpisanie trwale usuwa historię wybraną przez Ciebie w Plan Nearby. Tego nie można cofnąć. Kod jest ważny przez 10 minut od wysłania prośby o niego. Jeśli prośba o usunięcie nie pochodzi od Ciebie, nie wpisuj tego kodu i nikomu go nie podawaj."}],
+    "push.deleteHistory.subject": [{"type":0,"value":"Kod do usunięcia Twojej historii w Plan Nearby"}],
     "push.generic.body": [{"type":0,"value":"Masz aktualizację."}],
     "push.generic.title": [{"type":0,"value":"Plan Nearby"}],
     "push.placeInvite.body": [{"type":0,"value":"Masz zaproszenie. Otwórz Plan Nearby, aby je przejrzeć."}],
@@ -159,6 +203,8 @@ export default {
   "pt-PT": {
     "push.coverOffer.body": [{"type":0,"value":"Tem uma proposta de substituição. Abra a Plan Nearby para a consultar."}],
     "push.crewDeparted.body": [{"type":0,"value":"A equipa está a caminho. Abra o Plan Nearby para acompanhar a visita."}],
+    "push.deleteHistory.body": [{"type":0,"value":"O seu código é "},{"type":1,"value":"code"},{"type":0,"value":". Ao introduzi-lo, elimina definitivamente o histórico que selecionou no Plan Nearby. Esta ação não pode ser anulada. O código é válido durante 10 minutos após o pedido. Se não pediu para eliminar nada, não introduza este código nem o dê a ninguém."}],
+    "push.deleteHistory.subject": [{"type":0,"value":"Código para eliminar o seu histórico no Plan Nearby"}],
     "push.generic.body": [{"type":0,"value":"Tem uma atualização."}],
     "push.generic.title": [{"type":0,"value":"Plan Nearby"}],
     "push.placeInvite.body": [{"type":0,"value":"Tem um convite. Abra a Plan Nearby para o consultar."}],
@@ -166,6 +212,8 @@ export default {
   "ro": {
     "push.coverOffer.body": [{"type":0,"value":"Ai o ofertă de înlocuire. Deschide Plan Nearby pentru a o analiza."}],
     "push.crewDeparted.body": [{"type":0,"value":"Echipa este pe drum. Deschide Plan Nearby ca să urmărești vizita."}],
+    "push.deleteHistory.body": [{"type":0,"value":"Codul tău este "},{"type":1,"value":"code"},{"type":0,"value":". Introducerea lui șterge definitiv istoricul pe care l-ai selectat în Plan Nearby. Acțiunea nu poate fi anulată. Codul este valabil 10 minute de la solicitare. Dacă nu ai cerut să ștergi nimic, nu introduce acest cod și nu îl da nimănui."}],
+    "push.deleteHistory.subject": [{"type":0,"value":"Cod pentru ștergerea istoricului tău din Plan Nearby"}],
     "push.generic.body": [{"type":0,"value":"Ai o actualizare."}],
     "push.generic.title": [{"type":0,"value":"Plan Nearby"}],
     "push.placeInvite.body": [{"type":0,"value":"Ai o invitație. Deschide Plan Nearby pentru a o analiza."}],
@@ -173,6 +221,8 @@ export default {
   "sk": {
     "push.coverOffer.body": [{"type":0,"value":"Máte ponuku na záskok. Otvorte Plan Nearby a pozrite si ju."}],
     "push.crewDeparted.body": [{"type":0,"value":"Tím je na ceste. Návštevu môžete sledovať v Plan Nearby."}],
+    "push.deleteHistory.body": [{"type":0,"value":"Váš kód je "},{"type":1,"value":"code"},{"type":0,"value":". Jeho zadaním natrvalo vymažete históriu, ktorú ste vybrali v Plan Nearby. Túto akciu nemožno vrátiť späť. Kód platí 10 minút od vyžiadania. Ak ste nežiadali nič vymazať, kód nezadávajte a nikomu ho nedávajte."}],
+    "push.deleteHistory.subject": [{"type":0,"value":"Kód na vymazanie vašej histórie v Plan Nearby"}],
     "push.generic.body": [{"type":0,"value":"Máte aktualizáciu."}],
     "push.generic.title": [{"type":0,"value":"Plan Nearby"}],
     "push.placeInvite.body": [{"type":0,"value":"Máte pozvánku. Otvorte Plan Nearby a pozrite si ju."}],
@@ -180,6 +230,8 @@ export default {
   "sl": {
     "push.coverOffer.body": [{"type":0,"value":"Prejeli ste ponudbo za nadomeščanje. Odprite Plan Nearby za pregled."}],
     "push.crewDeparted.body": [{"type":0,"value":"Ekipa je na poti. Odprite Plan Nearby in spremljajte obisk."}],
+    "push.deleteHistory.body": [{"type":0,"value":"Vaša koda je "},{"type":1,"value":"code"},{"type":0,"value":". Z njenim vnosom se zgodovina, ki ste jo izbrali v Plan Nearby, trajno izbriše. Tega ni mogoče razveljaviti. Koda velja 10 minut od trenutka, ko ste jo zahtevali. Če niste zahtevali izbrisa, te kode ne vnašajte in je nikomur ne dajte."}],
+    "push.deleteHistory.subject": [{"type":0,"value":"Koda za izbris vaše zgodovine v Plan Nearby"}],
     "push.generic.body": [{"type":0,"value":"Imate posodobitev."}],
     "push.generic.title": [{"type":0,"value":"Plan Nearby"}],
     "push.placeInvite.body": [{"type":0,"value":"Prejeli ste povabilo. Odprite Plan Nearby za pregled."}],
@@ -187,6 +239,8 @@ export default {
   "sv": {
     "push.coverOffer.body": [{"type":0,"value":"Du har fått ett inhoppserbjudande. Öppna Plan Nearby för att granska det."}],
     "push.crewDeparted.body": [{"type":0,"value":"Teamet är på väg. Öppna Plan Nearby för att följa besöket."}],
+    "push.deleteHistory.body": [{"type":0,"value":"Din kod är "},{"type":1,"value":"code"},{"type":0,"value":". När du anger den raderas historiken som du har valt i Plan Nearby för gott. Det går inte att ångra. Koden gäller i 10 minuter efter att du bad om den. Om du inte har bett om att radera något ska du inte ange koden eller ge den till någon."}],
+    "push.deleteHistory.subject": [{"type":0,"value":"Kod för att radera din historik i Plan Nearby"}],
     "push.generic.body": [{"type":0,"value":"Du har en uppdatering."}],
     "push.generic.title": [{"type":0,"value":"Plan Nearby"}],
     "push.placeInvite.body": [{"type":0,"value":"Du har fått en inbjudan. Öppna Plan Nearby för att granska den."}],

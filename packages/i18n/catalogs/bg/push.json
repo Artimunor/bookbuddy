@@ -1,6 +1,8 @@
 {
   "push.coverOffer.body": "Имате предложение за заместване. Отворете Plan Nearby, за да го прегледате.",
   "push.crewDeparted.body": "Екипът е на път. Отворете Plan Nearby, за да следите посещението.",
+  "push.deleteHistory.body": "Кодът ви е {code}. Въвеждането му изтрива окончателно избраната от вас история в Plan Nearby. Това не може да бъде отменено. Кодът е валиден 10 минути, след като го поискате. Ако не сте искали да изтривате нищо, не въвеждайте този код и не го давайте на никого.",
+  "push.deleteHistory.subject": "Код за изтриване на историята ви в Plan Nearby",
   "push.generic.body": "Имате актуализация.",
   "push.generic.title": "Plan Nearby",
   "push.placeInvite.body": "Имате покана. Отворете Plan Nearby, за да я прегледате."

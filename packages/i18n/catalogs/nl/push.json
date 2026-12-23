@@ -1,6 +1,8 @@
 {
   "push.coverOffer.body": "Je hebt een vervangingsaanbod ontvangen. Open Plan Nearby om het te bekijken.",
   "push.crewDeparted.body": "De ploeg is onderweg. Open Plan Nearby om het bezoek te volgen.",
+  "push.deleteHistory.body": "Je code is {code}. Als je deze invoert, wordt de geschiedenis die je in Plan Nearby hebt geselecteerd definitief verwijderd. Dit kan niet ongedaan worden gemaakt. De code is geldig tot 10 minuten nadat je erom hebt gevraagd. Heb je niet gevraagd om iets te verwijderen, voer deze code dan niet in en geef hem aan niemand.",
+  "push.deleteHistory.subject": "Code om je geschiedenis in Plan Nearby te verwijderen",
   "push.generic.body": "Je hebt een update.",
   "push.generic.title": "Plan Nearby",
   "push.placeInvite.body": "Je hebt een uitnodiging ontvangen. Open Plan Nearby om deze te bekijken."
