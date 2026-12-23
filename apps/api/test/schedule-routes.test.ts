@@ -262,11 +262,11 @@ test("a reschedule takes the released worker's live point off both open maps wit
   const f = await fixture();
   try {
     await f.job("alpha");
-    await book(f, "alpha", at + 24 * hour);
+    await book(f, "alpha", at + 3 * hour);
     const slot = await f.db.prepare("SELECT id FROM shift_slots").first<string>("id");
     await f.db.batch([
       f.db.prepare(`INSERT INTO assignments (id, slot_id, worker_membership_id, source, state, confirmed_by, confirmed_at, starts_at, ends_at)
-        VALUES ('assignment', ?, 'crew-member', 'ordinary', 'confirmed', 'foreman', ?, ?, ?)`).bind(slot, at, at + 24 * hour, at + 25 * hour),
+        VALUES ('assignment', ?, 'crew-member', 'ordinary', 'confirmed', 'foreman', ?, ?, ?)`).bind(slot, at, at + 3 * hour, at + 4 * hour),
       f.db.prepare(`INSERT INTO visit_activity_events (id, visit_id, assignment_id, actor_id, kind, at, band_start, band_end)
         VALUES ('departed', 'alpha-visit', 'assignment', 'crew', 'setting_off', ?, ?, ?)`).bind(at, at, at + hour),
       f.db.prepare(`INSERT INTO visit_live_locations (visit_id, account_id, role, is_crew_lead, latitude, longitude, updated_at, expires_at)
@@ -275,10 +275,11 @@ test("a reschedule takes the released worker's live point off both open maps wit
     const travelers = async (actor: Actor) => (await f.call(actor, "/visits/alpha-visit/live")).body.data.arrivalMap?.travelers.length ?? 0;
     const maps = async () => [await travelers("customer"), await travelers("foreman")];
     expect(await maps()).toEqual([1, 1]);
-    expect((await f.call("foreman", "/jobs/alpha/windows", { body: write("alternative", 2, { ...booking("alpha", at + 48 * hour),
-      purpose: { kind: "direct_alternative", replacesWindowId: "alpha-window" }, windows: [windowAt("later", at + 48 * hour)] }) })).status).toBe(200);
+    // The new booking is near enough to share on, so only the released assignment can hide the point.
+    expect((await f.call("foreman", "/jobs/alpha/windows", { body: write("alternative", 2, { ...booking("alpha", at + 2 * hour),
+      purpose: { kind: "agreement", replacesWindowId: "alpha-window", requestId: null }, windows: [windowAt("sooner", at + 2 * hour)] }) })).status).toBe(200);
     expect(f.topics).toEqual([]);
-    expect((await f.call("customer", "/windows/later/confirm", { body: write("move", 3, { approvedQuoteVersionId: "alpha-version" }) })).status).toBe(200);
+    expect((await f.call("customer", "/windows/sooner/confirm", { body: write("move", 3, { approvedQuoteVersionId: "alpha-version" }) })).status).toBe(200);
     expect(f.topics.toSorted()).toEqual(["customer-visit:alpha-visit", "provider-job:alpha"]);
     expect(await maps()).toEqual([0, 0]);
     expect(await f.db.prepare("SELECT count(*) AS total FROM visit_live_locations").first("total")).toBe(1);

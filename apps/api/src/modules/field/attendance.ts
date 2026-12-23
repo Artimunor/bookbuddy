@@ -13,7 +13,7 @@ import { currentMembership, placeZone } from "../jobs/projections";
 import { foreman } from "../schedule/policy";
 import { syncOperation } from "../sync/registry";
 import type { SyncProjectionReader } from "../sync/registry";
-import { crewUnderway, customerVisitNotice } from "./customer-visit";
+import { crewUnderway, customerVisitNotice, withinTrip } from "./customer-visit";
 
 type Clock = { now: number };
 type Input<Route extends typeof departAssignmentRoute | typeof recordAssignmentProgressRoute | typeof recordAttendanceRoute
@@ -222,12 +222,13 @@ export async function departAssignment(ctx: Clock, session: SessionAccess, { par
     resultRef: id,
     writes(guard) {
       // The customer learns that the company set off, never who or when they arrive: only a lead's estimate is public.
-      // One notice per booking, from the first departure while nobody is there yet; an estimate sent again is no news.
+      // One notice per booking, from the first departure near the visit while nobody is there yet; an estimate sent again is no news.
       const departing: SessionAccess = { sql: `${access.sql}, departure(id, ends_at) AS (VALUES (?, ?))`, params: [...access.params, id, band.endsAt] };
       const notice = customerVisitNotice(departing, guard, { visit: "(SELECT visit_id FROM field_actor)", kind: "crew_departed",
         eventKey: "'crew_departed:' || (SELECT id FROM departure)", pushUntil: "(SELECT ends_at FROM departure)",
-        when: `${crewUnderway("v.id")} AND NOT EXISTS (SELECT 1 FROM visit_activity_events earlier WHERE earlier.visit_id = v.id
-          AND earlier.kind = 'setting_off' AND earlier.at >= booked.confirmed_at AND earlier.id <> (SELECT id FROM departure))` });
+        when: `${withinTrip(at)} AND ${crewUnderway("v.id")} AND NOT EXISTS (SELECT 1 FROM visit_activity_events earlier WHERE earlier.visit_id = v.id
+          AND earlier.kind = 'setting_off' AND earlier.at >= booked.confirmed_at AND ${withinTrip("earlier.at")}
+          AND earlier.id <> (SELECT id FROM departure))` });
       return { statements: [
         // Publish only for a current lead who deliberately chose the customer audience.
         ...(publicEstimate ? [scopedStatement(access, `, prior AS (

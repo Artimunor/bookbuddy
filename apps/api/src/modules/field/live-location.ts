@@ -9,7 +9,7 @@ import { liveContextAt } from "../auth/session";
 import type { SessionAccess } from "../auth/session";
 import { currentMembership } from "../jobs/projections";
 import { confirmedWindow, foreman } from "../schedule/policy";
-import { crewUnderway, liveCustomer } from "./customer-visit";
+import { crewUnderway, liveCustomer, withinTrip } from "./customer-visit";
 import { fieldJobs, visitAssignments } from "./safety";
 
 /** Ephemeral live location expires automatically after 15 minutes without a fresh ping. */
@@ -18,7 +18,7 @@ export const liveLocationTtlMs = 15 * 60_000;
 const crewPointFreshMs = 5 * 60_000;
 
 const visitFrom = `FROM visits v JOIN (${fieldJobs}) j ON j.id = v.job_id ${confirmedWindow("v")}`;
-const activeVisit = "booked.id IS NOT NULL AND v.state = 'booked' AND j.state <> 'cancelled' AND j.place_state <> 'restricted'";
+const activeVisit = `v.state = 'booked' AND j.state <> 'cancelled' AND j.place_state <> 'restricted' AND ${withinTrip(at)}`;
 // The check-in and the departure are compared with each other, never with the request clock: a point that waited while
 // the worker checked in would carry an older clock and bring the deleted row back. A check-in still under review ends
 // the trip as well, until the worker sets off again.

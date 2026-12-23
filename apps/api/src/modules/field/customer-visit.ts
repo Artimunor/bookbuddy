@@ -1,3 +1,4 @@
+import { VISIT_TRIP_LEAD_MS } from "@plannearby/domain";
 import type { CommandStatement } from "../../db/commit";
 import { at, scopedStatement } from "../access/policy";
 import type { SessionAccess } from "../auth/session";
@@ -7,6 +8,11 @@ import { confirmedWindow, customer } from "../schedule/policy";
 
 export const liveCustomer = (scope: string) => `(${customer(scope)} AND (j.owner_id = ${scope}.account_id
   OR ${placeCapability("j.place_id", `${scope}.account_id`, "view")}))`;
+
+// "On my way" can be tapped days ahead. Only near the visit does it mean that somebody is coming, so only then may the
+// customer be told or anybody's position be shared. Expects the confirmed-window alias (booked).
+export const withinTrip = (moment: string) =>
+  `${moment} >= booked.starts_at - ${VISIT_TRIP_LEAD_MS} AND ${moment} < booked.ends_at`;
 
 // The customer follows the crew until anyone checks in. This ignores the clock: a check-in that commits while another
 // request waits must count for that request too.

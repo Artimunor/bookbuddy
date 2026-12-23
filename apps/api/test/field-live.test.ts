@@ -525,6 +525,31 @@ test("the visit, its map and the crew's pages follow a corrected name and pin un
   } finally { clock.mockRestore(); f.db.close(); }
 });
 
+test("nobody shares or sees a position earlier than three hours before the booked start, or from its end", async () => {
+  const f = await fixture();
+  const clock = spyOn(Date, "now").mockReturnValue(now);
+  const sharers = ["foreman", "worker", "customer"] as const;
+  try {
+    const opens = start - 180 * minute;
+    await f.db.batch([
+      f.db.prepare("UPDATE sessions SET expires_at = ?").bind(end + 60 * minute),
+      f.db.prepare("UPDATE shifts SET ends_at = ?").bind(end + 60 * minute),
+      f.db.prepare("UPDATE assignments SET ends_at = ? WHERE state = 'confirmed'").bind(end + 60 * minute),
+    ]);
+    clock.mockReturnValue(opens - minute);
+    await f.setOff("worker", "assignment", "crew_and_customer");
+    const pings = async () => [await f.ping("foreman"), await f.ping("worker"), await f.ping("customer")].map(({ status }) => status);
+    const seen = async () => [(await f.map("customer"))?.travelers.length ?? 0, (await f.map("foreman"))?.travelers.length ?? 0];
+    for (const [moment, open] of [[opens - 1, false], [opens, true], [opens + 1, true], [end - 1, true], [end, false], [end + 1, false]] as const) {
+      clock.mockReturnValue(moment);
+      expect({ moment, statuses: await pings() }).toEqual({ moment, statuses: sharers.map(() => open ? 200 : 404) });
+      expect({ moment, seen: await seen() }).toEqual({ moment, seen: open ? [2, 3] : [0, 0] });
+    }
+    // Hidden, not deleted: the stored points have not even expired yet.
+    expect(await f.rows()).toEqual(["customer", "foreman", "worker"]);
+  } finally { clock.mockRestore(); f.db.close(); }
+});
+
 test("a worker's point needs a recorded departure and every refusal leaves no row", async () => {
   const f = await fixture();
   const clock = spyOn(Date, "now").mockReturnValue(now);
