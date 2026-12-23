@@ -3,6 +3,8 @@ import { looksLikeAccessCode } from "@plannearby/domain";
 export interface TranslationBindings {
   /** JSON array of [source locale, target locale]; absent means originals only. */
   CHAT_TRANSLATION_PAIRS?: string;
+  /** Same format, for requests, quotes, changes and terms. Separate because their text needs its own processor approval. */
+  DOCUMENT_TRANSLATION_PAIRS?: string;
   // Production uses the EU Advanced endpoint with a provisioned bearer token.
   // v2 is an explicit Basic API-key mode for isolated demonstrations.
   GOOGLE_TRANSLATION_MODE?: "v3" | "v2";
@@ -17,10 +19,12 @@ export const translationModel = "nmt";
 export const language = (locale: string) => locale.split("-", 1)[0]!.toLowerCase();
 export const languageSql = (value: string) => `lower(substr(${value}, 1, instr(${value} || '-', '-') - 1))`;
 
-export function enabledTranslationPairs(config: TranslationBindings): LanguagePair[] {
-  if (!config.CHAT_TRANSLATION_PAIRS) return [];
+export const enabledTranslationPairs = (config: TranslationBindings): LanguagePair[] => translationPairs(config.CHAT_TRANSLATION_PAIRS);
+
+export function translationPairs(value: string | undefined): LanguagePair[] {
+  if (!value) return [];
   try {
-    const input: unknown = JSON.parse(config.CHAT_TRANSLATION_PAIRS);
+    const input: unknown = JSON.parse(value);
     if (!Array.isArray(input) || input.length > 32) return [];
     const pairs = new Map<string, LanguagePair>();
     for (const pair of input) {
