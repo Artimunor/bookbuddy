@@ -27,7 +27,7 @@ export const crewUnderway = (visit: string) => `(NOT EXISTS (SELECT 1 FROM custo
 // Expects the visit and confirmed-window aliases of the caller.
 export const crewDepartedAt = (visit: string, window: string) => `(SELECT min(d.at) FROM visit_activity_events d
   JOIN assignments a ON a.id = d.assignment_id JOIN shift_slots slot ON slot.id = a.slot_id JOIN shifts sh ON sh.id = slot.shift_id
-  WHERE sh.visit_id = ${visit}.id AND d.kind = 'setting_off' AND d.at <= ${at} AND a.state = 'confirmed' AND a.confirmed_at <= ${at}
+  WHERE sh.visit_id = ${visit}.id AND d.kind = 'setting_off' AND d.at <= ${at} AND d.at >= ${window}.starts_at - ${VISIT_TRIP_LEAD_MS} AND a.state = 'confirmed' AND a.confirmed_at <= ${at}
     AND sh.state IN ('planned', 'active') AND ${crewUnderway(`${visit}.id`)}
     AND ${at} >= ${window}.starts_at - ${VISIT_TRIP_LEAD_MS} AND ${at} < ${window}.ends_at + ${VISIT_TRIP_LATE_MS}
     AND NOT EXISTS (SELECT 1 FROM attendance_events arrival WHERE arrival.assignment_id = a.id AND arrival.kind = 'arrival'

@@ -885,6 +885,11 @@ test("Now tells the customer the crew is on the way from the departure alone, un
     const home = async (user: User) => resultSchema(getHomeRoute.output).parse((await f.request("/home?placeId=place", user)).body);
     expect(await home("owner")).toMatchObject({ data: { liveVisits: [], upcoming: [{ jobId: "mine" }] } });
 
+    // A tap from days before the trip counts for nothing, also once the window has opened.
+    await f.db.prepare(`INSERT INTO visit_activity_events (id, visit_id, assignment_id, actor_id, kind, at, band_start, band_end)
+      VALUES ('early', 'visit', 'assignment', 'worker', 'setting_off', ?, ?, ?)`).bind(start - 5 * 60 * minute, start, start + 10 * minute).run();
+    expect(await home("owner")).toMatchObject({ data: { liveVisits: [], upcoming: [{ jobId: "mine" }] } });
+
     // The worker sets off without a public estimate and without any position: that is all the API knows.
     await f.db.prepare(`INSERT INTO visit_activity_events (id, visit_id, assignment_id, actor_id, kind, at, band_start, band_end)
       VALUES ('off', 'visit', 'assignment', 'worker', 'setting_off', ?, ?, ?)`).bind(now - minute, start, start + 10 * minute).run();
