@@ -2078,6 +2078,7 @@
   "mobile.switchRole.offline": "Þú ert án nettengingar. Þörf er á tengingu til að skipta um hlutverk.",
   "mobile.switchRole.stillLive": "Að skipta um hlutverk stöðvar ekki heimsóknir, vaktir eða afleysingaleitir.",
   "mobile.switchRole.title": "Skipta um hlutverk",
+  "mobile.trip.removing": "Deilingu er lokið í þessum síma. Síðasta staðsetning þín verður fjarlægð þegar síminn er aftur nettengdur.",
   "mobile.trip.sharing": "Staðsetningu þinni er deilt",
   "mobile.trip.stop": "Stöðva",
   "mobile.trip.waiting": "Beðið eftir merki",

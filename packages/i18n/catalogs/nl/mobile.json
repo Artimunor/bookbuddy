@@ -2078,6 +2078,7 @@
   "mobile.switchRole.offline": "Je bent offline. Om van rol te wisselen is een verbinding nodig.",
   "mobile.switchRole.stillLive": "Wisselen stopt geen bezoeken, diensten of zoekopdrachten naar vervanging.",
   "mobile.switchRole.title": "Rol wisselen",
+  "mobile.trip.removing": "Het delen is op deze telefoon gestopt. Je laatste locatie wordt verwijderd zodra de telefoon weer online is.",
   "mobile.trip.sharing": "Je locatie wordt gedeeld",
   "mobile.trip.stop": "Stoppen",
   "mobile.trip.waiting": "Wachten op signaal",

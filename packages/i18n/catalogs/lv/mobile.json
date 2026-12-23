@@ -2078,6 +2078,7 @@
   "mobile.switchRole.offline": "Esat bezsaistē. Lai pārslēgtu lomu, nepieciešams savienojums.",
   "mobile.switchRole.stillLive": "Pārslēgšanās neaptur vizītes, maiņas vai aizvietošanas meklēšanu.",
   "mobile.switchRole.title": "Pārslēgt lomu",
+  "mobile.trip.removing": "Kopīgošana šajā tālrunī ir apturēta. Jūsu pēdējā atrašanās vieta tiks noņemta, tiklīdz tālrunis atkal būs tiešsaistē.",
   "mobile.trip.sharing": "Jūsu atrašanās vieta tiek kopīgota",
   "mobile.trip.stop": "Apturēt",
   "mobile.trip.waiting": "Gaida signālu",

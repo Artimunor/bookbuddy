@@ -2078,6 +2078,7 @@
   "mobile.switchRole.offline": "Du er frakoblet. Tilkobling kreves for å bytte rolle.",
   "mobile.switchRole.stillLive": "Rollebytte stopper ikke besøk, vakter eller vikarsøk.",
   "mobile.switchRole.title": "Bytt rolle",
+  "mobile.trip.removing": "Delingen er stoppet på denne telefonen. Den siste posisjonen din fjernes når telefonen er på nett igjen.",
   "mobile.trip.sharing": "Posisjonen din deles",
   "mobile.trip.stop": "Stopp",
   "mobile.trip.waiting": "Venter på signal",

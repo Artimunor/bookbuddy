@@ -2078,6 +2078,7 @@
   "mobile.switchRole.offline": "Izvan mreže ste. Za promjenu uloge potrebna je internetska veza.",
   "mobile.switchRole.stillLive": "Promjena uloge ne zaustavlja posjete, smjene ni pretrage zamjena.",
   "mobile.switchRole.title": "Promijeni ulogu",
+  "mobile.trip.removing": "Dijeljenje je zaustavljeno na ovom telefonu. Vaša posljednja lokacija uklonit će se kada telefon ponovno bude na mreži.",
   "mobile.trip.sharing": "Vaša se lokacija dijeli",
   "mobile.trip.stop": "Zaustavi",
   "mobile.trip.waiting": "Čeka se signal",

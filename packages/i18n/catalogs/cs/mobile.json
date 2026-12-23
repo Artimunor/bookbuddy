@@ -2078,6 +2078,7 @@
   "mobile.switchRole.offline": "Jste offline. Pro přepnutí role je potřeba připojení.",
   "mobile.switchRole.stillLive": "Přepnutí nezastaví probíhající návštěvy, směny ani hledání záskoku.",
   "mobile.switchRole.title": "Přepnout roli",
+  "mobile.trip.removing": "Sdílení z tohoto telefonu skončilo. Vaše poslední poloha se odstraní, jakmile bude telefon znovu online.",
   "mobile.trip.sharing": "Vaše poloha se sdílí",
   "mobile.trip.stop": "Zastavit",
   "mobile.trip.waiting": "Čeká se na signál",

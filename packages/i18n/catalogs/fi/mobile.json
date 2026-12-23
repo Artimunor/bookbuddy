@@ -2078,6 +2078,7 @@
   "mobile.switchRole.offline": "Olet offline-tilassa. Roolin vaihtaminen vaatii verkkoyhteyden.",
   "mobile.switchRole.stillLive": "Vaihtaminen ei keskeytä käyntejä, työvuoroja tai tuuraushakuja.",
   "mobile.switchRole.title": "Vaihda roolia",
+  "mobile.trip.removing": "Jakaminen on päättynyt tässä puhelimessa. Viimeisin sijaintisi poistetaan, kun puhelin on taas verkossa.",
   "mobile.trip.sharing": "Sijaintiasi jaetaan",
   "mobile.trip.stop": "Lopeta",
   "mobile.trip.waiting": "Odotetaan signaalia",

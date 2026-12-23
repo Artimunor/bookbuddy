@@ -2078,6 +2078,7 @@
   "mobile.switchRole.offline": "You’re offline. A role needs a connection to switch.",
   "mobile.switchRole.stillLive": "Switching doesn’t stop visits, shifts or cover searches.",
   "mobile.switchRole.title": "Switch role",
+  "mobile.trip.removing": "Sharing has stopped on this phone. Your last location will be removed once the phone is back online.",
   "mobile.trip.sharing": "Sharing your location",
   "mobile.trip.stop": "Stop",
   "mobile.trip.waiting": "Waiting for signal",

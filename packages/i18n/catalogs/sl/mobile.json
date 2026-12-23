@@ -2078,6 +2078,7 @@
   "mobile.switchRole.offline": "Nimate povezave. Za preklop vloge je potrebna povezava.",
   "mobile.switchRole.stillLive": "Preklop ne ustavi obiskov, izmen ali iskanj nadomeščanj.",
   "mobile.switchRole.title": "Preklopi vlogo",
+  "mobile.trip.removing": "Deljenje v tem telefonu je ustavljeno. Vaša zadnja lokacija bo odstranjena, ko bo telefon znova povezan.",
   "mobile.trip.sharing": "Vaša lokacija se deli",
   "mobile.trip.stop": "Ustavi",
   "mobile.trip.waiting": "Čakanje na signal",

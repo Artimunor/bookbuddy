@@ -2078,6 +2078,7 @@
   "mobile.switchRole.offline": "Du är offline. Det krävs en anslutning för att byta roll.",
   "mobile.switchRole.stillLive": "Ett byte stoppar inte besök, pass eller ersättarsökningar.",
   "mobile.switchRole.title": "Byt roll",
+  "mobile.trip.removing": "Delningen har stoppats på den här telefonen. Din senaste plats tas bort när telefonen är online igen.",
   "mobile.trip.sharing": "Din plats delas",
   "mobile.trip.stop": "Stoppa",
   "mobile.trip.waiting": "Väntar på signal",

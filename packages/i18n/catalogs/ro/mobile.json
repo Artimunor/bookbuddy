@@ -2078,6 +2078,7 @@
   "mobile.switchRole.offline": "Ești offline. Schimbarea rolului necesită o conexiune.",
   "mobile.switchRole.stillLive": "Comutarea nu oprește vizitele, turele sau căutările de înlocuire.",
   "mobile.switchRole.title": "Schimbă rolul",
+  "mobile.trip.removing": "Partajarea s-a oprit pe acest telefon. Ultima ta locație va fi eliminată când telefonul este din nou online.",
   "mobile.trip.sharing": "Locația ta este partajată",
   "mobile.trip.stop": "Oprește",
   "mobile.trip.waiting": "Se așteaptă semnalul",

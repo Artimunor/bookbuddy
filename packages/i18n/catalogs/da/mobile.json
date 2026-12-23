@@ -2078,6 +2078,7 @@
   "mobile.switchRole.offline": "Du er offline. Der kræves forbindelse for at skifte rolle.",
   "mobile.switchRole.stillLive": "At skifte rolle stopper ikke besøg, vagter eller afløsersøgninger.",
   "mobile.switchRole.title": "Skift rolle",
+  "mobile.trip.removing": "Delingen er stoppet på denne telefon. Din seneste placering fjernes, når telefonen er online igen.",
   "mobile.trip.sharing": "Din placering deles",
   "mobile.trip.stop": "Stop",
   "mobile.trip.waiting": "Venter på signal",

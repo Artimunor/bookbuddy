@@ -2078,6 +2078,7 @@
   "mobile.switchRole.offline": "Oled võrguühenduseta. Rolli vahetamiseks on vaja ühendust.",
   "mobile.switchRole.stillLive": "Rolli vahetamine ei peata külastusi, vahetusi ega asendusotsinguid.",
   "mobile.switchRole.title": "Vaheta rolli",
+  "mobile.trip.removing": "Jagamine selles telefonis on lõppenud. Sinu viimane asukoht eemaldatakse, kui telefon on taas võrgus.",
   "mobile.trip.sharing": "Sinu asukohta jagatakse",
   "mobile.trip.stop": "Lõpeta",
   "mobile.trip.waiting": "Signaali ootamine",

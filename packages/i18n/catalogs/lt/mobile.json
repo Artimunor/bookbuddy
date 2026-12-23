@@ -2078,6 +2078,7 @@
   "mobile.switchRole.offline": "Esate neprisijungę. Norint perjungti vaidmenį, reikalingas ryšys.",
   "mobile.switchRole.stillLive": "Perjungimas nesustabdo vizitų, pamainų ar pavadavimo paieškų.",
   "mobile.switchRole.title": "Keisti vaidmenį",
+  "mobile.trip.removing": "Bendrinimas šiame telefone sustabdytas. Paskutinė jūsų vieta bus pašalinta, kai telefonas vėl prisijungs prie tinklo.",
   "mobile.trip.sharing": "Jūsų vieta bendrinama",
   "mobile.trip.stop": "Stabdyti",
   "mobile.trip.waiting": "Laukiama signalo",

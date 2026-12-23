@@ -2078,6 +2078,7 @@
   "mobile.switchRole.offline": "Sei offline. Per cambiare ruolo serve una connessione.",
   "mobile.switchRole.stillLive": "Il cambio non interrompe visite, turni o ricerche di sostituzione.",
   "mobile.switchRole.title": "Cambia ruolo",
+  "mobile.trip.removing": "La condivisione è terminata su questo telefono. La tua ultima posizione verrà rimossa quando il telefono sarà di nuovo online.",
   "mobile.trip.sharing": "La tua posizione è condivisa",
   "mobile.trip.stop": "Interrompi",
   "mobile.trip.waiting": "In attesa di segnale",

@@ -2078,6 +2078,7 @@
   "mobile.switchRole.offline": "Ön offline van. A szerepkörváltáshoz internetkapcsolat szükséges.",
   "mobile.switchRole.stillLive": "A váltás nem állítja le a kiszállásokat, a műszakokat vagy a helyettesítési kereséseket.",
   "mobile.switchRole.title": "Szerepkör váltása",
+  "mobile.trip.removing": "A megosztás leállt ezen a telefonon. Az utolsó helyzetedet eltávolítjuk, amint a telefon újra online lesz.",
   "mobile.trip.sharing": "A helyzeted megosztása folyamatban",
   "mobile.trip.stop": "Leállítás",
   "mobile.trip.waiting": "Várakozás jelre",

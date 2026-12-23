@@ -2078,6 +2078,7 @@
   "mobile.switchRole.offline": "Disabled context for offline role switch.",
   "mobile.switchRole.stillLive": "Informational note; not a statement that a visit or shift is currently live.",
   "mobile.switchRole.title": "Role switch sheet title and inactive action label.",
+  "mobile.trip.removing": "Text in the location sharing bar after sharing ended, while others may still see the last position. The bar has no button then and goes once the position is removed or has expired.",
   "mobile.trip.sharing": "Status in the bar shown on every screen while this phone shares its position and the latest one was delivered. Keep it short.",
   "mobile.trip.stop": "Button in the location sharing bar that ends sharing at once. One word if possible.",
   "mobile.trip.waiting": "Status in the same bar while no recent position has been delivered: no GPS fix or no connection. Keep it short.",

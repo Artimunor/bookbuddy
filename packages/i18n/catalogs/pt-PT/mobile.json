@@ -2078,6 +2078,7 @@
   "mobile.switchRole.offline": "Está sem ligação. É necessária uma ligação para mudar de função.",
   "mobile.switchRole.stillLive": "Mudar de função não interrompe visitas, turnos nem procuras de substituição.",
   "mobile.switchRole.title": "Mudar de função",
+  "mobile.trip.removing": "A partilha parou neste telemóvel. A sua última localização será removida quando o telemóvel voltar a ter ligação.",
   "mobile.trip.sharing": "A partilhar a sua localização",
   "mobile.trip.stop": "Parar",
   "mobile.trip.waiting": "A aguardar sinal",
