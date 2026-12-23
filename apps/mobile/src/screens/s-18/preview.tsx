@@ -14,7 +14,7 @@ function Fixture({ role = "customer", initial = {} }: { role?: "customer" | "wor
       <SwitchRow label={t("mobile.privacy.hideDetails")} description={t("mobile.statusCards.hideDescription")} value={settings.hideDetails}
         onValueChange={hideDetails => setSettings(current => ({ ...current, hideDetails }))} />
     </Card> : undefined}
-    onChange={(patch) => setSettings((old) => ({ ...old, ...patch }))} onBack={() => {}} onSettings={() => {}} />;
+    onChange={(patch) => setSettings((old) => ({ ...old, ...patch }))} onBack={() => {}} onSettings={() => {}} onSavedLocations={() => {}} />;
 }
 export const previews: ScreenPreview[] = [
   { id: "S-18", state: "customer", render: () => <Fixture /> },

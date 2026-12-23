@@ -7,7 +7,7 @@ import { useSession } from "../../session";
 import { defaultPushSettings, enablePush, loadPushSettings, pushEnabledForSession, revokePush, savePushSettings, type PushSettings } from "../../system/push";
 import { useStatusCards } from "../../system/status-cards";
 import { useOffScreenNote } from "../../system/trip";
-import { Button, Card, Screen, SwitchRow } from "../../ui/controls";
+import { Button, Card, ListRow, Screen, SwitchRow } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
 import { useBeaconTheme } from "../../ui/theme";
 
@@ -49,13 +49,13 @@ export default function PrivacyScreen() {
   return <PrivacyView role={role === "customer" ? "customer" : "worker"} settings={{ ...settings, notifications: pushEnabledForSession(settings, session) }} busy={busy} error={error} cardControls={cardControls}
     preview={preferences.statusCardsEnabled && (role === "customer" || role === "worker") ? { hideDetails: preferences.hideDetails } : undefined}
     onChange={(patch) => { void change(patch); }} onBack={() => router.canGoBack() ? router.back() : router.replace("/you" as Href)}
-    onSettings={() => { void Linking.openSettings(); }} />;
+    onSettings={() => { void Linking.openSettings(); }} onSavedLocations={() => router.push("/saved-locations" as Href)} />;
 }
 
-export function PrivacyView({ role, settings, busy = false, error = null, cardControls, preview, onChange, onBack, onSettings }: {
+export function PrivacyView({ role, settings, busy = false, error = null, cardControls, preview, onChange, onBack, onSettings, onSavedLocations }: {
   role: "customer" | "worker"; settings: PushSettings; busy?: boolean; error?: "unavailable" | "unsaved" | null; cardControls?: ReactNode;
   preview?: { hideDetails: boolean };
-  onChange: (patch: Partial<PushSettings>) => void; onBack: () => void; onSettings: () => void;
+  onChange: (patch: Partial<PushSettings>) => void; onBack: () => void; onSettings: () => void; onSavedLocations: () => void;
 }) {
   const t = useT(); const offScreenNote = useOffScreenNote(); const worker = role === "worker"; const { color, radius, space, scheme } = useBeaconTheme();
   const sample = preview?.hideDetails ? worker ? t("mobile.privacy.workerHidden") : t("mobile.privacy.customerHidden")
@@ -83,5 +83,7 @@ export function PrivacyView({ role, settings, busy = false, error = null, cardCo
       <Copy variant="label" style={{ color: color.successInk }}>{t("mobile.privacy.noLocation")}</Copy>
       <Copy variant="supporting" style={{ color: color.successInk }}>{t("mobile.privacy.noLocationDescription")} {offScreenNote}</Copy>
     </View>
+    {/* In every role: whoever has left a business still decides about what they saved there. */}
+    <Card dense><ListRow glyph="pin" label={t("mobile.savedLocations.title")} description={t("mobile.savedLocations.description")} onPress={onSavedLocations} /></Card>
   </Screen>;
 }

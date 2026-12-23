@@ -8,6 +8,7 @@ import { useMediaReadBatch } from "../../media/read-batch";
 import { Button, Card, Dock, Screen, SegmentedControl, Thumb } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
 import { time } from "../c-06/Screen";
+import { locationFacts } from "../s-19/facts";
 
 type AllLog = Extract<VisitLog, { view: "all" }>;
 type Entry = AllLog["stamps"][number];
@@ -47,7 +48,7 @@ export default function SiteLogScreen() {
   const router = useRouter(); const [view, setView] = useState<"all" | "customer">("all"); const [pages, setPages] = useState<(string | undefined)[]>([undefined]);
   const job = useRemote(getJobRoute, { params: { j: jobId ?? "" }, query: { view: "today" } }, { enabled: !!jobId && !visitId });
   const currentVisit = visitId ?? (job.data?.audience === "foreman" && job.data.job.view === "today" ? job.data.job.visit.visitId : undefined);
-  const log = useRemote(getVisitLogRoute, { params: { id: currentVisit ?? "" }, query: { view, ...(shiftId ? { shiftId } : {}), ...(pages.at(-1) ? { cursor: pages.at(-1) } : {}) } }, { enabled: !!currentVisit });
+  const log = useRemote(getVisitLogRoute, { params: { id: currentVisit ?? "" }, query: { view, locations: "1", ...(shiftId ? { shiftId } : {}), ...(pages.at(-1) ? { cursor: pages.at(-1) } : {}) } }, { enabled: !!currentVisit });
   const open = useOpenMediaPreview();
   const share = (stamp?: ProgressStamp, parent?: string) => router.push({ pathname: "/f/jobs/[jobId]/share", params: { jobId, ...(currentVisit && { visitId: currentVisit }), ...(stamp && parent && { progressEventId: stamp.id, attachmentId: stamp.photo.attachmentId, shiftId: parent }) } } as Href);
   const props: Props = { data: log.data ?? null, status: !currentVisit ? job.status : log.status, view, onView: v => { setPages([undefined]); setView(v); }, onBack: () => router.back(), onRetry: () => { if (currentVisit) void log.refresh(); else void job.refresh(); }, onShare: () => share(), onShareProgress: share, onPhoto: open, onWrap: () => router.push(`/f/jobs/${jobId}/wrap-up` as Href), onHold: id => router.push(`/safety/${id}` as Href), onChange: () => router.push(`/f/jobs/${jobId}/change` as Href), onPrevious: pages.length > 1 ? () => setPages(pages.slice(0, -1)) : undefined, onNext: log.data?.page.hasMore && log.data.page.cursor ? () => setPages([...pages, log.data!.page.cursor!]) : undefined };
@@ -113,7 +114,8 @@ export function SiteLogView(p: Props & { photoUrl?: LogPhotoUrl }) {
       const visible = e.kind === "customer_update" || ("customerUpdateId" in e && !!e.customerUpdateId);
       const photoShift = e.kind === "progress_photo" ? e.shiftId ?? all.shiftId : null;
       return <Card key={`${at}-${i}`}><Copy variant="sectionTitle">{entryTitle(t, e)} · {time(format, at, zone)}</Copy><Copy>{actor}</Copy>
-        {e.kind === "attendance" && <><Copy>{e.event.source === "self" ? t("mobile.siteLog.self") : e.event.source === "assisted" ? t("mobile.siteLog.assisted") : t("mobile.siteLog.manual")}</Copy>{e.event.reviewState !== "accepted" && <Copy>{t("mobile.siteLog.needsReview")}</Copy>}{e.event.correctsId && <Copy>{t("mobile.siteLog.corrected")}</Copy>}</>}
+        {e.kind === "attendance" && <><Copy>{e.event.source === "self" ? t("mobile.siteLog.self") : e.event.source === "assisted" ? t("mobile.siteLog.assisted") : t("mobile.siteLog.manual")}</Copy>{e.event.reviewState !== "accepted" && <Copy>{t("mobile.siteLog.needsReview")}</Copy>}{e.event.correctsId && <Copy>{t("mobile.siteLog.corrected")}</Copy>}
+          {e.sharedLocation && <Copy>{[t("mobile.siteLog.sharedLocation"), ...locationFacts(t, e.sharedLocation, time(format, e.sharedLocation.fixedAt, zone))].join(" · ")}</Copy>}</>}
         {e.kind === "progress_photo" && <LogPhoto stamp={e} parent={photoShift} onOpen={p.onPhoto} photoUrl={p.photoUrl} />}
         {e.kind === "customer_update" && e.update.kind === "photo" && <LogPhoto stamp={e.update} parent={e.update.id} onOpen={p.onPhoto} photoUrl={p.photoUrl} />}
         {e.kind === "arrival_plan_set" && <Copy>{e.original.text}</Copy>}
