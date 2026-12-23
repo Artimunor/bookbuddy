@@ -28,9 +28,10 @@ function LiveVisit({ id, visitId }: { id: string; visitId: string | null }) {
   const viewer = usePortalViewerZone();
   const locationShare = useLocationSharing({
     api,
-    visitId: visit?.visitId ?? visitId,
-    serverSharing: live.map?.viewerSharing ?? false,
-    permissionErrorText: t("web.portal.map.permissionError"),
+    visitId,
+    serverSharing: visit && (live.map?.viewerSharing ?? false),
+    refusedText: t("web.portal.map.permissionError"),
+    notRemovedText: t("web.portal.map.removeFailed"),
   });
   const status = visit?.live.status;
   const jobPath = `/portal/jobs/${encodeURIComponent(id)}`;
@@ -45,9 +46,11 @@ function LiveVisit({ id, visitId }: { id: string; visitId: string | null }) {
     {(failed || !visitId) && <StatusBanner title={t("web.portal.work.failed")} tone="critical"
       action={visitId && <Button disabled={loading} onClick={() => void read.load()}>{t("web.portal.work.retry")}</Button>} />}
     {visitId && !visit && !failed && <LoadingState label={t("web.portal.work.loading")} />}
+    {!visit && locationShare.sharing && <StatusBanner title={locationShare.error ?? t("web.portal.map.sharingLabel")} tone={locationShare.error ? "critical" : "info"} announce={locationShare.error ? "assertive" : undefined}
+      action={<Button disabled={locationShare.busy} onClick={() => locationShare.toggle(false)}>{t("web.portal.map.stopAction")}</Button>} />}
     {visit && <>
       <VisitStatus visit={visit} t={t} locale={locale} viewer={viewer} />
-      {(live.map || status === "on_the_way" || status === "confirmed") && (
+      {(live.map || locationShare.sharing || status === "on_the_way" || status === "confirmed") && (
         <LiveArrivalMap
           map={live.map}
           now={live.now}
@@ -55,7 +58,7 @@ function LiveVisit({ id, visitId }: { id: string; visitId: string | null }) {
           sharing={locationShare.sharing}
           busy={locationShare.busy}
           error={locationShare.error}
-          onToggleShare={status !== "finished" ? locationShare.toggle : undefined}
+          onToggleShare={status !== "finished" || locationShare.sharing ? locationShare.toggle : undefined}
           copy={liveMapCopy(t, locale, visit.siteZone)}
         />
       )}

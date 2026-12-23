@@ -1,88 +1,128 @@
 import type { ApiClient } from "@plannearby/api-client";
 import { shareVisitLocationRoute, stopVisitLocationRoute } from "@plannearby/api-contract";
 import { haversineMeters, type GeoCoords } from "@plannearby/domain";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 
 const sendEveryMs = 15_000;
 const heartbeatMs = 60_000;
 const movedMeters = 30;
 const maxAccuracyMeters = 200;
+const requestLimitMs = 15_000;
 
-/** Shares while the page is open. The viewer's own marker comes back over the live channel like everyone else's. */
-export function useLocationSharing({ api, visitId, serverSharing, permissionErrorText }: {
-  api: ApiClient;
-  visitId: string | null;
-  serverSharing: boolean;
-  permissionErrorText: string;
+type Watch = { id: number; sent: { at: number; coords: GeoCoords } | null };
+/** `sharing` lasts until the server has removed the point, so that Stop stays within reach. */
+type Sharing = { sharing: boolean; busy: boolean; problem: "refused" | "not_removed" | null };
+
+const idle: Sharing = { sharing: false, busy: false, problem: null };
+
+export function createLocationSharing(api: ApiClient, visitId: string | null, { geolocation, connection }: {
+  geolocation: Pick<Geolocation, "watchPosition" | "clearWatch"> | undefined;
+  connection: Pick<EventTarget, "addEventListener" | "removeEventListener">;
 }) {
-  const [sharing, setSharing] = useState(serverSharing);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const watch = useRef<{ id: number; sent: { at: number; coords: GeoCoords } | null } | null>(null);
-  const sending = useRef<Promise<void> | null>(null);
+  let state = idle;
+  let watch: Watch | null = null;
+  let sending: Promise<void> | null = null;
+  let stopping = false;
+  const listeners = new Set<() => void>();
 
-  useEffect(() => { setSharing(serverSharing); }, [serverSharing]);
+  function publish(changes: Partial<Sharing>) {
+    state = { ...state, ...changes };
+    for (const listener of listeners) listener();
+  }
 
-  const endWatch = useCallback(() => {
-    if (watch.current) navigator.geolocation.clearWatch(watch.current.id);
-    watch.current = null;
-  }, []);
-  useEffect(() => endWatch, [endWatch, visitId]);
+  function endWatch() {
+    if (watch) geolocation?.clearWatch(watch.id);
+    watch = null;
+  }
 
-  const stop = useCallback(async () => {
+  async function stop(retry = true) {
+    connection.removeEventListener("online", retryOnce);
     endWatch();
-    setSharing(false);
-    setError(null);
-    if (!visitId) return;
-    setBusy(true);
+    if (!visitId || stopping) return;
+    stopping = true;
+    publish({ busy: true, problem: null });
     // A point still on its way could reach the server after the stop and bring the marker back.
-    await sending.current;
-    await api.request(stopVisitLocationRoute, { params: { id: visitId } });
-    setBusy(false);
-  }, [api, endWatch, visitId]);
+    await sending;
+    const result = await api.request(stopVisitLocationRoute, { params: { id: visitId } }, { signal: AbortSignal.timeout(requestLimitMs) });
+    stopping = false;
+    if (result.ok) { publish(idle); return; }
+    publish({ sharing: true, busy: false, problem: "not_removed" });
+    if (retry) connection.addEventListener("online", retryOnce, { once: true });
+  }
 
-  const start = useCallback(() => {
-    if (!visitId) return;
-    if (!navigator.geolocation) { setError(permissionErrorText); return; }
+  function retryOnce() { void stop(false); }
+
+  function start() {
+    if (!visitId || stopping) return;
+    if (!geolocation) { publish({ problem: "refused" }); return; }
+    connection.removeEventListener("online", retryOnce);
     endWatch();
-    setError(null);
-    setBusy(true);
-    const refused = () => {
-      if (watch.current !== current) return;
-      endWatch();
-      setBusy(false);
-      setSharing(false);
-      setError(permissionErrorText);
-    };
-    const id = navigator.geolocation.watchPosition(({ coords: { latitude, longitude, heading, accuracy } }) => {
-      if (watch.current !== current || sending.current || accuracy > maxAccuracyMeters) return;
+    publish({ busy: true, problem: null });
+    const id = geolocation.watchPosition(({ coords: { latitude, longitude, heading, accuracy } }) => {
+      if (watch !== current || sending || accuracy > maxAccuracyMeters) return;
       const coords = { latitude, longitude };
       const elapsed = current.sent ? Date.now() - current.sent.at : Infinity;
       if (elapsed < sendEveryMs || (elapsed < heartbeatMs && haversineMeters(current.sent!.coords, coords) < movedMeters)) return;
       current.sent = { at: Date.now(), coords };
-      sending.current = api.request(shareVisitLocationRoute, {
+      sending = api.request(shareVisitLocationRoute, {
         params: { id: visitId },
         body: { ...coords, heading: heading !== null && Number.isFinite(heading) ? heading % 360 : null, accuracyMeters: accuracy },
-      }).then((result) => {
-        sending.current = null;
-        if (watch.current !== current) return;
-        setBusy(false);
-        if (result.ok) setSharing(true);
-        else if (result.error.code === "NOT_FOUND" || result.error.code === "UNAUTHENTICATED") {
+      }, { signal: AbortSignal.timeout(requestLimitMs) }).then((result) => {
+        sending = null;
+        if (watch !== current) return;
+        if (!result.ok && (result.error.code === "NOT_FOUND" || result.error.code === "UNAUTHENTICATED")) {
           endWatch();
-          setSharing(false);
+          publish(idle);
+        } else {
+          // An unanswered point may have arrived, so it has to be stoppable too.
+          publish({ sharing: true, busy: false });
         }
       });
-    }, ({ code, PERMISSION_DENIED }) => { if (code === PERMISSION_DENIED || !current.sent) refused(); },
-    { enableHighAccuracy: true, maximumAge: 10_000, timeout: 15_000 });
-    const current: NonNullable<typeof watch.current> = { id, sent: null };
-    watch.current = current;
-  }, [api, endWatch, permissionErrorText, visitId]);
+    }, ({ code, PERMISSION_DENIED }) => {
+      if (watch !== current || (code !== PERMISSION_DENIED && current.sent)) return;
+      // Whatever was sent before the permission went away still has to be removed.
+      if (current.sent) { void stop(); return; }
+      endWatch();
+      publish({ ...idle, problem: "refused" });
+    }, { enableHighAccuracy: true, maximumAge: 10_000, timeout: 15_000 });
+    const current: Watch = { id, sent: null };
+    watch = current;
+  }
 
-  const toggle = useCallback((next: boolean) => {
-    if (next) start();
-    else void stop();
-  }, [start, stop]);
+  return {
+    toggle(next: boolean) {
+      if (next) start();
+      else void stop();
+    },
+    /** What the last read said; null while there is none. */
+    adopt(serverSharing: boolean | null) {
+      if (serverSharing === null || watch || stopping || serverSharing === state.sharing) return;
+      connection.removeEventListener("online", retryOnce);
+      publish({ ...idle, sharing: serverSharing });
+    },
+    dispose() {
+      connection.removeEventListener("online", retryOnce);
+      endWatch();
+    },
+    snapshot: () => state,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    },
+  };
+}
 
-  return { sharing, busy, error, toggle };
+/** Shares while the page is open. The viewer's own marker comes back over the live channel like everyone else's. */
+export function useLocationSharing({ api, visitId, serverSharing, refusedText, notRemovedText }: {
+  api: ApiClient;
+  visitId: string | null;
+  serverSharing: boolean | null;
+  refusedText: string;
+  notRemovedText: string;
+}) {
+  const share = useMemo(() => createLocationSharing(api, visitId, { geolocation: navigator.geolocation, connection: window }), [api, visitId]);
+  const { sharing, busy, problem } = useSyncExternalStore(share.subscribe, share.snapshot, share.snapshot);
+  useEffect(() => { share.adopt(serverSharing); }, [share, serverSharing]);
+  useEffect(() => share.dispose, [share]);
+  return { sharing, busy, error: problem === "refused" ? refusedText : problem === "not_removed" ? notRemovedText : null, toggle: share.toggle };
 }

@@ -2686,6 +2686,7 @@
   "web.portal.map.pinHint": "Instructions under the pin map heading; also the map's accessible description for screen readers.",
   "web.portal.map.pinTitle": "Heading of the map where a place owner drops a pin on their building.",
   "web.portal.map.privacyNote": "Note under the Share my location button on the website: when sharing works, what ends it and what is kept.",
+  "web.portal.map.removeFailed": "Alert on the live map after Stop sharing could not reach the server. The Stop sharing button stays beside it.",
   "web.portal.map.setPin": "Button on request step 2 that opens the pin map for a selected place that has no location yet.",
   "web.portal.map.shareAction": "Button to opt in and share live arrival location from the browser.",
   "web.portal.map.sharingLabel": "Active status badge while the customer is sharing live arrival location.",
