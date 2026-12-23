@@ -2,8 +2,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams, type To } from "react-router";
 import { ActionLink, Button, Card, Dialog, Glyph, JobLine, Stamp, StatusBanner } from "../../ui";
 import { ErrorState, LoadingState } from "../../ui/states";
-import { claimed, jobTitle, Frame, line, momentGlyph, momentLabel, money, PortalClock, stageLabel, usePortal, usePortalViewerZone, type T } from "../now/common";
-import { jobHomeVisitLinks, visitOnSiteDay } from "../live/navigation";
+import { claimed, jobTitle, Frame, line, momentGlyph, momentLabel, money, PortalClock, stageLabel, usePortal, usePortalViewerZone, visitLabels, type T } from "../now/common";
+import { jobHomeVisitLinks, liveVisitPath, visitOnSiteDay } from "../live/navigation";
 import { VisitSummaryCard } from "../live/summary";
 import { takeCheckedOpening } from "../notifications/handoff";
 import { usePendingOperation } from "../session/pending-operation";
@@ -142,7 +142,11 @@ export function JobHome() {
     {job && <><header className="space-y-1"><h1 className="text-page-title" dir="auto">{jobTitle(t, job.title, job.reference)}</h1><p className="text-supporting text-muted"><bdi>{job.reference}</bdi> · <bdi>{job.place.alias}</bdi></p>
         {job.siteAddress !== undefined && <p className="text-supporting text-muted" dir="auto">{job.siteAddress ?? t("shared.job.addressNotRecorded")}</p>}</header>
       {visitLinks?.live && claimed(job)
-        ? <><VisitSummaryCard item={job} to={visitLinks.live} t={t} locale={locale} viewerZone={viewerZone} bookedWindow={todayWindow} live={job.live || !!job.tripVisit} />{actionButton}</>
+        ? <><VisitSummaryCard item={job} to={visitLinks.live} t={t} locale={locale} viewerZone={viewerZone} bookedWindow={todayWindow} live={job.live || !!job.tripVisit} />
+          {!!job.otherLiveVisits?.length && <Card><ul className="bb-inset-list">{job.otherLiveVisits.map(({ visitId, window, status }) =>
+            <Row key={visitId} to={liveVisitPath(id, visitId)} label={status ? visitLabels(t)[status] : t("web.portal.work.visit")}
+              detail={<PortalClock at={window.startsAt} end={window.endsAt} zone={job.siteZone} locale={locale} viewerZone={viewerZone} />} />)}</ul></Card>}
+          {actionButton}</>
         : <Card><div className="space-y-3">
           <p className="text-supporting text-muted" dir="auto">{job.providerName ?? t("web.portal.work.waitingForProvider")}</p>
           <h2 className="text-page-title">{job.journey.cancelled ? t("web.portal.work.cancelled") : stageLabel(t, job.journey.step)}</h2>

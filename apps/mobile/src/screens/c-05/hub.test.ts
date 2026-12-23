@@ -86,8 +86,10 @@ test("the live view follows the visit whose trip is open, also when it is no lon
   const late = { ...visit, visitId: "visit-late" };
   expect(followedVisitId(job({ tripVisit: late, hasTodayView: true }))).toBe(late.visitId as never);
   expect(followedVisitId(job({ tripVisit: late, nextVisit: visit, hasTodayView: true }))).toBe(late.visitId as never);
-  expect(followedVisitId(job({ nextVisit: visit, hasTodayView: true }))).toBe(visit.visitId);
+  expect(followedVisitId(job({ nextVisit: visit, hasTodayView: true, todayVisitId: visit.visitId }))).toBe(visit.visitId);
   expect(followedVisitId(job({ nextVisit: visit }))).toBeUndefined();
+  // Today's visit is finished and the next one is weeks away.
+  expect(followedVisitId(job({ nextVisit: visit, hasTodayView: true, todayVisitId: "visit-done" as never }))).toBeUndefined();
 });
 
 test("request again carries the words and the place and nothing else", () => {

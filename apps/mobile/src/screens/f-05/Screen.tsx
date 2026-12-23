@@ -18,6 +18,7 @@ import { siteWindow } from "../c-01/clock";
 import { journeyLabels } from "../c-01/common";
 import { stageLabel } from "../f-01/Screen";
 import { CustomerRequest } from "../f-04/request";
+import { tripEstimate } from "../w-04/arrival";
 import { confirmAction } from "../s-17/confirmAction";
 
 type Job = Extract<Extract<JobDetail, { audience: "foreman" }>["job"], { view: "whole" }>;
@@ -29,12 +30,12 @@ export function clockTime(time: number, zone: string, locale: string): string {
 }
 type ViewMode = "today" | "whole";
 export default function JobControlScreen() {
-  const { jobId, fromSwitch } = useLocalSearchParams<{ jobId: string; fromSwitch?: string }>();
+  const { jobId, fromSwitch, visit } = useLocalSearchParams<{ jobId: string; fromSwitch?: string; visit?: string }>();
   const { session } = useSession();
-  return <JobControlRoute key={`${session?.sessionId}:${session?.activeContext?.contextId}:${jobId}`} jobId={jobId} fromSwitch={fromSwitch === "1"} />;
+  return <JobControlRoute key={`${session?.sessionId}:${session?.activeContext?.contextId}:${jobId}:${visit ?? ""}`} jobId={jobId} fromSwitch={fromSwitch === "1"} exactVisit={visit} />;
 }
 
-function JobControlRoute({ jobId, fromSwitch }: { jobId: string; fromSwitch: boolean }) {
+function JobControlRoute({ jobId, fromSwitch, exactVisit }: { jobId: string; fromSwitch: boolean; exactVisit?: string }) {
   const router = useRouter(); const { bootstrap, session } = useSession(); const t = useT();
   const format = useFormat();
   const [viewOverride, setView] = useState<ViewMode>();
@@ -47,8 +48,8 @@ function JobControlRoute({ jobId, fromSwitch }: { jobId: string; fromSwitch: boo
   const scheduled = booking && job ? format.siteTime(booking.window.startsAt, job.siteZone) : null;
   const siteToday = now?.kind === "available" && scheduled?.kind === "available" && now.site.date === scheduled.site.date;
   const preSignOff = job && !job.journey.cancelled && job.journey.step !== "signed_off" && job.journey.step !== "paid";
-  const view = viewOverride ?? (preSignOff && (job.live || job.tripVisit || siteToday) ? "today" : "whole");
-  const visitId = view === "today" ? booking?.visitId : undefined;
+  const view = viewOverride ?? (exactVisit || (preSignOff && (job.live || job.tripVisit || siteToday)) ? "today" : "whole");
+  const visitId = view === "today" ? exactVisit ?? booking?.visitId : undefined;
   const firstCursor = job?.history?.page.hasMore ? job.history.page.cursor : null;
   const pagination = pageAccess?.firstCursor === firstCursor ? pageAccess : undefined;
   const earlierRead = useRemote(getJobRoute, { params: { j: jobId ?? "" }, query: { view: "whole", cursor: pagination?.cursor } }, { enabled: !!pagination && !!jobId });
@@ -79,7 +80,7 @@ function JobControlRoute({ jobId, fromSwitch }: { jobId: string; fromSwitch: boo
   }
   const sharing = useVisitSharing(visit?.visitId);
   if (fromSwitch && jobRead.error?.code === "NOT_FOUND") return <Redirect href="/f/now" />;
-  return <JobControlView job={job} visit={visit && { ...visit, arrivalMap: live.map }} visitConfirmedAt={heldVisit?.confirmedAt} mapNow={live.now} sharing={sharing} viewMode={view} onView={setView} status={jobRead.status} visitStatus={visitRead.status} busy={busy}
+  return <JobControlView job={job} visit={visit && { ...visit, arrivalMap: live.map }} visitConfirmedAt={heldVisit?.confirmedAt} mapNow={live.now} sharing={sharing} viewMode={view} onView={setView} exact={!!exactVisit} status={jobRead.status} visitStatus={visitRead.status} busy={busy}
     checking={start.state === "checking" || finish.state === "checking"} failed={[start.state, finish.state].some(s => s === "failed" || s === "conflict")}
     payee={active?.businessName} canSwitchToProvider={canSwitchToProvider}
     earlier={earlier} earlierStatus={pagination ? earlierRead.status : "idle"}
@@ -91,12 +92,14 @@ function JobControlRoute({ jobId, fromSwitch }: { jobId: string; fromSwitch: boo
 }
 export function JobControlView({ job, visit, status, visitStatus, busy, checking, failed, onBack, onRetry, onNavigate, onWork, initialView,
   viewMode, onView, earlier = [], earlierStatus, onEarlier, onRetryEarlier, payee, canSwitchToProvider,
-  visitConfirmedAt, mapNow = Date.now(), sharing, request }: {
+  visitConfirmedAt, mapNow = Date.now(), sharing, request, exact = false }: {
   job: Job | null; visit: ForemanVisitControl | null; status: RemoteStatus; visitStatus: RemoteStatus; busy: boolean; checking: boolean; failed: boolean;
   onBack: () => void; onRetry: () => void; onNavigate: (path: string) => void; onWork: (kind: "start" | "finish") => void;
   initialView?: ViewMode; viewMode?: ViewMode; onView?: (view: ViewMode) => void; earlier?: Moment[]; earlierStatus?: RemoteStatus;
   onEarlier?: () => void; onRetryEarlier?: () => void; payee?: string; canSwitchToProvider?: boolean;
   visitConfirmedAt?: number; mapNow?: number; sharing?: ReturnType<typeof useVisitSharing>; request?: ReactNode;
+  /** One of the job's other visits, opened by itself; the job's next step is not about it. */
+  exact?: boolean;
 }) {
   const t = useT(), { locale } = useLocale(); const { space } = useBeaconTheme(); const [previewView, setPreviewView] = useState<ViewMode>(initialView ?? "today");
   const view = viewMode ?? previewView;
@@ -138,12 +141,12 @@ export function JobControlView({ job, visit, status, visitStatus, busy, checking
   const workKind = visit?.work?.kind === "work_started" ? "finish" : "start";
   const workAllowed = visit?.workGate.status === "ready" && !busy && ready;
   const canWork = visit && visit.work?.kind !== "work_finished" && !job?.journey.complete;
-  const share = () => onNavigate(`${root}/share`);
+  const share = () => onNavigate(`${root}/share${visit ? `?visitId=${encodeURIComponent(visit.visitId)}` : ""}`);
   let dock;
   if (job && !job.journey.cancelled && !job.journey.complete) {
     if (bill?.state === "sent") {
       dock = <Dock context={t("mobile.jobControl.paymentAdminOnly")} primary={{ label: t("mobile.jobControl.recordAsPaid"), disabled: true, onPress: () => {} }} />;
-    } else if (!hasSignedOff && assignmentShift && assignmentSlot) {
+    } else if (!hasSignedOff && !exact && assignmentShift && assignmentSlot) {
       dock = <Dock primary={{ label: t("mobile.jobControl.assign"), disabled: status !== "ready", onPress: () => onNavigate(`${root}/assign?shiftId=${encodeURIComponent(assignmentShift)}&slotId=${encodeURIComponent(assignmentSlot)}`) }} />;
     } else if (view === "today" && !hasSignedOff) {
       if (visit?.work?.kind === "work_finished" && job.chatThreadId) {
@@ -159,6 +162,9 @@ export function JobControlView({ job, visit, status, visitStatus, busy, checking
     {!job && (status === "idle" || status === "loading") && <Copy>{t("mobile.foremanHome.loading")}</Copy>}{status === "offline" && <Copy>{t("mobile.foremanHome.offline")}</Copy>}{status === "error" && <><Copy>{t("mobile.jobControl.error")}</Copy><Button label={t("mobile.foremanHome.retry")} onPress={onRetry} /></>}
     {job && <>
       {(job.tripVisit || job.nextVisit) && <SegmentedControl label={t("mobile.liveVisit.views")} hideLabel value={view} onChange={onView ?? setPreviewView} options={[{ value: "today", label: t("mobile.jobControl.today") }, { value: "whole", label: t("mobile.jobControl.whole") }]} />}
+      {!exact && !!job.otherLiveVisits?.length && <Card>{job.otherLiveVisits.map(other =>
+        <ListRow key={other.visitId} glyph="van" label={other.status ? statusLabels[other.status] : t("mobile.foremanHome.visit")} description={stampTime(format, other.window.startsAt, job.siteZone)}
+          onPress={() => onNavigate(`${root}?visit=${encodeURIComponent(other.visitId)}`)} />)}</Card>}
       {job.flags.includes("crew_gap") && <Badge label={t("mobile.foremanHome.gap")} tone="critical" />}
       {job.flags.includes("open_problem") && <Badge label={t("mobile.jobHome.problemOpen")} tone="critical" />}
       {job.flags.includes("open_change") && <Card><Copy>{t("mobile.jobControl.changePending")}</Copy></Card>}
@@ -215,11 +221,12 @@ export function JobControlView({ job, visit, status, visitStatus, busy, checking
           {!visit.crew.length && <Copy variant="supporting">{t("mobile.jobControl.noCrew")}</Copy>}
           {visit.crew.map(person => {
             const hold = person.holds.some(h => h.state === "active");
-            const label = hold ? t("mobile.foremanHome.briefingHold") : person.attendance.departure ? t("mobile.foremanHome.departed") : person.attendance.arrival ? t("mobile.foremanHome.onSite") : person.estimate ? t("mobile.foremanHome.onWay") : t("mobile.foremanHome.confirmed");
+            const travelling = !person.attendance.hasPendingReview && !!tripEstimate({ bookedWindow: visit.window, estimate: person.estimate });
+            const label = hold ? t("mobile.foremanHome.briefingHold") : person.attendance.departure ? t("mobile.foremanHome.departed") : person.attendance.arrival ? t("mobile.foremanHome.onSite") : travelling ? t("mobile.foremanHome.onWay") : t("mobile.foremanHome.confirmed");
             const arrival = person.attendance.arrival ? at(person.attendance.arrival.actualAt) : null;
             const briefing = person.instruction ? `${person.briefingReceipt?.acknowledgement ? t("mobile.foremanHome.briefingDone") : t("mobile.foremanHome.briefingDue")} · v${person.instruction.version.no}` : null;
             return <CrewDots key={person.assignmentId} audience="foreman" people={[{ id: person.assignmentId, initials: person.workerName.split(/\s+/).map(x => x[0]).join("").slice(0, 2), name: person.workerName,
-              status: hold ? "hold" : person.attendance.arrival ? "onSite" : person.estimate ? "onTheWay" : "confirmed", statusLabel: [label, arrival, briefing].filter(Boolean).join(" · ") }]} />;
+              status: hold ? "hold" : person.attendance.arrival ? "onSite" : travelling ? "onTheWay" : "confirmed", statusLabel: [label, arrival, briefing].filter(Boolean).join(" · ") }]} />;
           })}
         </Card>
       </>}

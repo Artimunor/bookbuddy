@@ -55,6 +55,17 @@ function momentPath(jobId: string, item: Moment): string | null {
 }
 
 export default function JobHomeScreen() {
+  const { visit } = useLocalSearchParams<{ visit?: string }>();
+  return visit ? <OtherVisitScreen visitId={visit} /> : <JobHomeRoute />;
+}
+
+function OtherVisitScreen({ visitId }: { visitId: string }) {
+  const router = useRouter();
+  const { preferences } = useSession();
+  return <LiveVisitScreen visitId={visitId} twoClock={preferences?.twoClock ?? false} viewSwitcher={null} onBack={() => router.back()} onNavigate={path => router.push(path as Href)} />;
+}
+
+function JobHomeRoute() {
   const { jobId, view: requestedView, fromSwitch } = useLocalSearchParams<{ jobId: string; view?: string; fromSwitch?: string }>();
   const router = useRouter();
   const { bootstrap, preferences } = useSession();
@@ -103,7 +114,10 @@ export default function JobHomeScreen() {
     setAgain("idle");
     router.push(requestDraftHref("describe", draftId));
   } : undefined;
-  const switcher = <JobViewSwitcher value={view} onChange={next => { setView(next); router.setParams({ view: next }); }} />;
+  const switcher = <>
+    <JobViewSwitcher value={view} onChange={next => { setView(next); router.setParams({ view: next }); }} />
+    {job && <OtherVisits job={job} onNavigate={path => router.push(path as Href)} />}
+  </>;
   if (view === "today" && liveVisitId) return <LiveVisitScreen visitId={liveVisitId} twoClock={preferences?.twoClock ?? false} viewSwitcher={switcher} onBack={() => router.back()} onNavigate={path => router.push(path as Href)} />;
   return <JobHomeView job={job} status={jobId ? remote.status : "error"} twoClock={preferences?.twoClock ?? false} onBack={() => router.back()} onRetry={() => { retryLive(); void remote.refresh(); }} onRefresh={jobId ? remote.refresh : undefined} onNavigate={(path) => router.push(path as Href)} onWithdraw={withdrawRequest} onRequestAgain={startRequestAgain} requestAgain={again} viewSwitcher={switcher}
     history={job && <JobHistory key={`${job.jobId}:${job.history.page.cursor ?? ""}`} job={job} onNavigate={path => router.push(path as Href)} />}
@@ -113,6 +127,18 @@ export default function JobHomeScreen() {
 function JobViewSwitcher({ value, onChange }: { value: "today" | "whole"; onChange: (value: "today" | "whole") => void }) {
   const t = useT();
   return <SegmentedControl label={t("mobile.liveVisit.views")} hideLabel value={value} onChange={onChange} options={[{ value: "today", label: t("mobile.liveVisit.today") }, { value: "whole", label: t("mobile.liveVisit.whole") }]} />;
+}
+
+/** Two crews can be out for one job at once; the page follows one, and these open the live view of each other. */
+export function OtherVisits({ job, onNavigate }: { job: Job; onNavigate: (path: string) => void }) {
+  const t = useT(); const format = useFormat();
+  if (!job.otherLiveVisits?.length) return null;
+  const labels = { on_the_way: t("mobile.customerHome.onTheWay"), on_site: t("mobile.customerHome.onSite"), working: t("mobile.customerHome.working") };
+  return <Card>{job.otherLiveVisits.map(({ visitId, window, status }) => {
+    const clock = siteWindow(format, window.startsAt, window.endsAt, job.siteZone ?? undefined);
+    return <ListRow key={visitId} glyph="van" label={status ? labels[status] : t("mobile.foremanHome.visit")} description={clock ? [clock.date, `${clock.time} ${clock.zone}`].filter(Boolean).join(" · ") : undefined}
+      onPress={() => onNavigate(`${jobRoot(job)}?visit=${encodeURIComponent(visitId)}`)} />;
+  })}</Card>;
 }
 
 /** C-09 can supply an in-place Today/Whole job switch without adding a route. */

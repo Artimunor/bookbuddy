@@ -84,9 +84,12 @@ export function hubManage(job: Job): HubManage {
   };
 }
 
-/** The visit the "today" view follows. A late trip outlives `nextVisit`, and one after midnight opens the evening before. */
+/**
+ * The visit the "today" view follows. A late trip outlives `nextVisit`, and one after midnight opens the evening before.
+ * Once today's visit is finished, the next one may be weeks away and is not followed.
+ */
 export function followedVisitId(job: Job) {
-  return job.tripVisit?.visitId ?? (job.hasTodayView ? job.nextVisit?.visitId : undefined);
+  return job.tripVisit?.visitId ?? (job.nextVisit?.visitId === job.todayVisitId ? job.todayVisitId : undefined);
 }
 
 export function showVisitRow(job: Job): boolean {
