@@ -20,7 +20,7 @@ const now = Date.parse("2026-11-24T08:00:00Z");
 const minute = 60_000;
 const start = now - minute;
 const end = now + 60 * minute;
-const roles = { customer: "customer", outside: "customer", foreman: "foreman", worker: "worker", helper: "worker", candidate: "worker" } as const;
+const roles = { customer: "customer", outside: "customer", foreman: "foreman", worker: "worker", helper: "worker", candidate: "worker", admin: "provider_admin" } as const;
 type Actor = keyof typeof roles;
 
 async function fixture(target?: D1Database & Pick<TestD1, "calls" | "close">) {
@@ -64,6 +64,8 @@ async function fixture(target?: D1Database & Pick<TestD1, "calls" | "close">) {
             VALUES (?, ?, ?, ?, 'device', 1, ?)`).bind(`${actor}-session`, actor, digest, `${actor}-context`, end + minute),
         ];
       }),
+      db.prepare(`INSERT INTO business_grants (id, business_id, membership_id, capability, issuer_id, valid_from)
+        VALUES ('manage', 'business', 'admin-member', 'membership_admin', 'admin', 1)`),
       db.prepare("INSERT INTO member_languages VALUES ('worker-member', 'es')"),
       db.prepare(`INSERT INTO places (id, owner_id, alias, normalized_address, state)
         VALUES ('place', 'customer', 'Villa', 'Private address', 'pending_location')`),
@@ -115,11 +117,11 @@ async function fixture(target?: D1Database & Pick<TestD1, "calls" | "close">) {
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
     return { status: response.status, body: await response.json() };
   }
-  async function rawCall(actor: Actor, method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: unknown, operationId?: string) {
+  async function rawCall(actor: Actor | null, method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: unknown, operationId?: string) {
     const response = await app.request(`${origin}/api/v1${path}`, {
       method,
       headers: {
-        Authorization: `Bearer ${credentials.find(({ actor: id }) => id === actor)!.token}`,
+        ...(actor ? { Authorization: `Bearer ${credentials.find(({ actor: id }) => id === actor)!.token}` } : {}),
         ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
         ...(operationId ? { [operationIdHeader]: operationId } : {}),
       },
@@ -156,7 +158,11 @@ async function fixture(target?: D1Database & Pick<TestD1, "calls" | "close">) {
   }
   const rows = async () => (await db.prepare("SELECT account_id FROM visit_live_locations ORDER BY account_id").all<{ account_id: string }>())
     .results.map(({ account_id }) => account_id);
-  return { db, call, rawCall, sync, wakes, topics, positions, ping, setOff, map, rows };
+  const dropout = (actor: Actor, assignment: string) => rawCall(actor, "POST", `/assignments/${assignment}/dropout`,
+    { operationId: `drop-${assignment}`, payload: { source: "self" } }, `drop-${assignment}`);
+  const revokeRole = (actor: Actor) => rawCall("admin", "POST", `/members/${actor}-member/revoke`,
+    { operationId: `revoke-${actor}`, payload: { roleGrantId: `${actor}-role` } }, `revoke-${actor}`);
+  return { db, env, call, rawCall, sync, wakes, topics, positions, ping, setOff, map, rows, dropout, revokeRole };
 }
 
 const updatePath = "/visits/visit/updates";
@@ -598,6 +604,101 @@ test("the customer follows one unnamed crew marker, and each point reaches only 
   } finally { clock.mockRestore(); f.db.close(); }
 });
 
+test("a dropout or a removed role hides the point at once, and the replacement becomes the marker", async () => {
+  const f = await fixture();
+  const clock = spyOn(Date, "now").mockReturnValue(now);
+  const ids = async (actor: "customer" | "foreman") => (await f.map(actor))?.travelers.map(({ id, latitude }) => [id, latitude]) ?? null;
+  try {
+    await f.setOff("helper", "second-assignment", "crew_only");
+    await f.setOff("worker", "assignment", "crew_and_customer");
+    await f.ping("helper", 12.02);
+    await f.ping("worker", 12.03);
+    expect(await ids("customer")).toEqual([["crew:visit", 12.03]]);
+    f.topics.length = 0;
+    expect((await f.dropout("worker", "assignment")).status).toBe(200);
+    expect(f.topics.filter((topic) => /customer-visit|provider-job/.test(topic)).sort()).toEqual(["customer-visit:visit", "provider-job:job"]);
+    expect(await ids("customer")).toEqual([["crew:visit", 12.02]]);
+    expect(await ids("foreman")).toEqual([["worker:helper", 12.02]]);
+    // The hidden point no longer outranks the replacement's next one either.
+    expect((await f.ping("helper", 12.01)).deliveries.map(({ topicName }) => topicName)).toEqual(["provider-job:job", "customer-visit:visit"]);
+
+    f.topics.length = 0;
+    expect((await f.revokeRole("helper")).status).toBe(200);
+    expect(f.topics).toEqual(expect.arrayContaining(["customer-visit:visit", "provider-job:job"]));
+    expect([await f.map("customer"), await f.map("foreman")]).toEqual([null, null]);
+    expect(await f.rows()).toEqual(["helper", "worker"]);
+
+    // Nobody follows a member without a point, so nothing is sent for them.
+    f.topics.length = 0;
+    expect((await f.revokeRole("candidate")).status).toBe(200);
+    expect(f.topics).toEqual(["scope-inbox:candidate-context"]);
+  } finally { clock.mockRestore(); f.db.close(); }
+});
+
+test("signing out takes the account's point along, unless another session may be the one sharing", async () => {
+  const f = await fixture();
+  const clock = spyOn(Date, "now").mockReturnValue(now);
+  const signOut = async (actor: Actor) => {
+    const { batch, query } = f.db.calls;
+    expect((await f.rawCall(actor, "POST", "/session/end")).status).toBe(200);
+    expect([f.db.calls.batch - batch, f.db.calls.query - query]).toEqual([1, 0]);
+  };
+  try {
+    await f.setOff("helper", "second-assignment", "crew_only");
+    await f.setOff("worker", "assignment", "crew_and_customer");
+    for (const actor of ["helper", "worker", "customer"] as const) expect((await f.ping(actor)).status).toBe(200);
+    f.topics.length = 0;
+    await signOut("worker");
+    expect(f.topics).toEqual(["provider-job:job", "customer-visit:visit"]);
+    expect(await f.rows()).toEqual(["customer", "helper"]);
+
+    const copySession = (id: string, actor: Actor, expiresAt: number) => f.db.prepare(`INSERT INTO sessions
+      (id, account_id, secret_hash, active_context_id, device_id, issued_at, expires_at)
+      SELECT ?, account_id, ?, active_context_id, 'tablet', 1, ? FROM sessions WHERE id = ?`).bind(id, id, expiresAt, `${actor}-session`).run();
+    await copySession("customer-tablet", "customer", end);
+    await signOut("customer");
+    expect(await f.rows()).toEqual(["customer", "helper"]);
+
+    // The phone's stored proof signs out later; an expired session on another device shares nothing.
+    await copySession("helper-tablet", "helper", now - 1);
+    const proof = `r1.${randomToken()}`;
+    await f.db.prepare("UPDATE sessions SET revocation_hash = ? WHERE id = 'helper-session'").bind(await hashSessionCredential(proof)).run();
+    expect((await f.rawCall(null, "POST", "/session/revoke", { sessionId: "helper-session", proof })).status).toBe(200);
+    expect(await f.rows()).toEqual(["customer"]);
+  } finally { clock.mockRestore(); f.db.close(); }
+});
+
+test("a session that loops is limited before D1, while two devices with bursts are not", async () => {
+  const f = await fixture();
+  let time = now;
+  const clock = spyOn(Date, "now").mockImplementation(() => time);
+  const config = Bun.JSONC.parse(await Bun.file(new URL("../wrangler.jsonc", import.meta.url)).text()) as Record<"ratelimits", unknown>
+    & { env: { production: { ratelimits: unknown } } };
+  expect(config.env.production.ratelimits).toEqual(config.ratelimits); // Wrangler does not inherit it.
+  const [{ simple }] = config.ratelimits as [{ simple: { limit: number; period: number } }];
+  const used = new Map<string, number>();
+  f.env.LIVE_LOCATION_LIMIT = { async limit({ key }) {
+    const slot = `${key}:${Math.floor(time / (simple.period * 1000))}`;
+    used.set(slot, (used.get(slot) ?? 0) + 1);
+    return { success: used.get(slot)! <= simple.limit };
+  } };
+  try {
+    for (let i = 0; i < 40; i++) {
+      for (const actor of ["customer", "foreman"] as const) {
+        for (let burst = i % 8 === 0 ? 6 : 1; burst > 0; burst--) expect((await f.ping(actor)).status).toBe(200);
+      }
+      time += 15_000;
+    }
+    time += simple.period * 1000;
+    for (let i = 0; i < simple.limit; i++) expect((await f.ping("customer")).status).toBe(200);
+    const { query } = f.db.calls, published = f.positions.length;
+    const limited = await f.rawCall("customer", "PUT", locationPath, { latitude: 12, longitude: 34 });
+    expect(limited).toMatchObject({ status: 429, body: { error: { code: "RATE_LIMITED" } } });
+    expect([f.db.calls.query - query, f.positions.length - published]).toEqual([0, 0]);
+    expect((await f.ping("foreman")).status).toBe(200);
+  } finally { clock.mockRestore(); f.db.close(); }
+});
+
 let disposeWorkerd: (() => Promise<void>) | undefined;
 afterAll(async () => { await disposeWorkerd?.(); });
 
@@ -607,9 +708,10 @@ test("the position write, its withdrawal and both maps run on workerd", async ()
   disposeWorkerd = () => rm(dir, { recursive: true, force: true });
   const configPath = join(dir, "wrangler.json");
   await Bun.write(configPath, JSON.stringify({ name: "field-live-test", compatibility_date: "2026-11-01",
-    d1_databases: [{ binding: "DB", database_name: "test", database_id: "test" }] }));
+    d1_databases: [{ binding: "DB", database_name: "test", database_id: "test" }],
+    ratelimits: [{ name: "LIMIT", namespace_id: "1", simple: { limit: 3, period: 60 } }] }));
   // In memory only: the developer's own local database under .wrangler is never opened.
-  const proxy = await getPlatformProxy<{ DB: D1Database }>({ configPath, persist: false, remoteBindings: false });
+  const proxy = await getPlatformProxy<{ DB: D1Database; LIMIT: RateLimit }>({ configPath, persist: false, remoteBindings: false });
   disposeWorkerd = async () => { await proxy.dispose(); await rm(dir, { recursive: true, force: true }); };
   const workerd = proxy.env.DB;
   const migrations = new URL("../migrations/", import.meta.url);
@@ -635,5 +737,18 @@ test("the position write, its withdrawal and both maps run on workerd", async ()
     expect((await f.rawCall("worker", "DELETE", locationPath)).status).toBe(200);
     expect(f.topics).toEqual(["provider-job:job", "customer-visit:visit"]);
     expect(await f.rows()).toEqual(["helper"]);
+
+    expect((await f.ping("worker", 12.03)).status).toBe(200);
+    expect((await f.rawCall("foreman", "GET", "/visits/visit/log")).status).toBe(200);
+    expect((await f.dropout("helper", "second-assignment")).status).toBe(200);
+    expect((await f.map("foreman"))?.travelers.map(({ id }) => id)).toEqual(["worker:worker"]);
+    expect((await f.revokeRole("candidate")).status).toBe(200);
+    expect((await f.rawCall("worker", "POST", "/session/end")).status).toBe(200);
+    expect(await f.rows()).toEqual(["helper"]);
+
+    f.env.LIVE_LOCATION_LIMIT = proxy.env.LIMIT;
+    const statuses: number[] = [];
+    for (let i = 0; i < 4; i++) statuses.push((await f.rawCall("foreman", "PUT", locationPath, { latitude: 12, longitude: 34 })).status);
+    expect(statuses).toEqual([200, 200, 200, 429]);
   } finally { clock.mockRestore(); }
 }, 30_000);

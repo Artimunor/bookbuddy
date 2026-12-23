@@ -6,6 +6,7 @@ import type { OperationResult, OperationSpec } from "../../db/operations";
 import type { RequestScope } from "../../db/scope";
 import type { SessionAccess } from "../auth/session";
 import { mac, mailboxKey } from "../auth/crypto";
+import { sharedMapTopics } from "../field/live-location";
 import { withdrawRequesterOpenRequests } from "../jobs/open-requests";
 import { currentTransferMailbox, placeInvitationChanges, placeInvitationVisibility, transferKind, transferNotice } from "../places/invitation";
 import { businessMemberProjection } from "./businesses";
@@ -348,7 +349,7 @@ export function patchBusinessMemberRoles(ctx: RequestScope, base: SessionAccess,
       ...input.payload.roles?.length === 0 ? [scopedStatement(access, `UPDATE memberships SET state = 'revoked'
         WHERE id = (SELECT id FROM edited_member) AND ${guard.sql}`, ...guard.params ?? [])] : [],
     ], topicChanges: scopedStatement(access, `, revoked AS MATERIALIZED (
-        SELECT c.id, c.business_id, c.role FROM edited_member m JOIN account_contexts c ON c.business_id = m.business_id AND c.account_id = m.account_id
+        SELECT c.id, c.account_id, c.business_id, c.role FROM edited_member m JOIN account_contexts c ON c.business_id = m.business_id AND c.account_id = m.account_id
         JOIN membership_roles g ON g.id = c.role_grant_id CROSS JOIN live_scope scope
         WHERE (SELECT roles FROM edits) IS NOT NULL AND c.role NOT IN (SELECT role FROM requested_roles)
           AND g.revoked_at = max(g.granted_at, ${at}) AND g.revoked_by = scope.account_id)
@@ -358,11 +359,14 @@ export function patchBusinessMemberRoles(ctx: RequestScope, base: SessionAccess,
         JOIN account_contexts c ON c.business_id = m.business_id AND c.account_id = m.account_id AND c.role = 'foreman'
         JOIN business_grants g ON g.membership_id = m.id AND g.capability = 'backup_foreman'
         WHERE (g.id = ? OR ((SELECT backup FROM edits) = 0 AND g.revoked_at = max(g.valid_from, ${at})))
-          AND NOT EXISTS (SELECT 1 FROM revoked WHERE role = 'foreman')`, backupKey) }),
+          AND NOT EXISTS (SELECT 1 FROM revoked WHERE role = 'foreman')
+      UNION ALL ${sharedMapTopics(`${revokedSharer} OR (loc.role = 'foreman' AND (SELECT backup FROM edits) = 0
+        AND loc.account_id = (SELECT account_id FROM edited_member))`)}`, backupKey) }),
   }, `SELECT json_object('member', json(CASE WHEN m.state = 'active' THEN ${businessMemberProjection("m", "scope.account_id", "1")} END)) AS value
     FROM edited_member m JOIN accounts a ON a.id = m.account_id`);
 }
 
+const revokedSharer = "EXISTS (SELECT 1 FROM revoked r WHERE r.account_id = loc.account_id AND r.role = loc.role)";
 const revokeTarget = `FROM membership_roles g JOIN memberships m ON m.id = g.membership_id WHERE m.id = ? AND g.id = ?`;
 export function revokeBusinessRole(ctx: RequestScope, access: SessionAccess, member: string, input: WireCommand<{ roleGrantId: string }>) {
   const grant = input.payload.roleGrantId;
@@ -384,10 +388,11 @@ export function revokeBusinessRole(ctx: RequestScope, access: SessionAccess, mem
       bumpVisibilityEpoch(guard, { sql: "SELECT id AS context_id FROM account_contexts WHERE role_grant_id = ?", params: [grant] }),
       scopedStatement(access, `INSERT INTO access_audit (id, business_id, actor_id, subject_account_id, kind, at)
         SELECT ?, g.business_id, g.revoked_by, g.account_id, 'role_revoked', ${at} FROM membership_roles g WHERE g.id = ? AND ${guard.sql}`, crypto.randomUUID(), grant, ...guard.params ?? []),
-    ], topicChanges: { sql: `WITH revoked AS MATERIALIZED (
-      SELECT id, business_id, role FROM account_contexts WHERE role_grant_id = ?)
+    ], topicChanges: scopedStatement(access, `, revoked AS MATERIALIZED (
+      SELECT id, account_id, business_id, role FROM account_contexts WHERE role_grant_id = ?)
       SELECT 'scope-inbox' AS kind, id AS opaque_id, id AS revoked_scope_id FROM revoked
-      UNION ALL SELECT 'provider-crew', business_id, id FROM revoked WHERE role IN ('provider_admin', 'foreman')`, params: [grant] } }),
+      UNION ALL SELECT 'provider-crew', business_id, id FROM revoked WHERE role IN ('provider_admin', 'foreman')
+      UNION ALL ${sharedMapTopics(revokedSharer)}`, grant) }),
   }, `SELECT json_object('revoked', ${revokedRoleProjection("m", "g")}, 'member', json(CASE WHEN m.state = 'active' THEN
     ${businessMemberProjection("m", "scope.account_id", "1")} END)) AS value
     FROM membership_roles g JOIN memberships m ON m.id = g.membership_id JOIN accounts a ON a.id = m.account_id

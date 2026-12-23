@@ -9,6 +9,7 @@ import { accessClock, at, displayName, scopedStatement } from "../access/policy"
 import type { SessionAccess } from "../auth/session";
 import { chatParticipants, chatTargets } from "../chat/policy";
 import { workerFieldChangeRows } from "../field/attendance";
+import { sharedMapTopics } from "../field/live-location";
 import { currentMembership } from "../jobs/projections";
 import { createLinkTarget, linkTokenFor, registerLinkResolver } from "../links";
 import { calendarDay } from "../schedule/calendar";
@@ -230,7 +231,9 @@ function dropout(access: OrdinaryAccess, assignmentId: string, payload: Bodies["
           WHERE NOT EXISTS (SELECT 1 FROM remaining r WHERE r.id = t.id)
             AND (t.audience = 'crew' OR EXISTS (SELECT 1 FROM chat_members cm WHERE cm.thread_id = t.id AND cm.context_id = s.id AND cm.revoked_at IS NULL))
         UNION ALL SELECT 'provider-job', id, NULL FROM ordinary_target
-        UNION ALL SELECT 'provider-crew', business_id, NULL FROM ordinary_target`) };
+        UNION ALL SELECT 'provider-crew', business_id, NULL FROM ordinary_target
+        UNION ALL ${sharedMapTopics(`loc.visit_id = (SELECT visit_id FROM ordinary_target) AND loc.account_id = (
+          SELECT m.account_id FROM assignments a JOIN memberships m ON m.id = a.worker_membership_id WHERE a.id = ${inputId})`)}`) };
     },
   };
 }

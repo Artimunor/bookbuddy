@@ -183,9 +183,9 @@ export function readVisitLive(session: SessionAccess, now: number, id: string, c
   if (!position) return null;
   const access = accessClock(session, now);
   return scopedStatement(access, `, visit_input(id, before_at, before_id) AS (VALUES (?, ?, ?))
-    SELECT (SELECT CASE WHEN ${liveCustomer("scope")} THEN ${customerVisitSql("input.before_at", "input.before_id")}
+    SELECT ${scalar(`SELECT CASE WHEN ${liveCustomer("scope")} THEN ${customerVisitSql("input.before_at", "input.before_id")}
       WHEN ${foreman("scope")} THEN ${shareUpdateProjection} END
-      ${visitFrom} CROSS JOIN live_scope scope CROSS JOIN visit_input input WHERE v.id = input.id AND ${visitReadable}) AS value
+      ${visitFrom} CROSS JOIN live_scope scope CROSS JOIN visit_input input WHERE v.id = input.id AND ${visitReadable}`)} AS value
     FROM acting_session`, id, position.at, position.id);
 }
 

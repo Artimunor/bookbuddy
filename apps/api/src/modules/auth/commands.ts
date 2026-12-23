@@ -2,6 +2,9 @@ import type { AccountSettingsPatch, ErrorBody, SessionBootstrap } from "@plannea
 import { commitCommand, prepareCommand } from "../../db/commit";
 import type { CommandStatement } from "../../db/commit";
 import type { RequestScope } from "../../db/scope";
+import type { LiveTopicSignal } from "../../realtime/topics";
+import { accessClock } from "../access/policy";
+import { removalTopics, removeSignedOutPoints } from "../field/live-location";
 import { decodeSession, hashSessionCredential, liveContextAt, sessionProjection } from "./session";
 import type { SessionAccess } from "./session";
 
@@ -66,9 +69,10 @@ export async function switchContext(ctx: RequestScope, access: SessionAccess, op
   }));
 }
 
-export async function endSession(ctx: RequestScope, access: SessionAccess): Promise<string | null> {
+export async function endSession(ctx: RequestScope, access: SessionAccess): Promise<{ sessionId: string; topics: LiveTopicSignal[] } | null> {
   return commitCommand(ctx, prepareCommand(ctx, {
     statements: [
+      removeSignedOutPoints(accessClock(access, ctx.now), { sql: "SELECT session_id FROM acting_session" }),
       {
         // Revoke only the signing-out session's registration. A fresh opt-in,
         // not sign-out, advances the token epoch and can change the owner.
@@ -88,7 +92,10 @@ export async function endSession(ctx: RequestScope, access: SessionAccess): Prom
         params: [crypto.randomUUID(), access.params[0]],
       },
     ],
-    decode: (results) => (results[1]?.results[0] as { id: string } | undefined)?.id ?? null,
+    decode(results) {
+      const ended = results[2]?.results[0] as { id: string } | undefined;
+      return ended ? { sessionId: ended.id, topics: removalTopics(results[0]?.results) } : null;
+    },
   }));
 }
 

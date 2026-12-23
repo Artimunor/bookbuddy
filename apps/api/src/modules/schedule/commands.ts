@@ -7,6 +7,7 @@ import { recordSyncChanges } from "../../db/operations";
 import type { RequestScope } from "../../db/scope";
 import { at, scopedStatement } from "../access/policy";
 import type { SessionAccess } from "../auth/session";
+import { sharedMapTopics } from "../field/live-location";
 import {
   approvedQuoteJoin, capacity, confirmationMode, confirmedWindow, customer, foreman, freeWorkers, jobOpen,
   likeForLike, noWithdrawal, scheduleAccess, targetId, unstarted, visitManager,
@@ -165,7 +166,7 @@ export function confirmWindow(ctx: RequestScope, session: SessionAccess, { param
           SELECT lower(hex(randomblob(16))), sh.id, 1, 1 FROM shifts sh WHERE sh.visit_id = ${visitForWindow} AND sh.state = 'planned'
             AND ${guard.sql} AND NOT EXISTS (SELECT 1 FROM shift_slots slot WHERE slot.shift_id = sh.id)`, ...pending),
         ...notifications,
-      ], changes, effects };
+      ], changes, effects, topicChanges: scopedStatement(access, sharedMapTopics(`loc.visit_id = ${visitForWindow}`)) };
     },
   }, { sql: changedVisitJson(visitForWindow) }, revisionOf(expectedRevision, visitForWindow));
 }

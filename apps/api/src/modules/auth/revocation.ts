@@ -1,6 +1,7 @@
 import type { RouteRequest, sessionRevokeRoute } from "@plannearby/api-contract";
 import { commitCommand, prepareCommand } from "../../db/commit";
 import type { RequestScope } from "../../db/scope";
+import { removalTopics, removeSignedOutPoints } from "../field/live-location";
 import { hashSessionCredential } from "./session";
 
 export async function revokeDeviceSession(ctx: RequestScope, input: RouteRequest<typeof sessionRevokeRoute.input>["body"]) {
@@ -9,6 +10,8 @@ export async function revokeDeviceSession(ctx: RequestScope, input: RouteRequest
   const match = [sessionId, await hashSessionCredential(proof)];
   return commitCommand(ctx, prepareCommand(ctx, {
     statements: [
+      removeSignedOutPoints({ sql: "WITH clock AS (SELECT ? AS at)", params: [ctx.now] },
+        { sql: "SELECT id FROM sessions WHERE id = ? AND revocation_hash = ? AND revoked_at IS NULL", params: match }),
       {
         // A delayed proof cannot deactivate a fresh opt-in by another session.
         sql: `UPDATE push_installations SET state = 'revoked', updated_at = max(updated_at, ?)
@@ -33,8 +36,8 @@ export async function revokeDeviceSession(ctx: RequestScope, input: RouteRequest
         params: match,
       },
     ],
-    decode: (results) => results[3]?.results.length
-      ? { newlyRevokedSessionId: results[1]?.results.length ? sessionId : null }
+    decode: (results) => results[4]?.results.length
+      ? { newlyRevokedSessionId: results[2]?.results.length ? sessionId : null, topics: removalTopics(results[0]?.results) }
       : null,
   }));
 }

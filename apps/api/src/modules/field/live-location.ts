@@ -1,14 +1,16 @@
 import { liveTopicName } from "@plannearby/api-contract";
 import type { LivePositionDelivery } from "../../realtime/live-topic";
 import type { LiveTopicSignal } from "../../realtime/topics";
+import type { CommandStatement } from "../../db/commit";
 import type { RequestScope } from "../../db/scope";
+import { exists, scalar } from "../../db/subquery";
 import { accessClock, at, displayName, scopedStatement } from "../access/policy";
 import { liveContextAt } from "../auth/session";
 import type { SessionAccess } from "../auth/session";
 import { currentMembership } from "../jobs/projections";
 import { placeCapability } from "../places/policy";
 import { confirmedWindow, customer, foreman } from "../schedule/policy";
-import { fieldJobs, jsonRows, visitAssignments } from "./safety";
+import { fieldJobs, visitAssignments } from "./safety";
 
 /** Ephemeral live location expires automatically after 15 minutes without a fresh ping. */
 export const liveLocationTtlMs = 15 * 60_000;
@@ -22,28 +24,37 @@ const liveCustomer = (scope: string) => `(${customer(scope)} AND (j.owner_id = $
 // The check-in and the departure are compared with each other, never with the request clock: a point that waited while
 // the worker checked in would carry an older clock and bring the deleted row back. A check-in still under review ends
 // the trip as well, until the worker sets off again.
-const travellingWorker = (scope: string) => `(SELECT max(slot.is_lead) ${visitAssignments}
+const travellingWorker = (scope: string) => scalar(`SELECT max(slot.is_lead) ${visitAssignments}
   WHERE sh.visit_id = v.id AND member.business_id = j.business_id AND a.confirmed_at <= ${at}
     AND a.state = 'confirmed' AND sh.state IN ('planned', 'active') AND member.state = 'active' AND worker.state = 'active'
     AND ${scope}.role = 'worker' AND ${scope}.business_id = j.business_id
     AND member.id = ${currentMembership(scope, at)} AND worker.id = ${scope}.account_id
-    AND EXISTS (SELECT 1 FROM visit_activity_events departed WHERE departed.assignment_id = a.id AND departed.kind = 'setting_off'
+    AND ${exists(`SELECT 1 FROM visit_activity_events departed WHERE departed.assignment_id = a.id AND departed.kind = 'setting_off'
       AND NOT EXISTS (SELECT 1 FROM attendance_events arrival WHERE arrival.assignment_id = a.id AND arrival.kind = 'arrival'
-        AND (arrival.review_state = 'accepted' OR arrival.received_at >= departed.at))))`;
+        AND (arrival.review_state = 'accepted' OR arrival.received_at >= departed.at))`)}`);
 
 // The customer follows one crew marker until anyone checks in. Like the write above, this ignores the clock.
 const crewUnderway = (visit: string) => `(NOT EXISTS (SELECT 1 FROM customer_updates cu WHERE cu.visit_id = ${visit}
     AND cu.kind IN ('on_site', 'working', 'finished'))
   AND NOT EXISTS (SELECT 1 ${visitAssignments} JOIN attendance_events arrival ON arrival.assignment_id = a.id
     WHERE sh.visit_id = ${visit} AND arrival.kind = 'arrival' AND arrival.review_state = 'accepted'))`;
-const visibleCrewPoint = (point: string) => `${point}.role <> 'customer' AND ${point}.expires_at > ${at}`;
+/** 1 for a lead or foreman, 0 for anyone else who may share on this visit now, NULL for everybody else. */
+const sharesAsLead = (scope: string) => `CASE WHEN ${foreman(scope)} THEN 1 WHEN ${liveCustomer(scope)} THEN 0
+  ELSE ${travellingWorker(scope)} END`;
+const contexts = (where: string) => `SELECT c.id AS context_id, c.account_id, c.role, c.business_id FROM account_contexts c
+  JOIN accounts person ON person.id = c.account_id AND person.state = 'active' WHERE ${where} AND ${liveContextAt(at)}`;
+// A point is shown only while its account could still write it: a dropout or a removed role ends the trip without the
+// phone, which may stay in a pocket, ever hearing of it.
+const visiblePoints = `SELECT loc.* FROM visit_live_locations loc WHERE loc.visit_id = v.id AND loc.expires_at > ${at} AND ${activeVisit}
+  AND EXISTS (SELECT 1 FROM (SELECT ${sharesAsLead("sharer")} AS shares
+    FROM (${contexts("c.account_id = loc.account_id AND c.role = loc.role")}) sharer) WHERE shares IS NOT NULL)`;
 // Both the map and each sent position pick the customer's marker by this order, so they always name the same person.
 const crewOrder = (point: string) => `${point}.updated_at <= ${at} - ${crewPointFreshMs}, ${point}.role <> 'foreman', ${point}.is_crew_lead = 0,
   coalesce((SELECT min(departed.at) FROM visit_activity_events departed WHERE departed.visit_id = ${point}.visit_id
     AND departed.actor_id = ${point}.account_id AND departed.kind = 'setting_off'), 0), ${point}.account_id`;
-const isCustomerMarker = (point: string) => `(${point}.role <> 'customer' AND ${crewUnderway(`${point}.visit_id`)}
-  AND NOT EXISTS (SELECT 1 FROM visit_live_locations ahead WHERE ahead.visit_id = ${point}.visit_id
-    AND ahead.account_id <> ${point}.account_id AND ${visibleCrewPoint("ahead")}
+// Expects the visit, job and confirmed-window aliases (v, j, booked), like the points it compares with.
+const isCustomerMarker = (point: string) => `(${point}.role <> 'customer' AND ${crewUnderway("v.id")}
+  AND NOT EXISTS (SELECT 1 FROM (${visiblePoints}) ahead WHERE ahead.role <> 'customer' AND ahead.account_id <> ${point}.account_id
     AND (${crewOrder("ahead")}) < (${crewOrder(point)})))`;
 
 const initialsExpr = (nameSql: string) => `upper(
@@ -61,6 +72,16 @@ const destinationJson = `json_object(
 
 const hasDestination = `json_type(j.place_pin, '$.latitude') IN ('integer', 'real')
   AND json_type(j.place_pin, '$.longitude') IN ('integer', 'real')`;
+
+// `travelers` selects value and is_viewer from `points`. Eligibility is the costly part, so it is decided once for all
+// parts of a map; reading it only from FROM clauses keeps it out of the caller's expression depth.
+const arrivalMap = (travelers: string) => scalar(`WITH points AS MATERIALIZED (${visiblePoints})
+  SELECT CASE WHEN shown.total > 0 AND ${hasDestination} THEN json_object(
+    'destination', json(${destinationJson}),
+    'travelers', json(shown.travelers),
+    'viewerSharing', json(CASE WHEN shown.viewer_shares THEN 'true' ELSE 'false' END)
+  ) END FROM (SELECT count(*) AS total, json_group_array(json(value)) AS travelers, max(is_viewer) AS viewer_shares
+    FROM (${travelers})) shown`);
 
 /**
  * Customer arrival map projection (strictly allowlisted):
@@ -81,9 +102,8 @@ export function customerArrivalMapSql(): string {
     'updatedAt', loc.updated_at,
     'expiresAt', loc.expires_at,
     'isViewer', json('false')
-  ) AS value
-  FROM visit_live_locations loc
-  WHERE loc.visit_id = v.id AND ${visibleCrewPoint("loc")} AND ${crewUnderway("v.id")}
+  ) AS value, 0 AS is_viewer
+  FROM points loc WHERE loc.role <> 'customer' AND ${crewUnderway("v.id")}
   ORDER BY ${crewOrder("loc")}
   LIMIT 1`;
 
@@ -99,30 +119,11 @@ export function customerArrivalMapSql(): string {
     'updatedAt', loc.updated_at,
     'expiresAt', loc.expires_at,
     'isViewer', json('true')
-  ) AS value
-  FROM visit_live_locations loc
-  JOIN accounts a ON a.id = loc.account_id
-  WHERE loc.visit_id = v.id AND loc.expires_at > ${at}
-    AND loc.role = 'customer' AND loc.account_id = scope.account_id
-  LIMIT 1`;
+  ) AS value, 1 AS is_viewer
+  FROM points loc JOIN accounts a ON a.id = loc.account_id
+  WHERE loc.role = 'customer' AND loc.account_id = scope.account_id`;
 
-  const travelers = jsonRows(`SELECT value FROM (${crewRow}) UNION ALL SELECT value FROM (${viewerCustomerRow})`);
-  const viewerSharing = `json(CASE WHEN EXISTS (
-    SELECT 1 FROM visit_live_locations loc
-    WHERE loc.visit_id = v.id AND loc.account_id = scope.account_id AND loc.expires_at > ${at}
-  ) THEN 'true' ELSE 'false' END)`;
-
-  const hasVisibleTraveler = `EXISTS (
-    SELECT 1 FROM visit_live_locations loc
-    WHERE loc.visit_id = v.id AND loc.expires_at > ${at}
-      AND CASE loc.role WHEN 'customer' THEN loc.account_id = scope.account_id ELSE ${crewUnderway("v.id")} END
-  )`;
-
-  return `CASE WHEN ${hasDestination} AND v.state = 'booked' AND ${hasVisibleTraveler} THEN json_object(
-    'destination', json(${destinationJson}),
-    'travelers', json(${travelers}),
-    'viewerSharing', ${viewerSharing}
-  ) END`;
+  return arrivalMap(`SELECT * FROM (${crewRow}) UNION ALL ${viewerCustomerRow}`);
 }
 
 /**
@@ -131,7 +132,7 @@ export function customerArrivalMapSql(): string {
  * - Shows any opted-in customer heading to meet the crew on site (2-way arrival)
  */
 export function foremanArrivalMapSql(scope = "scope"): string {
-  const travelers = jsonRows(`SELECT json_object(
+  return arrivalMap(`SELECT json_object(
     'id', loc.role || ':' || loc.account_id,
     'role', CASE WHEN loc.role = 'foreman' OR loc.is_crew_lead = 1 THEN 'crew' WHEN loc.role = 'customer' THEN 'customer' ELSE 'worker' END,
     'label', ${displayName("a")},
@@ -143,27 +144,9 @@ export function foremanArrivalMapSql(scope = "scope"): string {
     'updatedAt', loc.updated_at,
     'expiresAt', loc.expires_at,
     'isViewer', json(CASE WHEN loc.account_id = ${scope}.account_id THEN 'true' ELSE 'false' END)
-  ) AS value
-  FROM visit_live_locations loc
-  JOIN accounts a ON a.id = loc.account_id
-  WHERE loc.visit_id = v.id AND loc.expires_at > ${at}
+  ) AS value, loc.account_id = ${scope}.account_id AS is_viewer
+  FROM points loc JOIN accounts a ON a.id = loc.account_id
   ORDER BY CASE loc.role WHEN 'customer' THEN 0 WHEN 'foreman' THEN 1 ELSE 2 END, loc.is_crew_lead DESC, loc.updated_at DESC`);
-
-  const viewerSharing = `json(CASE WHEN EXISTS (
-    SELECT 1 FROM visit_live_locations loc
-    WHERE loc.visit_id = v.id AND loc.account_id = ${scope}.account_id AND loc.expires_at > ${at}
-  ) THEN 'true' ELSE 'false' END)`;
-
-  const hasAnyTraveler = `EXISTS (
-    SELECT 1 FROM visit_live_locations loc
-    WHERE loc.visit_id = v.id AND loc.expires_at > ${at}
-  )`;
-
-  return `CASE WHEN ${hasDestination} AND v.state = 'booked' AND ${hasAnyTraveler} THEN json_object(
-    'destination', json(${destinationJson}),
-    'travelers', json(${travelers}),
-    'viewerSharing', ${viewerSharing}
-  ) END`;
 }
 
 // Only a write that changed no row has to ask whether the session itself has ended.
@@ -173,10 +156,8 @@ async function isSignedIn(ctx: RequestScope, session: SessionAccess): Promise<bo
 }
 
 const point = "visit_live_locations";
-const viewers = (contextIds: string, mayReadMap: string) => `(SELECT json_group_array(viewer.context_id) FROM (
-  SELECT c.id AS context_id, c.account_id, c.role, c.business_id FROM account_contexts c
-  JOIN accounts person ON person.id = c.account_id AND person.state = 'active'
-  WHERE c.id IN (${contextIds}) AND ${liveContextAt(at)}) viewer WHERE ${mayReadMap})`;
+const viewers = (contextIds: string, mayReadMap: string) => `(SELECT json_group_array(viewer.context_id)
+  FROM (${contexts(`c.id IN (${contextIds})`)}) viewer WHERE ${mayReadMap})`;
 const foremanViewers = viewers(`SELECT held.id FROM membership_roles accountable JOIN account_contexts held ON held.role_grant_id = accountable.id
     WHERE accountable.membership_id = j.accountable_foreman_membership_id AND accountable.role = 'foreman'
   UNION ALL SELECT backup.context_id FROM job_grants backup WHERE backup.job_id = j.id AND backup.capability = 'backup'`, foreman("viewer"));
@@ -186,7 +167,31 @@ const customerViewers = viewers(`SELECT held.id FROM place_people pp JOIN accoun
 // A place without a pin has no map to update.
 const positionAudience = `(SELECT json_object('jobId', j.id, 'foremen', json(${foremanViewers}),
     'customers', json(CASE WHEN ${point}.role = 'customer' OR ${isCustomerMarker(point)} THEN ${customerViewers} END))
-  FROM visits v JOIN (${fieldJobs}) j ON j.id = v.job_id WHERE v.id = ${point}.visit_id AND ${hasDestination})`;
+  ${visitFrom} WHERE v.id = ${point}.visit_id AND ${hasDestination})`;
+
+interface RemovedPoint { visit_id: string; job_id: string; customer_saw: number }
+const removePoints = (access: SessionAccess, where: string, ...params: unknown[]) => scopedStatement(access, `DELETE FROM visit_live_locations
+  WHERE ${where} RETURNING visit_id, (SELECT job_id FROM visits WHERE id = ${point}.visit_id) AS job_id,
+    ${point}.role = 'customer' OR EXISTS (SELECT 1 ${visitFrom} WHERE v.id = ${point}.visit_id AND ${isCustomerMarker(point)}) AS customer_saw`, ...params);
+export const removalTopics = (rows: readonly unknown[] = []): LiveTopicSignal[] => (rows as RemovedPoint[]).flatMap((row) => [
+  { kind: "provider-job", opaqueId: row.job_id },
+  ...(row.customer_saw ? [{ kind: "customer-visit", opaqueId: row.visit_id } as const] : []),
+]);
+
+// A point does not record which session sent it. While another session is signed in, that one may be the sharer, so
+// only the account's last sign-out takes its points along. Run it before the session is revoked.
+export function removeSignedOutPoints(access: SessionAccess, endingSessionId: CommandStatement): CommandStatement {
+  return removePoints({ sql: `${access.sql}, ending AS MATERIALIZED (SELECT id, account_id FROM sessions WHERE id = (${endingSessionId.sql}))`,
+    params: [...access.params, ...endingSessionId.params ?? []] }, `account_id = (SELECT account_id FROM ending)
+      AND NOT EXISTS (SELECT 1 FROM sessions other JOIN ending ON other.account_id = ending.account_id AND other.id <> ending.id
+        WHERE other.revoked_at IS NULL AND other.expires_at > ${at})`);
+}
+
+// Topic rows for a command that ends somebody's right to share. A map without their point has nothing to update.
+export const sharedMapTopics = (points: string) => `SELECT topic.value AS kind,
+    CASE topic.value WHEN 'customer-visit' THEN v.id ELSE v.job_id END AS opaque_id, NULL AS revoked_scope_id
+  FROM visit_live_locations loc JOIN visits v ON v.id = loc.visit_id CROSS JOIN json_each('["customer-visit","provider-job"]') topic
+  WHERE loc.expires_at > ${at} AND (${points})`;
 
 export async function shareVisitLocation(
   ctx: RequestScope,
@@ -199,9 +204,7 @@ export async function shareVisitLocation(
   // One statement, so that no check-in, visit end or lost access can fall between the check and the write.
   const { sql, params } = scopedStatement(accessClock(session, ctx.now), `, sharer AS MATERIALIZED (
       SELECT v.id AS visit_id, scope.account_id, scope.role,
-        CASE scope.role WHEN 'foreman' THEN CASE WHEN ${foreman("scope")} THEN 1 END
-          WHEN 'customer' THEN CASE WHEN ${liveCustomer("scope")} THEN 0 END
-          WHEN 'worker' THEN ${travellingWorker("scope")} END AS is_crew_lead
+        ${sharesAsLead("scope")} AS is_crew_lead
       ${visitFrom} CROSS JOIN live_scope scope WHERE v.id = ? AND ${activeVisit}
     )
     INSERT INTO visit_live_locations (
@@ -242,14 +245,8 @@ export async function stopVisitLocation(
   visitId: string,
 ): Promise<{ status: "unauthenticated" } | { status: "ok"; topics: LiveTopicSignal[] }> {
   // Withdrawing one's own point needs only a live session, never a role that may have been revoked meanwhile.
-  const { sql, params } = scopedStatement(accessClock(session, ctx.now), `DELETE FROM visit_live_locations
-    WHERE visit_id = ? AND account_id = (SELECT account_id FROM acting_session)
-    RETURNING (SELECT job_id FROM visits WHERE id = ${point}.visit_id) AS job_id,
-      ${point}.role = 'customer' OR ${isCustomerMarker(point)} AS customer_saw`, visitId);
-  const row = await ctx.binding.prepare(sql).bind(...params ?? []).first<{ job_id: string; customer_saw: number }>();
+  const { sql, params } = removePoints(accessClock(session, ctx.now), "visit_id = ? AND account_id = (SELECT account_id FROM acting_session)", visitId);
+  const row = await ctx.binding.prepare(sql).bind(...params ?? []).first<RemovedPoint>();
   if (!row) return await isSignedIn(ctx, session) ? { status: "ok", topics: [] } : { status: "unauthenticated" };
-  return { status: "ok", topics: [
-    { kind: "provider-job", opaqueId: row.job_id },
-    ...(row.customer_saw ? [{ kind: "customer-visit", opaqueId: visitId } as const] : []),
-  ] };
+  return { status: "ok", topics: removalTopics([row]) };
 }

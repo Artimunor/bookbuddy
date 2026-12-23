@@ -8,7 +8,8 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import type { ApiEnv } from "../../bindings";
 import { openRequestScope } from "../../db/scope";
-import { closeRevokedSession } from "../../realtime/topics";
+import { closeRevokedSession, publishLiveTopics } from "../../realtime/topics";
+import type { LiveTopicSignal } from "../../realtime/topics";
 import { changeSettings, endSession, readSession, switchContext } from "./commands";
 import { loadOtpKey } from "./crypto";
 import { getOtpStatus, sendOtp, verifyOtp } from "./otp";
@@ -77,6 +78,11 @@ async function wake(c: Context<ApiEnv>, key?: string) {
   // The D1 intent is durable; the due sweep recovers a missed queue wake.
   const send = Promise.resolve().then(() => c.env.EFFECTS.send({ workKeys: [key] })).catch(() => {});
   try { c.executionCtx.waitUntil(send); } catch { await send; }
+}
+
+function updateOpenMaps(c: Context<ApiEnv>, topics: readonly LiveTopicSignal[]) {
+  if (!topics.length) return;
+  try { c.executionCtx.waitUntil(Promise.allSettled(publishLiveTopics(c.env.LIVE, topics))); } catch { /* post-commit best effort */ }
 }
 
 async function sendResponse(c: Context<ApiEnv>, result: SendResult, now: number) {
@@ -165,10 +171,11 @@ authRoutes.post(sessionContextRoute.path, async (c) => {
 authRoutes.post(sessionEndRoute.path, async (c) => {
   const ctx = openRequestScope(c.env.DB, c.var.requestId);
   const access = await resolveSession(c.req.raw, null, ctx.now);
-  const revoked = access && await endSession(ctx, access);
-  if (!revoked) return fail(c, { code: "UNAUTHENTICATED" });
+  const ended = access && await endSession(ctx, access);
+  if (!ended) return fail(c, { code: "UNAUTHENTICATED" });
   // D1 has revoked access. If the transport is unavailable, short socket leases still expire.
-  await closeRevokedSession(c.env.LIVE, revoked).catch(() => {});
+  await closeRevokedSession(c.env.LIVE, ended.sessionId).catch(() => {});
+  updateOpenMaps(c, ended.topics);
   // A delayed response must not clear a newer login's shared cookie. Revocation
   // is authoritative; the inert cookie expires or is replaced on the next login.
   return ok(c, { ended: true as const }, ctx.now);
@@ -183,6 +190,7 @@ authRoutes.post(sessionRevokeRoute.path,
     const ctx = openRequestScope(c.env.DB, c.var.requestId);
     const result = await revokeDeviceSession(ctx, input.data.body);
     if (!result) return fail(c, { code: "UNAUTHENTICATED" });
+    updateOpenMaps(c, result.topics);
     if (result.newlyRevokedSessionId) {
       const close = closeRevokedSession(c.env.LIVE, result.newlyRevokedSessionId).catch(() => undefined);
       try { c.executionCtx.waitUntil(close); } catch { await close; }
