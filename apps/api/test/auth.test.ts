@@ -419,7 +419,7 @@ test("OTP mail uses one structured send per intent and records acceptance receip
   expect(db.calls.query - before.query).toBe(2); // One exact durable start per send.
   for (const [i, to] of [person.email, secondEmail].entries()) {
     expect(provider).toHaveBeenCalledWith({
-      from: { name: "Plan Nearby", email: env.MAIL_FROM }, to, subject: "Plan Nearby sign-in code",
+      from: { name: "Plan Nearby", email: env.MAIL_FROM }, to, subject: "Plan Nearby code",
       text: expect.stringMatching(/\b\d{6}\b/),
     });
     const id = i === 0 ? attemptId : second.attemptId;

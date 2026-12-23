@@ -3,6 +3,7 @@ import { decodeManagedInvitations, managedInvitationJoins, managedInvitationProj
 import type { SealedInvitation } from "../access/invitations";
 import { at, displayName, inviteKind, liveTerm, scopedStatement } from "../access/policy";
 import type { SessionAccess } from "../auth/session";
+import { hiddenPastJob } from "../jobs/projections";
 import type { SyncProjectionReader } from "../sync/registry";
 import {
   activePlace, bookedPlace, currentPerson, openPlaceCommitments, placeCapability, placeManager, placeOwner, placeReadable, verifiedOwner,
@@ -113,7 +114,7 @@ const bookings = `SELECT json_group_array(json(value)) FROM (SELECT json_object(
           WHERE v.job_id = j.id AND v.state = 'booked' AND w.state = 'confirmed') THEN 'booked'
         WHEN EXISTS (SELECT 1 FROM quote_versions q WHERE q.job_id = j.id
           AND (q.state = 'approved' OR (q.state = 'issued' AND q.expires_at > ${at}))) THEN 'quoted' ELSE 'requested' END
-    ) AS value ${visibleJobs} ORDER BY (j.state = 'open') DESC, req.submitted_at DESC NULLS LAST, j.id)`;
+    ) AS value ${visibleJobs} AND NOT ${hiddenPastJob("scope", at)} ORDER BY (j.state = 'open') DESC, req.submitted_at DESC NULLS LAST, j.id)`;
 
 export function placeDetailsAt(place: string) {
   return `SELECT json_patch(json_object(${summary},

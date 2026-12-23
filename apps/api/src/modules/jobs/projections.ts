@@ -2,7 +2,7 @@ import { syncProjectionSchema } from "@plannearby/api-contract";
 import { projectJourney } from "@plannearby/domain";
 import type { JobState } from "@plannearby/domain";
 import { displayName } from "../access/policy";
-import { placeReadable } from "../places/policy";
+import { placeCapability, placeReadable } from "../places/policy";
 import type { SyncProjectionReader } from "../sync/registry";
 
 export const jobKind = "job";
@@ -60,6 +60,17 @@ export function scopedIntakeIds(scope: string, now: string, filter: string): str
     WHERE s.role = 'foreman' AND h.state = 'offered' AND h.offered_at <= ${now} AND h.expires_at > ${now}
       AND (${filter}) AND ${jobCapability("j.id", "s.context_id", "intake", now)}`;
 }
+
+// For a job `j` in a list that `scope` may already read. What the reader still has to settle stays: a bill they may read and
+// that is not paid, a case they reported and that is open. Others' stay out of it, or the job left behind would reveal them.
+export const hiddenPastJob = (scope: string, now: string) => `(j.state <> 'open'
+  AND coalesce(j.closed_at, j.site_fixed_at) <= (SELECT hidden_before FROM history_visibility WHERE context_id = ${scope}.context_id)
+  AND NOT EXISTS (SELECT 1 FROM bills unpaid WHERE unpaid.job_id = j.id AND unpaid.state = 'issued'
+    AND ${placeCapability("j.place_id", `${scope}.account_id`, "bill_view", now)}
+    AND NOT EXISTS (SELECT 1 FROM paid_records settled WHERE settled.bill_id = unpaid.id AND settled.kind IN ('matched', 'refund_recorded')
+      AND NOT EXISTS (SELECT 1 FROM paid_records later WHERE later.prior_id = settled.id)))
+  AND NOT EXISTS (SELECT 1 FROM problem_cases report WHERE report.job_id = j.id AND report.reporter_id = ${scope}.account_id
+    AND report.state IN ('open', 'awaiting_plan'))) IS TRUE`;
 
 export const headingSql = (job: string, zone: string) => `
   'jobId', ${job}.id, 'reference', ${job}.reference, 'title', nullif(${job}.trade, ''), 'siteZone', ${zone}`;

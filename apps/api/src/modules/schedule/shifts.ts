@@ -210,9 +210,11 @@ export function readShiftAgenda(session: SessionAccess, now: number, segment: Sh
     WHERE j.business_id = actor.business_id AND a.confirmed_at <= ${at} AND ${ascending ? activeWork(at) : `NOT ${activeWork(at)}`}`;
   const sources = segment === "upcoming" ? assignments : segment === "offers" ? offerRows : `${assignments} UNION ALL ${offerRows}`;
   return scopedStatement(access, `, actor AS MATERIALIZED (SELECT scope.business_id, ${currentMembership("scope", at)} AS member_id
+    ${segment === "past" ? ", (SELECT hidden_before FROM history_visibility WHERE context_id = scope.context_id) AS hidden_before" : ""}
     FROM live_scope scope WHERE scope.role = 'worker')${offers}, agenda AS MATERIALIZED (${sources}),
     mark(key, id) AS (VALUES (?, ?)), page AS (
-      SELECT agenda.* FROM agenda CROSS JOIN mark WHERE mark.key IS NULL OR (agenda.key, agenda.id) ${compare} (mark.key, mark.id)
+      SELECT agenda.* FROM agenda CROSS JOIN mark WHERE (mark.key IS NULL OR (agenda.key, agenda.id) ${compare} (mark.key, mark.id))
+      ${segment === "past" ? "AND (agenda.key <= (SELECT hidden_before FROM actor)) IS NOT TRUE" : ""}
       ORDER BY agenda.key ${order}, agenda.id ${order} LIMIT ${pageSize + 1})
     SELECT (SELECT json_object('segment', '${segment}', 'rows', json(${array(`SELECT json_object('key', key, 'id', id,
       'entry', json(value)) AS value FROM page ORDER BY key ${order}, id ${order}`)})

@@ -21,7 +21,7 @@ import { documentTranslation } from "../translation/documents";
 import { foremanScope, handoffPreviewDeadlinesSql, handoffRecipientAllowed, initialHandoffAllowed, latestHandoff,
   liveProviderHandoff, reofferAllowed, withHandoffClock } from "./handoff-policy";
 import {
-  booking, businessCapability, currentMembership, customerPlaces, handoffJson, headingSql, journey, journeySql,
+  booking, businessCapability, currentMembership, customerPlaces, handoffJson, headingSql, hiddenPastJob, journey, journeySql,
   memberJson, nextVisitId, placeZone, scopedIntakeIds, scopedJobIds, visitJson,
 } from "./projections";
 import type { JourneyRow, VisitRow } from "./projections";
@@ -471,6 +471,7 @@ function read(access: SessionAccess, mode: ReadMode, options: {
         j.accountable_foreman_membership_id, j.trade, j.origin, j.state, j.revision, j.closed_at,
         j.site_alias, j.site_address
       FROM (${scopedJobIds("reader", "job_places", at, jobFilter)}) k JOIN jobs j ON j.id = k.resource_id
+      ${mode === "home" || mode === "list" ? `CROSS JOIN reader s WHERE NOT ${hiddenPastJob("s", at)}` : ""}
       UNION ALL
       SELECT j.id, j.reference, NULL, j.place_id, j.requester_id, j.request_operation_id, NULL, j.trade, 'plannearby', 'open', 0, NULL,
         p.alias, NULL

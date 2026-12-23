@@ -7,6 +7,7 @@ import { accessRoutes } from "./modules/access/routes";
 import { billingRoutes, completionRoutes } from "./modules/aftercare";
 import { cookieSessionChanged } from "./modules/auth/session";
 import { authRoutes } from "./modules/auth/routes";
+import { historyRoutes } from "./modules/auth/routes.history";
 import { chatThreadSyncProjection } from "./modules/chat/read";
 import { chatRoutes } from "./modules/chat/routes";
 import { chatAppendSyncOperation, chatReadSyncOperation } from "./modules/chat/sync";
@@ -48,6 +49,7 @@ export function createApp() {
   });
 
   app.route(API_BASE_PATH, authRoutes);
+  app.route(API_BASE_PATH, historyRoutes);
   app.route(API_BASE_PATH, jobsCommandRoutes);
   app.route(API_BASE_PATH, jobsReadRoutes);
   app.route(API_BASE_PATH, createTransportRoutes({

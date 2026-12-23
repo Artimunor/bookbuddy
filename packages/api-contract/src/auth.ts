@@ -132,6 +132,47 @@ export const accountSettingsRoute = defineRoute({
   output: sessionBootstrapSchema,
 });
 
+export const HISTORY_GROUPS = ["places", "notices", "posts", "uploads", "availability", "live_location", "check_in_locations"] as const;
+export const historyGroupSchema = z.enum(HISTORY_GROUPS);
+const count = z.int().min(0);
+
+export const accountHistorySchema = z.object({
+  // Send it back with the deletion: nothing newer than what this person was shown is deleted.
+  asOf: timestampSchema,
+  groups: z.object({
+    places: count, notices: count, posts: count, uploads: count, availability: count, live_location: count, check_in_locations: count,
+  } satisfies Record<(typeof HISTORY_GROUPS)[number], typeof count>),
+  // Stays, because other people rely on it.
+  kept: z.object({ jobs: count, attendance: count, messages: count, ratings: count }),
+  hiddenBefore: timestampSchema.nullable(),
+});
+
+export const accountHistoryRoute = defineRoute({
+  method: "GET", path: "/account/history", auth: "session", input: z.object({}), output: accountHistorySchema,
+});
+
+// The code comes from emailStartRoute, for the same address and device.
+export const deleteHistoryRoute = defineRoute({
+  method: "POST", path: "/account/history/delete", auth: "session", command: true,
+  input: z.object({ body: commandInputSchema(device.extend({
+    groups: z.array(historyGroupSchema).min(1).refine((groups) => new Set(groups).size === groups.length),
+    asOf: timestampSchema, attempt: authToken, code: z.string().regex(/^\d{6}$/),
+  })) }),
+  output: z.discriminatedUnion("status", [
+    z.object({ status: z.literal("deleted"), history: accountHistorySchema }),
+    z.object({ status: z.literal("wrong_code"), triesLeft }),
+    z.object({ status: z.literal("expired") }),
+  ]),
+});
+
+export const historyVisibilityRoute = defineRoute({
+  method: "POST", path: "/account/history/visibility", auth: "session", command: true,
+  input: z.object({ body: commandInputSchema(z.strictObject({ hidden: z.boolean() })) }),
+  output: z.object({ hiddenBefore: timestampSchema.nullable() }),
+});
+
+export type HistoryGroup = z.output<typeof historyGroupSchema>;
+export type AccountHistory = z.output<typeof accountHistorySchema>;
 export type EmailAttempt = z.output<typeof emailAttemptSchema>;
 export type AccountSettingsPatch = z.output<typeof accountSettingsPatchSchema>;
 export type SessionBootstrap = z.output<typeof sessionBootstrapSchema>;

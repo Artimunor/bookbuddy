@@ -7,6 +7,7 @@ import { canSendMail, isSyntheticMailbox } from "../../providers/mail";
 import { loadDeliveryKey, mac, mailboxKey, randomOtp, randomToken, sealDelivery } from "./crypto";
 import { otpEmailEffectKind, otpMessage } from "./mail-effect";
 import { decodeSession, defaultContextSql, hashSessionCredential, sessionProjection } from "./session";
+import type { SessionAccess } from "./session";
 import type { AuthBindings } from "../../config";
 
 type Start = RouteRequest<typeof emailStartRoute.input>["body"];
@@ -30,10 +31,10 @@ export type SendResult = { kind: "ok"; attempt: EmailAttempt; workKey?: string }
   | { kind: "locked"; retryAt: number }
   | { kind: "missing" | "stale" | "unavailable" };
 
-type VerifyResult = { kind: "verified"; session: SessionBootstrap; credential: string }
-  | { kind: "wrong_code"; triesLeft: number }
+export type CodeRefusal = { kind: "wrong_code"; triesLeft: number }
   | { kind: "locked"; retryAt: number }
-  | { kind: "expired" | "missing" | "consumed" | "denied" };
+  | { kind: "expired" | "missing" | "consumed" };
+type VerifyResult = { kind: "verified"; session: SessionBootstrap; credential: string } | CodeRefusal | { kind: "denied" };
 
 async function proofFor(key: CryptoKey, token: string, device: Start, source: string | null): Promise<Proof> {
   const [id, email, deviceKey, sourceKey] = await Promise.all([
@@ -45,11 +46,14 @@ async function proofFor(key: CryptoKey, token: string, device: Start, source: st
 
 // Count all sends and wrong checks in independent keyed mailbox/device/source
 // buckets. Missing Cloudflare source metadata shares a single conservative bucket.
-function otpPrefix(now: number, id: string, source: string, proof?: Proof): CommandStatement {
+// With `owner` the attempt counts only for the live session of the account that has this mailbox.
+function otpPrefix(now: number, id: string, source: string, proof?: Proof, owner?: { session: SessionAccess; email: string }): CommandStatement {
+  const ownerSql = ` AND EXISTS (SELECT 1 FROM acting_session s JOIN accounts a ON a.id = s.account_id WHERE a.email_normalized = ?)`;
   return {
-    params: proof ? [now, id, proof.email, proof.device, proof.email, proof.device, source] : [now, id, source],
-    sql: `WITH clock(now) AS (VALUES (?)),
-      challenge AS MATERIALIZED (SELECT * FROM otp_attempts WHERE id = ?${proof ? " AND email_key = ? AND device_key = ?" : ""}),
+    params: [...owner?.session.params ?? [], now, id, ...proof ? [proof.email, proof.device] : [], ...owner ? [owner.email] : [],
+      ...proof ? [proof.email, proof.device] : [], source],
+    sql: `${owner ? `${owner.session.sql},` : "WITH"} clock(now) AS (VALUES (?)),
+      challenge AS MATERIALIZED (SELECT * FROM otp_attempts WHERE id = ?${proof ? " AND email_key = ? AND device_key = ?" : ""}${owner ? ownerSql : ""}),
       buckets(kind, key, sends, checks) AS (VALUES
         ('email', ${proof ? "?" : "(SELECT email_key FROM challenge)"}, 3, 5),
         ('device', ${proof ? "?" : "(SELECT device_key FROM challenge)"}, 10, 10),
@@ -193,38 +197,30 @@ export async function sendOtp(ctx: RequestScope, key: CryptoKey, input: Start, o
   }));
 }
 
-export async function verifyOtp(ctx: RequestScope, key: CryptoKey, token: string, input: Verify, source: string | null): Promise<VerifyResult> {
-  const { payload, operationId } = input;
-  const now = ctx.now;
+interface CodeCheck {
+  proof: Proof;
+  verified: string;
+  // The first three statements of the caller's batch: the failure count, the lockout and the consumption.
+  statements: [CommandStatement, CommandStatement, CommandStatement];
+  // Holds in the rest of the batch only when this request consumed the code.
+  consumed: { sql: string; params: string[] };
+  // Reads what decodeRefusal needs; `condition` narrows it to a request that was refused.
+  refusal: (condition?: CommandStatement) => CommandStatement;
+}
+type RefusalRow = Pick<AttemptRow, "state" | "expires_at" | "lock_until" | "wrong">;
+
+// `purpose` keeps the proof of one use of a code from standing for another.
+async function checkCode(key: CryptoKey, now: number, token: string, { operationId, payload }: Verify, source: string | null,
+  purpose: "otp-verify" | "otp-confirm", session?: SessionAccess): Promise<CodeCheck> {
   const proof = await proofFor(key, token, payload, source);
-  const [code, emailKey] = await Promise.all([
-    mac(key, "otp-code", proof.id, proof.email, payload.transport, payload.code),
-    mailboxKey(key, payload.email),
-  ]);
-  const verified = await mac(key, "otp-verify", proof.id, proof.email, proof.device, payload.transport, operationId, code);
-  const [sessionId, credential, revocationSecret] = await Promise.all([
-    mac(key, "otp-session-id", verified), mac(key, "otp-session-secret", verified),
-    payload.transport === "native" ? mac(key, "otp-session-revoke", verified) : null,
-  ]);
-  const revocationProof = revocationSecret && `r1.${revocationSecret}`;
-  const [secretHash, revocationHash] = await Promise.all([
-    hashSessionCredential(credential), revocationProof ? hashSessionCredential(revocationProof) : null,
-  ]);
+  const code = await mac(key, "otp-code", proof.id, proof.email, payload.transport, payload.code);
+  const verified = await mac(key, purpose, proof.id, proof.email, proof.device, payload.transport, operationId, code);
   const claimed = `${verified}.${crypto.randomUUID()}`;
-  const accountId = crypto.randomUUID();
-  const prefix = otpPrefix(now, proof.id, proof.source, proof);
+  const prefix = otpPrefix(now, proof.id, proof.source, proof, session && { session, email: payload.email });
   const pending = `a.state = 'pending' AND a.expires_at > ${nowSql} AND (SELECT until FROM active_lock) IS NULL`;
-  const consumed = "EXISTS (SELECT 1 FROM otp_attempts WHERE id = ? AND verified_request_id = ?)";
-  const scope = {
-    sql: `WITH acting_session AS MATERIALIZED (
-      SELECT s.id AS session_id, s.account_id, s.active_context_id AS context_id, s.expires_at
-      FROM otp_attempts o JOIN sessions s ON s.id = ? AND s.secret_hash = ? JOIN accounts a ON a.id = s.account_id
-      WHERE o.id = ? AND substr(o.verified_request_id, 1, 43) = ? AND a.state = 'active'
-        AND s.revoked_at IS NULL AND s.expires_at > ? AND s.issued_at > ? AND s.issued_at <= ?
-    )`,
-    params: [sessionId, secretHash, proof.id, verified, now, now - verifyReplayMs, now],
-  };
-  return commitCommand(ctx, prepareCommand<VerifyResult>(ctx, {
+  return {
+    proof, verified,
+    consumed: { sql: "EXISTS (SELECT 1 FROM otp_attempts WHERE id = ? AND verified_request_id = ?)", params: [proof.id, claimed] },
     statements: [
       {
         sql: `${prefix.sql}
@@ -251,47 +247,89 @@ export async function verifyOtp(ctx: RequestScope, key: CryptoKey, token: string
           ) RETURNING id`,
         params: [...prefix.params ?? [], claimed, code],
       },
+    ],
+    refusal: (condition) => ({
+      sql: `${prefix.sql} SELECT a.state, a.expires_at, (SELECT until FROM active_lock) AS lock_until, ${wrongCount} AS wrong
+        FROM challenge a${condition ? ` WHERE ${condition.sql}` : ""}`,
+      params: [...prefix.params ?? [], ...condition?.params ?? []],
+    }),
+  };
+}
+
+function decodeRefusal(result: D1Result | undefined, now: number): CodeRefusal {
+  const row = result?.results[0] as RefusalRow | undefined;
+  if (!row || row.state === "invalidated") return { kind: "missing" };
+  if (row.state === "consumed") return { kind: "consumed" };
+  if (row.lock_until !== null) return { kind: "locked", retryAt: row.lock_until };
+  if (row.expires_at <= now || row.state === "expired") return { kind: "expired" };
+  return { kind: "wrong_code", triesLeft: Math.max(1, 5 - row.wrong) };
+}
+
+// For a command of an already signed-in account that needs a fresh proof of its mailbox. It starts no session.
+export async function confirmMailbox(ctx: RequestScope, key: CryptoKey, token: string, input: Verify, source: string | null, session: SessionAccess) {
+  const { statements, consumed, refusal } = await checkCode(key, ctx.now, token, input, source, "otp-confirm", session);
+  return { statements, consumed, refusal: refusal(), decodeRefusal: (result: D1Result | undefined) => decodeRefusal(result, ctx.now) };
+}
+
+export async function verifyOtp(ctx: RequestScope, key: CryptoKey, token: string, input: Verify, source: string | null): Promise<VerifyResult> {
+  const { payload } = input;
+  const now = ctx.now;
+  const [{ proof, verified, statements, consumed, refusal }, emailKey] = await Promise.all([
+    checkCode(key, now, token, input, source, "otp-verify"), mailboxKey(key, payload.email),
+  ]);
+  const [sessionId, credential, revocationSecret] = await Promise.all([
+    mac(key, "otp-session-id", verified), mac(key, "otp-session-secret", verified),
+    payload.transport === "native" ? mac(key, "otp-session-revoke", verified) : null,
+  ]);
+  const revocationProof = revocationSecret && `r1.${revocationSecret}`;
+  const [secretHash, revocationHash] = await Promise.all([
+    hashSessionCredential(credential), revocationProof ? hashSessionCredential(revocationProof) : null,
+  ]);
+  const accountId = crypto.randomUUID();
+  const scope = {
+    sql: `WITH acting_session AS MATERIALIZED (
+      SELECT s.id AS session_id, s.account_id, s.active_context_id AS context_id, s.expires_at
+      FROM otp_attempts o JOIN sessions s ON s.id = ? AND s.secret_hash = ? JOIN accounts a ON a.id = s.account_id
+      WHERE o.id = ? AND substr(o.verified_request_id, 1, 43) = ? AND a.state = 'active'
+        AND s.revoked_at IS NULL AND s.expires_at > ? AND s.issued_at > ? AND s.issued_at <= ?
+    )`,
+    params: [sessionId, secretHash, proof.id, verified, now, now - verifyReplayMs, now],
+  };
+  return commitCommand(ctx, prepareCommand<VerifyResult>(ctx, {
+    statements: [
+      ...statements,
       {
         sql: `INSERT INTO accounts (id, email_normalized, email_key, verified_at, state)
-          SELECT ?, ?, ?, ?, 'active' WHERE ${consumed}
+          SELECT ?, ?, ?, ?, 'active' WHERE ${consumed.sql}
           ON CONFLICT(email_normalized) DO UPDATE SET email_key = excluded.email_key
           WHERE accounts.state = 'active' AND accounts.email_key IS NOT excluded.email_key`,
-        params: [accountId, payload.email, emailKey, now, proof.id, claimed],
+        params: [accountId, payload.email, emailKey, now, ...consumed.params],
       },
       {
         sql: `INSERT INTO account_preferences (account_id) SELECT id FROM accounts WHERE email_normalized = ? AND state = 'active'
-          AND ${consumed} ON CONFLICT(account_id) DO NOTHING`,
-        params: [payload.email, proof.id, claimed],
+          AND ${consumed.sql} ON CONFLICT(account_id) DO NOTHING`,
+        params: [payload.email, ...consumed.params],
       },
       {
         sql: `INSERT INTO account_contexts (id, account_id, role)
-          SELECT ?, id, 'customer' FROM accounts WHERE id = ? AND ${consumed}`,
-        params: [crypto.randomUUID(), accountId, proof.id, claimed],
+          SELECT ?, id, 'customer' FROM accounts WHERE id = ? AND ${consumed.sql}`,
+        params: [crypto.randomUUID(), accountId, ...consumed.params],
       },
       {
         sql: `INSERT INTO sessions (id, account_id, secret_hash, revocation_hash, active_context_id, device_id, issued_at, expires_at)
           SELECT ?, a.id, ?, ?, ${defaultContextSql("?")}, ?, ?, ? FROM accounts a
-          WHERE a.email_normalized = ? AND a.state = 'active' AND ${consumed}`,
-        params: [sessionId, secretHash, revocationHash, now, proof.device, now, now + sessionLifetime, payload.email, proof.id, claimed],
+          WHERE a.email_normalized = ? AND a.state = 'active' AND ${consumed.sql}`,
+        params: [sessionId, secretHash, revocationHash, now, proof.device, now, now + sessionLifetime, payload.email, ...consumed.params],
       },
       sessionProjection(scope, now),
-      {
-        sql: `${prefix.sql} SELECT a.state, a.expires_at, (SELECT until FROM active_lock) AS lock_until, ${wrongCount} AS wrong
-          FROM challenge a WHERE NOT EXISTS (SELECT 1 FROM sessions s WHERE s.id = ? AND s.revoked_at IS NULL AND s.issued_at > ?)`,
-        params: [...prefix.params ?? [], sessionId, now - verifyReplayMs],
-      },
+      refusal({ sql: "NOT EXISTS (SELECT 1 FROM sessions s WHERE s.id = ? AND s.revoked_at IS NULL AND s.issued_at > ?)",
+        params: [sessionId, now - verifyReplayMs] }),
     ],
     decode(results) {
       const session = decodeSession(results.at(-2));
       if (session) return { kind: "verified", session: revocationProof ? { ...session, revocationProof } : session, credential };
-      const row = results.at(-1)?.results[0] as Pick<AttemptRow, "state" | "expires_at" | "lock_until" | "wrong"> | undefined;
-      if (!row) return { kind: "missing" };
-      if (results[2]?.results.length) return { kind: "denied" };
-      if (row.state === "consumed") return { kind: "consumed" };
-      if (row.state === "invalidated") return { kind: "missing" };
-      if (row.lock_until !== null) return { kind: "locked", retryAt: row.lock_until };
-      if (row.expires_at <= now || row.state === "expired") return { kind: "expired" };
-      return { kind: "wrong_code", triesLeft: Math.max(1, 5 - row.wrong) };
+      const refused = results.at(-1);
+      return refused?.results.length && results[2]?.results.length ? { kind: "denied" } : decodeRefusal(refused, now);
     },
   }));
 }

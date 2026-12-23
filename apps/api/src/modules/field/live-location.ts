@@ -163,7 +163,7 @@ const positionAudience = `(SELECT json_object('jobId', j.id, 'foremen', json(${f
   ${visitFrom} WHERE v.id = ${point}.visit_id AND ${hasDestination})`;
 
 interface RemovedPoint { visit_id: string; job_id: string; customer_saw: number }
-const removePoints = (access: SessionAccess, where: string, ...params: unknown[]) => scopedStatement(access, `DELETE FROM visit_live_locations
+export const removePoints = (access: SessionAccess, where: string, ...params: unknown[]) => scopedStatement(access, `DELETE FROM visit_live_locations
   WHERE ${where} RETURNING visit_id, (SELECT job_id FROM visits WHERE id = ${point}.visit_id) AS job_id,
     ${point}.role = 'customer' OR EXISTS (SELECT 1 ${visitFrom} WHERE v.id = ${point}.visit_id AND ${isCustomerMarker(point)}) AS customer_saw`, ...params);
 export const removalTopics = (rows: readonly unknown[] = []): LiveTopicSignal[] => (rows as RemovedPoint[]).flatMap((row) => [

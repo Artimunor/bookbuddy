@@ -1,6 +1,6 @@
 import {
-  accountSettingsRoute, emailResendRoute, emailStartRoute, emailStatusRoute,
-  emailVerifyRoute, sessionContextRoute, sessionEndRoute, sessionRevokeRoute, sessionRoute,
+  accountHistoryRoute, accountSettingsRoute, deleteHistoryRoute, emailResendRoute, emailStartRoute, emailStatusRoute,
+  emailVerifyRoute, historyVisibilityRoute, sessionContextRoute, sessionEndRoute, sessionRevokeRoute, sessionRoute,
 } from "@plannearby/api-contract";
 import type { RouteRequest } from "@plannearby/api-contract";
 import type { ApiClient, RequestOptions } from "./client";
@@ -22,5 +22,10 @@ export function createAuthClient(api: ApiClient) {
       api.request(sessionRevokeRoute, { body }, options),
     patchSettings: (body: RouteRequest<typeof accountSettingsRoute.input>["body"], options?: RequestOptions) =>
       api.request(accountSettingsRoute, { body }, options),
+    getHistory: (options?: RequestOptions) => api.request(accountHistoryRoute, {}, options),
+    deleteHistory: (body: RouteRequest<typeof deleteHistoryRoute.input>["body"], options?: RequestOptions) =>
+      api.request(deleteHistoryRoute, { body }, options),
+    setHistoryVisibility: (body: RouteRequest<typeof historyVisibilityRoute.input>["body"], options?: RequestOptions) =>
+      api.request(historyVisibilityRoute, { body }, options),
   };
 }
