@@ -838,3 +838,35 @@ test("a cancelled job keeps its records without asking for a decision, and an ol
     expect((await f.request("/home?placeId=place", "owner")).body).toMatchObject({ data: { decisions: [{ jobId: "unassigned" }] } });
   } finally { f.db.close(); date.mockRestore(); }
 });
+
+test("Now tells the customer the crew is on the way from the departure alone, until anyone checks in or the visit is cancelled", async () => {
+  const date = spyOn(Date, "now").mockReturnValue(now);
+  const f = await fixture();
+  try {
+    const start = now + 5 * minute, end = now + 45 * minute;
+    await f.db.batch([
+      f.db.prepare(`INSERT INTO shifts (id, visit_id, starts_at, ends_at, skill, briefing_language, state) VALUES ('shift', 'visit', ?, ?, 'carpentry', 'es', 'planned')`).bind(start, end),
+      f.db.prepare("INSERT INTO shift_slots (id, shift_id, number, is_lead) VALUES ('lead', 'shift', 1, 0)"),
+      f.db.prepare(`INSERT INTO assignments (id, slot_id, worker_membership_id, source, state, confirmed_by, confirmed_at, starts_at, ends_at)
+        VALUES ('assignment', 'lead', 'worker-member', 'ordinary', 'confirmed', 'foreman', 3, ?, ?)`).bind(start, end),
+    ]);
+    const home = async (user: User) => resultSchema(getHomeRoute.output).parse((await f.request("/home?placeId=place", user)).body);
+    expect(await home("owner")).toMatchObject({ data: { liveVisits: [], upcoming: [{ jobId: "mine" }] } });
+
+    // The worker sets off without a public estimate and without any position: that is all the API knows.
+    await f.db.prepare(`INSERT INTO visit_activity_events (id, visit_id, assignment_id, actor_id, kind, at, band_start, band_end)
+      VALUES ('off', 'visit', 'assignment', 'worker', 'setting_off', ?, ?, ?)`).bind(now - minute, start, start + 10 * minute).run();
+    const onWay = { data: { upcoming: [], liveVisits: [{ jobId: "mine", visit: { status: "on_the_way", step: "on_the_way", arrival: null, source: { at: now - minute, by: null } } }] } };
+    expect(await home("owner")).toMatchObject(onWay);
+    expect(JSON.stringify(await home("owner"))).not.toContain("worker");
+
+    await f.db.prepare("UPDATE visits SET state = 'cancelled', cancelled_at = ?, cancelled_by = 'owner' WHERE id = 'visit'").bind(now).run();
+    expect(await home("owner")).toMatchObject({ data: { liveVisits: [], upcoming: [] } });
+    await f.db.prepare("UPDATE visits SET state = 'booked', cancelled_at = NULL, cancelled_by = NULL WHERE id = 'visit'").run();
+    expect(await home("owner")).toMatchObject(onWay);
+
+    await f.db.prepare(`INSERT INTO attendance_events (id, assignment_id, actor_id, kind, source, actual_at, captured_at, received_at, review_state)
+      VALUES ('arrival', 'assignment', 'worker', 'arrival', 'self', ?, ?, ?, 'accepted')`).bind(now, now, now).run();
+    expect(await home("owner")).toMatchObject({ data: { liveVisits: [], upcoming: [{ jobId: "mine" }] } });
+  } finally { f.db.close(); date.mockRestore(); }
+});

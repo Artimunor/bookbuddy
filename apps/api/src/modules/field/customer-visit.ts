@@ -22,6 +22,17 @@ export const crewUnderway = (visit: string) => `(NOT EXISTS (SELECT 1 FROM custo
     JOIN attendance_events arrival ON arrival.assignment_id = a.id
     WHERE sh.visit_id = ${visit} AND arrival.kind = 'arrival' AND arrival.review_state = 'accepted'))`;
 
+// When the first member of the crew who has not arrived set off, while the trip of the visit is open and nobody is
+// there; NULL otherwise. A departure is a fact on its own: whether the worker shares a position changes nothing here.
+// Expects the visit and confirmed-window aliases of the caller.
+export const crewDepartedAt = (visit: string, window: string) => `(SELECT min(d.at) FROM visit_activity_events d
+  JOIN assignments a ON a.id = d.assignment_id JOIN shift_slots slot ON slot.id = a.slot_id JOIN shifts sh ON sh.id = slot.shift_id
+  WHERE sh.visit_id = ${visit}.id AND d.kind = 'setting_off' AND d.at <= ${at} AND a.state = 'confirmed' AND a.confirmed_at <= ${at}
+    AND sh.state IN ('planned', 'active') AND ${crewUnderway(`${visit}.id`)}
+    AND ${at} >= ${window}.starts_at - ${VISIT_TRIP_LEAD_MS} AND ${at} < ${window}.ends_at + ${VISIT_TRIP_LATE_MS}
+    AND NOT EXISTS (SELECT 1 FROM attendance_events arrival WHERE arrival.assignment_id = a.id AND arrival.kind = 'arrival'
+      AND (arrival.review_state = 'accepted' OR arrival.received_at >= d.at)))`;
+
 const linkKind = "'visit_live'";
 const day = 86_400_000;
 const linkMinExpiry = `${at} + ${day / 24}`;

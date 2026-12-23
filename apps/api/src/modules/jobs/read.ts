@@ -10,6 +10,7 @@ import { isSignOffRecipient } from "../aftercare/completion";
 import { approvedInvoice, customerBillReader, invoiceLines, paymentHead } from "../aftercare/invoice";
 import { visibleThreadFor } from "../chat/links";
 import { routedReviewer } from "../commercial/policy";
+import { crewDepartedAt } from "../field/customer-visit";
 import { customerJobVisitOpeningSql } from "../field/live";
 import { readyAttachmentSql } from "../media/policy";
 import { unreadCounts } from "../notifications/unread";
@@ -247,7 +248,7 @@ function jobPacket(mode: ReadMode, linked = false): string {
   return `json_object(${headingSql("j", placeZone)}, ${journeySql("j", at)},
     'position', ${position("j")}, 'revision', j.revision, 'place', json_object('placeId', p.id, 'alias', j.site_alias),
     'providerName', b.public_name, 'customerName', CASE WHEN s.role = 'foreman' THEN ${displayName("customer")} END,
-    'next', json(CASE WHEN w.id IS NOT NULL THEN ${visitJson("v", "w")} END),
+    'next', json(CASE WHEN w.id IS NOT NULL THEN ${visitJson("v", "w", `CASE WHEN s.role = 'customer' THEN ${crewDepartedAt("v", "w")} END`)} END),
     'finalAt', CASE WHEN j.state <> 'open' THEN (SELECT max(cancelled_at) FROM visits WHERE job_id = j.id) END,
     'foreman', json(${memberJson("j.accountable_foreman_membership_id")}),
     'handoff', json(CASE WHEN s.role = 'provider_admin' AND h.offered_at <= ${at} THEN ${handoffJson("h", at)} END),
@@ -716,7 +717,8 @@ const heading = ({ jobId, reference, title, siteZone }: Heading) => ({ jobId, re
 const overviewHeading = (job: Heading) => ({ ...heading(job), title: job.title ?? job.reference });
 const action = <Kind extends string>(kind: Kind, recordId: string | null = null, at: number | null = null, waitingOn: string | null = null) =>
   ({ kind, recordId, at, waitingOn });
-const isLive = (visit: VisitRow | null, now: number): boolean => !!visit && !visit.finished && visit.startsAt <= now && now < visit.endsAt;
+// A crew on the road counts as live before the booked start: the customer learns it from the same list.
+const isLive = (visit: VisitRow | null, now: number): boolean => !!visit && !visit.finished && (visit.departedAt !== null || (visit.startsAt <= now && now < visit.endsAt));
 const days = new Map<string, Intl.DateTimeFormat>();
 
 function onSiteDay(visit: VisitRow, siteZone: string, now: number): boolean {
@@ -731,6 +733,8 @@ function onSiteDay(visit: VisitRow, siteZone: string, now: number): boolean {
 }
 
 function projectBooking(row: VisitRow) {
+  // The customer learns that the crew set off, never who or when they arrive: no name, no arrival band.
+  if (row.departedAt !== null) return { ...booking(row), status: "on_the_way" as const, step: "on_the_way" as const, arrival: null, nextUpdateAt: null, source: { at: row.departedAt, by: null } };
   // A confirmed window supports the booking status, not a crew/attendance milestone.
   return { ...booking(row), status: "confirmed" as const, step: null, arrival: null, nextUpdateAt: null, source: { at: row.at, by: row.by } };
 }
@@ -834,7 +838,7 @@ export function projectHome(rows: ReadRows, now: number) {
       liveVisits: jobs.flatMap((job) => isLive(job.next, now) ? [customerLive(job, job.next!)] : []),
       decisions: jobs.flatMap((job) => customerDecisions(job, now)).sort((a, b) =>
         (a.dueAt ?? Number.MAX_SAFE_INTEGER) - (b.dueAt ?? Number.MAX_SAFE_INTEGER) || a.sent.at - b.sent.at),
-      upcoming: jobs.filter((job) => job.next && job.next.startsAt > now).map((job) => customerCard(job, now)),
+      upcoming: jobs.filter((job) => job.next && job.next.startsAt > now && !isLive(job.next, now)).map((job) => customerCard(job, now)),
       recent: rows.history.slice(0, pageSize).map(moment),
     };
     case "foreman": {

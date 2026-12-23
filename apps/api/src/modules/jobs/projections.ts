@@ -98,12 +98,13 @@ export function journey({ state, quoted, booked, reached, signedOff, paymentMatc
 }
 
 interface VisitWindow { visitId: string; startsAt: number; endsAt: number }
-export interface VisitRow extends VisitWindow { at: number; by: string; finished: number }
+export interface VisitRow extends VisitWindow { at: number; by: string; finished: number; departedAt: number | null }
 
-export function visitJson(visit: string, window: string): string {
+/** `departedAt` is SQL for the moment the crew set off, for the readers who may be told; NULL for everyone else. */
+export function visitJson(visit: string, window: string, departedAt = "NULL"): string {
   return `json_object('visitId', ${visit}.id, 'startsAt', ${window}.starts_at, 'endsAt', ${window}.ends_at,
     'at', ${window}.confirmed_at, 'by', (SELECT ${displayName("a")} FROM accounts a WHERE a.id = ${window}.confirmed_by),
-    'finished', ${visit}.state = 'finished')`;
+    'finished', ${visit}.state = 'finished', 'departedAt', ${departedAt})`;
 }
 
 export function nextVisitId(job: string, now: string): string {
