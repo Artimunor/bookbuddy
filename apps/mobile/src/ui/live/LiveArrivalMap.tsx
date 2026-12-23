@@ -429,6 +429,8 @@ export function LiveArrivalMap({
 
   const destPt = projectToViewport(map.destination, viewport);
   const live = positionedTravelers.filter(({ step }) => step === "live");
+  // A grey or silent marker is not someone known to be on the way, so only a point under five minutes old is counted.
+  const withSignal = positionedTravelers.filter(({ step }) => step === "live" || step === "late").length;
   // A new view replaces its markers. Within one view a moved marker glides.
   const view = `${viewport.zoom}/${viewport.centerWorldX}/${viewport.centerWorldY}`;
 
@@ -458,9 +460,9 @@ export function LiveArrivalMap({
             {map.destination.label}
           </Text>
         </View>
-        {positionedTravelers.length > 0 && <View style={[styles.countPill, { backgroundColor: color.brandSoft, borderRadius: radius.pill }]}>
+        {withSignal > 0 && <View style={[styles.countPill, { backgroundColor: color.brandSoft, borderRadius: radius.pill }]}>
           <Text style={[type.caption, native.tabularNumbers, { color: color.brandInk, fontWeight: "700" }]}>
-            {copy.enRoute(positionedTravelers.length)}
+            {copy.enRoute(withSignal)}
           </Text>
         </View>}
       </View>

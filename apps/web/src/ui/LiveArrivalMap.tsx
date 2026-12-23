@@ -166,6 +166,8 @@ export function LiveArrivalMap({
   const { width: w, height: h, centerWorldX, centerWorldY } = viewport;
   const destPt = projectToViewport(map.destination, viewport);
   const anyLive = positioned.some(({ step }) => step === "live");
+  // A grey or silent marker is not someone known to be on the way, so only a point under five minutes old is counted.
+  const withSignal = positioned.filter(({ step }) => step === "live" || step === "late").length;
   const ownLive = positioned.some(({ marker, step }) => marker.isViewer && step === "live");
   // A new view replaces its markers. Within one view a moved marker glides.
   const view = `${viewport.zoom}/${centerWorldX}/${centerWorldY}/${w}`;
@@ -180,7 +182,7 @@ export function LiveArrivalMap({
           <h3 className="text-label text-ink">{copy.title}</h3>
           <p className="text-caption text-muted">{map.destination.label}</p>
         </div>
-        {positioned.length > 0 && <span className="bb-badge bb-tone" data-tone="info">{copy.enRoute(positioned.length)}</span>}
+        {withSignal > 0 && <span className="bb-badge bb-tone" data-tone="info">{copy.enRoute(withSignal)}</span>}
       </div>
 
       <div ref={stageRef} className="bb-map-stage" style={{ height: `${size.height}px` }}>
@@ -396,7 +398,7 @@ export function LiveArrivalMap({
       {onToggleShare ? (
         <div className="bb-map-footer">
           <div className="bb-map-share-row">
-            {isSharing && ownLive ? (
+            {isSharing && ownLive && !error ? (
               <span className="bb-badge bb-tone" data-tone="success">{copy.sharing}</span>
             ) : null}
             <button
