@@ -374,7 +374,7 @@ test("of two seats claiming at once exactly one takes the job; the other writes 
   } finally { f.db.close(); clock.mockRestore(); }
 });
 
-test("the requester withdraws an unclaimed request once and its offers and files are released; its translation and a claimed request stay", async () => {
+test("the requester withdraws an unclaimed request once: its offers and files are released and its translation is erased; a claimed request keeps its own", async () => {
   const clock = spyOn(Date, "now").mockReturnValue(friday);
   const f = await fixture();
   try {
@@ -399,8 +399,7 @@ test("the requester withdraws an unclaimed request once and its offers and files
     await sweepMediaRetention({ DB: f.db, EVIDENCE: { delete: async (keys: string[]) => { deleted.push(...keys); } } as unknown as R2Bucket }, friday);
     expect(await f.db.prepare("SELECT state FROM attachments WHERE id = 'photo'").first("state")).toBe("expired");
     expect(deleted).toHaveLength(1);
-    // Records are kept: the withdrawn request's translation stays stored, but nothing reaches it any more.
-    expect((await translated()).map(({ subject_id }) => subject_id).sort()).toEqual([open.jobId, taken.jobId].sort());
+    expect(await translated()).toEqual([{ subject_id: taken.jobId }]);
     expect((await f.call(`/requests/${open.jobId}/claim`, "first", command("claim-open"))).status).toBe(404);
     for (const actor of ["customer", "other", "admin", "peer", "first", "second", "third", "rival"] as const) {
       for (const path of [`/requests/${open.jobId}`, `/jobs/${open.jobId}`, `/jobs/${open.jobId}/request`]) {
@@ -412,7 +411,9 @@ test("the requester withdraws an unclaimed request once and its offers and files
     expect((await f.call(`/requests/${taken.jobId}/claim`, "first", command("claim-taken"))).status).toBe(200);
     expect((await f.call(`/requests/${taken.jobId}/withdraw`, "customer", command("withdraw-taken"))).body)
       .toMatchObject({ error: { code: "CONFLICT", current: { kind: "request_taken" } } });
-    expect(await f.db.prepare("SELECT state FROM jobs WHERE id = ?").bind(taken.jobId).first("state")).toBe("open");
+    expect(await f.db.prepare("SELECT state, site_alias, site_address, site_pin, site_fixed_at FROM jobs WHERE id = ?").bind(taken.jobId).first())
+      .toEqual({ state: "open", site_alias: "Home", site_address: "Private address", site_pin: '{"latitude":40.41678,"longitude":-3.70379}', site_fixed_at: null });
+    expect(await translated()).toEqual([{ subject_id: taken.jobId }]);
   } finally { f.db.close(); clock.mockRestore(); }
 });
 

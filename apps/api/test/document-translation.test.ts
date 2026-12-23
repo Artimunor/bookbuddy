@@ -243,9 +243,11 @@ test("a claimed request is still wanted by its foreman and by an offered recipie
   expect(f.calls.token).toBe(1);
 });
 
-test("a request withdrawn while the provider answers gets no stored translation", async () => {
+test("a request withdrawn while the provider answers loses its earlier translation and gets no late one", async () => {
   const f = await fixture();
   await f.request("open", "Gotea el grifo");
+  await f.db.prepare(`INSERT INTO document_translations (subject_kind, subject_id, target_locale, source_locale, content, provider, model, produced_at)
+    VALUES ('request', 'open', 'pt-PT', 'es', '{"text":"A torneira pinga"}', 'google', 'nmt', 1)`).run();
   const id = await f.enqueue("request", "open", "foreman");
   f.provider.reply = async (contents) => {
     await f.db.prepare("DELETE FROM open_requests").run();

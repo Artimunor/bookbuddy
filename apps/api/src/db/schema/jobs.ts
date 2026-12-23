@@ -8,6 +8,8 @@ import { accountContexts, businesses, memberships, placePeople, places } from ".
 import { attachments } from "./evidence";
 import { accounts } from "./identity";
 
+// The site columns are written only by the triggers in 0022_job_records.sql: they follow the place until the job first
+// leaves 'open' and are fixed from then on.
 export const jobs = sqliteTable("jobs", {
   id: text().notNull().primaryKey(),
   reference: text().notNull().unique(),
@@ -21,12 +23,17 @@ export const jobs = sqliteTable("jobs", {
   state: text({ enum: JOB_STATES }).notNull(),
   revision: integer().notNull().default(0),
   closedAt: integer("closed_at"),
+  siteAlias: text("site_alias"),
+  siteAddress: text("site_address"),
+  sitePin: text("site_pin"),
+  siteFixedAt: integer("site_fixed_at"),
 }, (t) => [
   check("jobs_reference", sql`${t.reference} GLOB 'BB-[A-Z0-9]*' AND substr(${t.reference}, 4) NOT GLOB '*[^A-Z0-9]*'`),
   check("jobs_origin", sql`${t.origin} IN ('plannearby', 'provider')`),
   check("jobs_state", sql`${t.state} IN ('open', 'cancelled', 'closed')`),
   check("jobs_closed_at", sql`${t.closedAt} IS NULL OR (typeof(${t.closedAt}) = 'integer' AND ${t.state} = 'closed')`),
   check("jobs_revision", sql`typeof(${t.revision}) = 'integer' AND ${t.revision} >= 0`),
+  check("jobs_site_fixed_at", sql`${t.siteFixedAt} IS NULL OR typeof(${t.siteFixedAt}) = 'integer'`),
   unique().on(t.id, t.businessId),
   unique().on(t.id, t.placeId),
   foreignKey({ columns: [t.businessId, t.accountableForemanMembershipId], foreignColumns: [memberships.businessId, memberships.id] }),
@@ -57,7 +64,7 @@ export const requests = sqliteTable("requests", {
 
 // A request no business has claimed yet. The claim copies it into jobs and
 // requests under the same id and reference and deletes it, so the checks repeat
-// theirs: a bad request fails at submit, never at claim.
+// theirs: a bad request fails at submit, never at claim. Deleting an unclaimed one erases its translation (0022_job_records.sql).
 export const openRequests = sqliteTable("open_requests", {
   id: text().notNull().primaryKey(),
   reference: text().notNull().unique(),

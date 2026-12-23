@@ -188,10 +188,14 @@ test("pin activation respects the named approver, bookings, archive and restrict
       f.db.prepare(`INSERT INTO open_requests (id, reference, place_id, requester_id, request_operation_id, original_text,
         arrival_arrangement, submitted_at) VALUES ('open-request', 'BB-OPEN', ?, 'owner', 'submit', 'Fix the tap', 'requester', ?)`)
         .bind(place.id, start),
+      f.db.prepare(`INSERT INTO document_translations (subject_kind, subject_id, target_locale, source_locale, content,
+        provider, model, produced_at) VALUES ('request', 'open-request', 'pt-PT', 'en', '{"text":"Arranjar"}', 'google', 'nmt', 1),
+        ('request', 'job', 'pt-PT', 'en', '{"text":"Arranjar"}', 'google', 'nmt', 1)`),
     ]);
     const done = data(archivePlaceRoute.output, await f.request(`${path}/archive`, f.owner, archive));
     expect(done).toMatchObject({ state: "archived", revision: active.revision + 1 });
     expect(await f.db.prepare("SELECT count(*) AS n FROM open_requests WHERE place_id = ?").bind(place.id).first("n")).toBe(0);
+    expect((await f.db.prepare("SELECT subject_id FROM document_translations").all()).results).toEqual([{ subject_id: "job" }]);
     expect((await pin("archived", done.revision)).status).toBe(409);
 
     const restricted = await f.create();
@@ -307,6 +311,9 @@ test("an address change waits for open jobs and unclaimed requests; the approver
     const renamed = data(getPlaceRoute.output, await f.request(path, f.owner, { op: "rename", revision: appointed.revision,
       method: "PATCH", payload: { alias: "Renamed", safeArrivalNote: "Back door" } }));
     expect(renamed).toMatchObject({ alias: "Renamed", safeArrivalNote: "Back door", state: "active" });
+    const site = () => f.db.prepare("SELECT site_alias, site_address, site_pin FROM jobs WHERE id = 'job'").first();
+    const copy = { site_alias: "Renamed", site_address: active.address, site_pin: '{"latitude":38,"longitude":-8}' };
+    expect(await site()).toEqual(copy);
 
     await f.db.batch([
       f.db.prepare("UPDATE jobs SET state = 'closed' WHERE id = 'job'"),
@@ -318,6 +325,7 @@ test("an address change waits for open jobs and unclaimed requests; the approver
     expect(await authority()).toEqual(before);
     expect((await f.request("/requests/open-request/withdraw", f.owner, { op: "withdraw" })).status).toBe(200);
     expect(data(getPlaceRoute.output, await move("moved", renamed.revision))).toMatchObject({ address: "Elsewhere", state: "pending_location" });
+    expect(await site()).toEqual(copy);
   } finally { f.db.close(); clock.mockRestore(); }
 });
 
@@ -545,6 +553,9 @@ test("a transfer stays pending until the verified named successor accepts from t
       f.db.prepare(`INSERT INTO place_grants (id, place_id, account_id, capability, issuer_id, valid_from)
         VALUES ('other-request-grant', ?, 'other', 'request', 'owner', ?)`).bind(active.id, start),
       openRequest("predecessor", "owner"), openRequest("bystander", "other"),
+      f.db.prepare(`INSERT INTO document_translations (subject_kind, subject_id, target_locale, source_locale, content,
+        provider, model, produced_at) VALUES ('request', 'predecessor', 'pt-PT', 'en', '{"text":"Arranjar"}', 'google', 'nmt', 1),
+        ('request', 'bystander', 'pt-PT', 'en', '{"text":"Arranjar"}', 'google', 'nmt', 1)`),
       f.db.prepare("INSERT INTO memberships (id, business_id, account_id, state) VALUES ('foreman-member', 'business', 'foreman', 'active')"),
       f.db.prepare(`INSERT INTO membership_roles (id, membership_id, business_id, account_id, role, granted_at)
         VALUES ('foreman-role', 'foreman-member', 'business', 'foreman', 'foreman', 1)`),
@@ -571,6 +582,7 @@ test("a transfer stays pending until the verified named successor accepts from t
     const accepted = data(getPlaceRoute.output, await f.request(path, successor));
     expect(accepted).toMatchObject({ viewerIsNamedApprover: true, revision: active.revision + 1 });
     expect((await f.db.prepare("SELECT id FROM open_requests WHERE place_id = ?").bind(active.id).all()).results).toEqual([{ id: "bystander" }]);
+    expect((await f.db.prepare("SELECT subject_id FROM document_translations").all()).results).toEqual([{ subject_id: "bystander" }]);
     expect((await f.request("/requests/predecessor/claim", foreman, { op: "claim-predecessor" })).body).toMatchObject(notFound);
     expect((await f.request("/requests/bystander/withdraw", other, { op: "withdraw-bystander" })).status).toBe(200);
     const owned = data(getPlaceRoute.output, await f.request(path, successor, { op: "move", revision: accepted.revision,
