@@ -1,5 +1,6 @@
 import { idSchema, shiftAgendaSchema } from "@plannearby/api-contract";
 import type { ShiftAgenda } from "@plannearby/api-contract";
+import { VISIT_TRIP_LATE_MS, VISIT_TRIP_LEAD_MS } from "@plannearby/domain";
 import type { CommandStatement } from "../../db/commit";
 import { accessClock, at, displayName, scopedStatement } from "../access/policy";
 import type { SessionAccess } from "../auth/session";
@@ -10,7 +11,10 @@ const pageSize = 50;
 const array = (select: string) => `(SELECT json_group_array(json(value)) FROM (${select}))`;
 const title = "coalesce(nullif(j.trade, ''), j.reference)";
 const liveShift = "sh.state IN ('planned', 'active') AND v.state = 'booked' AND j.state = 'open' AND p.state = 'active'";
-const activeWork = (clock: string) => `(${liveShift} AND sh.ends_at > ${clock} AND a.state = 'confirmed')`;
+// A late worker must still reach "On my way" and check-in, so an overrun shift stays until its trip closes or the worker leaves.
+const activeWork = (clock: string) => `(${liveShift} AND a.state = 'confirmed' AND (sh.ends_at > ${clock}
+  OR (sh.ends_at + ${VISIT_TRIP_LATE_MS} > ${clock} AND NOT EXISTS (
+    SELECT 1 FROM attendance_events e WHERE e.assignment_id = a.id AND e.kind = 'departure'))))`;
 const taskJoin = `JOIN shifts sh ON sh.id = slot.shift_id JOIN visits v ON v.id = sh.visit_id
   JOIN jobs j ON j.id = v.job_id JOIN places p ON p.id = j.place_id JOIN businesses b ON b.id = j.business_id
   JOIN operating_areas area ON area.id = b.catchment_id`;
@@ -131,7 +135,8 @@ function nextAction(clock: string) {
     WHEN ${attended("arrival", "accepted")} THEN 'check_out'
     WHEN ${attended("arrival", "needs_review")} THEN CASE WHEN ${attended("departure", "needs_review")} THEN 'view_shift'
       WHEN EXISTS (SELECT 1 ${activeHold("a.id")}) THEN 'check_briefing' ELSE 'check_out' END
-    WHEN EXISTS (SELECT 1 FROM visit_activity_events e WHERE e.visit_id = v.id AND e.assignment_id = a.id AND e.kind = 'setting_off') THEN 'check_in'
+    WHEN EXISTS (SELECT 1 FROM visit_activity_events e WHERE e.visit_id = v.id AND e.assignment_id = a.id AND e.kind = 'setting_off'
+      AND e.at >= a.starts_at - ${VISIT_TRIP_LEAD_MS}) THEN 'check_in'
     WHEN EXISTS (SELECT 1 ${activeHold("a.id")}) THEN 'check_briefing'
     WHEN a.starts_at <= ${clock} THEN 'check_in' ELSE 'view_shift' END`;
 }

@@ -226,7 +226,8 @@ export async function departAssignment(ctx: Clock, session: SessionAccess, { par
           AND earlier.kind = 'setting_off' AND earlier.at >= booked.confirmed_at AND ${withinTrip("earlier.at")}
           AND earlier.id <> (SELECT id FROM departure))` });
       return { statements: [
-        // Publish only for a current lead who deliberately chose the customer audience.
+        // Publish only for a current lead who deliberately chose the customer audience, and only once the trip is open:
+        // a tap days ahead would tell the customer that somebody is coming now.
         ...(publicEstimate ? [scopedStatement(access, `, prior AS (
           SELECT u.id FROM customer_updates u JOIN field_actor f ON f.visit_id = u.visit_id
           WHERE u.kind IN ('on_the_way', 'arrival_revised', 'arrival_withdrawn') ORDER BY u.recorded_at DESC, u.rowid DESC LIMIT 1
@@ -235,10 +236,12 @@ export async function departAssignment(ctx: Clock, session: SessionAccess, { par
             AND NOT EXISTS (SELECT 1 FROM customer_updates next WHERE next.visit_id = u.visit_id AND next.corrects_id = u.id)
         ) INSERT INTO customer_updates (id, visit_id, actor_id, kind, band_start, band_end, corrects_id, recorded_at)
           SELECT ?, f.visit_id, f.actor_id, CASE WHEN prior.id IS NULL THEN 'on_the_way' ELSE 'arrival_revised' END,
-            ?, ?, prior.id, ${at} FROM field_actor f LEFT JOIN correctable prior ON 1 WHERE ${guard.sql}
+            ?, ?, prior.id, ${at} FROM field_actor f JOIN visit_windows booked ON booked.visit_id = f.visit_id AND booked.state = 'confirmed'
+            LEFT JOIN correctable prior ON 1 WHERE ${guard.sql} AND ${withinTrip(at)}
           RETURNING visit_id`, updateId, band.startsAt, band.endsAt, ...guard.params ?? [])] : []),
         scopedStatement(access, `INSERT INTO visit_activity_events (id, visit_id, assignment_id, actor_id, kind, at, band_start, band_end, customer_update_id)
-          SELECT ?, f.visit_id, f.id, f.actor_id, 'setting_off', ${at}, ?, ?, ? FROM field_actor f WHERE ${guard.sql}
+          SELECT ?, f.visit_id, f.id, f.actor_id, 'setting_off', ${at}, ?, ?, (SELECT id FROM customer_updates WHERE id = ?)
+            FROM field_actor f WHERE ${guard.sql}
           RETURNING (SELECT job_id FROM field_actor) AS job_id`, id, band.startsAt, band.endsAt, updateId, ...guard.params ?? []),
         ...notice.statements,
       ], changes: scopedStatement(departing,
@@ -404,7 +407,8 @@ function shiftRows(scope: string, filter: string, cached: boolean, from = "assig
       WHEN EXISTS (SELECT 1 ${acceptedEvent("a.id", "departure")}) THEN NULL
       WHEN EXISTS (SELECT 1 ${acceptedEvent("a.id", "arrival")}) THEN ${afterArrival}
       WHEN v.state <> 'booked' THEN NULL
-      WHEN a.starts_at <= ${at} OR EXISTS (SELECT 1 FROM visit_activity_events e WHERE e.assignment_id = a.id AND e.kind = 'setting_off')
+      WHEN a.starts_at <= ${at} OR EXISTS (SELECT 1 FROM visit_activity_events e WHERE e.assignment_id = a.id AND e.kind = 'setting_off'
+          AND ${withinTrip("e.at")})
         OR (slot.is_lead = 1 AND EXISTS (SELECT 1 FROM customer_updates u WHERE u.visit_id = v.id AND u.kind = 'on_site')) THEN 'check_in'
       ELSE 'depart' END) AS value
   FROM ${from} ${assignmentJoins} ${bookedWindow}

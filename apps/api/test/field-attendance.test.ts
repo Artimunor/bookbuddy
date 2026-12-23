@@ -445,6 +445,64 @@ test("only a departure from three hours before the booked start until three hour
   } finally { clock.mockRestore(); for (const f of fixtures) f.db.close(); }
 });
 
+test("a lead's tap before the trip opens stays with the crew, and the next one in the window tells the customer", async () => {
+  const f = await fieldFixture();
+  const clock = spyOn(Date, "now");
+  try {
+    const opens = f.startsAt - 180 * minute;
+    await f.db.batch([
+      f.db.prepare("UPDATE visit_windows SET proposed_at = 1, confirmed_at = 2"),
+      f.db.prepare("UPDATE assignments SET confirmed_at = 2"),
+    ]);
+    const depart = async (id: string, moment: number) => {
+      clock.mockReturnValue(moment);
+      return data(await f.command("depart", `${id}-op`, { id, band: { startsAt: moment + minute, endsAt: moment + 10 * minute },
+        expectedAudience: "crew_and_customer" }, "lead", "lead-assignment"), departAssignmentRoute.output);
+    };
+    const published = async () => (await f.db.prepare("SELECT kind FROM customer_updates ORDER BY rowid").all()).results;
+    expect((await depart("early", opens - 1)).audience).toBe("crew_only");
+    expect([await published(), await notices(f)]).toEqual([[], []]);
+    expect(f.hints).toEqual(["provider-job:job"]);
+    // Setting off is still ahead, so neither read may move on to the check-in.
+    expect(await f.actions("lead", "lead-assignment")).toMatchObject({ field: "depart", agenda: "view_shift" });
+    expect((await depart("real", opens)).audience).toBe("crew_and_customer");
+    expect(await published()).toEqual([{ kind: "on_the_way" }]);
+    expect(await notices(f)).toEqual([crewDeparted]);
+    expect(f.hints).toContain("customer-visit:visit");
+    expect(await f.actions("lead", "lead-assignment")).toMatchObject({ field: "check_in", agenda: "check_in" });
+  } finally { clock.mockRestore(); f.db.close(); }
+});
+
+test("a late worker keeps the shift in Upcoming until the trip closes or they check out", async () => {
+  const f = await fieldFixture();
+  const clock = spyOn(Date, "now");
+  try {
+    const closes = f.endsAt + 180 * minute, late = f.endsAt + 30 * minute;
+    await f.db.prepare("UPDATE sessions SET expires_at = ?").bind(closes + 60 * minute).run();
+    const segments = async (person: "worker" | "lead", moment: number) => {
+      clock.mockReturnValue(moment);
+      const ids = async (segment: string) => (await data(await f.request(person, `/shifts?segment=${segment}`, "GET"), listShiftsRoute.output))
+        .rows.map((row) => row.kind === "shift" ? row.assignment.id : row.id);
+      return { upcoming: await ids("upcoming"), past: await ids("past") };
+    };
+    const open = { upcoming: ["assignment"], past: [] }, over = { upcoming: [], past: ["assignment"] };
+    expect(await segments("worker", f.endsAt)).toEqual(open);
+    expect(await segments("worker", closes - 1)).toEqual(open);
+    expect(await segments("worker", closes)).toEqual(over);
+
+    clock.mockReturnValue(late);
+    await data(await f.command("depart", "late-op", { id: "late", band: { startsAt: late + minute, endsAt: late + 10 * minute },
+      expectedAudience: "crew_only" }), departAssignmentRoute.output);
+    await data(await f.command("attendance", "in-op", capture("in", "arrival", late)), recordAttendanceRoute.output);
+    expect(await segments("worker", late + minute)).toEqual(open);
+    await data(await f.command("attendance", "out-op", capture("out", "departure", late + minute)), recordAttendanceRoute.output);
+    expect(await segments("worker", late + 2 * minute)).toEqual(over);
+    // The offline copy follows the same rule.
+    const { upserts } = await data(await f.sync(null, [], "lead"), syncRoute.output);
+    expect(upserts.find(({ kind }) => kind === "shift_agenda")).toMatchObject({ value: { rows: [{ assignment: { id: "lead-assignment" } }] } });
+  } finally { clock.mockRestore(); f.db.close(); }
+});
+
 test("nobody is told of a departure once a crew member is on site", async () => {
   const f = await fieldFixture();
   try {

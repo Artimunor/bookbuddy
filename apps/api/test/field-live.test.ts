@@ -602,6 +602,31 @@ test("nobody shares or sees a position earlier than three hours before the booke
   } finally { clock.mockRestore(); f.db.close(); }
 });
 
+test("an early tap can be followed by sharing in the window and by a restart after a stop, with one notice to the customer", async () => {
+  const f = await fixture();
+  const opens = start - 180 * minute;
+  const clock = spyOn(Date, "now").mockReturnValue(opens - 5 * minute);
+  const notices = async () => (await f.db.prepare("SELECT context_id, kind FROM notifications").all()).results;
+  const told = [{ context_id: "customer-context", kind: "crew_departed" }];
+  try {
+    await f.setOff("worker", "assignment", "crew_and_customer");
+    expect(await notices()).toEqual([]);
+    const before = customerLiveVisitSchema.parse((await f.rawCall("customer", "GET", livePath)).body.data);
+    expect(before.live).toMatchObject({ status: "confirmed", arrival: null });
+    clock.mockReturnValue(opens);
+    await f.setOff("worker", "assignment", "crew_and_customer");
+    expect((await f.ping("worker")).status).toBe(200);
+    expect(await notices()).toEqual(told);
+    expect((await f.rawCall("worker", "DELETE", locationPath)).status).toBe(200);
+    expect(await f.map("customer")).toBeNull();
+    clock.mockReturnValue(opens + 10 * minute);
+    await f.setOff("worker", "assignment", "crew_and_customer");
+    expect((await f.ping("worker")).status).toBe(200);
+    expect((await f.map("customer"))?.travelers).toHaveLength(1);
+    expect(await notices()).toEqual(told);
+  } finally { clock.mockRestore(); f.db.close(); }
+});
+
 test("a worker who sets off after the booked end tells the customer and shares, until a check-in or cancellation", async () => {
   const f = await fixture();
   const late = end + 30 * minute;

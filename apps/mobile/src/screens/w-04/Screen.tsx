@@ -13,7 +13,7 @@ import { LiveCapsule } from "../../ui/live/LiveCapsule";
 import { BeaconThemeProvider } from "../../ui/theme";
 import { siteWindow } from "../c-01/clock";
 import { useOffline } from "../s-02/flow";
-import { attendanceInReview, mayCheckInAgain } from "./arrival";
+import { attendanceInReview, departEntry, mayCheckInAgain, tripEstimate } from "./arrival";
 
 export type FieldShift = WorkerFieldShift | CachedWorkerFieldShift;
 export function useFieldShift() {
@@ -45,11 +45,12 @@ export function LiveShiftView(p: { data: FieldShift | null; shiftId: string; ass
   const arrival = p.attendance.arrival ?? (d?.attendance.arrival ? { status: "recorded" as const, actualAt: d.attendance.arrival.actualAt } : review ? { status: "needs_review" as const } : null);
   const departure = p.attendance.departure ?? (d?.attendance.departure ? { status: "recorded" as const, actualAt: d.attendance.departure.actualAt } : review === "both" ? { status: "needs_review" as const } : null);
   const confirmedArrival = arrival?.status === "recorded"; const confirmedDeparture = departure?.status === "recorded";
-  const current: 0 | 1 | 2 | 3 | 4 = confirmedDeparture ? 4 : d?.work?.kind === "work_started" ? 3 : confirmedArrival ? 2 : d?.estimate ? 1 : 0;
-  const label = !active ? t("mobile.liveShift.cancelled") : confirmedDeparture ? t("mobile.liveShift.departed") : hold && confirmedArrival ? t("mobile.liveShift.attendanceOnly") : confirmedArrival && d && (p.now ?? Date.now()) >= d.bookedWindow.endsAt ? t("mobile.liveShift.checkoutDue") : current === 3 ? t("mobile.liveShift.working") : confirmedArrival ? t("mobile.liveShift.onSite") : d?.estimate ? t("mobile.liveShift.onWay") : t("mobile.liveShift.confirmed");
+  const now = p.now ?? Date.now(); const travel = tripEstimate(d); const depart = departEntry(d, { arrived: !!arrival, held: hold }, now);
+  const current: 0 | 1 | 2 | 3 | 4 = confirmedDeparture ? 4 : d?.work?.kind === "work_started" ? 3 : confirmedArrival ? 2 : travel ? 1 : 0;
+  const label = !active ? t("mobile.liveShift.cancelled") : confirmedDeparture ? t("mobile.liveShift.departed") : hold && confirmedArrival ? t("mobile.liveShift.attendanceOnly") : confirmedArrival && d && now >= d.bookedWindow.endsAt ? t("mobile.liveShift.checkoutDue") : current === 3 ? t("mobile.liveShift.working") : confirmedArrival ? t("mobile.liveShift.onSite") : travel ? t("mobile.liveShift.onWay") : t("mobile.liveShift.confirmed");
   const zone = d?.siteZone;
   const booked = d ? siteWindow(format, d.bookedWindow.startsAt, d.bookedWindow.endsAt, zone) : null;
-  const band = d?.estimate ? siteWindow(format, d.estimate.band.startsAt, d.estimate.band.endsAt, zone) : null;
+  const band = travel ? siteWindow(format, travel.band.startsAt, travel.band.endsAt, zone) : null;
   const arrivalTime = confirmedArrival && arrival ? format.siteTime(arrival.actualAt, zone) : null;
   const heroTime = arrivalTime?.kind === "available" ? arrivalTime.site.time : band?.time ?? booked?.time;
   const lastConfirmed = p.lastConfirmedAt != null ? format.lines(p.lastConfirmedAt, zone)?.site : null;
@@ -57,8 +58,8 @@ export function LiveShiftView(p: { data: FieldShift | null; shiftId: string; ass
   const zoneLine = [place, (band ?? booked)?.date, booked?.zone, (band || arrivalTime?.kind === "available") && booked ? t("mobile.jobControl.windowTime", { time: booked.time }) : null].filter(Boolean).join(" · ");
   const suffix = `?assignmentId=${encodeURIComponent(p.assignmentId)}`; const path = (leaf = "") => `/w/shifts/${p.shiftId}${leaf ? `/${leaf}` : ""}${suffix}`;
   const steps: [string, string, string, string, string] = [t("mobile.liveShift.confirmed"), t("mobile.liveShift.onWay"), t("mobile.liveShift.onSite"), t("mobile.liveShift.working"), t("mobile.liveShift.departed")];
-  const primary = active && !confirmedDeparture && departure?.status !== "needs_review" ? hold ? { label: t("mobile.liveShift.briefing"), onPress: () => p.onNavigate(path("briefing")) } : !arrival && !d?.estimate ? { label: t("mobile.liveShift.setOff"), onPress: () => p.onNavigate(path("depart")) } : { label: arrival ? t("mobile.liveShift.checkOut") : t("mobile.liveShift.checkIn"), onPress: () => p.onNavigate(`${path("attendance")}&event=${arrival ? "departure" : "arrival"}`) } : null;
-  return <Screen title={t("mobile.liveShift.title")} subtitle={d ? `${d.job.reference} · ${d.job.title ?? d.task}` : undefined} navigation={{ kind: "back", label: t("mobile.liveShift.back"), onPress: p.onBack }} dock={primary ? <Dock primary={{ ...primary, live: !hold && !p.offline }} context={!hold && !arrival && !d?.estimate ? t("mobile.liveShift.noLocation") : undefined} /> : undefined}>
+  const primary = active && !confirmedDeparture && departure?.status !== "needs_review" ? hold ? { label: t("mobile.liveShift.briefing"), onPress: () => p.onNavigate(path("briefing")) } : depart === "main" ? { label: t("mobile.liveShift.setOff"), onPress: () => p.onNavigate(path("depart")) } : { label: arrival ? t("mobile.liveShift.checkOut") : t("mobile.liveShift.checkIn"), onPress: () => p.onNavigate(`${path("attendance")}&event=${arrival ? "departure" : "arrival"}`) } : null;
+  return <Screen title={t("mobile.liveShift.title")} subtitle={d ? `${d.job.reference} · ${d.job.title ?? d.task}` : undefined} navigation={{ kind: "back", label: t("mobile.liveShift.back"), onPress: p.onBack }} dock={primary ? <Dock primary={{ ...primary, live: !hold && !p.offline }} context={depart === "main" ? t("mobile.liveShift.noLocation") : undefined} /> : undefined}>
     {p.loading && <Copy>{t("mobile.liveShift.loading")}</Copy>}{p.error && <><Copy>{t("mobile.liveShift.error")}</Copy><Button label={t("mobile.liveShift.retry")} onPress={p.onRetry} /></>}
     {p.offline && <StatusBanner state="offline" label={lastConfirmed ? t("mobile.liveShift.offlineAt", { time: lastConfirmed }) : t("mobile.liveShift.offline")} />}
     {d && <>
@@ -73,7 +74,8 @@ export function LiveShiftView(p: { data: FieldShift | null; shiftId: string; ass
         <ListRow glyph="document" label={t("mobile.liveShift.briefing")} onPress={() => p.onNavigate(path("briefing"))} />
         {d.crewThreadId && <ListRow glyph="chat" label={t("mobile.liveShift.chat")} onPress={() => p.onNavigate(`/threads/${d.crewThreadId}`)} />}
         {!departure && <ListRow glyph="pin" label={arrival ? t("mobile.liveShift.checkOut") : t("mobile.liveShift.checkIn")} onPress={() => p.onNavigate(`${path("attendance")}&event=${arrival ? "departure" : "arrival"}`)} />}
-        {mayCheckInAgain(d, p.attendance, p.now ?? Date.now()) && <ListRow glyph="pin" label={t("mobile.liveShift.checkIn")} onPress={() => p.onNavigate(`${path("attendance")}&event=arrival`)} />}
+        {mayCheckInAgain(d, p.attendance, now) && <ListRow glyph="pin" label={t("mobile.liveShift.checkIn")} onPress={() => p.onNavigate(`${path("attendance")}&event=arrival`)} />}
+        {depart === "row" && <ListRow glyph="van" label={travel ? t("mobile.liveShift.updateTrip") : t("mobile.liveShift.setOff")} onPress={() => p.onNavigate(path("depart"))} />}
         {!arrival && <ListRow glyph="close" label={t("mobile.liveShift.cantMakeIt")} onPress={() => p.onNavigate(path("dropout"))} />}
       </Card>}
       {active && <Button variant="neutral" label={t("mobile.photos.progressTitle")} onPress={() => p.onNavigate(path("photos"))} />}

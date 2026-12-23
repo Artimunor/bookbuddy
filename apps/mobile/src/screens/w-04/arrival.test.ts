@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { attendanceInReview, mayCheckInAgain } from "./arrival";
+import { attendanceInReview, departEntry, mayCheckInAgain, tripEstimate } from "./arrival";
 
 const minute = 60_000;
 const startsAt = 1_000 * minute;
@@ -43,4 +43,21 @@ test("a second check-in is not offered while one is pending, after leaving, or o
   expect(mayCheckInAgain(accepted, { arrival: { status: "needs_review" }, departure: null }, startsAt)).toBe(false);
   expect(mayCheckInAgain({ ...shift, work: { kind: "work_finished" } }, nothing, startsAt)).toBe(false);
   expect(mayCheckInAgain({ ...shift, attendance: { ...shift.attendance, pendingReviewEventIds: [] } }, nothing, startsAt)).toBe(false);
+});
+
+test("the depart sheet stays in reach until arrival, and leads again when the last departure was too early to count", () => {
+  const travelling = { arrived: false, held: false };
+  const opensAt = startsAt - 180 * minute, closesAt = endsAt + 180 * minute;
+  const left = (at: number | null) => ({ bookedWindow: { startsAt, endsAt }, estimate: at === null ? null : { at } });
+  expect(departEntry(left(null), travelling, startsAt)).toBe("main");
+  // Late, and not on the way yet.
+  expect(departEntry(left(null), travelling, endsAt + 60 * minute)).toBe("main");
+  expect(departEntry(left(opensAt - 5 * minute), travelling, opensAt)).toBe("main");
+  expect(tripEstimate(left(opensAt - 1))).toBeNull();
+  // After a stop, a refused permission or more than three hours of driving.
+  expect(departEntry(left(opensAt), travelling, opensAt + minute)).toBe("row");
+  expect(departEntry(left(opensAt), travelling, closesAt - 1)).toBe("row");
+  expect(departEntry(left(null), { ...travelling, held: true }, startsAt)).toBe("row");
+  expect(departEntry(left(opensAt), { ...travelling, arrived: true }, startsAt)).toBeNull();
+  expect(departEntry(left(null), travelling, closesAt)).toBeNull();
 });
