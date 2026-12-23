@@ -8,7 +8,7 @@ import { ActionLink, Button, Card, EmptyState, ErrorState, Glyph, LoadingState }
 import { Frame, jobTitle, usePortal } from "../now/common";
 import { usePortalAuth } from "../session";
 import { useUnreadFeed } from "../session/unread";
-import { requiresNativeApp, storeCheckedOpening } from "./handoff";
+import { customerJobPath, requiresNativeApp, storeCheckedOpening } from "./handoff";
 
 export function Notifications() {
   const { api, locale, activeContext, reload, t } = usePortal();
@@ -92,7 +92,7 @@ export function LinkResolver() {
     if(r.data.kind === "switch_context") { const available = r.data.choices.filter(choice=>choice.scope.role === "customer"); if(available.length) { setChoices(available); setStatus("choose"); return; } }
     const opening = r.data; let destination: string | null = null;
     if(opening.kind === "place") destination = `/portal/places/${encodeURIComponent(opening.place.id)}`;
-    else if(opening.kind === "job" && opening.record.audience === "customer" && opening.record.job.view === "whole") destination = `/portal/jobs/${encodeURIComponent(opening.record.job.jobId)}`;
+    else if(opening.kind === "job") destination = customerJobPath(opening.record);
     else if(opening.kind === "thread") {
       if(opening.audience !== "job") { setStatus("native"); return; }
       destination = `/portal/messages/${encodeURIComponent(opening.threadId)}`;

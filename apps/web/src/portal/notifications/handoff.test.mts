@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { linkOpeningSchema } from "@plannearby/api-contract";
-import { requiresNativeApp } from "./handoff";
+import { customerJobPath, requiresNativeApp } from "./handoff";
 
 const shift = {
   id: "shift-1", visitId: "visit-1", job: { id: "job-1", reference: "BB-1001", title: "Door repair" },
@@ -15,4 +15,16 @@ test.each(["worker", "foreman", "provider_admin"] as const)("a %s shift notice h
       : { slots: [], nextAction: null, customerUpdate: { state: "not_shared" } }),
   } });
   expect(requiresNativeApp(opening, true)).toBe(true);
+});
+
+test("a visit notice opens that visit's live page", () => {
+  const stamp = { at: 0, by: null };
+  const opening = linkOpeningSchema.parse({ kind: "job", record: { audience: "customer", job: {
+    view: "today", jobId: "job-1", reference: "BB-1001", title: "Door repair", siteZone: "Europe/Madrid",
+    journey: { step: "visit", cancelled: false, complete: false }, providerName: "Provider", crewName: null,
+    visit: { visitId: "visit-1", window: { startsAt: 1_000, endsAt: 2_000 }, step: null, status: "on_the_way", arrival: null, nextUpdateAt: null, source: stamp },
+    nextStep: null, crewNames: [],
+  } } });
+  if (opening.kind !== "job") throw new Error("Expected a job");
+  expect(customerJobPath(opening.record)).toBe("/portal/jobs/job-1/live?visit=visit-1");
 });

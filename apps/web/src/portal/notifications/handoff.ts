@@ -1,6 +1,12 @@
 import type { LinkOpening } from "@plannearby/api-contract";
+import { liveVisitPath } from "../live/navigation";
 
 const handoffs = new Map<string, { opening: LinkOpening; sessionId: string; contextId: string | null }>();
+
+export function customerJobPath({ audience, job }: Extract<LinkOpening, { kind: "job" }>["record"]): string | null {
+  if (audience !== "customer") return null;
+  return job.view === "today" ? liveVisitPath(job.jobId, job.visit.visitId) : `/portal/jobs/${encodeURIComponent(job.jobId)}`;
+}
 
 export function requiresNativeApp(opening: LinkOpening, customerContext: boolean) {
   return opening.kind === "shift" || opening.kind === "cover" || opening.kind === "assignment_offer" ||
