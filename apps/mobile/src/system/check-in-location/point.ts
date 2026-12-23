@@ -12,6 +12,8 @@ export interface PointSource {
   granted: () => Promise<boolean>;
   /** `onEnd` means no further position will come. */
   watch: (onFix: (fix: PointFix) => void, onEnd: () => void) => () => void;
+  /** Reports the app leaving the screen, at once if it already has. */
+  onLeave: (leave: () => void) => () => void;
 }
 
 /**
@@ -20,10 +22,13 @@ export interface PointSource {
  */
 async function takePoint(source: PointSource, tappedAt: number, waitMs: number): Promise<AttendanceLocationInput | null> {
   let stop: (() => void) | undefined;
+  let stay: (() => void) | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await new Promise((resolve) => {
       timer = setTimeout(() => resolve(null), waitMs);
+      // A phone put away may be suspended within seconds, and the check-in has to be sent before that.
+      stay = source.onLeave(() => resolve(null));
       stop = source.watch(({ latitude, longitude, accuracyMeters, at, mocked }) => {
         if (mocked || accuracyMeters === null) return;
         const point = { latitude, longitude, accuracyMeters, fixedAt: Math.round(at) };
@@ -32,6 +37,7 @@ async function takePoint(source: PointSource, tappedAt: number, waitMs: number):
     });
   } finally {
     clearTimeout(timer);
+    stay?.();
     stop?.();
   }
 }

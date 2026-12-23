@@ -12,7 +12,7 @@ const good: PointFix = { latitude: 41.40338, longitude: 2.17403, accuracyMeters:
 const saved = { latitude: 41.40338, longitude: 2.17403, accuracyMeters: 12, fixedAt: tappedAt + 1_500 };
 
 function phone() {
-  const world = { watches: 0, fix: (_fix: PointFix) => {}, end: () => {} };
+  const world = { watches: 0, away: false, fix: (_fix: PointFix) => {}, end: () => {}, leave: () => {} };
   const source: PointSource = {
     request: async () => true, granted: async () => true,
     watch(onFix, onEnd) {
@@ -20,6 +20,11 @@ function phone() {
       world.fix = onFix;
       world.end = onEnd;
       return () => { world.watches--; };
+    },
+    onLeave(leave) {
+      world.leave = leave;
+      if (world.away) leave();
+      return () => { world.leave = () => {}; };
     },
   };
   return { world, source };
@@ -134,6 +139,37 @@ test("a replay sends the same point, and a check-in that may have been sent take
     expect(await repository.enqueueOperation(capture)).toBe(operationId as never);
     expect(stored("outbox")).toBeNull();
     expect(await repository.attachAttendanceLocation(operationId, saved)).toBe(false);
+  } finally { database.close(); }
+});
+
+test.each(["during the wait", "before it begins"])("a phone locked %s sends the check-in at once, and a later position does not hold it up", async (moment) => {
+  const { database, repository, operationId, stored } = await checkIn();
+  try {
+    const { world, source } = phone();
+    const order: string[] = [];
+    const runner = new SyncRunner(async (request) => {
+      order.push("sent");
+      expect(request.operations).toMatchObject([{ operationId, payload: { actualAt: tappedAt } }]);
+      expect(request.operations[0]?.payload).not.toHaveProperty("location");
+      return { ok: true, data: committed(operationId), meta: { serverTime: tappedAt, requestId: "request" } };
+    });
+    world.away = moment === "before it begins";
+    const recorded = addPoint(source, repository, { operationId, tappedAt }).then(async (added) => {
+      expect(added).toBe(false);
+      return runner.refresh(repository);
+    });
+    if (!world.away) {
+      await Bun.sleep(5);
+      expect(order).toEqual([]);
+      order.push("locked");
+      world.leave();
+    }
+    world.fix(good);
+    expect(await recorded).toEqual({ status: "confirmed" });
+    expect(order).toEqual(world.away ? ["sent"] : ["locked", "sent"]);
+    expect(world.watches).toBe(0);
+    expect(stored("outbox")).toBeNull();
+    expect(stored("attendance_receipts")?.location).toBeUndefined();
   } finally { database.close(); }
 });
 

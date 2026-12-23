@@ -1,5 +1,5 @@
 import { Location, LocationAccuracy, LocationProfile, PositionWatchHandle } from "expo-location/next";
-import { Platform } from "react-native";
+import { AppState, Platform } from "react-native";
 import type { PointSource } from "./point";
 
 export const source: PointSource | null = {
@@ -20,5 +20,10 @@ export const source: PointSource | null = {
       onFix({ ...coordinates, accuracyMeters: horizontalAccuracy, at: timestamp, mocked });
     }, onEnd);
     return () => handle.dispose();
+  },
+  onLeave(leave) {
+    const subscription = AppState.addEventListener("change", (state) => { if (state !== "active") leave(); });
+    if (AppState.currentState !== "active") leave();
+    return () => subscription.remove();
   },
 };
