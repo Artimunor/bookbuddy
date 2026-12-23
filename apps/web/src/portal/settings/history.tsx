@@ -1,13 +1,14 @@
 import { createHistoryController, type HistoryController, type HistoryProblem, type HistoryState } from "@plannearby/api-client";
 import { HISTORY_GROUPS, historyGroupLimit, type AccountHistory, type HistoryGroup } from "@plannearby/api-contract";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ActionLink, Button, Card, CodeField, Dock, EmptyState, ErrorState, LoadingState, StatusBanner, SwitchRow } from "../../ui";
 import { attemptToken, deviceId } from "../auth/flow";
 import { useClock } from "../clock";
 import { Frame, usePortal, type T } from "../now/common";
 import { useOffline } from "../offline";
 import { usePortalAuth } from "../session";
-import { readRequestDraft, requestDraftKey } from "../session/draft-storage";
+import { readRequestDraft, requestDraftKey, type RequestDraft } from "../session/draft-storage";
+import { pendingOperationKey, readPendingOperation } from "../session/pending-storage";
 import { formatViewerTime } from "../time";
 
 function groupCopy(t: T): Record<HistoryGroup, { label: string; detail: string }> {
@@ -24,8 +25,26 @@ function groupCopy(t: T): Record<HistoryGroup, { label: string; detail: string }
   };
 }
 
+/** What the request being written in this tab, or sent from it without an answer, would lose. Both belong to the active role alone. */
+export function groupsNeeded({ groups }: AccountHistory, draft: Pick<RequestDraft, "placeId" | "media"> | null, sentPlaceId?: string): HistoryGroup[] {
+  const needed: HistoryGroup[] = [];
+  if (groups.places.some((id) => id === draft?.placeId || id === sentPlaceId)) needed.push("places");
+  if (draft?.media.some(({ id }) => groups.uploads.includes(id))) needed.push("uploads");
+  return needed;
+}
+
+function Names({ history, group, locale }: { history: AccountHistory; group: HistoryGroup; locale: string }) {
+  const { compare } = new Intl.Collator(locale, { numeric: true });
+  const named = history.groups[group].flatMap((id) => history.names[id] === undefined ? [] : [{ id, name: history.names[id] }]);
+  if (!named.length) return null;
+  // Every name, however many: the count alone does not tell a person what goes.
+  return <ul className="mb-3 mt-1 list-disc columns-2xs gap-6 ps-5 text-supporting">
+    {named.sort((a, b) => compare(a.name, b.name)).map(({ id, name }) => <li key={id} className="break-inside-avoid"><bdi>{name}</bdi></li>)}
+  </ul>;
+}
+
 export function DeleteHistory() {
-  const { bootstrap, activeContext, markUnauthenticated, t } = usePortal();
+  const { bootstrap, activeContext, markUnauthenticated, t, locale } = usePortal();
   const client = usePortalAuth();
   const offline = useOffline();
   const [controller] = useState(() => createHistoryController({
@@ -46,8 +65,9 @@ export function DeleteHistory() {
   }, [step]);
 
   if (!bootstrap) return null;
-  const draftKey = requestDraftKey(`${bootstrap.sessionId}:${activeContext?.contextId ?? ""}`);
-  const props = { controller, state, offline };
+  const identity = `${bootstrap.sessionId}:${activeContext?.contextId ?? ""}`;
+  const draftKey = requestDraftKey(identity), sentKey = pendingOperationKey(identity, "submit-request");
+  const props = { controller, state, offline, t, locale };
   return <Frame current="settings" title={t("shared.history.title")}>
     <div className="-ms-3.5"><ActionLink variant="text" to="/portal/settings">{t("shared.action.back")}</ActionLink></div>
     <h1 ref={heading} tabIndex={-1} className="text-page-title">{step === "code" ? t("shared.history.codeTitle") : t("shared.history.title")}</h1>
@@ -55,25 +75,23 @@ export function DeleteHistory() {
     {!history && !offline && (problem && !busy
       ? <ErrorState title={t("web.portal.work.failed")} retryLabel={t("web.portal.work.retry")} onRetry={() => void controller.load()} />
       : <LoadingState label={t("web.portal.work.loading")} />)}
-    {history && step === "choose" && <Choose {...props} history={history} drafted={draftKey && readRequestDraft(draftKey, Date.now())?.media.map(({ id }) => id)}
+    {history && step === "choose" && <Choose {...props} history={history}
+      needed={groupsNeeded(history, draftKey && readRequestDraft(draftKey, Date.now()), sentKey ? readPendingOperation(sentKey)?.placeId : undefined)}
       canHide={bootstrap.contexts.some(({ role }) => role === "customer" || role === "worker")} />}
     {history && step === "code" && <Confirm {...props} history={history} email={bootstrap.account.email} />}
     {history && step === "done" && <Done {...props} />}
   </Frame>;
 }
 
-type StepProps = { controller: HistoryController; state: HistoryState; offline: boolean };
+type StepProps = { controller: HistoryController; state: HistoryState; offline: boolean; t: T; locale: string };
 
-function Choose({ controller, state, history, offline, drafted, canHide }: StepProps & {
-  history: AccountHistory; drafted?: readonly string[] | null; canHide: boolean;
+export function Choose({ controller, state, history, offline, needed, canHide, t, locale }: StepProps & {
+  history: AccountHistory; needed: readonly HistoryGroup[]; canHide: boolean;
 }) {
-  const { t, locale } = usePortal();
   const { chosen, busy, problem, visibilityProblem } = state;
-  const groups = useMemo(() => groupCopy(t), [t]);
+  const groups = groupCopy(t);
   const number = new Intl.NumberFormat(locale);
   const filled = HISTORY_GROUPS.filter((group) => history.groups[group].length > 0);
-  // Deleting them would leave the request being written in this tab without its photos.
-  const uploadsNeeded = !!drafted?.some((id) => history.groups.uploads.includes(id));
   const limited = useClock(problem?.kind === "wait" ? problem.until ?? 0 : 0) > 0;
   const issue = codeIssue(t, locale, problem, limited);
   const { kept } = history;
@@ -81,11 +99,12 @@ function Choose({ controller, state, history, offline, drafted, canHide }: StepP
     {filled.length ? <Card><p>{t("shared.history.intro")}</p><div className="mt-3">
       {filled.map((group) => {
         const count = history.groups[group].length;
-        const blocked = group === "uploads" && uploadsNeeded;
-        return <SwitchRow key={group} label={`${groups[group].label} · ${number.format(count)}`}
-          description={blocked ? t("shared.history.uploadsNeeded")
+        const blocked = needed.includes(group);
+        return <Fragment key={group}><SwitchRow label={`${groups[group].label} · ${number.format(count)}`}
+          description={blocked ? group === "places" ? t("shared.history.placesNeeded") : t("shared.history.uploadsNeeded")
             : count >= historyGroupLimit ? `${groups[group].detail} ${t("shared.history.countLimit", { count })}` : groups[group].detail}
-          checked={chosen.includes(group)} disabled={blocked || offline || busy !== null} onCheckedChange={(on) => controller.choose(group, on)} />;
+          checked={chosen.includes(group)} disabled={blocked || offline || busy !== null} onCheckedChange={(on) => controller.choose(group, on)} />
+          <Names history={history} group={group} locale={locale} /></Fragment>;
       })}
     </div></Card> : <Card><EmptyState glyph="check" title={t("shared.history.empty")} detail={t("shared.history.emptyDetail")} /></Card>}
     <Card title={t("shared.history.staysTitle")}><div className="space-y-2">
@@ -129,8 +148,7 @@ function codeIssue(t: T, locale: string, problem: HistoryProblem | null, limited
   }
 }
 
-function Confirm({ controller, state, history, offline, email }: StepProps & { history: AccountHistory; email: string }) {
-  const { t, locale } = usePortal();
+export function Confirm({ controller, state, history, offline, email, t, locale }: StepProps & { history: AccountHistory; email: string }) {
   const { chosen, busy, code: sent, problem } = state;
   const [code, setCode] = useState("");
   const groups = groupCopy(t);
@@ -158,7 +176,8 @@ function Confirm({ controller, state, history, offline, email }: StepProps & { h
     </div></Card>
     <Card title={t("shared.history.goesTitle")}><ul className="bb-inset-list">
       {chosen.map((group) => <li key={group}><p className="text-label">{groups[group].label} · {number.format(history.groups[group].length)}</p>
-        <p className="text-supporting text-muted">{groups[group].detail}</p></li>)}
+        <p className="text-supporting text-muted">{groups[group].detail}</p>
+        <Names history={history} group={group} locale={locale} /></li>)}
     </ul></Card>
     <Card title={t("shared.history.staysTitle")}><p>{t("shared.history.staysBody")}</p></Card>
     <p className="text-label">{t("shared.history.final")}</p>
@@ -175,8 +194,7 @@ function Confirm({ controller, state, history, offline, email }: StepProps & { h
   </>;
 }
 
-function Done({ controller, state: { deleted } }: StepProps) {
-  const { t } = usePortal();
+function Done({ controller, state: { deleted }, t }: StepProps) {
   const groups = groupCopy(t);
   return <>
     <StatusBanner tone="success" announce="polite" title={t("shared.history.doneTitle")} detail={t("shared.history.doneBody")} />
