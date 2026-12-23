@@ -2,7 +2,7 @@ import type { ApiResult } from "@plannearby/api-client";
 import { approveQuoteVersionRoute, declineQuoteVersionRoute, listPublicMarketListingsRoute, notificationsRoute } from "@plannearby/api-contract";
 import { expect, test } from "bun:test";
 import { accountId, context, testRepository } from "../repository/sqlite.test-kit";
-import { RemoteRead, RequestBook, commandIntentForRequest, commandIntentKey, commandSnapshot, initialReadConnection, observeReadConnection, remoteRequestKey, requestKey, requestNotSent } from "./requests";
+import { RemoteRead, RequestBook, commandIntentForRequest, commandIntentKey, commandSnapshot, holdRead, initialReadConnection, observeReadConnection, remoteRequestKey, requestKey, requestNotSent } from "./requests";
 
 const success = (data: string): ApiResult<string> => ({ ok: true, data, meta: { requestId: "request", serverTime: 100 } });
 
@@ -184,4 +184,39 @@ test("command status and the original operation ID survive remounts without savi
     await mobile.wipeAccount(accountId, async () => {});
     expect(rows()).toEqual([]);
   } finally { database.close(); }
+});
+
+test("a live screen keeps its last data through failed reads and a lost connection, and drops it once refused", async () => {
+  let connection = initialReadConnection;
+  const getConnection = () => ({ ...connection, visibility: 0 });
+  const read = new RemoteRead<string>();
+  const source = {};
+  let held: ReturnType<typeof holdRead<string>> = null;
+  const look = (visibility = 0) => (held = holdRead(held, read.getSnapshot({ ...connection, visibility }), source, visibility))?.data ?? null;
+  const load = async (result: ApiResult<string>) => {
+    const loading = read.load(async () => result, { refresh: true, getConnection });
+    const during = look();
+    await loading;
+    return [during, look()];
+  };
+  const failure = (error: unknown) => ({ ok: false, error }) as ApiResult<string>;
+
+  expect(await load(success("visit"))).toEqual([null, "visit"]);
+  for (const error of [{ code: "NETWORK_ERROR", delivery: "unknown" }, { code: "INTERNAL_ERROR" }, { code: "INVALID_RESPONSE", delivery: "unknown", status: 502 }]) {
+    expect(await load(failure(error))).toEqual(["visit", "visit"]);
+  }
+  connection = observeReadConnection(connection, { isConnected: false });
+  expect(look()).toBe("visit");
+  connection = observeReadConnection(connection, { isConnected: true });
+  expect(look()).toBe("visit");
+  expect(held).toMatchObject({ confirmedAt: 100 });
+
+  for (const code of ["NOT_FOUND", "UNAUTHENTICATED"]) {
+    expect(await load(failure({ code }))).toEqual(["visit", null]);
+    expect(await load(failure({ code: "NETWORK_ERROR", delivery: "unknown" }))).toEqual([null, null]);
+    expect(await load(success("visit"))).toEqual([null, "visit"]);
+  }
+  expect(look(1)).toBeNull();
+  held = holdRead(null, read.getSnapshot(getConnection()), source, 0);
+  expect(holdRead(held, { status: "loading", data: null, error: null, lastConfirmedAt: null }, {}, 0)).toBeNull();
 });

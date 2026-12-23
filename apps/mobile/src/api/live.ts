@@ -7,6 +7,7 @@ import { AppState, Platform } from "react-native";
 import { useRepository, useVisibilityGeneration } from "../repository/hooks";
 import { useApiAccess } from "./provider";
 import type { RemoteAccess } from "./remote";
+import { holdRead, type HeldRead } from "./requests";
 
 type BrowserEnvironment = {
   document?: {
@@ -83,12 +84,10 @@ export function useLiveHints(topic: LiveTopicKey | null, onHint: () => void, opt
   return useCallback(() => retry.current?.() ?? false, []);
 }
 
-/** The data on screen stays while it is read again: a map that went blank on every read would lose its place. */
-export function useSteadyData<Data>({ status, data, refresh }: RemoteAccess<Data>): Data | null {
-  const last = useRef<{ data: Data; refresh: () => Promise<void> } | null>(null);
-  if (status === "ready") last.current = { data, refresh };
-  else if (status !== "loading" || last.current?.refresh !== refresh) last.current = null;
-  return data ?? last.current?.data ?? null;
+export function useHeldRead<Data>(remote: RemoteAccess<Data>): HeldRead<Data> | null {
+  const visibility = useVisibilityGeneration(useRepository());
+  const held = useRef<HeldRead<Data> | null>(null);
+  return held.current = holdRead(held.current, remote, remote.refresh, visibility);
 }
 
 /** The arrival map of a visit, moved on by position frames, and the server time its ages are measured by. */
@@ -96,7 +95,7 @@ export function useLiveMap(visitId: string | null, map: ArrivalMap | null, readA
   const latest = useRef(reread);
   useLayoutEffect(() => { latest.current = reread; });
   const live = useMemo(() => createLiveMap(visitId, { reread: () => latest.current(), nextChange: nextLivePointChange }), [visitId]);
-  // While the visit is read again, `map` stays and `readAt` is null: there is nothing new to take over.
+  // While the visit is read again or cannot be read, `map` stays and `readAt` is null: there is nothing new to take over.
   useLayoutEffect(() => {
     if (readAt !== null) live.adopt(map, readAt);
     else if (!map) live.clear();

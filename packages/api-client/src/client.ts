@@ -29,6 +29,12 @@ export type ClientError =
   | { code: "INVALID_RESPONSE"; delivery: "unknown"; status: number };
 
 export type ApiResult<T> = Result<T> | { ok: false; error: ClientError; meta?: never };
+
+/** The request failed on the way or in the server, which says nothing about whether this person may still see the data. */
+export function isUnreachable(error: Extract<ApiResult<unknown>, { ok: false }>["error"]): boolean {
+  return error.code === "NETWORK_ERROR" || error.code === "UNAVAILABLE" || error.code === "INTERNAL_ERROR" || error.code === "RATE_LIMITED"
+    || (error.code === "INVALID_RESPONSE" && error.status >= 500);
+}
 export type RequestOptions = { signal?: NonNullable<RequestInit["signal"]>; expectedCookieIdentity?: ExpectedCookieIdentity };
 
 type LiveSocketOptions = {

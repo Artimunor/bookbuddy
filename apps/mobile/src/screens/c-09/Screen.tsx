@@ -2,7 +2,7 @@ import { getVisitLiveRoute, type CustomerLiveVisit, type CustomerUpdate } from "
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { RefreshControl, ScrollView, View } from "react-native";
 import { useRemote } from "../../api";
-import { useLiveHints, useLiveMap, useSteadyData } from "../../api/live";
+import { useLiveHints, useHeldRead, useLiveMap } from "../../api/live";
 import type { RemoteStatus } from "../../api/requests";
 import { useFormat, useT } from "../../i18n";
 import { useLiveMapCopy, useVisitSharing } from "../../system/live-map";
@@ -19,7 +19,7 @@ export function LiveVisitScreen({ visitId, twoClock, viewSwitcher, onBack, onNav
   visitId: string; twoClock: boolean; viewSwitcher: ReactNode; onBack: () => void; onNavigate: (path: string) => void;
 }) {
   const remote = useRemote(getVisitLiveRoute, { params: { id: visitId } }, { enabled: !!visitId });
-  const data = useSteadyData(remote);
+  const data = useHeldRead(remote)?.data;
   const visit = data && "moments" in data && data.visitId === visitId ? data : null;
   const live = useLiveMap(visitId, visit?.arrivalMap ?? null, remote.lastConfirmedAt, remote.refresh);
   // A refused visit cannot be watched, so asking for its channel again would be useless.
@@ -146,7 +146,7 @@ export function LiveVisitView({ visit, status, lastConfirmed, twoClock = false, 
       {viewSwitcher}
       {status === "offline" && <StatusBanner state="offline" label={lastConfirmed ? `${t("mobile.liveVisit.offline")} · ${t("mobile.liveVisit.last", { time: at(lastConfirmed.at) })}` : t("mobile.liveVisit.offline")} />}
       {!visit && (status === "loading" || status === "idle") && <Copy>{t("mobile.jobHome.loading")}</Copy>}
-      {status === "error" && <><Copy>{t("mobile.liveVisit.unavailable")}</Copy><Button label={t("mobile.liveVisit.refresh")} onPress={onRefresh} /></>}
+      {status === "error" && <><Copy>{visit && lastConfirmed ? `${t("mobile.liveVisit.unavailable")} · ${t("mobile.liveVisit.last", { time: at(lastConfirmed.at) })}` : t("mobile.liveVisit.unavailable")}</Copy><Button label={t("mobile.liveVisit.refresh")} onPress={onRefresh} /></>}
       {visit && <>
         <LiveCapsule size="hero" state={state} stateLabel={label} source={visit.providerName} reference={visitDate} time={time} estimate={estimateLabel}
           zoneLine={[zoneLabel, second].filter(Boolean).join(" · ")} provenance={provenance}

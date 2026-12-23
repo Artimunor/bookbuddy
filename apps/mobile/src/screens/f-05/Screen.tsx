@@ -5,7 +5,7 @@ import { Redirect, useFocusEffect, useLocalSearchParams, useRouter, type Href } 
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import { View } from "react-native";
 import { useCommand, useRemote } from "../../api";
-import { useLiveHints, useLiveMap, useSteadyData } from "../../api/live";
+import { useLiveHints, useHeldRead, useLiveMap } from "../../api/live";
 import type { RemoteStatus } from "../../api/requests";
 import { useFormat, useLocale, useT } from "../../i18n";
 import { useSession } from "../../session";
@@ -40,7 +40,7 @@ function JobControlRoute({ jobId, fromSwitch }: { jobId: string; fromSwitch: boo
   const [viewOverride, setView] = useState<ViewMode>();
   const [pageAccess, setPageAccess] = useState<PageAccess>();
   const jobRead = useRemote(getJobRoute, { params: { j: jobId ?? "" }, query: { view: "whole" } }, { enabled: !!jobId });
-  const jobData = useSteadyData(jobRead);
+  const jobData = useHeldRead(jobRead)?.data;
   const job = jobData?.audience === "foreman" && jobData.job.view === "whole" ? jobData.job : null;
   const visitWindow = job?.nextVisit?.window;
   const now = visitWindow && job ? format.siteTime(Date.now(), job.siteZone) : null;
@@ -58,7 +58,8 @@ function JobControlRoute({ jobId, fromSwitch }: { jobId: string; fromSwitch: boo
   const active = bootstrap?.activeContext ?? session?.activeContext;
   const canSwitchToProvider = !!active?.businessId && !!bootstrap?.contexts.some(context => context.role === "provider_admin" && context.businessId === active.businessId);
   const visitRead = useRemote(getVisitLiveRoute, { params: { id: visitId ?? "" } }, { enabled: !!visitId });
-  const visitData = useSteadyData(visitRead);
+  const heldVisit = useHeldRead(visitRead);
+  const visitData = heldVisit?.data;
   const visit = visitData && "workGate" in visitData && visitData.visitId === visitId ? visitData : null;
   const live = useLiveMap(visitId ?? null, visit?.arrivalMap ?? null, visitRead.lastConfirmedAt, visitRead.refresh);
   // A refused job cannot be watched, so asking for its channel again would be useless.
@@ -78,7 +79,7 @@ function JobControlRoute({ jobId, fromSwitch }: { jobId: string; fromSwitch: boo
   }
   const sharing = useVisitSharing(visit?.visitId);
   if (fromSwitch && jobRead.error?.code === "NOT_FOUND") return <Redirect href="/f/now" />;
-  return <JobControlView job={job} visit={visit && { ...visit, arrivalMap: live.map }} mapNow={live.now} sharing={sharing} viewMode={view} onView={setView} status={jobRead.status} visitStatus={visitRead.status} busy={busy}
+  return <JobControlView job={job} visit={visit && { ...visit, arrivalMap: live.map }} visitConfirmedAt={heldVisit?.confirmedAt} mapNow={live.now} sharing={sharing} viewMode={view} onView={setView} status={jobRead.status} visitStatus={visitRead.status} busy={busy}
     checking={start.state === "checking" || finish.state === "checking"} failed={[start.state, finish.state].some(s => s === "failed" || s === "conflict")}
     payee={active?.businessName} canSwitchToProvider={canSwitchToProvider}
     earlier={earlier} earlierStatus={pagination ? earlierRead.status : "idle"}
@@ -90,12 +91,12 @@ function JobControlRoute({ jobId, fromSwitch }: { jobId: string; fromSwitch: boo
 }
 export function JobControlView({ job, visit, status, visitStatus, busy, checking, failed, onBack, onRetry, onNavigate, onWork, initialView,
   viewMode, onView, earlier = [], earlierStatus, onEarlier, onRetryEarlier, payee, canSwitchToProvider,
-  mapNow = Date.now(), sharing, request }: {
+  visitConfirmedAt, mapNow = Date.now(), sharing, request }: {
   job: Job | null; visit: ForemanVisitControl | null; status: RemoteStatus; visitStatus: RemoteStatus; busy: boolean; checking: boolean; failed: boolean;
   onBack: () => void; onRetry: () => void; onNavigate: (path: string) => void; onWork: (kind: "start" | "finish") => void;
   initialView?: ViewMode; viewMode?: ViewMode; onView?: (view: ViewMode) => void; earlier?: Moment[]; earlierStatus?: RemoteStatus;
   onEarlier?: () => void; onRetryEarlier?: () => void; payee?: string; canSwitchToProvider?: boolean;
-  mapNow?: number; sharing?: ReturnType<typeof useVisitSharing>; request?: ReactNode;
+  visitConfirmedAt?: number; mapNow?: number; sharing?: ReturnType<typeof useVisitSharing>; request?: ReactNode;
 }) {
   const t = useT(), { locale } = useLocale(); const { space } = useBeaconTheme(); const [previewView, setPreviewView] = useState<ViewMode>(initialView ?? "today");
   const view = viewMode ?? previewView;
@@ -182,6 +183,11 @@ export function JobControlView({ job, visit, status, visitStatus, busy, checking
       </>}
       {view === "today" && <>
       {visit && <>
+        {(visitStatus === "offline" || visitStatus === "error") && <>
+          <Copy>{[status === visitStatus ? null : visitStatus === "offline" ? t("mobile.foremanHome.offline") : t("mobile.jobControl.error"),
+            visitConfirmedAt === undefined ? null : t("mobile.liveVisit.last", { time: at(visitConfirmedAt) })].filter(Boolean).join(" · ")}</Copy>
+          {visitStatus === "error" && status !== "error" && <Button label={t("mobile.foremanHome.retry")} onPress={onRetry} />}
+        </>}
         <LiveCapsule size="hero" state={live?.status ? statusStates[live.status] : "quiet"} stateLabel={customerLabel} source={`${job.customerName} · ${job.place.alias}`}
           reference={booked?.date ?? job.reference} time={heroTime} zoneLine={zoneLine} provenance={t("mobile.jobControl.shared", { status: customerLabel })}
           accessibilityLabel={[customerLabel, heroTime, zoneLine].filter(Boolean).join(", ")} line={{ kind: "visit", steps: days, current: dayIndex, accessibilityLabel: t("mobile.liveVisit.step", { step: dayIndex + 1, stage: days[dayIndex] }) }} />

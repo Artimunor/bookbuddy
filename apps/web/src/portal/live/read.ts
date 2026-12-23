@@ -1,4 +1,4 @@
-import { createLiveMap, type ApiClient } from "@plannearby/api-client";
+import { createLiveMap, isUnreachable, type ApiClient } from "@plannearby/api-client";
 import { getVisitLiveRoute, type CustomerLiveVisit } from "@plannearby/api-contract";
 import { nextLivePointChange } from "@plannearby/domain";
 import { useLayoutEffect, useMemo, useSyncExternalStore } from "react";
@@ -10,12 +10,7 @@ export async function readCustomerLiveVisit(
   api: ApiClient, jobId: string, visitId: string, signal: AbortSignal, cursor?: string,
 ): Promise<LiveVisitRead> {
   const result = await api.request(getVisitLiveRoute, { params: { id: visitId }, ...(cursor ? { query: { cursor } } : {}) }, { signal });
-  if (!result.ok) {
-    const { code } = result.error;
-    const unreachable = code === "NETWORK_ERROR" || code === "UNAVAILABLE" || code === "INTERNAL_ERROR" || code === "RATE_LIMITED"
-      || ("status" in result.error && result.error.status >= 500);
-    return { visit: null, reason: unreachable ? "unreachable" : "denied" };
-  }
+  if (!result.ok) return { visit: null, reason: isUnreachable(result.error) ? "unreachable" : "denied" };
   return "moments" in result.data && result.data.visitId === visitId && result.data.job.id === jobId
     ? { visit: result.data, serverTime: result.meta.serverTime } : { visit: null, reason: "denied" };
 }

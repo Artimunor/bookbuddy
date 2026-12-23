@@ -1,4 +1,4 @@
-import type { ApiResult, RequestOptions } from "@plannearby/api-client";
+import { isUnreachable, type ApiResult, type RequestOptions } from "@plannearby/api-client";
 import { idSchema } from "@plannearby/api-contract";
 import type { AuthScope, RequestParts, RequestSchema, ResponseSchema, RouteDefinition, RouteResponse } from "@plannearby/api-contract";
 import type { OnlineReceipt, ScopedRepository } from "../repository/repository";
@@ -37,6 +37,26 @@ export function observeReadConnection(previous: ReadConnection, { isConnected, i
   const offline = isConnected === false || isInternetReachable === false;
   if (offline === previous.offline || (!offline && isConnected !== true && isInternetReachable !== true)) return previous;
   return { offline, generation: previous.generation + (offline ? 1 : 0) };
+}
+
+export type HeldRead<Data> = { readonly data: Data; readonly confirmedAt: number; readonly source: unknown; readonly visibility: number };
+
+/**
+ * What a live screen goes on showing: the last confirmed data, through a new read, a lost connection or a failing server.
+ * A refusal, or a denial learned elsewhere (`visibility`), clears it. `source` identifies what is being read.
+ */
+export function holdRead<Data>(
+  held: HeldRead<Data> | null,
+  read: { status: RemoteStatus; data: Data | null; error: ApiError | null; lastConfirmedAt: number | null },
+  source: unknown, visibility: number,
+): HeldRead<Data> | null {
+  if (read.status === "ready" && read.data !== null && read.lastConfirmedAt !== null) {
+    return held?.data === read.data && held.source === source && held.visibility === visibility ? held
+      : { data: read.data, confirmedAt: read.lastConfirmedAt, source, visibility };
+  }
+  if (!held || held.source !== source || held.visibility !== visibility || read.status === "idle") return null;
+  // An error without a code is a read from before the connection dropped.
+  return read.error === null || isUnreachable(read.error) ? held : null;
 }
 
 function sameReadGeneration(a: ReadFence, b: ReadFence) {
