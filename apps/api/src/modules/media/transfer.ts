@@ -154,7 +154,8 @@ export async function settleMedia(ctx: RequestScope, session: SessionAccess, env
 async function listParts(signer: R2Presigner, row: AttachmentRow, now: number): Promise<MultipartRecovery | null> {
   const url = await signer({ method: "GET", key: row.object_key, signedAt: now, expiresAt: now + 30_000,
     query: { uploadId: row.r2_upload_id!, "max-parts": String(mediaLimits.parts) } });
-  const response = await fetch(url, { redirect: "error", cache: "no-store" });
+  // workerd rejects redirect: "error"; manual returns a 3xx unfollowed (not ok, so it throws) instead of sending the signed URL on.
+  const response = await fetch(url, { redirect: "manual", cache: "no-store" });
   const xml = await response.text();
   if (response.status === 404 && /<Code>\s*NoSuchUpload\s*<\/Code>/.test(xml)) return null;
   if (!response.ok || !/<ListPartsResult(?:\s[^>]*)?>[\s\S]*<\/ListPartsResult>\s*$/.test(xml)

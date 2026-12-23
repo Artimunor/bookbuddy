@@ -268,7 +268,8 @@ test("multipart keeps sessions, lists only a known upload, and recovers a lost c
   expect(url.searchParams.get("X-Amz-SignedHeaders")).toBe("content-length;host");
   expect(grantResult.parse((await f.call("/grants", body, 1)).json)).toMatchObject({ data: first.data });
 
-  const list = spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+  const list = spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    expect(init?.redirect).toBe("manual");
     const partListUrl = new URL(String(input));
     expect(partListUrl.pathname).toBe(url.pathname);
     expect(partListUrl.searchParams.get("uploadId")).toBe(uploadId);
