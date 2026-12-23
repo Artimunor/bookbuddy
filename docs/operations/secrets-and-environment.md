@@ -56,6 +56,14 @@ bunx --no-install wrangler secret put EXPO_ACCESS_TOKEN --env production
 bunx --no-install wrangler secret put GOOGLE_TRANSLATION_CREDENTIAL --env production
 ```
 
+`GOOGLE_TRANSLATION_CREDENTIAL` is the full JSON key of a Google Cloud service account. Translation also needs these under `env.production.vars`:
+
+| Var | Value |
+|---|---|
+| `GOOGLE_TRANSLATION_PROJECT` | The Google Cloud project ID. |
+| `CHAT_TRANSLATION_PAIRS` | Language pairs for chat, such as `[["es","en-GB"]]`. |
+| `DOCUMENT_TRANSLATION_PAIRS` | Pairs for requests, quotes, changes and terms, in the same format. The source must be `es`, `en`, `pt` or `de`. |
+
 ## CARTO basemap keys
 
 CARTO's free basemap API key portal (`https://carto.com/basemaps/apikey`) allows up to 1,000,000 commercial tile requests per month counted across all keys on the account and across both raster and vector services. Since 25 September 2026, requests without a key return "API KEY REQUIRED" placeholder tiles.
