@@ -1,6 +1,6 @@
 import type { RequestSchema, ResponseSchema, RouteDefinition, RouteRequest, RouteResponse } from "@plannearby/api-contract";
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
-import { useCachedRead, useRepository, useVisibilityGeneration } from "../repository/hooks";
+import { useCachedRead, useReloadGeneration, useRepository, useVisibilityGeneration } from "../repository/hooks";
 import { remoteCacheKind, remoteReadKey } from "../repository/remote-cache";
 import type { CachedRead, RemoteCacheKind } from "../repository/remote-cache";
 import type { ScopedRepository } from "../repository/repository";
@@ -63,6 +63,7 @@ export function useRemote<Input extends RequestSchema, Output extends ResponseSc
   const cacheKey = useMemo(() => kind && key !== null ? remoteReadKey(kind, route, input) : null, [kind, route, key]);
   const cached = useCachedRead(kind, allowed && connection.offline ? cacheKey : null);
   const visibility = useVisibilityGeneration(repo);
+  const reload = useReloadGeneration(repo);
   const getFence = useCallback(() => ({ ...getConnection(), visibility: repo?.visibilityGeneration ?? 0 }), [getConnection, repo]);
   const entry = useMemo(() => key === null ? null : requests.read<RouteResponse<Output>>(repo ?? requests, route, key, isolatedFor),
     [requests, repo, route, key, client, publicRead, identity?.sessionId, identity?.contextId]);
@@ -88,7 +89,7 @@ export function useRemote<Input extends RequestSchema, Output extends ResponseSc
     }, { refresh, getConnection: getFence });
     // `entry` changes with the canonical input, not with a freshly allocated equivalent object.
   }, [entry, client, requests, repo, route, getFence, kind, cacheKey]);
-  useEffect(() => { if (loadOnMount) void read(false); }, [read, loadOnMount]);
+  useEffect(() => { if (loadOnMount) void read(false); }, [read, loadOnMount, reload]);
   const refresh = useCallback(() => read(true), [read]);
   const seed = useCallback((data: RouteResponse<Output>, serverTime: number) => {
     const fence = getFence();

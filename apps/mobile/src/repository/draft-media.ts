@@ -1,5 +1,5 @@
 import { operationIdSchema, revisionSchema } from "@plannearby/api-contract";
-import type { MediaCaller } from "@plannearby/api-contract";
+import type { MediaCaller, SyncOp } from "@plannearby/api-contract";
 import type { DraftValue } from "./repository";
 
 function record(value: DraftValue | undefined) {
@@ -16,6 +16,11 @@ export function legacyRequestMarker(value: DraftValue) {
 export function mediaOmittedFromDraft(value: DraftValue) {
   const ids = record(value)?.omittedMedia;
   return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [];
+}
+
+export function operationUploads(operation: SyncOp): readonly string[] {
+  if (operation.kind === "attachment_link") return operation.payload.photos.map(({ attachmentId }) => attachmentId);
+  return operation.kind === "chat_append" ? operation.payload.attachmentIds ?? [] : [];
 }
 
 export function ownedMediaStages(key: string, value: DraftValue): { caller: MediaCaller; stages: string[] } | null {

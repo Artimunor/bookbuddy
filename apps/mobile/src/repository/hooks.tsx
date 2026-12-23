@@ -25,11 +25,22 @@ export function useVisibilityGeneration(repo: ScopedRepository | null): number {
   return useSyncExternalStore(subscribe, snapshot, snapshot);
 }
 
-function useRead<T>(topic: RepositoryTopic, read: (repo: ScopedRepository) => Promise<T>) {
+export function useReloadGeneration(repo: ScopedRepository | null): number {
+  const subscribe = useCallback((listener: () => void) => repo?.subscribe("projection", listener) ?? (() => {}), [repo]);
+  const snapshot = useCallback(() => repo?.reloadGeneration ?? 0, [repo]);
+  return useSyncExternalStore(subscribe, snapshot, snapshot);
+}
+
+function useRevision(topic: RepositoryTopic): number {
   const repo = useRepository();
   const subscribe = useCallback((listener: () => void) => repo?.subscribe(topic, listener) ?? (() => {}), [repo, topic]);
   const snapshot = useCallback(() => repo?.revision(topic) ?? 0, [repo, topic]);
-  const revision = useSyncExternalStore(subscribe, snapshot, snapshot);
+  return useSyncExternalStore(subscribe, snapshot, snapshot);
+}
+
+function useRead<T>(topic: RepositoryTopic, read: (repo: ScopedRepository) => Promise<T>) {
+  const repo = useRepository();
+  const revision = useRevision(topic);
   const [result, setResult] = useState<{ repo: ScopedRepository; revision: number; read: typeof read } & (
     { ok: true; value: T } | { ok: false; error: unknown }
   )>();
@@ -156,6 +167,13 @@ export function usePendingSends() {
 
 export function useStagedMediaCount() {
   return useRead("media", useCallback((repo: ScopedRepository) => repo.countStagedMedia(), []));
+}
+
+/** Null until this phone has looked. A phone that cannot tell answers yes. */
+export function useUploadsNeeded(uploadIds: readonly string[]): boolean | null {
+  const drafts = useRevision("drafts");
+  const outbox = useRevision("outbox");
+  return useRead("media", useCallback((repo: ScopedRepository) => repo.needsUploads(new Set(uploadIds)).catch(() => true), [uploadIds, drafts, outbox]));
 }
 
 export function useDraft<Value extends DraftValue = DraftValue>(key: DraftKey | null): {

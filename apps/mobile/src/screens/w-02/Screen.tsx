@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRemote, type CachedRead } from "../../api";
 import { useFormat, useT } from "../../i18n";
 import { Button, Card, Screen, SegmentedControl } from "../../ui/controls";
+import { useRepository, useVisibilityGeneration } from "../../repository/hooks";
 import { Copy } from "../../ui/controls/shared";
 import { siteWindow } from "../c-01/clock";
 import { useRefreshable } from "../c-01/refreshable";
@@ -13,11 +14,16 @@ type Status = "idle" | "loading" | "ready" | "error" | "offline";
 type Agenda = ShiftAgenda | CachedRead<"shift_agenda">;
 export default function ShiftsScreen() {
   const [segment, setSegment] = useState<Segment>("upcoming");
+  const visibility = useVisibilityGeneration(useRepository());
+  // Rows of earlier pages live in state, where nothing else would drop what this account may no longer show.
+  return <Shifts key={visibility} segment={segment} onSegment={setSegment} />;
+}
+function Shifts({ segment, onSegment }: { segment: Segment; onSegment: (segment: Segment) => void }) {
   const [cursor, setCursor] = useState<string | undefined>();
   const [previous, setPrevious] = useState<Array<Agenda["rows"][number]>>([]);
   const remote = useRefreshable(useRemote(listShiftsRoute, { query: { segment, cursor } }, { cache: { kind: "shift_agenda" } }), `${segment}:${cursor ?? ""}`);
   const router = useRouter();
-  return <ShiftsView data={remote.data} previous={previous} status={remote.status} lastConfirmedAt={remote.lastConfirmedAt} segment={segment} onSegment={next => { setPrevious([]); setCursor(undefined); setSegment(next); }} onRetry={() => void remote.refresh()}
+  return <ShiftsView data={remote.data} previous={previous} status={remote.status} lastConfirmedAt={remote.lastConfirmedAt} segment={segment} onSegment={next => { setPrevious([]); setCursor(undefined); onSegment(next); }} onRetry={() => void remote.refresh()}
     // Pages after the first were appended to older ones; a pull goes back to the first page, which the read refreshes once it is stale.
     onRefresh={() => { if (!cursor) return remote.refresh(); setPrevious([]); setCursor(undefined); return Promise.resolve(); }} onMore={() => { if (remote.status !== "ready" || !remote.data.hasMore || !remote.data.cursor) return; const page = remote.data; setPrevious(rows => [...rows, ...page.rows]); setCursor(page.cursor!); }} onNavigate={path => router.push(path as Href)} />;
 }

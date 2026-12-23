@@ -10,8 +10,10 @@ import type { AttendanceCapture, AttendanceEventKind, AttendanceOperation, Atten
 import { cacheableValue, draftExpiresAfter, draftWarnAfter, snapshotWindow } from "./cache";
 import type { CachedProjections, CachedWorkerFieldShift, ProjectionKind } from "./cache";
 import { cachePolicy, withVolatileCache } from "./cache-policy";
-import { legacyRequestMarker, mediaOmittedFromDraft, ownedMediaStages } from "./draft-media";
+import { legacyRequestMarker, mediaOmittedFromDraft, operationUploads, ownedMediaStages } from "./draft-media";
 import type { Executor, Rows } from "./executor";
+import { cachedRowRemoval, uploadsNeeded } from "./history";
+import type { HistoryChange } from "./history";
 import { decodeTransfer, encodeTransfer } from "./media-transfers";
 import { createMemoryExecutor } from "./memory";
 import { pendingAge, pendingHoldAfter, pendingReviewAfter } from "./pending-work";
@@ -145,7 +147,15 @@ export class MobileRepository {
   openScope(scope: Scope, role?: ActiveContext["role"], reportCardRemoval?: ReportCardRemoval) {
     const db = this.persistentAuthoring && cachePolicy(role, true) === "memory"
       ? (this.split ??= withVolatileCache(this.db, this.volatileCache ??= createMemoryExecutor())) : this.db;
-    return new ScopedRepository(db, { ...scope }, this.newId, this.now, this.eraseMedia, this.persistentAuthoring, reportCardRemoval);
+    return new ScopedRepository(db, { ...scope }, this.newId, this.now, this.eraseMedia, this.persistentAuthoring,
+      (change) => this.removeCachedHistory(scope.accountId, change), reportCardRemoval);
+  }
+
+  private async removeCachedHistory(accountId: string, change: HistoryChange) {
+    const remove = cachedRowRemoval(accountId, change);
+    if (!remove) return;
+    await this.db.transaction(remove);
+    await this.volatileCache?.transaction(remove);
   }
 
   async reconcileStagedFiles(list: () => readonly string[], erase: (uris: readonly string[]) => Promise<void>): Promise<void> {
@@ -257,17 +267,21 @@ export class ScopedRepository {
   private active = true;
   private snapshotHidden = false;
   private visibility = 0;
+  private readable = 0;
   private readonly events = new Map<RepositoryTopic, RepositoryEvent>();
   private readonly progressReadyListeners = new Set<(ids: ReadonlySet<AttachmentId>) => void>();
   private readonly partition: { account_id: string; context_id: string };
 
   constructor(private readonly db: Executor, readonly scope: Scope, private readonly newId: () => string, readonly now: () => number,
-    private readonly eraseMedia: EraseMedia, readonly persistentAuthoring: boolean, private readonly reportCardRemoval?: ReportCardRemoval) {
+    private readonly eraseMedia: EraseMedia, readonly persistentAuthoring: boolean,
+    private readonly removeCachedHistory: (change: HistoryChange) => Promise<void>, private readonly reportCardRemoval?: ReportCardRemoval) {
     this.partition = { account_id: scope.accountId, context_id: scope.contextId };
   }
 
   get isActive() { return this.active; }
   get visibilityGeneration() { return this.visibility; }
+  /** Follows `visibilityGeneration`, but not while access is in doubt: reading again would then only be refused. */
+  get reloadGeneration() { return this.readable; }
 
   private event(topic: RepositoryTopic): RepositoryEvent {
     let event = this.events.get(topic);
@@ -377,6 +391,20 @@ export class ScopedRepository {
   async removeCachedRead(kind: RemoteCacheKind, id: string) {
     await this.write((db) => db.remove(projection, { ...this.partition, kind: `read:${kind}`, id }));
     this.notify("projection");
+  }
+
+  /**
+   * For a change to this person's history that the server has made: drops the cached rows that still show it, in every
+   * role, and has the open screens read again. Drafts and queued work are not a copy of anything, so they stay.
+   */
+  async forgetHistory(change: HistoryChange) {
+    // First, so that a read which began before the change cannot be saved after its rows are gone.
+    this.visibility++;
+    try { await this.removeCachedHistory(change); }
+    finally {
+      if (!this.snapshotHidden) this.readable = this.visibility;
+      if (this.active) this.notify("projection");
+    }
   }
 
   async getDraft<Value extends DraftValue = DraftValue>(key: DraftKey): Promise<Draft<Value> | null> {
@@ -493,6 +521,10 @@ export class ScopedRepository {
     });
   }
 
+  needsUploads(ids: ReadonlySet<string>): Promise<boolean> {
+    return this.db.read((db) => uploadsNeeded(db, this.scope.accountId, ids, this.now()));
+  }
+
   async saveDraft(key: DraftKey, value: DraftValue) {
     if (!draftKeyPattern.test(key) || key === legacyRequestDraft) throw new Error("Draft keys require a stable kind:id");
     const where = { ...this.partition, key };
@@ -585,12 +617,7 @@ export class ScopedRepository {
         const submitted = new Set<string>();
         if (owned.some((row) => row.caller === "progress" || row.caller === "chat")) {
           for (const row of await db.select(outbox, this.partition)) {
-            const operation = JSON.parse(row.value) as SyncOp;
-            if (operation.kind === "attachment_link") {
-              for (const photo of operation.payload.photos) submitted.add(photo.attachmentId);
-            } else if (operation.kind === "chat_append") {
-              for (const id of operation.payload.attachmentIds ?? []) submitted.add(id);
-            }
+            for (const id of operationUploads(JSON.parse(row.value) as SyncOp)) submitted.add(id);
           }
         }
         for (const row of owned) {
@@ -974,6 +1001,7 @@ export class ScopedRepository {
       return progressChanged;
     });
     this.snapshotHidden = mayBeRevoked;
+    if (!mayBeRevoked) this.readable = this.visibility;
     const shiftChanged = barrier || page.upserts.some(({ kind }) => kind === "worker_field_shift") ||
       page.removals.some(({ kind }) => kind === "worker_field_shift");
     this.notify("projection", ...(page.outcomes.length ? ["outbox", "attendance"] as const : shiftChanged ? ["attendance"] as const : []));
