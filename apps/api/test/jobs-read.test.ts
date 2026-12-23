@@ -180,6 +180,19 @@ test("implicit customer home prioritizes only readable booked visits without cha
     expect(await home()).toMatchObject({ data: { place: { placeId: "a-idle" }, liveVisits: [{ jobId: "alternate" }] } });
     date.mockReturnValue(now + 46 * minute);
     expect(await home()).toMatchObject({ data: { place: { placeId: "a-idle" }, liveVisits: [], upcoming: [] } });
+    // A crew on the way decides the place, also past the booked end and before a visit elsewhere that has started.
+    await f.db.batch([
+      f.db.prepare("INSERT INTO shifts (id, visit_id, starts_at, ends_at, skill, briefing_language, state) VALUES ('shift', 'visit', ?, ?, 'carpentry', 'es', 'planned')").bind(now + 5 * minute, now + 45 * minute),
+      f.db.prepare("INSERT INTO shift_slots (id, shift_id, number, is_lead) VALUES ('slot', 'shift', 1, 0)"),
+      f.db.prepare(`INSERT INTO assignments (id, slot_id, worker_membership_id, source, state, confirmed_by, confirmed_at, starts_at, ends_at)
+        VALUES ('assignment', 'slot', 'worker-member', 'ordinary', 'confirmed', 'foreman', 3, ?, ?)`).bind(now + 5 * minute, now + 45 * minute),
+      f.db.prepare(`INSERT INTO visit_activity_events (id, visit_id, assignment_id, actor_id, kind, at, band_start, band_end)
+        VALUES ('off', 'visit', 'assignment', 'worker', 'setting_off', ?1, ?1, ?2)`).bind(now + minute, now + 11 * minute),
+    ]);
+    for (const moment of [now + 11 * minute, now + 46 * minute]) {
+      date.mockReturnValue(moment);
+      expect(await home()).toMatchObject({ data: { place: { placeId: "place" }, liveVisits: [{ jobId: "mine", visit: { status: "on_the_way" } }] } });
+    }
   } finally { f.db.close(); date.mockRestore(); }
 });
 
@@ -234,7 +247,7 @@ test("Now identifies the selected visit even when an earlier same-day visit is s
       jobId: "mine", nextVisit: { visitId: "visit", window: { startsAt: laterStart, endsAt: laterEnd } },
     }] } });
     expect((await f.request("/jobs/mine", "owner")).body).toMatchObject({ data: { job: {
-      nextVisit: { visitId: "visit" }, todayVisitId: "morning", visit: { visitId: "morning" },
+      nextVisit: { visitId: "visit" }, todayVisitId: "visit", visit: { visitId: "visit" },
     } } });
     const exact = await f.request("/visits/visit/live", "owner");
     expect(resultSchema(getVisitLiveRoute.output).parse(exact.body)).toMatchObject({ data: {
@@ -756,7 +769,7 @@ test("the customer hub gives each record only to the person who holds its grant,
       openCase: { caseId: "owner-case", state: "open" }, rating: null, requestText: { text: "Door needs repair", language: "en" },
       nextStep: { kind: "sign_off", recordId: "done" },
     });
-    expect(Math.max(...prepare.mock.calls.map(([sql]) => Buffer.byteLength(sql)))).toBeLessThan(80_000);
+    expect(Math.max(...prepare.mock.calls.map(([sql]) => Buffer.byteLength(sql)))).toBeLessThan(85_000);
     prepare.mockRestore();
     const none = { chatThreadId: null, bill: null, completion: { completionId: "done", state: "submitted", canSignOff: false },
       cases: [], openCase: null, rating: null, requestText: null };

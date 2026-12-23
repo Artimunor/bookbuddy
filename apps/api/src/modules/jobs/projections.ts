@@ -98,7 +98,9 @@ export function journey({ state, quoted, booked, reached, signedOff, paymentMatc
 }
 
 interface VisitWindow { visitId: string; startsAt: number; endsAt: number }
-export interface VisitRow extends VisitWindow { at: number; by: string; finished: number; live: { status: "on_the_way" | "on_site" | "working"; at: number } | null }
+/** What the reader may be told of a visit under way. No status: its trip has closed and somebody is still there. */
+type VisitUnderway = { status: "on_the_way" | "on_site" | "working"; at: number } | { status: null; at: null };
+export interface VisitRow extends VisitWindow { at: number; by: string; finished: number; live: VisitUnderway | null }
 
 /** `live` is SQL for what the reader may be told about a visit under way, as a JSON object; NULL for everyone else. */
 export function visitJson(visit: string, window: string, live = "NULL"): string {
@@ -107,11 +109,14 @@ export function visitJson(visit: string, window: string, live = "NULL"): string 
     'finished', ${visit}.state = 'finished', 'live', json(${live}))`;
 }
 
-/** `onTheRoad` keeps a visit past its booked end while somebody is on the way or there; it needs the `visit_state` CTE. */
-export function nextVisitId(job: string, now: string, onTheRoad = false): string {
-  return `SELECT w.id FROM visits v JOIN visit_windows w ON w.visit_id = v.id AND w.state = 'confirmed'${onTheRoad ? " LEFT JOIN visit_state vs ON vs.visit_id = v.id" : ""}
-    WHERE v.job_id = ${job}.id AND ${job}.state = 'open' AND v.state = 'booked' AND w.confirmed_at <= ${now} AND (w.ends_at > ${now}${onTheRoad ? " OR vs.status IS NOT NULL" : ""})
-    ORDER BY w.starts_at, v.id LIMIT 1`;
+// Whoever travels is what people wait for and what a map can show; then the newest event.
+export const underwayFirst = "vs.status = 'on_the_way' DESC, vs.at DESC";
+
+/** The job's current visit. `underway` puts one with somebody on the way or there first, also past its booked end; it needs the `visit_state` CTE. */
+export function nextVisitId(job: string, now: string, underway = false): string {
+  return `SELECT w.id FROM visits v JOIN visit_windows w ON w.visit_id = v.id AND w.state = 'confirmed'${underway ? " LEFT JOIN visit_state vs ON vs.visit_id = v.id" : ""}
+    WHERE v.job_id = ${job}.id AND ${job}.state = 'open' AND v.state = 'booked' AND w.confirmed_at <= ${now} AND (w.ends_at > ${now}${underway ? " OR vs.status IS NOT NULL" : ""})
+    ORDER BY ${underway ? `${underwayFirst}, ` : ""}w.starts_at, v.id LIMIT 1`;
 }
 
 export const booking = ({ visitId, startsAt, endsAt }: VisitWindow) => ({ visitId, window: { startsAt, endsAt } });

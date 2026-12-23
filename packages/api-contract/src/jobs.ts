@@ -42,8 +42,11 @@ const stamp = z.object({ at: timestampSchema, by: displayText.nullable() });
 const timeBand = z.object({ startsAt: timestampSchema, endsAt: timestampSchema }).refine(({ startsAt, endsAt }) => startsAt < endsAt);
 const booking = z.object({ visitId: idSchemaFor<"visit">(), window: timeBand });
 // The unfinished visit somebody may be on the way to now, also before midnight of its day and past its booked end, when
-// it is no longer the next visit. Optional so a response from an API that predates it keeps validating.
+// it is no longer the next visit, or that somebody is still at. Optional so a response from an API that predates it keeps validating.
 const tripVisit = booking.optional();
+// Every other visit of the job with somebody on the way or there. Each has a live view of its own; without a status its trip
+// has closed and somebody is still there.
+const otherLiveVisits = z.array(booking.extend({ status: z.enum(VISIT_STEPS).extract(["on_the_way", "on_site", "working"]).nullable() })).optional();
 const visit = booking.extend({
   step: z.enum(VISIT_STEPS).nullable(),
   status: z.enum([...VISIT_STEPS, "cover_arranging", "paused"]),
@@ -265,7 +268,7 @@ export const jobDetailSchema = z.discriminatedUnion("audience", [
   z.object({ audience: z.literal("customer"), job: z.discriminatedUnion("view", [
     customerCard.extend({
       view: z.literal("whole"), revision: revisionSchema, hasTodayView: z.boolean(), quote: quoteSummary.nullable(),
-      todayVisitId: booking.shape.visitId.optional(), tripVisit, visit: customerJobVisit.optional(),
+      todayVisitId: booking.shape.visitId.optional(), tripVisit, otherLiveVisits, visit: customerJobVisit.optional(),
       foremanName: displayText.nullable(), chatThreadId: idSchemaFor<"chat_thread">().nullable(),
       attachmentIds: requestAttachmentIds,
       change: z.object({ versionId: idSchemaFor<"change_version">(), state: z.enum(CHANGE_VERSION_STATES).extract(["issued", "approved", "rejected"]),
@@ -290,7 +293,7 @@ export const jobDetailSchema = z.discriminatedUnion("audience", [
     foremanCard.extend({
       view: z.literal("whole"), revision: revisionSchema, address: displayText, siteAddress, arrival, chatThreadId: idSchemaFor<"chat_thread">().nullable(),
       visits: z.array(z.object({ visitId: idSchemaFor<"visit">(), ...visitStaffing })).optional(),
-      tripVisit,
+      tripVisit, otherLiveVisits,
       quote: z.object({ versionId: idSchemaFor<"quote_version">(), no: z.int().positive(), state: z.enum(QUOTE_VERSION_STATES) }).nullable().optional(),
       change: z.object({ versionId: idSchemaFor<"change_version">(), no: z.int().positive(), state: z.enum(CHANGE_VERSION_STATES) }).nullable().optional(),
       bill: foremanJobBill.optional(),

@@ -25,11 +25,12 @@ export const crewUnderway = (visit: string) => `(NOT EXISTS (SELECT 1 FROM custo
 
 // When the first member of the crew who has not arrived set off, while the trip of the visit is open and nobody is
 // there; NULL otherwise. A departure is a fact on its own: whether the worker shares a position changes nothing here.
+// `underway` is SQL for whether the reader may still be told of one: a customer no longer once anyone checked in.
 // Expects the visit and confirmed-window aliases of the caller.
-export const crewDepartedAt = (visit: string, window: string) => scalar(`SELECT min(d.at) FROM visit_activity_events d
+export const crewDepartedAt = (visit: string, window: string, underway = crewUnderway(`${visit}.id`)) => scalar(`SELECT min(d.at) FROM visit_activity_events d
   JOIN assignments a ON a.id = d.assignment_id JOIN shift_slots slot ON slot.id = a.slot_id JOIN shifts sh ON sh.id = slot.shift_id
   WHERE sh.visit_id = ${visit}.id AND d.kind = 'setting_off' AND d.at <= ${at} AND d.at >= ${window}.starts_at - ${VISIT_TRIP_LEAD_MS} AND a.state = 'confirmed' AND a.confirmed_at <= ${at}
-    AND sh.state IN ('planned', 'active') AND ${crewUnderway(`${visit}.id`)}
+    AND sh.state IN ('planned', 'active') AND ${underway}
     AND ${at} >= ${window}.starts_at - ${VISIT_TRIP_LEAD_MS} AND ${at} < ${window}.ends_at + ${VISIT_TRIP_LATE_MS}
     AND NOT EXISTS (SELECT 1 FROM attendance_events arrival WHERE arrival.assignment_id = a.id AND arrival.kind = 'arrival'
       AND (arrival.review_state = 'accepted' OR arrival.received_at >= d.at))`);

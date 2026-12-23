@@ -1,5 +1,5 @@
 import type { HomeProjection, JobCaseSummary, JobCompletionSummary, JobDetail, JobRatingState, JobRequest, JobRequestText } from "@plannearby/api-contract";
-import { AFTERCARE_TARGETS, VISIT_TRIP_LATE_MS, VISIT_TRIP_LEAD_MS, withinVisitTrip } from "@plannearby/domain";
+import { AFTERCARE_TARGETS, VISIT_TRIP_LEAD_MS, withinVisitTrip } from "@plannearby/domain";
 import type { BillPaymentStatus, ChangeVersionState, QuoteVersionState } from "@plannearby/domain";
 import type { CommandStatement } from "../../db/commit";
 import { scalar } from "../../db/subquery";
@@ -10,8 +10,8 @@ import { isSignOffRecipient } from "../aftercare/completion";
 import { approvedInvoice, customerBillReader, invoiceLines, paymentHead } from "../aftercare/invoice";
 import { visibleThreadFor } from "../chat/links";
 import { routedReviewer } from "../commercial/policy";
-import { crewDepartedAt } from "../field/customer-visit";
-import { customerJobVisitOpeningSql, latestStamp } from "../field/live";
+import { crewDepartedAt, crewUnderway, withinTrip } from "../field/customer-visit";
+import { customerJobVisitOpeningSql, latestStamp, onSite } from "../field/live";
 import { readyAttachmentSql } from "../media/policy";
 import { unreadCounts } from "../notifications/unread";
 import type { UnreadCounts } from "../notifications/unread";
@@ -23,17 +23,28 @@ import { foremanScope, handoffPreviewDeadlinesSql, handoffRecipientAllowed, init
   liveProviderHandoff, reofferAllowed, withHandoffClock } from "./handoff-policy";
 import {
   booking, businessCapability, currentMembership, customerPlaces, handoffJson, headingSql, hiddenPastJob, journey, journeySql,
-  memberJson, nextVisitId, placeZone, scopedIntakeIds, scopedJobIds, visitJson,
+  memberJson, nextVisitId, placeZone, scopedIntakeIds, scopedJobIds, underwayFirst, visitJson,
 } from "./projections";
 import type { JourneyRow, VisitRow } from "./projections";
 import { openRequestIds } from "./open-requests";
 
 const pageSize = 50;
 const visitDayMargin = 26 * 60 * 60 * 1000;
-// What the customer may be told about a visit under way (the crew set off, someone checked in) is read once per statement
-// into `visit_state`; readers join it as `vs` on the visit.
-const liveState = `CASE WHEN vs.status IS NOT NULL THEN json_object('status', vs.status, 'at', vs.at) END`;
-const departedAt = `CASE WHEN vs.status = 'on_the_way' THEN vs.at END`;
+// What makes a visit current is read once per statement into `visit_state`; readers join it as `vs` on the visit. Somebody is
+// there, or else set off, and only while the trip is open: a crew that never checks out must not stay "On site" for good.
+// Without a status somebody is still there after that. A foreman, unlike a customer, may be told of one crew member
+// travelling after another came and left. Expects the jobs as `j`.
+const visitState = (jobs: string, foreman: string) => `SELECT visit_id, CASE WHEN trip_open THEN coalesce(step, 'on_the_way') END AS status,
+    CASE WHEN trip_open THEN coalesce(step_at, departed_at) END AS at FROM (
+    SELECT v.id AS visit_id, ${withinTrip(at)} AS trip_open, stamp.kind AS step, coalesce(stamp.occurred_at, stamp.recorded_at) AS step_at,
+      ${crewDepartedAt("v", "booked", `(${foreman} OR ${crewUnderway("v.id")})`)} AS departed_at
+    FROM ${jobs} JOIN visits v ON v.job_id = j.id AND v.state = 'booked'
+    JOIN visit_windows booked ON booked.visit_id = v.id AND booked.state = 'confirmed'
+    LEFT JOIN customer_updates stamp ON stamp.id = ${latestStamp("'on_site', 'working'")} AND ${onSite}
+    WHERE j.state = 'open' AND ${at} >= booked.starts_at - ${VISIT_TRIP_LEAD_MS} AND ${at} < booked.ends_at + ${visitDayMargin}
+  ) WHERE step IS NOT NULL OR departed_at IS NOT NULL`;
+const liveState = "CASE WHEN vs.visit_id IS NOT NULL THEN json_object('status', vs.status, 'at', vs.at) END";
+const visitUnderway = { departedAt: "CASE WHEN vs.status = 'on_the_way' THEN vs.at END", present: "vs.status IN ('on_site', 'working')" };
 const joinVisitState = "LEFT JOIN visit_state vs ON vs.visit_id = v.id";
 // Eligibility ends on a site calendar date, which can fall an hour short of 30 days. Stop asking a day before it.
 const ratingPromptMs = (AFTERCARE_TARGETS.ratingCalendarDays - 1) * 24 * 60 * 60 * 1000;
@@ -235,7 +246,7 @@ const todayVisits = (linked: boolean, whole: boolean) => {
   const visit = visitJson("v", "booked", liveState);
   const staff = whole ? linked ? "s.role = 'foreman' AND (SELECT visit_id FROM input) IS NOT NULL" : "0" : "s.role = 'foreman'";
   const customer = whole ? `WHEN s.role = 'customer' THEN json_set(${visit},
-    '$.opening', json(${customerJobVisitOpeningSql("s", "b.public_name", placeZone, departedAt)}))` : "";
+    '$.opening', json(${customerJobVisitOpeningSql("s", "b.public_name", placeZone, visitUnderway)}))` : "";
   const staffing = staff === "0" ? "" : `WHEN ${staff} THEN json_set(${visit},
     '$.shifts', json(${shiftSlots("v")}), '$.vacantSlotId', ${vacantSlot})`;
   const packet = `CASE ${customer} ${staffing} ELSE ${visit} END`;
@@ -418,20 +429,25 @@ const overviewPacket = `json_object(
 
 const defaultPlace = `(SELECT id FROM job_places p WHERE i.place_id IS NULL OR p.id = i.place_id
   ORDER BY p.owned DESC, p.id LIMIT 1)`;
-const homeVisitPlace = `(SELECT j.place_id
-  FROM (${scopedJobIds("live_scope", "job_places", at, "s.role = 'customer' AND j.state = 'open'")}) visible
-  JOIN jobs j ON j.id = visible.resource_id
-  JOIN visit_windows w ON w.id = (${nextVisitId("j", at)})
-  ORDER BY w.starts_at > ${at}, CASE WHEN w.starts_at <= ${at} THEN w.ends_at ELSE w.starts_at END, j.place_id, j.id
+const visitStateFor = (jobs: string, scope: string) => `visit_state AS MATERIALIZED (${
+  visitState(`${jobs} j JOIN ${scope} s ON s.role IN ('customer', 'foreman')`, "s.role = 'foreman'")})`;
+// Home without a place opens on that of the current visit, so it needs the state of every open job before it knows its scope. D1
+// takes neither this nested in the scope's expression, for its depth, nor the state read twice, for its memory.
+const homePlace = `open_jobs AS MATERIALIZED (SELECT j.id, j.state, j.place_id, j.business_id FROM (
+    ${scopedJobIds("live_scope", "job_places", at, "s.role IN ('customer', 'foreman') AND j.state = 'open'")}) visible
+    JOIN jobs j ON j.id = visible.resource_id
+  ), ${visitStateFor("open_jobs", "live_scope")},
+  home_place AS MATERIALIZED (SELECT j.place_id FROM live_scope s JOIN open_jobs j ON s.role = 'customer' AND EXISTS (SELECT 1 FROM job_places LIMIT 1 OFFSET 1)
+  JOIN visit_windows w ON w.id = (${nextVisitId("j", at, true)}) LEFT JOIN visit_state vs ON vs.visit_id = w.visit_id
+  ORDER BY ${underwayFirst}, w.starts_at > ${at}, CASE WHEN w.starts_at <= ${at} THEN w.ends_at ELSE w.starts_at END, j.place_id, j.id
   LIMIT 1)`;
 
-const readScope = (implicitHome: boolean) => `reader AS MATERIALIZED (
+const readScope = (implicitHome: boolean) => `${implicitHome ? `${homePlace}, ` : ""}reader AS MATERIALIZED (
   SELECT s.*, ${currentMembership("s", at)} AS membership_id,
     b.public_name AS business_name, b.state AS business_state, area.name AS area_name, area.site_zone,
-    ${implicitHome ? `coalesce(CASE WHEN s.role = 'customer' AND EXISTS (SELECT 1 FROM job_places LIMIT 1 OFFSET 1)
-      THEN ${homeVisitPlace} END, ${defaultPlace})` : defaultPlace} AS selected_place
+    ${implicitHome ? `coalesce(home_place.place_id, ${defaultPlace})` : defaultPlace} AS selected_place
   FROM live_scope s CROSS JOIN input i LEFT JOIN businesses b ON b.id = s.business_id
-  LEFT JOIN operating_areas area ON area.id = b.catchment_id
+  LEFT JOIN operating_areas area ON area.id = b.catchment_id${implicitHome ? " LEFT JOIN home_place" : ""}
   WHERE (i.business_id IS NULL OR (s.role = 'provider_admin' AND s.business_id = i.business_id))
     AND (s.role = 'customer' OR ${currentMembership("s", at)} IS NOT NULL)
     AND (i.place_id IS NULL OR (s.role = 'customer' AND EXISTS (SELECT 1 FROM job_places p WHERE p.id = i.place_id)))
@@ -444,6 +460,7 @@ function read(access: SessionAccess, mode: ReadMode, options: {
   const { placeId = null, id = null, businessId = null, segment = "active", position: cursor = { rank: -1, time: 0, id: "" }, link } = options;
   const detail = mode === "whole" || mode === "today" || mode === "intake";
   const history = mode === "home" || mode === "whole";
+  const implicitHome = mode === "home" && placeId === null;
   const customerSteps = mode !== "intake" && mode !== "overview";
   const isOverview = mode === "home" || mode === "overview";
   const jobFilter = detail ? "j.id = (SELECT job_id FROM input)"
@@ -471,7 +488,7 @@ function read(access: SessionAccess, mode: ReadMode, options: {
 
   return scopedStatement(access, `,
     input(place_id, job_id, business_id, rank, time, cursor_id, visit_id) AS (${input}),
-    job_places AS MATERIALIZED (${customerPlaces("live_scope", at)}), ${readScope(mode === "home" && placeId === null)},
+    job_places AS MATERIALIZED (${customerPlaces("live_scope", at)}), ${readScope(implicitHome)},
     visible_jobs AS MATERIALIZED (
       SELECT j.id, j.reference, j.business_id, j.place_id, j.requester_id, j.request_operation_id,
         j.accountable_foreman_membership_id, j.trade, j.origin, j.state, j.revision, j.closed_at,
@@ -484,14 +501,7 @@ function read(access: SessionAccess, mode: ReadMode, options: {
       FROM reader s JOIN job_places p ON s.role = 'customer' JOIN open_requests j ON j.place_id = p.id
       WHERE (${jobFilter}) AND (j.requester_id = s.account_id OR j.submitted_at >= p.history_from)
     ),
-    visit_state AS MATERIALIZED (SELECT visit_id, CASE WHEN step IN ('on_site', 'working') THEN step ELSE 'on_the_way' END AS status,
-      CASE WHEN step IN ('on_site', 'working') THEN step_at ELSE departed_at END AS at FROM (
-      SELECT v.id AS visit_id, ${crewDepartedAt("v", "booked")} AS departed_at, stamp.kind AS step, coalesce(stamp.occurred_at, stamp.recorded_at) AS step_at
-      FROM visible_jobs j CROSS JOIN reader s JOIN visits v ON v.job_id = j.id AND v.state = 'booked'
-      JOIN visit_windows booked ON booked.visit_id = v.id AND booked.state = 'confirmed'
-      LEFT JOIN customer_updates stamp ON stamp.id = ${latestStamp("'on_site', 'working', 'finished'")}
-      WHERE s.role = 'customer' AND j.state = 'open' AND ${at} >= booked.starts_at - ${VISIT_TRIP_LEAD_MS}
-    ) WHERE step IN ('on_site', 'working') OR (departed_at IS NOT NULL AND coalesce(step, '') <> 'finished')),
+    ${implicitHome ? "" : `${visitStateFor("visible_jobs", "reader")},`}
     request_rows AS MATERIALIZED (
       SELECT r.job_id, r.original_text, r.original_language, r.arrival_arrangement, r.arrival_contact_name, r.safe_note, r.submitted_at
       FROM visible_jobs j JOIN requests r ON r.job_id = j.id WHERE j.business_id IS NOT NULL
@@ -576,7 +586,7 @@ function read(access: SessionAccess, mode: ReadMode, options: {
         'needsYou', (SELECT count(*) FROM sorted_jobs WHERE needs_you),
         'writeQuote', (SELECT count(*) FROM sorted_jobs WHERE state = 'open' AND write_quote)),
       'live', json(${mode !== "list" || (segment === "active" && cursor.rank < 0) ? "null" : `(SELECT ${jobPacket("list")} FROM sorted_jobs j ${jobRowFrom}
-        WHERE j.visit_starts <= ${at} OR vs.status IS NOT NULL ORDER BY j.visit_starts, j.id LIMIT 1)`}),
+        WHERE j.visit_starts <= ${at} OR vs.status IS NOT NULL ORDER BY ${underwayFirst}, j.visit_starts, j.id LIMIT 1)`}),
       'history', json(${history ? `CASE WHEN s.role ${mode === "whole" ? "IN ('customer', 'foreman')" : "= 'customer'"} THEN ${jsonRows(historyPacket,
         `FROM history e LEFT JOIN accounts a ON a.id = e.actor_id WHERE ${after("e")} ORDER BY e.time, e.id LIMIT ${pageSize + 1}`)} ELSE '[]' END` : "'[]'"}),
       'overview', json(${isOverview ? `CASE WHEN s.role = 'provider_admin' THEN ${overviewPacket} END` : "null"})
@@ -731,7 +741,11 @@ const overviewHeading = (job: Heading) => ({ ...heading(job), title: job.title ?
 const action = <Kind extends string>(kind: Kind, recordId: string | null = null, at: number | null = null, waitingOn: string | null = null) =>
   ({ kind, recordId, at, waitingOn });
 // A crew on the road counts as live before the booked start: the customer learns it from the same list.
-const isLive = (visit: VisitRow | null, now: number): boolean => !!visit && !visit.finished && (visit.live !== null || (visit.startsAt <= now && now < visit.endsAt));
+const isLive = (visit: VisitRow | null, now: number): boolean => !!visit && !visit.finished && (!!visit.live?.status || (visit.startsAt <= now && now < visit.endsAt));
+const travelling = (job: Job) => Number(job.next?.live?.status === "on_the_way");
+// `underwayFirst` across jobs that were read in another order.
+const liveJobs = (jobs: Job[], now: number) => jobs.filter((job) => isLive(job.next, now)).sort((a, b) =>
+  travelling(b) - travelling(a) || (b.next?.live?.at ?? 0) - (a.next?.live?.at ?? 0));
 const days = new Map<string, Intl.DateTimeFormat>();
 
 function onSiteDay(visit: VisitRow, siteZone: string, now: number): boolean {
@@ -748,7 +762,7 @@ function onSiteDay(visit: VisitRow, siteZone: string, now: number): boolean {
 function projectBooking(row: VisitRow) {
   // The customer learns that the crew set off and that somebody is there, never who or when they arrive: no name, no arrival band.
   // An arrival under review leaves no stamp, so it never reaches here.
-  if (row.live) return { ...booking(row), status: row.live.status, step: row.live.status, arrival: null, nextUpdateAt: null, source: { at: row.live.at, by: null } };
+  if (row.live?.status) return { ...booking(row), status: row.live.status, step: row.live.status, arrival: null, nextUpdateAt: null, source: { at: row.live.at, by: null } };
   // A confirmed window supports the booking status, not a crew/attendance milestone.
   return { ...booking(row), status: "confirmed" as const, step: null, arrival: null, nextUpdateAt: null, source: { at: row.at, by: row.by } };
 }
@@ -849,20 +863,20 @@ export function projectHome(rows: ReadRows, now: number) {
   const unread = unreadFields(rows.unread!);
   switch (audience) {
     case "customer": return { audience, ...unread, place: rows.place,
-      liveVisits: jobs.flatMap((job) => isLive(job.next, now) ? [customerLive(job, job.next!)] : []),
+      liveVisits: liveJobs(jobs, now).map((job) => customerLive(job, job.next!)),
       decisions: jobs.flatMap((job) => customerDecisions(job, now)).sort((a, b) =>
         (a.dueAt ?? Number.MAX_SAFE_INTEGER) - (b.dueAt ?? Number.MAX_SAFE_INTEGER) || a.sent.at - b.sent.at),
       upcoming: jobs.filter((job) => job.next && job.next.startsAt > now && !isLive(job.next, now)).map((job) => customerCard(job, now)),
       recent: rows.history.slice(0, pageSize).map(moment),
     };
     case "foreman": {
-      const future = jobs.filter((job) => job.next && job.next.startsAt > now);
+      const future = jobs.filter((job) => job.next && job.next.startsAt > now && !isLive(job.next, now));
       // Only a claimed job has visits, and every claimed job has its business's zone.
       const today = future.filter((job) => onSiteDay(job.next!, job.siteZone!, now));
       const needsYou = incoming.map((row) => ({ ...heading(row), action: row.source === "open"
         ? action("claim_job", row.jobId, row.submittedAt) : action("accept_job", row.handoff.handoffId, row.handoff.expiresAt) }));
       return { audience, ...unread, businessName, siteZone, gaps: [],
-        liveVisits: jobs.flatMap((job) => isLive(job.next, now) ? [foremanLive(job, job.next!)] : []),
+        liveVisits: liveJobs(jobs, now).map((job) => foremanLive(job, job.next!)),
         laterVisits: (today.length ? today : future.slice(0, 1)).map((job) => foremanCard(job, now)),
         needsYou: [...needsYou, ...jobs.flatMap((job) => job.state === "open" && job.writeQuote
           ? [{ ...heading(job), action: action("write_quote", job.jobId) }] : [])],
@@ -877,7 +891,7 @@ export function projectHome(rows: ReadRows, now: number) {
 export function projectJobs(rows: ReadRows, segment: Segment, now: number) {
   const { audience, siteZone, businessName, jobs, incoming, counts } = rows;
   if ((segment === "incoming" && audience !== "foreman") || (segment === "needs_you" && audience !== "provider_admin")) return null;
-  const live = rows.live ?? jobs.find((job) => isLive(job.next, now));
+  const live = rows.live ?? liveJobs(jobs, now)[0];
   const pagination = page(segment === "incoming" ? incoming : jobs);
   const unread = unreadFields(rows.unread!);
   switch (audience) {
@@ -937,17 +951,23 @@ export function projectJob(rows: ReadRows, view: View, now: number, exactVisit =
   }
   const job = rows.jobs[0];
   if (!job) return null;
-  const today = job.state === "cancelled" ? undefined : exactVisit ? job.today?.[0]
-    : job.today?.find((visit) => isLive(visit, now)) ?? job.today?.find((visit) => !visit.finished && withinVisitTrip(visit, now))
-      ?? job.today?.find((visit) => onSiteDay(visit, job.siteZone!, now));
-  const trip = today && !today.finished && withinVisitTrip(today, now) ? { tripVisit: booking(today) } : {};
+  const visits = job.state === "cancelled" ? [] : job.today ?? [];
+  const inTrip = (visit: VisitRow) => !visit.finished && withinVisitTrip(visit, now);
+  const siteToday = (visit: VisitRow) => onSiteDay(visit, job.siteZone!, now);
+  // The same visit as Now and Bookings. Without one, work that outlasted its trip keeps its place here until it is finished.
+  const today = exactVisit ? visits[0] : visits.find((visit) => visit.visitId === job.next?.visitId && (inTrip(visit) || siteToday(visit)))
+    ?? visits.find(({ live }) => live) ?? visits.find(inTrip) ?? visits.find(siteToday);
+  const trip = today && (today.live || inTrip(today)) ? { tripVisit: booking(today) } : {};
+  const others = visits.flatMap((visit) => visit.live && visit !== today && (audience !== "customer" || visit.opening)
+    ? [{ ...booking(visit), status: visit.live.status }] : []);
+  const otherLiveVisits = others.length ? { otherLiveVisits: others } : {};
   switch (audience) {
     case "customer": {
       const { quote, change, completion, customerBill } = job;
       if (view === "today") return today ? { audience, job: { ...customerLive(job, today), view,
         nextStep: customerStep(job, now), crewNames: [] } } : null;
       return { audience, job: { ...customerCard(job, now), view, revision: job.revision, hasTodayView: !!today,
-        ...(today?.opening ? { todayVisitId: today.visitId, ...trip } : {}),
+        ...(today?.opening ? { todayVisitId: today.visitId, ...trip } : {}), ...otherLiveVisits,
         ...(today?.opening?.summary ? { visit: { visitId: today.visitId, ...today.opening.summary } } : {}),
         attachmentIds: job.attachmentIds ?? [],
         quote: quote && { versionId: quote.versionId, version: quote.version, state: quote.state, total: { minor: quote.minor, currency: "EUR" },
@@ -974,7 +994,7 @@ export function projectJob(rows: ReadRows, view: View, now: number, exactVisit =
         ...foremanCard(job, now), view, revision: job.revision,
         // Installed apps require `address`; only `siteAddress` can say that it was not recorded.
         address: job.siteAddress ?? "—", siteAddress: job.siteAddress ?? null, arrival: job.arrival, chatThreadId: null,
-        ...trip, visits: job.visits, quote: job.foremanQuote, change: job.foremanChange, bill: job.foremanBill, history: projectHistory(rows.history),
+        ...trip, ...otherLiveVisits, visits: job.visits, quote: job.foremanQuote, change: job.foremanChange, bill: job.foremanBill, history: projectHistory(rows.history),
       } };
     }
     case "provider_admin": return view === "today" ? today && { audience, job: { ...providerCard(job), view, live: providerLive(job, now) } }

@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getPlatformProxy } from "wrangler";
 import {
-  cachedAssignmentBriefingSchema, customerLiveVisitSchema, foremanVisitControlSchema, operationIdHeader, resultSchema, syncRoute,
+  cachedAssignmentBriefingSchema, customerLiveVisitSchema, foremanVisitControlSchema, getHomeRoute, getJobRoute, getJobsRoute, listShiftsRoute,
+  operationIdHeader, resultSchema, syncRoute,
 } from "@plannearby/api-contract";
 import type { SyncPage, SyncRequest } from "@plannearby/api-contract";
 import { createApp } from "../src/app";
@@ -14,6 +15,8 @@ import { hashSessionCredential } from "../src/modules/auth/session";
 import type { LivePositionDelivery } from "../src/realtime/live-topic";
 import { createTestD1 } from "./d1";
 import type { TestD1 } from "./d1";
+// The phone decides which shift the worker's Now shows and how far it is; that rule is tested here on what the API answers.
+import { currentShift, nowProgress } from "../../mobile/src/screens/w-01/progress";
 
 const origin = "https://plannearby.test";
 const now = Date.parse("2026-11-24T08:00:00Z");
@@ -862,20 +865,220 @@ test("a session that loops is limited before D1, while two devices with bursts a
   } finally { clock.mockRestore(); f.db.close(); }
 });
 
-let disposeWorkerd: (() => Promise<void>) | undefined;
-afterAll(async () => { await disposeWorkerd?.(); });
+type Field = Awaited<ReturnType<typeof fixture>>;
+
+// A check-in or check-out as the phone sends it; outside the accepted times the server keeps it for review.
+async function attend(f: Field, actor: Actor, assignment: string, kind: "arrival" | "departure", review = "accepted") {
+  const at = Date.now(), id = `${assignment}-${kind}-${at}`;
+  const { status, body } = await f.rawCall(actor, "POST", `/assignments/${assignment}/attendance`,
+    { operationId: id, payload: { id, kind, actualAt: at, capturedAt: at } }, id);
+  expect(status).toBe(200);
+  expect(body.data.event.reviewState).toBe(review);
+}
+
+async function share(f: Field, actor: Actor, visit: string) {
+  expect((await f.rawCall(actor, "PUT", `/visits/${visit}/live-location`, { latitude: 12.01, longitude: 34.01 })).status).toBe(200);
+}
+
+/** The job's second visit, "next", with one worker. */
+const addVisit = (f: Field, startsAt: number, endsAt: number, worker: Actor) => f.db.batch([
+  f.db.prepare("INSERT INTO visits (id, job_id, kind, state) VALUES ('next', 'job', 'work', 'booked')"),
+  f.db.prepare(`INSERT INTO visit_windows (id, visit_id, starts_at, ends_at, expires_at, provider_authorized, proposed_at, proposed_by,
+    confirmed_at, confirmed_by, state) VALUES ('next-window', 'next', ?1, ?2, ?1, 1, 1, 'foreman', 2, 'customer', 'confirmed')`).bind(startsAt, endsAt),
+  f.db.prepare(`INSERT INTO shifts (id, visit_id, starts_at, ends_at, skill, briefing_language, state)
+    VALUES ('next-shift', 'next', ?, ?, 'carpentry', 'es', 'planned')`).bind(startsAt, endsAt),
+  f.db.prepare("INSERT INTO shift_slots (id, shift_id, number, is_lead) VALUES ('next-slot', 'next-shift', 1, 1)"),
+  f.db.prepare(`INSERT INTO assignments (id, slot_id, worker_membership_id, source, state, confirmed_by, confirmed_at, starts_at, ends_at)
+    VALUES ('next-assignment', 'next-slot', ?, 'ordinary', 'confirmed', 'foreman', 3, ?, ?)`).bind(`${worker}-member`, startsAt, endsAt),
+  f.db.prepare("INSERT INTO customer_updates (id, visit_id, actor_id, kind, recorded_at) VALUES ('next-crew', 'next', 'foreman', 'crew_confirmed', 4)"),
+]);
+
+/**
+ * What each person's screens say, visit by visit. `job` is the job page: the visit it follows, then the others it links to,
+ * each with what its own live page says and "map" where that page shows somebody. The worker's row ends in the next action.
+ */
+async function screens(f: Field) {
+  const get = async (actor: Actor, path: string, output: Parameters<typeof resultSchema>[0]) => {
+    const { status, body } = await f.rawCall(actor, "GET", path);
+    expect(status).toBe(200);
+    // The job and its visit name the confirmed crew and whoever published an estimate; the lists name nobody.
+    if (actor === "customer" && /^\/(home|jobs)$/.test(path)) expect(JSON.stringify(body)).not.toMatch(/(worker|helper) name/);
+    return (resultSchema(output).parse(body) as { data: any }).data;
+  };
+  const now = async (actor: "customer" | "foreman") => {
+    const home = await get(actor, "/home", getHomeRoute.output);
+    return [...home.liveVisits.map(({ visit }: any) => `${visit.visitId} ${visit.status}`),
+      ...(actor === "customer" ? home.upcoming : home.laterVisits).map(({ nextVisit }: any) => `${nextVisit.visitId} later`)].join(", ") || "-";
+  };
+  const job = async (actor: "customer" | "foreman") => {
+    const page = (await get(actor, "/jobs/job", getJobRoute.output)).job;
+    const followed = page.tripVisit?.visitId ?? page.todayVisitId;
+    const ids: string[] = [...(followed ? [followed] : []), ...(page.otherLiveVisits ?? []).map(({ visitId }: any) => visitId)];
+    return (await Promise.all(ids.map(async (id) => {
+      const live = await get(actor, `/visits/${id}/live`, actor === "customer" ? customerLiveVisitSchema : foremanVisitControlSchema);
+      if (actor === "customer" && id === followed) expect(page.visit).toMatchObject({ visitId: id, status: live.live.status });
+      return [id, live.live?.status, live.arrivalMap?.travelers.length && "map"].filter(Boolean).join(" ");
+    }))).join(", ") || "-";
+  };
+  const customer = await now("customer");
+  const bookings = (await get("customer", "/jobs", getJobsRoute.output)).live?.visit;
+  expect(bookings ? `${bookings.visitId} ${bookings.status}` : "not live").toBe(/later|-/.test(customer) ? "not live" : customer);
+  const { rows } = await get("worker", "/shifts?segment=upcoming", listShiftsRoute.output);
+  const row = currentShift<any>(rows, Date.now());
+  const own = row && (await f.sync("worker")).upserts.find(({ kind, resourceId }) => kind === "worker_field_shift" && resourceId === row.assignment.id)?.value;
+  const progress = { 0: "confirmed", 1: "on_the_way", 2: "on_site", 4: "departed" }[nowProgress(own)];
+  return { customer, customerJob: await job("customer"), foreman: await now("foreman"), foremanJob: await job("foreman"),
+    worker: row ? `${row.shift.visitId} ${progress} ${row.nextAction}` : "-" };
+}
+
+type Screens = Awaited<ReturnType<typeof screens>>;
+type Clock = (moment: number) => void;
+const trip = 180 * minute;
+// 01:00 in Madrid.
+const nightStart = Date.parse("2026-11-25T00:00:00Z");
+const bookNight = (f: Field, startsAt: number) => f.db.batch(["visit_windows", "shifts", "assignments"].map((table) =>
+  f.db.prepare(`UPDATE ${table} SET starts_at = ?, ends_at = ?`).bind(startsAt, nightStart + 60 * minute)));
+const inAndOut = async (f: Field, at: Clock) => {
+  at(start); await attend(f, "worker", "assignment", "arrival");
+  at(start + minute); await attend(f, "worker", "assignment", "departure");
+};
+const twoTrips = async (f: Field, at: Clock) => {
+  await addVisit(f, end + 30 * minute, end + 90 * minute, "worker");
+  at(end - 20 * minute); await f.setOff("helper", "second-assignment", "crew_only"); await share(f, "helper", "visit");
+  at(end - 10 * minute); await f.setOff("worker", "next-assignment", "crew_and_customer"); await share(f, "worker", "next");
+};
+const twoTripsRead: Screens = { customer: "next on_the_way", customerJob: "next on_the_way map, visit on_the_way map",
+  foreman: "next on_the_way", foremanJob: "next map, visit map", worker: "next on_the_way check_in" };
+
+const states: [state: string, arrange: (f: Field, at: Clock) => Promise<void>, expected: Screens][] = [
+  ["confirmed", async (_, at) => { at(start - 60 * minute); },
+    { customer: "visit later", customerJob: "visit confirmed", foreman: "visit later", foremanJob: "visit", worker: "visit confirmed view_shift" }],
+  ["tapped too early", async (f, at) => {
+    at(start - trip - minute); await f.setOff("worker", "assignment", "crew_and_customer"); at(start - trip + 20 * minute);
+  }, { customer: "visit later", customerJob: "visit confirmed", foreman: "visit later", foremanJob: "visit", worker: "visit confirmed view_shift" }],
+  ["on the way without sharing", async (f, at) => { at(start - 60 * minute); await f.setOff("worker", "assignment", "crew_and_customer"); },
+    { customer: "visit on_the_way", customerJob: "visit on_the_way", foreman: "visit on_the_way", foremanJob: "visit", worker: "visit on_the_way check_in" }],
+  ["on the way and sharing", async (f, at) => {
+    at(start - 60 * minute); await f.setOff("worker", "assignment", "crew_and_customer"); await share(f, "worker", "visit");
+  }, { customer: "visit on_the_way", customerJob: "visit on_the_way map", foreman: "visit on_the_way", foremanJob: "visit map", worker: "visit on_the_way check_in" }],
+  ["late, on the way after the booked end", async (f, at) => {
+    at(end + 10 * minute); await f.setOff("worker", "assignment", "crew_and_customer"); await share(f, "worker", "visit");
+  }, { customer: "visit on_the_way", customerJob: "visit on_the_way map", foreman: "visit on_the_way", foremanJob: "visit map", worker: "visit on_the_way check_in" }],
+  ["on site before the booked start", async (f, at) => {
+    at(start - 25 * minute); await f.setOff("worker", "assignment", "crew_and_customer"); at(start - 20 * minute); await attend(f, "worker", "assignment", "arrival");
+  }, { customer: "visit on_site", customerJob: "visit on_site", foreman: "visit on_site", foremanJob: "visit", worker: "visit on_site check_out" }],
+  ["on site until the trip closes", async (f, at) => { at(start); await attend(f, "worker", "assignment", "arrival"); at(end + trip - 1); },
+    { customer: "visit on_site", customerJob: "visit on_site", foreman: "visit on_site", foremanJob: "visit", worker: "visit on_site check_out" }],
+  ["on site past the close of its trip", async (f, at) => { at(start); await attend(f, "worker", "assignment", "arrival"); at(end + trip); },
+    { customer: "-", customerJob: "visit confirmed", foreman: "-", foremanJob: "visit", worker: "-" }],
+  ["left by one of two on site", async (f, at) => {
+    at(start); await attend(f, "helper", "second-assignment", "arrival"); await inAndOut(f, at);
+  }, { customer: "visit on_site", customerJob: "visit on_site", foreman: "visit on_site", foremanJob: "visit", worker: "visit departed view_shift" }],
+  ["under review after a check-in on the way", async (f, at) => {
+    at(start - 60 * minute); await f.setOff("worker", "assignment", "crew_and_customer"); await share(f, "worker", "visit");
+    at(start - 55 * minute); await attend(f, "worker", "assignment", "arrival", "needs_review");
+  }, { customer: "visit later", customerJob: "visit confirmed", foreman: "visit later", foremanJob: "visit", worker: "visit confirmed check_out" }],
+  ["under review after its booked end", async (f, at) => {
+    at(end + minute); await f.setOff("worker", "assignment", "crew_and_customer"); at(end + 2 * minute); await attend(f, "worker", "assignment", "arrival", "needs_review");
+  }, { customer: "-", customerJob: "visit confirmed", foreman: "-", foremanJob: "visit", worker: "visit confirmed check_out" }],
+  ["left by everyone without Finish", inAndOut,
+    { customer: "visit confirmed", customerJob: "visit confirmed", foreman: "visit confirmed", foremanJob: "visit", worker: "visit departed view_shift" }],
+  ["left by everyone without Finish, after its booked end", async (f, at) => { await inAndOut(f, at); at(end + minute); },
+    { customer: "-", customerJob: "visit confirmed", foreman: "-", foremanJob: "visit", worker: "-" }],
+  ["left by everyone without Finish while the next visit's crew is on the way", async (f, at) => {
+    await addVisit(f, end + 60 * minute, end + 120 * minute, "helper"); await inAndOut(f, at);
+    at(end - 10 * minute); await f.setOff("helper", "next-assignment", "crew_and_customer"); await share(f, "helper", "next");
+  }, { customer: "next on_the_way", customerJob: "next on_the_way map", foreman: "next on_the_way", foremanJob: "next map", worker: "visit departed view_shift" }],
+  ["left by one while another is on the way", async (f, at) => {
+    await inAndOut(f, at); at(start + 2 * minute); await f.setOff("helper", "second-assignment", "crew_only"); await share(f, "helper", "visit");
+  }, { customer: "visit confirmed", customerJob: "visit confirmed", foreman: "visit on_the_way", foremanJob: "visit map", worker: "visit departed view_shift" }],
+  ["finished", async (f, at) => {
+    at(start); await attend(f, "worker", "assignment", "arrival"); at(start + 5 * minute);
+    await f.db.batch([
+      f.db.prepare("INSERT INTO customer_updates (id, visit_id, actor_id, kind, recorded_at) VALUES ('done', 'visit', 'foreman', 'finished', ?)").bind(Date.now()),
+      f.db.prepare("UPDATE visits SET state = 'finished' WHERE id = 'visit'"),
+    ]);
+  }, { customer: "-", customerJob: "visit finished", foreman: "-", foremanJob: "-", worker: "-" }],
+  ["cancelled while on the way", async (f, at) => {
+    at(start - 60 * minute); await f.setOff("worker", "assignment", "crew_and_customer"); await share(f, "worker", "visit");
+    const { revision } = (await f.db.prepare("SELECT revision FROM visits WHERE id = 'visit'").first<{ revision: number }>())!;
+    expect((await f.rawCall("foreman", "POST", "/visits/visit/cancel", operation("cancel", { bookedWindowId: "window" }, revision), "cancel")).status).toBe(200);
+  }, { customer: "-", customerJob: "-", foreman: "-", foremanJob: "-", worker: "-" }],
+  ["without its only worker, released on the way", async (f, at) => {
+    await f.db.prepare("DELETE FROM assignments WHERE id = 'second-assignment'").run();
+    at(start - 60 * minute); await f.setOff("worker", "assignment", "crew_and_customer"); await share(f, "worker", "visit");
+    await f.db.prepare("UPDATE assignments SET state = 'released' WHERE id = 'assignment'").run();
+  }, { customer: "visit later", customerJob: "visit confirmed", foreman: "visit later", foremanJob: "visit", worker: "-" }],
+  ["missed, with another the same day", async (f, at) => { await addVisit(f, end + 60 * minute, end + 120 * minute, "worker"); at(end + 61 * minute); },
+    { customer: "next confirmed", customerJob: "next confirmed", foreman: "next confirmed", foremanJob: "next", worker: "next confirmed check_in" }],
+  ["one of two with an open trip", twoTrips, twoTripsRead],
+  ["on site while the next visit's crew is on the way", async (f, at) => {
+    await addVisit(f, end + 30 * minute, end + 90 * minute, "helper"); at(start); await attend(f, "worker", "assignment", "arrival");
+    at(end - 10 * minute); await f.setOff("helper", "next-assignment", "crew_and_customer"); await share(f, "helper", "next");
+  }, { customer: "next on_the_way", customerJob: "next on_the_way map, visit on_site", foreman: "next on_the_way", foremanJob: "next map, visit",
+    worker: "visit on_site check_out" }],
+  ["on the way the evening before its night", async (f, at) => {
+    await bookNight(f, nightStart); at(nightStart - 90 * minute); await f.setOff("worker", "assignment", "crew_and_customer"); await share(f, "worker", "visit");
+  }, { customer: "visit on_the_way", customerJob: "visit on_the_way map", foreman: "visit on_the_way", foremanJob: "visit map", worker: "visit on_the_way check_in" }],
+  ["on site since before midnight", async (f, at) => {
+    await bookNight(f, nightStart - 120 * minute); at(nightStart - 120 * minute); await attend(f, "worker", "assignment", "arrival"); at(nightStart + 30 * minute);
+  }, { customer: "visit on_site", customerJob: "visit on_site", foreman: "visit on_site", foremanJob: "visit", worker: "visit on_site check_out" }],
+];
+
+const staySignedIn = (f: Field) => f.db.prepare("UPDATE sessions SET expires_at = ?").bind(now + 48 * 60 * minute).run();
+
+test.each(states)("a visit %s reads the same for its customer, foreman and worker on every screen", async (_state, arrange, expected) => {
+  const clock = spyOn(Date, "now").mockReturnValue(now);
+  const f = await fixture();
+  try {
+    await staySignedIn(f);
+    await arrange(f, (moment) => { clock.mockReturnValue(moment); });
+    expect(await screens(f)).toEqual(expected);
+  } finally { f.db.close(); clock.mockRestore(); }
+}, 15_000);
+
+test("a customer reads the same whether a worker tapped too early, has a check-in under review, or did nothing", async () => {
+  const clock = spyOn(Date, "now");
+  const at = (moment: number) => { clock.mockReturnValue(moment); };
+  const customerReads = async (arrange: (f: Field) => Promise<void>) => {
+    at(now);
+    const f = await fixture();
+    try {
+      await staySignedIn(f);
+      await arrange(f);
+      at(start - 40 * minute);
+      return await Promise.all(["/home", "/jobs", "/jobs/job", "/jobs/job?view=today", livePath].map(async (path) => {
+        const { status, body } = await f.rawCall("customer", "GET", path);
+        expect(status).toBe(200);
+        // The departure itself was told to the customer, in a notice.
+        return { ...body.data, unreadCount: null };
+      }));
+    } finally { f.db.close(); }
+  };
+  try {
+    const nothing = await customerReads(async () => {});
+    expect(await customerReads(async (f) => { at(start - trip - minute); await f.setOff("worker", "assignment", "crew_and_customer"); })).toEqual(nothing);
+    expect(await customerReads(async (f) => {
+      at(start - 60 * minute); await f.setOff("helper", "second-assignment", "crew_only");
+      at(start - 50 * minute); await attend(f, "helper", "second-assignment", "arrival", "needs_review");
+    })).toEqual(nothing);
+  } finally { clock.mockRestore(); }
+});
+
+const stopWorkerd: (() => Promise<void>)[] = [];
+afterAll(async () => { for (const stop of stopWorkerd) await stop(); });
 
 // Production D1 has refused statements that SQLite here accepts, for their size, depth or memory.
-test("the departure notice, the position write, its withdrawal and both maps run on workerd", async () => {
+async function onWorkerd() {
   const dir = await mkdtemp(join(tmpdir(), "field-live-workerd-"));
-  disposeWorkerd = () => rm(dir, { recursive: true, force: true });
+  stopWorkerd.push(() => rm(dir, { recursive: true, force: true }));
   const configPath = join(dir, "wrangler.json");
   await Bun.write(configPath, JSON.stringify({ name: "field-live-test", compatibility_date: "2026-11-01",
     d1_databases: [{ binding: "DB", database_name: "test", database_id: "test" }],
     ratelimits: [{ name: "LIMIT", namespace_id: "1", simple: { limit: 3, period: 60 } }] }));
   // In memory only: the developer's own local database under .wrangler is never opened.
   const proxy = await getPlatformProxy<{ DB: D1Database; LIMIT: RateLimit }>({ configPath, persist: false, remoteBindings: false });
-  disposeWorkerd = async () => { await proxy.dispose(); await rm(dir, { recursive: true, force: true }); };
+  stopWorkerd.unshift(() => proxy.dispose());
   const workerd = proxy.env.DB;
   const migrations = new URL("../migrations/", import.meta.url);
   for (const file of [...new Bun.Glob("*.sql").scanSync(migrations.pathname)].sort()) {
@@ -884,8 +1087,29 @@ test("the departure notice, the position write, its withdrawal and both maps run
   const calls = { prepare: 0, batch: 0, query: 0 };
   const f = await fixture({
     prepare(sql: string) { calls.query++; return workerd.prepare(sql); },
-    batch: (statements: D1PreparedStatement[]) => workerd.batch(statements), calls, close() {},
+    batch(statements: D1PreparedStatement[]) { calls.batch++; calls.query -= statements.length; return workerd.batch(statements); }, calls, close() {},
   } as unknown as D1Database & Pick<TestD1, "calls" | "close">);
+  return { f, workerd, limit: proxy.env.LIMIT };
+}
+
+test("every read of a job with two open trips runs on workerd, also through its link", async () => {
+  const { f } = await onWorkerd();
+  const clock = spyOn(Date, "now").mockReturnValue(now);
+  try {
+    await staySignedIn(f);
+    await twoTrips(f, (moment) => { clock.mockReturnValue(moment); });
+    await f.db.prepare("INSERT INTO link_targets (token, kind, resource_id, required_scope, expires_at) VALUES ('link', 'job_update', 'job', 'customer-context', ?)")
+      .bind(end + trip).run();
+    const prepare = spyOn(f.db, "prepare");
+    expect(await screens(f)).toEqual(twoTripsRead);
+    expect((await f.rawCall("customer", "GET", "/jobs/job?view=today")).body).toMatchObject({ data: { job: { visit: { visitId: "next", status: "on_the_way" } } } });
+    expect((await f.rawCall("customer", "GET", "/links/link")).body).toMatchObject({ data: { kind: "job", record: { job: { otherLiveVisits: [{ visitId: "visit" }] } } } });
+    expect(Math.max(...prepare.mock.calls.map(([sql]) => Buffer.byteLength(sql)))).toBeLessThanOrEqual(100_000);
+  } finally { clock.mockRestore(); }
+}, 30_000);
+
+test("the departure notice, the position write, its withdrawal and both maps run on workerd", async () => {
+  const { f, workerd, limit } = await onWorkerd();
   const clock = spyOn(Date, "now").mockReturnValue(now);
   try {
     expect((await f.ping("worker")).status).toBe(404);
@@ -912,7 +1136,7 @@ test("the departure notice, the position write, its withdrawal and both maps run
     expect((await f.rawCall("worker", "POST", "/session/end")).status).toBe(200);
     expect(await f.rows()).toEqual(["helper"]);
 
-    f.env.LIVE_LOCATION_LIMIT = proxy.env.LIMIT;
+    f.env.LIVE_LOCATION_LIMIT = limit;
     const statuses: number[] = [];
     for (let i = 0; i < 4; i++) statuses.push((await f.rawCall("foreman", "PUT", locationPath, { latitude: 12, longitude: 34 })).status);
     expect(statuses).toEqual([200, 200, 200, 429]);
