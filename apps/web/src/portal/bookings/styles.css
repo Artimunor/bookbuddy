@@ -1,0 +1,8 @@
+.bookings-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem; }
+
+/* One set of columns across the groups, so statuses and dates can be scanned down the page. */
+@media (width >= 60rem) {
+  .bookings-list .bb-row-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 1.5rem; }
+  .bookings-list .bb-row-side { display: grid; grid-template-columns: minmax(0, 13rem) minmax(0, 1fr); gap: 1.5rem; }
+  .bookings-list .bb-badge { justify-self: start; }
+}
