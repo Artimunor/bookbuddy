@@ -38,7 +38,8 @@ function RatingPage({ id }: { id: string }) {
       : data.status === "unavailable" ? <EmptyState glyph="star" title={data.reason === "expired" ? t("web.portal.closeout.ratingExpired") : data.reason === "already_rated" ? t("web.portal.closeout.ratingDone") : t("web.portal.closeout.ratingUnavailable")} />
       : <Card><div className="space-y-6">
           <div className="rating-choice"><StarRating label={t("web.portal.closeout.howWas", { provider })} value={stars} disabled={busy}
-            starLabel={count => t("web.portal.closeout.stars", { count })} onValueChange={setStars} /></div>
+            starLabel={count => t("web.portal.closeout.stars", { count })} onValueChange={setStars} />
+            <p className="mt-2 text-supporting text-muted">{t("web.portal.closeout.ratingOptional")}</p></div>
           <label className="bb-field"><span className="text-label">{t("web.portal.closeout.comment")}</span><textarea className="bb-input" dir="auto" maxLength={4000} value={comment} disabled={busy} rows={5} onChange={event => setComment(event.target.value)} /></label>
         </div></Card>)}
   </Frame>;

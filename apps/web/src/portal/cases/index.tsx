@@ -85,7 +85,7 @@ function CasePage({ id, caseId }: { id: string; caseId: string }) {
   const jobPath = `/portal/jobs/${encodeURIComponent(id)}`;
   const receipt = data?.receipt;
   const finished = receipt?.state === "resolved" || receipt?.state === "closed";
-  function facts({ receipt, history, job, affectedItem, bill }: Participant): FactListProps["items"] {
+  function facts({ receipt, history, job, affectedItem, bill, signOff }: Participant): FactListProps["items"] {
     const clock = (at: number) => <PortalClock at={at} zone={job.siteZone} />;
     const { state, nextUpdateAt } = receipt;
     const promised = state === "open" ? [
@@ -99,6 +99,7 @@ function CasePage({ id, caseId }: { id: string; caseId: string }) {
       ...(affectedItem ? [{ label: t("web.portal.closeout.casePart"), value: <LineLabel {...affectedItem.label} /> }] : []),
       ...(bill ? [{ label: t("web.portal.closeout.billNumber"), value: <bdi>{bill.number}</bdi> }] : []),
       { label: t("web.portal.closeout.caseOwner"), value: <bdi>{receipt.caseOwnerDisplayName}</bdi> },
+      ...(signOff ? [{ label: t("web.portal.closeout.signedByLabel"), value: <><bdi>{signOff.actorDisplayName}</bdi><span className="block text-supporting text-muted">{clock(signOff.at)}</span></> }] : []),
     ];
   }
   const evidence = (event: { id: string; evidence: Participant["report"]["evidence"] }) => <AttachmentThumb caller="case" parentScopeId={event.id}
