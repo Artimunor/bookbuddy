@@ -72,6 +72,9 @@ const mailRetries = "(SELECT count(*) FROM effect_claims prior WHERE prior.effec
 const nextMailTry = `(SELECT at FROM clock) + CASE e.kind ${persistentMail.map(({ kind, retryGaps }) =>
   `WHEN '${kind}' THEN '${JSON.stringify(retryGaps)}' ->> min(${mailRetries}, ${retryGaps!.length - 1})`).join(" ")}
   ELSE '${JSON.stringify(mailRetryGaps)}' ->> ${mailRetries} END`;
+// Support mail shares the provider's daily allowance with sign-in codes, and anyone can send support messages.
+const maxPersistentSends = 20;
+const dayMs = 24 * 60 * 60_000;
 const leaseMs = 60_000;
 const effectClock = "WITH clock(at) AS (VALUES (?))";
 const claimClock = `${effectClock}, case_steward_config(account_id) AS (VALUES (?))`;
@@ -89,6 +92,16 @@ export async function runEffectBatch(env: Bindings, keys: readonly string[] | nu
   const mail = createMailDelivery(env);
   // An attempt that was cut off may have reached the provider.
   const repeatableKinds = mail?.refusesDuplicates ? persistentKinds : "NULL";
+  // The provider counts its daily allowance by UTC day. A try that never reached it costs nothing, and one
+  // still open may yet reach it. The first mail put off to the next day shows that the budget is spent, which
+  // saves the count for every further message of a flood.
+  const today = now - now % dayMs, tomorrow = today + dayMs;
+  const persistentSends = `CASE WHEN EXISTS (SELECT 1 FROM effect_outbox e WHERE e.state = 'pending' AND e.due_at = ${tomorrow}
+      AND e.kind IN (${persistentKinds})) THEN ${maxPersistentSends}
+    ELSE (SELECT count(*) FROM effect_outbox e CROSS JOIN effect_claims c ON c.effect_id = e.id
+      WHERE e.state IN ('pending', 'claimed', 'delivered', 'failed', 'unknown') AND e.due_at >= ${today} AND e.kind IN (${persistentKinds})
+        AND c.claimed_at >= ${today} AND c.result_code IS NOT 'released' AND (c.started_at IS NOT NULL OR c.result_code IS NULL)) END`;
+  const persistentDue = `e.state = 'pending' AND ${target} AND e.kind IN (${persistentKinds}) AND e.due_at <= ? AND e.expires_at > ?`;
   // Claim + input in one transactional batch. Bound each sweep; pending work
   // left by a missed wake stays in the ledger for the next scheduled pass.
   const claimResults = await db.batch([
@@ -126,12 +139,13 @@ export async function runEffectBatch(env: Bindings, keys: readonly string[] | nu
         SELECT e.id, e.kind, e.due_at, e.expires_at, e.resource_ref, e.push_cursor FROM effect_outbox e
         WHERE e.state = 'pending' AND ${target} AND e.kind NOT IN (${persistentKinds}) AND e.due_at <= ? AND e.expires_at > ? AND (${eligible})
         ORDER BY e.due_at, e.id LIMIT ${maxClaim}
+      ), patient AS MATERIALIZED (
+        SELECT e.id, e.kind, e.due_at, e.expires_at, e.resource_ref, e.push_cursor FROM effect_outbox e
+        WHERE ${persistentDue} AND (${persistentEligible}) ORDER BY e.due_at, e.rowid LIMIT ${maxMailClaim}
       ), due AS MATERIALIZED (
-        SELECT * FROM prompt UNION ALL SELECT * FROM (
-          SELECT e.id, e.kind, e.due_at, e.expires_at, e.resource_ref, e.push_cursor FROM effect_outbox e
-          WHERE e.state = 'pending' AND ${target} AND e.kind IN (${persistentKinds}) AND e.due_at <= ? AND e.expires_at > ? AND (${persistentEligible})
-          ORDER BY e.due_at, e.rowid LIMIT max(0, min(${maxClaim} - (SELECT count(*) FROM prompt),
-            ${maxMailClaim} - (SELECT count(*) FROM prompt WHERE kind IN (${mailKinds})))))
+        SELECT * FROM prompt UNION ALL SELECT * FROM (SELECT * FROM patient LIMIT max(0, min(
+          ${maxClaim} - (SELECT count(*) FROM prompt), ${maxMailClaim} - (SELECT count(*) FROM prompt WHERE kind IN (${mailKinds})),
+          coalesce((SELECT ${maxPersistentSends} - ${persistentSends} FROM patient LIMIT 1), 0))))
       ), mail_due AS (
         SELECT id FROM due WHERE kind IN (${mailKinds}) ORDER BY due_at, id LIMIT ${maxMailClaim}
       ), ${pushPrefixes(mailAndPushSlots)}, attempts AS MATERIALIZED (
@@ -145,8 +159,14 @@ export async function runEffectBatch(env: Bindings, keys: readonly string[] | nu
       INSERT INTO effect_claims (effect_id, attempt, claim_id, fence, claimed_at, lease_until, started_at, push_through)
       SELECT id, attempt, ?, attempt, ?, min(expires_at, ?), CASE WHEN through IS NOT NULL THEN (SELECT at FROM clock) END, through FROM attempts`)
       .bind(now, steward, ...keyArgs, now, now, ...keyArgs, now, now, claim, now, now + leaseMs),
-    db.prepare(`UPDATE effect_outbox SET state = 'claimed'
-      WHERE state = 'pending' AND id IN (SELECT effect_id FROM effect_claims WHERE claim_id = ?)`).bind(claim),
+    // Persistent mail is due when it is claimed, so what was sent today is found by its due time.
+    db.prepare(`UPDATE effect_outbox SET state = 'claimed', due_at = CASE WHEN kind IN (${persistentKinds}) THEN ? ELSE due_at END
+      WHERE state = 'pending' AND id IN (SELECT effect_id FROM effect_claims WHERE claim_id = ?)`).bind(now, claim),
+    // Waiting for the budget does not use up the time a message has to arrive.
+    db.prepare(`WITH waiting AS MATERIALIZED (SELECT e.id FROM effect_outbox e WHERE ${persistentDue}),
+        budget AS MATERIALIZED (SELECT ${persistentSends} AS sends FROM waiting LIMIT 1)
+      UPDATE effect_outbox SET due_at = ${tomorrow}, expires_at = expires_at + ${tomorrow} - due_at
+      FROM waiting, budget WHERE effect_outbox.id = waiting.id AND budget.sends >= ${maxPersistentSends}`).bind(...keyArgs, now, now),
     recoverTranslations(db, target, keyArgs, 2 * maxClaim),
     db.prepare(`${effectClock} SELECT e.id, e.kind, c.attempt, c.lease_until, e.dedupe_key, ${claimResource} AS resource_ref
       FROM effect_claims c JOIN effect_outbox e ON e.id = c.effect_id

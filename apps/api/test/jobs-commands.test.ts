@@ -1149,3 +1149,50 @@ test("sign-in codes are claimed and sent before support messages that waited lon
     expect(f.sent.slice(2).every(({ body }) => body.to[0] === "support@example.test")).toBe(true);
   } finally { f.close(); }
 });
+
+test("at most 20 support sends reach the provider in a UTC day and the rest goes out on later days, oldest first", async () => {
+  const f = await supportMail();
+  try {
+    const untilMidnight = (24 * hour - tuesday % (24 * hour)) / 60_000 - 1;
+    await f.stack(150);
+    await f.sweepFor(untilMidnight);
+    expect(f.sent).toHaveLength(20);
+    // A message that arrives after the budget is spent waits too, and a code does not.
+    await f.submit(null, { message: "Cannot sign in" });
+    const start = { email: "code@example.test", deviceId: "device", transport: "native" } as unknown as Parameters<typeof f.call>[2];
+    expect((await f.call("/auth/email/start", null, start, false)).status).toBe(200);
+    await f.run();
+    expect(f.sent.splice(20).map(({ body }) => body.to)).toEqual([["code@example.test"]]);
+    for (let day = 2; day <= 7; day++) {
+      await f.sweepFor(dayMinutes);
+      expect(f.sent).toHaveLength(day * 20);
+    }
+    await f.sweepFor(2 * dayMinutes); // The last ones waited longer than the week they have to arrive.
+    expect(f.sent).toHaveLength(151);
+    for (let day = 0; day < 7; day++) {
+      expect(f.sent.slice(day * 20, day * 20 + 20).map(({ body }) => body.subject).sort()).toEqual(Array.from({ length: 20 }, (_, i) =>
+        `Plan Nearby support case-${String(day * 20 + i + 1).padStart(3, "0")}: Access`));
+    }
+    expect((await f.db.prepare("SELECT DISTINCT state FROM effect_outbox WHERE kind = 'support_intake'").all()).results).toEqual([{ state: "delivered" }]);
+  } finally { f.close(); }
+});
+
+test("refused support sends count against the day's budget and tries that never reached the provider do not", async () => {
+  const f = await supportMail(quota);
+  try {
+    const untilMidnight = (24 * hour - tuesday % (24 * hour)) / 60_000 - 1;
+    f.env.SUPPORT_EMAIL = undefined;
+    await f.stack(30);
+    await f.run();
+    await f.run();
+    expect(f.sent).toHaveLength(0);
+    expect(await f.db.prepare("SELECT count(*) FROM effect_outbox WHERE state = 'failed'").first("count(*)")).toBe(30);
+    await f.db.batch([f.db.prepare("DELETE FROM effect_claims"), f.db.prepare("DELETE FROM effect_outbox"), f.db.prepare("DELETE FROM support_cases")]);
+    f.env.SUPPORT_EMAIL = "support@example.test";
+    await f.stack(15);
+    await f.sweepFor(untilMidnight);
+    expect(f.sent).toHaveLength(20);
+    await f.sweepFor(dayMinutes);
+    expect(f.sent).toHaveLength(40);
+  } finally { f.close(); }
+});
