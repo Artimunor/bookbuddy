@@ -3,7 +3,7 @@ import type { PlaceDetails, PlaceList, PlacePersonPatch } from "@plannearby/api-
 import { looksLikeAccessCode } from "@plannearby/domain";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
-import { ActionLink, Button, Card, Dialog, Dock, EmptyState, ErrorState, Glyph, LoadingState, Select, TextField } from "../../ui";
+import { ActionLink, Button, Card, Dialog, Dock, EmptyState, ErrorState, Glyph, LoadingState, Picker, TextField } from "../../ui";
 import { Frame, stageLabel, usePortal, viewerTime } from "../now/common";
 import { storeCheckedOpening, takeCheckedOpening } from "../notifications/handoff";
 import { usePendingOperation } from "../session/pending-operation";
@@ -230,9 +230,8 @@ function PlaceDetailPage({ id }: { id: string }) {
     <Dialog open={!!invitationAction} onOpenChange={open=>{if(!open) setInvitationAction(null);}} title={invitationAction?.action === "reissue" ? t("web.portal.ps.reissueInvite") : t("web.portal.ps.withdrawInvite")} description={invitationAction?.action === "reissue" ? t("web.portal.ps.reissueEffect",{email:invitationAction.email}) : t("web.portal.ps.withdrawEffect",{email:invitationAction?.email ?? ""})} closeLabel={t("web.portal.work.close")}><Button disabled={busy || checking} onClick={manageInvitation}>{t("web.portal.ps.confirm")}</Button></Dialog>
     {place.actions.changeApprover && <>
       <Card footer={<Button variant="secondary" disabled={!successor || busy || checking} onClick={()=>setConfirm(true)}>{t("web.portal.ps.changeApprover")}</Button>}>
-        <Select label={t("web.portal.ps.changeApprover")} value={successor} disabled={busy || checking} onChange={e=>setSuccessor(e.target.value)}>
-          <option value="">{t("web.portal.ps.choosePerson")}</option>{place.people.filter(p=>!p.isNamedApprover).map(p=><option key={p.accountId} value={p.accountId}>{p.displayName}</option>)}
-        </Select>
+        <Picker label={t("web.portal.ps.changeApprover")} placeholder={t("web.portal.ps.choosePerson")} value={successor} disabled={busy || checking} onSelect={setSuccessor}
+          options={place.people.filter(p=>!p.isNamedApprover).map(p=>({ value: p.accountId, name: p.displayName }))} />
       </Card>
       <Dialog open={confirm} onOpenChange={setConfirm} title={t("web.portal.ps.confirmApprover")} description={t("web.portal.ps.approverEffect", { name: place.people.find(p=>p.accountId===successor)?.displayName ?? "" })} closeLabel={t("web.portal.work.close")}><Button disabled={busy} onClick={changeApprover}>{t("web.portal.ps.confirm")}</Button></Dialog>
     </>}

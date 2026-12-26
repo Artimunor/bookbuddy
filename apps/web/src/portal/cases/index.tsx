@@ -1,7 +1,7 @@
 import { appendCaseEventRoute, getJobCompletionRoute, getProblemCaseRoute, listJobCasesRoute, submitProblemCaseRoute, type CompletionProjection, type LinkOpening, type ProblemCaseProjection, type RouteRequest } from "@plannearby/api-contract";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
-import { ActionLink, Badge, Button, Card, Dock, ErrorState, LoadingState, SegmentedControl, Select, SwitchRow } from "../../ui";
+import { ActionLink, Badge, Button, Card, Dock, ErrorState, LoadingState, Picker, SegmentedControl, SwitchRow } from "../../ui";
 import { jobTitle, Frame } from "../now/common";
 import { takeCheckedOpening } from "../notifications/handoff";
 import { Authored, CommandState, useCloseout, useScopeKey } from "../completion/common";
@@ -35,10 +35,9 @@ function NewCase({ id }: { id: string }) {
           {value:"bill",label:t("web.portal.closeout.bill")}, {value:"timing",label:t("web.portal.closeout.timing")},
           {value:"other",label:t("web.portal.closeout.other")},
         ]} />
-      {scope && <Select label={t("web.portal.closeout.affected")} value={affected} onChange={event => setAffected(event.target.value)}>
-        <option value="">{t("web.portal.closeout.none")}</option>
-        {scope.approvedScope.lines.map((line, index) => <option value={index + 1} key={index}>{line.label.reading?.status === "ready" ? line.label.reading.text : line.label.original.text}</option>)}
-      </Select>}
+      {scope && <Picker label={t("web.portal.closeout.affected")} value={affected} onSelect={setAffected}
+        options={[{ value: "", name: t("web.portal.closeout.none") },
+          ...scope.approvedScope.lines.map((line, index) => ({ value: String(index + 1), name: line.label.reading?.status === "ready" ? line.label.reading.text : line.label.original.text }))]} />}
       <label className="bb-field"><span className="text-label">{t("web.portal.closeout.description")}</span><textarea className="bb-input" rows={5} dir="auto" maxLength={4000} value={description} onChange={event => setDescription(event.target.value)} /></label>
       {previewReady && preview && <SwitchRow label={t("web.portal.media.whoSees", { name: preview.providerName })} checked={share} onCheckedChange={setShare} />}
       {previewReady && !preview && <p className="text-supporting text-muted">{t("web.portal.closeout.noProvider")}</p>}

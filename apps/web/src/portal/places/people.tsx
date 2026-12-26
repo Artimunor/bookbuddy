@@ -1,6 +1,6 @@
 import type { PlaceDetails, PlacePersonPatch } from "@plannearby/api-contract";
 import { useState } from "react";
-import { Button, Dialog, Select, SwitchRow } from "../../ui";
+import { Button, Dialog, Picker, SwitchRow } from "../../ui";
 import { usePortal } from "../now/common";
 
 type Person = PlaceDetails["people"][number];
@@ -38,10 +38,8 @@ export function PlacePersonDialog({ person, place, busy, close, save }: {
       <SwitchRow label={t("web.portal.ps.personView")} checked={view} disabled={person.isOwner || message || approve} onCheckedChange={setView} />
       <SwitchRow label={t("web.portal.ps.personMessage")} checked={message} disabled={!view} onCheckedChange={setMessage} />
       <SwitchRow label={t("web.portal.ps.personApprove")} checked={approve} disabled={!place.actions.changeApprover || !view || !canView} onCheckedChange={setApprove} />
-      {needsSuccessor && <Select label={t("web.portal.ps.changeApprover")} value={successor} onChange={event => setSuccessor(event.target.value)}>
-        <option value="">{t("web.portal.ps.choosePerson")}</option>
-        {replacements.map(other => <option key={other.accountId} value={other.accountId}>{other.displayName}</option>)}
-      </Select>}
+      {needsSuccessor && <Picker label={t("web.portal.ps.changeApprover")} placeholder={t("web.portal.ps.choosePerson")} value={successor} onSelect={setSuccessor}
+        options={replacements.map(other => ({ value: other.accountId, name: other.displayName }))} />}
     </fieldset>
     {(needsSuccessor || (approve && !person.isNamedApprover)) && <p>{t("web.portal.ps.verifiedApprover")}</p>}
     {nextApprover && <p>{t("web.portal.ps.approverEffect", { name: nextApprover.displayName })}</p>}

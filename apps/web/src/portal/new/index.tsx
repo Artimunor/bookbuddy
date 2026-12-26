@@ -3,7 +3,7 @@ import { attachmentIdSchema, operationIdSchema, type PlaceDetails, type PlaceLis
 import { looksLikeAccessCode, MAX_UNCLAIMED_REQUESTS_PER_REQUESTER } from "@plannearby/domain";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, Outlet, useLocation, useNavigate, useOutletContext } from "react-router";
-import { ActionLink, Button, Card, Dialog, Dock, ErrorState, LoadingState, Picker, SegmentedControl, Select, TextField } from "../../ui";
+import { ActionLink, Button, Card, Dialog, Dock, ErrorState, LoadingState, Picker, SegmentedControl, TextField } from "../../ui";
 import { Frame, usePortal, viewerTime } from "../now/common";
 import { takeCheckedOpening } from "../notifications/handoff";
 import { languageFlag } from "../reading-languages";
@@ -115,6 +115,9 @@ export function RequestPlace() {
   }
   async function more() { if (!list?.cursor || loadingMore) return; setLoadingMore(true); setActionFailed(false); try { const r = await api.listPlaces({cursor:list.cursor}); if (r.ok) setList(previous => previous ? {...r.data,places:[...previous.places,...r.data.places]} : r.data); else setActionFailed(true); } finally { setLoadingMore(false); } }
   const blocked = looksLikeAccessCode(draft.note);
+  // The chosen place may sit on a page of the list that is not loaded.
+  const chosen = draft.place;
+  const places = !list ? [] : chosen && !list.places.some(p => p.id === chosen.id) ? [chosen, ...list.places] : list.places;
   const blockReason = !draft.text.trim() ? t("web.portal.ps.blockDescription")
     : restoring ? t("web.portal.ps.blockBusy")
     : !draft.place ? t("web.portal.ps.blockNoPlace")
@@ -130,9 +133,9 @@ export function RequestPlace() {
     <header className="space-y-1"><p className="text-supporting text-muted">{t("web.portal.ps.requestProgress", { step: 2 })}</p><h1 className="text-page-title">{t("web.portal.ps.placeAccess")}</h1></header>
     {failed && !list && <ErrorState title={t("web.portal.work.failed")} retryLabel={t("web.portal.work.retry")} onRetry={() => setGeneration((n) => n + 1)} />}{(actionFailed || draft.restore?.failed) && <p role="alert">{t("web.portal.work.failed")}</p>}{((!list && !failed) || restoring) && <LoadingState label={t("web.portal.work.loading")} />}
     <Card><div className="space-y-3">
-      {list && <><Select label={t("web.portal.ps.choosePlace")} hint={t("web.portal.ps.choosePlaceHint")} disabled={loading || mediaBusy || restoring} value={draft.place?.id ?? ""} onChange={e=>void select(e.target.value)}>
-        <option value="">{t("web.portal.ps.noPlaceSelected")}</option>{list.places.map(p=><option key={p.id} value={p.id}>{p.state === "pending_location" ? t("web.portal.ps.placeNeedsLocation", { alias: p.alias }) : p.alias}</option>)}
-      </Select>{list.hasMore && <Button variant="secondary" disabled={loadingMore} onClick={()=>void more()}>{t("web.portal.work.more")}</Button>}</>}
+      {list && <><Picker label={t("web.portal.ps.choosePlace")} hint={t("web.portal.ps.choosePlaceHint")} disabled={loading || mediaBusy || restoring} value={draft.place?.id ?? ""} onSelect={id=>void select(id)}
+        options={[{ value: "", name: t("web.portal.ps.noPlaceSelected") },
+          ...places.map(p => ({ value: p.id, name: p.state === "pending_location" ? t("web.portal.ps.placeNeedsLocation", { alias: p.alias }) : p.alias }))]} />{list.hasMore && <Button variant="secondary" disabled={loadingMore} onClick={()=>void more()}>{t("web.portal.work.more")}</Button>}</>}
       {draft.place?.address && <p className="text-supporting text-muted" dir="auto">{draft.place.address}</p>}
       {draft.place?.state === "pending_location" && !locating && (draft.place.actions.setPin
         ? <Button variant="secondary" disabled={loading} onClick={()=>setLocating(true)}>{t("web.portal.map.setPin")}</Button>
