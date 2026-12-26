@@ -10,6 +10,24 @@
 .bb-map-picker .bb-map-heading { display: grid; gap: 0.25rem; }
 .bb-map-picker .bb-map-address { font-weight: 600; }
 .bb-map-picker .bb-map-stage { block-size: clamp(16rem, 48dvh, 28rem); }
+/* Leaves the zoom buttons free: another zoom level may still have its tiles. */
+.bb-map-failure {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  inline-size: min(17rem, 100% - 2rem);
+  block-size: fit-content;
+  margin: auto;
+  padding: 1rem;
+  border: 1px solid var(--beacon-color-separator);
+  border-radius: var(--radius-input);
+  background: var(--beacon-color-surface);
+  text-align: center;
+  text-wrap: balance;
+  cursor: default;
+}
 /* Only a keyboard needs these instructions, so they appear with its focus ring. */
 .bb-map-picker .bb-map-stage:not(:focus-visible) + .bb-map-keys { display: none; }
 

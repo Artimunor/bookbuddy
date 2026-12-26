@@ -43,6 +43,8 @@ export function PlacePinStep({ place, onPlace, onClose }: { place: PlaceDetails;
       dropHere: t("web.portal.map.dropHere"),
       attribution: t("web.portal.map.attribution"),
       keys: t("web.portal.map.pinKeys"),
+      notLoaded: t("web.portal.map.notLoaded"),
+      retry: t("web.portal.work.retry"),
     }} actions={<>
       {pin && <Button disabled={checking} pending={busy} onClick={() =>
         command.start({ operationId: crypto.randomUUID(), expectedRevision: place.revision, pin })}>{t("web.portal.map.confirmPin")}</Button>}

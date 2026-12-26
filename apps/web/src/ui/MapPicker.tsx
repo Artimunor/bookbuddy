@@ -10,6 +10,7 @@ import {
   type GeoCoords,
   type MapPickerProps,
   type MapViewport,
+  type SlippyTile,
 } from "@plannearby/domain";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { Button } from "./controls";
@@ -27,7 +28,7 @@ type Gesture = { start: Point; moved: boolean; multi: boolean; pinch: { distance
 export type MapView = { center: GeoCoords; zoom: number };
 
 type MapPickerWebProps = Omit<MapPickerProps, "labels"> & {
-  labels: MapPickerProps["labels"] & { keys: string };
+  labels: MapPickerProps["labels"] & { keys: string; notLoaded: string; retry: string };
   /** Where the map opens while the place has no pin; the whole world when nothing is known. */
   startView?: MapView;
   /** The written address, to compare with the map. */
@@ -37,6 +38,12 @@ type MapPickerWebProps = Omit<MapPickerProps, "labels"> & {
 };
 
 const clampZoom = (zoom: number) => Math.min(MAP_PICKER_ZOOM_RANGE.max, Math.max(MAP_PICKER_ZOOM_RANGE.min, zoom));
+
+/** How much of the map the given tiles cover, from 0 to 1. */
+function coverage(tiles: readonly SlippyTile[], { width, height }: MapViewport) {
+  const span = (start: number, size: number, limit: number) => Math.max(0, Math.min(limit, start + size) - Math.max(0, start));
+  return tiles.reduce((area, tile) => area + span(tile.left, tile.size, width) * span(tile.top, tile.size, height), 0) / (width * height);
+}
 
 export function MapPicker({ value, initialCenter, startView, address, actions, onChange, disabled = false, labels }: MapPickerWebProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -57,6 +64,25 @@ export function MapPicker({ value, initialCenter, startView, address, actions, o
   const viewport = useMemo(() => mapViewportAt(view.center, view.zoom, size.width, size.height), [view, size]);
   const tileUrl = MAP_TILE_URLS[useMapScheme()];
   const tiles = useMemo(() => buildSlippyTileGrid(viewport, tileUrl), [viewport, tileUrl]);
+  const [tileStates, setTileStates] = useState<Record<string, "loaded" | "failed">>({});
+  const settle = (url: string, state: "loaded" | "failed") => setTileStates(previous => previous[url] === state ? previous : { ...previous, [url]: state });
+  // Gaps at the edge leave enough to recognise a building by; a mostly empty map does not, so it takes no pin.
+  const readable = coverage(tiles.filter(tile => tileStates[tile.url] === "loaded"), viewport) >= 0.5;
+  const unloadable = coverage(tiles.filter(tile => tileStates[tile.url] === "failed"), viewport) > 0.5;
+  const [attempt, setAttempt] = useState(0);
+  // Kept until the map shows again, so moving a failed map does not make the message blink.
+  const [broken, setBroken] = useState(false);
+  useEffect(() => {
+    if (readable) setBroken(false);
+    else if (unloadable) setBroken(true);
+  }, [readable, unloadable]);
+  function retry() {
+    setTileStates({});
+    setBroken(false);
+    setAttempt(count => count + 1);
+    // The button disappears with the message.
+    stageRef.current?.focus({ preventScroll: true });
+  }
   const pin = value ? projectToViewport(value, viewport) : null;
 
   function update(change: (viewport: MapViewport) => MapViewport) {
@@ -136,10 +162,10 @@ export function MapPicker({ value, initialCenter, startView, address, actions, o
     }
     gesture.current = null;
     setDragging(false);
-    if (event.type === "pointerup" && current && !current.moved && !current.multi && !disabled) onChange(unprojectFromViewport(local(event), viewport));
+    if (event.type === "pointerup" && current && !current.moved && !current.multi && !disabled && readable) onChange(unprojectFromViewport(local(event), viewport));
   }
   function dropAtCentre() {
-    if (!disabled) onChange(unprojectFromViewport({ x: viewport.width / 2, y: viewport.height / 2 }, viewport));
+    if (!disabled && readable) onChange(unprojectFromViewport({ x: viewport.width / 2, y: viewport.height / 2 }, viewport));
   }
   function key(event: KeyboardEvent<HTMLDivElement>) {
     if (event.target !== event.currentTarget) return;
@@ -187,7 +213,7 @@ export function MapPicker({ value, initialCenter, startView, address, actions, o
         onKeyDown={key}
         onDoubleClick={zoomInAt}
       >
-        <div key={tileUrl} className="bb-map-tiles" aria-hidden="true">
+        <div key={`${tileUrl}:${attempt}`} className="bb-map-tiles" aria-hidden="true">
           {tiles.map(tile => (
             <img
               key={tile.key}
@@ -198,8 +224,9 @@ export function MapPicker({ value, initialCenter, startView, address, actions, o
               referrerPolicy="strict-origin"
               draggable={false}
               className="bb-map-tile"
-              onError={event => { event.currentTarget.style.visibility = "hidden"; }}
-              style={{ left: `${tile.left}px`, top: `${tile.top}px`, width: `${tile.size + 1}px`, height: `${tile.size + 1}px` }}
+              onLoad={() => settle(tile.url, "loaded")}
+              onError={() => settle(tile.url, "failed")}
+              style={{ visibility: tileStates[tile.url] === "failed" ? "hidden" : undefined, left: `${tile.left}px`, top: `${tile.top}px`, width: `${tile.size + 1}px`, height: `${tile.size + 1}px` }}
             />
           ))}
         </div>
@@ -214,10 +241,14 @@ export function MapPicker({ value, initialCenter, startView, address, actions, o
           <button type="button" className="bb-map-ctrl" aria-label={labels.zoomOut} disabled={view.zoom <= MAP_PICKER_ZOOM_RANGE.min} onClick={() => zoomBy(-1)}>−</button>
         </div>
         <span className="bb-map-attribution">{labels.attribution}</span>
+        {broken && <div className="bb-map-failure" onPointerDown={event => event.stopPropagation()} onDoubleClick={event => event.stopPropagation()}>
+          <p role="alert" className="text-label">{labels.notLoaded}</p>
+          <Button variant="secondary" onClick={retry}>{labels.retry}</Button>
+        </div>}
       </div>
       <p id={keysId} className="bb-map-keys text-supporting text-muted">{labels.keys}</p>
       <div className="bb-card-footer">
-        <Button variant="secondary" disabled={disabled} onClick={dropAtCentre}>{labels.dropHere}</Button>
+        <Button variant="secondary" disabled={disabled} aria-disabled={!readable} onClick={dropAtCentre}>{labels.dropHere}</Button>
         {actions}
       </div>
     </section>
