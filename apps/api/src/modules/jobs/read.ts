@@ -16,7 +16,7 @@ import { readyAttachmentSql } from "../media/policy";
 import { unreadCounts } from "../notifications/unread";
 import type { UnreadCounts } from "../notifications/unread";
 import { placeCapability } from "../places/policy";
-import { approvedVersion, bookingGrant, confirmationMode, confirmedWindow, noWithdrawal } from "../schedule/policy";
+import { approvedVersion, bookingGrant, confirmationMode, confirmedWindow, noWithdrawal, proposedByOther } from "../schedule/policy";
 import { workerHomeOffers } from "../schedule/shifts";
 import { documentTranslation } from "../translation/documents";
 import { foremanScope, handoffPreviewDeadlinesSql, handoffRecipientAllowed, initialHandoffAllowed, latestHandoff,
@@ -105,7 +105,7 @@ const canApprove = (v: string) => `p.named_approver_id = s.account_id AND s.acco
 const nextProposal = `SELECT w.id FROM (SELECT job.*, place.named_approver_id, place.state AS place_state, business.state AS business_state
     FROM jobs job JOIN places place ON place.id = job.place_id JOIN businesses business ON business.id = job.business_id) job
   JOIN visits v ON v.job_id = job.id JOIN visit_windows w ON w.visit_id = v.id AND w.state = 'proposed' ${confirmedWindow("v")}
-  WHERE job.id = j.id AND w.proposed_by <> s.account_id AND ${bookingGrant("s", "job")}
+  WHERE job.id = j.id AND ${proposedByOther("w", "s")} AND ${bookingGrant("s", "job")}
     AND ${confirmationMode("job", "v", "w", "booked")} IS NOT NULL
   ORDER BY w.replaces_window_id IS NOT NULL DESC, w.expires_at, w.id LIMIT 1`;
 

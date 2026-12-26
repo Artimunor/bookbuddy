@@ -154,6 +154,9 @@ export function likeForLike(j: string, booked: string, starts: string, ends: str
       WHERE change.job_id = ${j}.id AND change.state = 'approved' AND a.decision = 'approve' AND a.at >= ${booked}.confirmed_at)`;
 }
 
+// A customer confirms only what somebody else proposed, also when the same person works for the business.
+export const proposedByOther = (w: string, scope: string) => `${w}.proposed_by <> ${scope}.account_id`;
+
 export function confirmationMode(j: string, visit: string, w: string, booked: string) {
   return `CASE WHEN ${w}.state = 'proposed' AND ${w}.provider_authorized = 1 AND ${w}.proposed_at <= ${at}
     AND ${w}.expires_at > ${at} AND ${w}.starts_at > ${at} AND ${jobOpen(j)} AND ${unstarted(visit, booked)}

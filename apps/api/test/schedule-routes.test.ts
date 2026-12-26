@@ -264,6 +264,29 @@ test("short-notice reschedule waits for agreement, then moves the one shift; pre
   } finally { f.db.close(); clock.mockRestore(); }
 });
 
+test("whoever proposed a time is not offered to choose it as a customer, just as confirming refuses it", async () => {
+  const clock = spyOn(Date, "now").mockReturnValue(at);
+  const f = await fixture();
+  try {
+    await f.job("alpha");
+    expect((await f.call("foreman", "/jobs/alpha/windows", { body: write("propose", 0, booking("alpha", at + 3 * hour)) })).body)
+      .toMatchObject({ data: { visit: { offeredWindows: [{ confirmationMode: "booking" }] } } });
+    await f.db.batch([
+      f.db.prepare("INSERT INTO account_contexts (id, account_id, role) VALUES ('foreman-customer', 'foreman', 'customer')"),
+      f.db.prepare("INSERT INTO place_people (place_id, account_id, verified_from, history_from) VALUES ('alpha-place', 'foreman', 1, 1)"),
+      f.db.prepare(`INSERT INTO place_grants (id, place_id, account_id, capability, issuer_id, valid_from)
+        VALUES ('foreman-book', 'alpha-place', 'foreman', 'book', 'customer', 1)`),
+      f.db.prepare("UPDATE sessions SET active_context_id = 'foreman-customer' WHERE id = 'foreman-session'"),
+    ]);
+    const confirm = (actor: Actor) => f.call(actor, "/windows/alpha-window/confirm",
+      { body: write(`${actor}-confirm`, 1, { approvedQuoteVersionId: "alpha-version" }) });
+    for (const [actor, confirmationMode, status] of [["foreman", null, 409], ["delegate", "booking", 200]] as const) {
+      expect((await f.call(actor, "/jobs/alpha/windows")).body).toMatchObject({ data: { visits: [{ offeredWindows: [{ id: "alpha-window", confirmationMode }] }] } });
+      expect((await confirm(actor)).status).toBe(status);
+    }
+  } finally { f.db.close(); clock.mockRestore(); }
+});
+
 test("a like-for-like alternative is direct at exactly 24 hours, and withdrawing it never moves the visit", async () => {
   const clock = spyOn(Date, "now").mockReturnValue(at);
   const f = await fixture();

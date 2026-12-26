@@ -10,7 +10,7 @@ import type { SessionAccess } from "../auth/session";
 import { sharedMapTopics } from "../field/live-location";
 import {
   approvedQuoteJoin, capacity, confirmationMode, confirmedWindow, customer, foreman, freeWorkers, jobOpen,
-  likeForLike, noWithdrawal, scheduleAccess, targetId, unstarted, visitManager,
+  likeForLike, noWithdrawal, proposedByOther, scheduleAccess, targetId, unstarted, visitManager,
 } from "./policy";
 import { changedVisitJson } from "./read";
 import { scheduleReceipt } from "./receipts";
@@ -131,7 +131,7 @@ export function confirmWindow(ctx: RequestScope, session: SessionAccess, { param
     command: "schedule.confirm_window", input: [id, body], operationId, resultRef: id, authorize: { sql: mayConfirm },
     eligible: { sql: `EXISTS (SELECT 1 FROM schedule_job j ${approvedQuoteJoin()}
       JOIN visit_windows w ON w.id = ${targetId} JOIN visits v ON v.id = w.visit_id AND v.job_id = j.id ${confirmedWindow("v")}
-      WHERE q.id = ? AND v.revision = ? AND w.proposed_by <> scope.account_id AND ${confirmationMode("j", "v", "w", "booked")} IS NOT NULL)`,
+      WHERE q.id = ? AND v.revision = ? AND ${proposedByOther("w", "scope")} AND ${confirmationMode("j", "v", "w", "booked")} IS NOT NULL)`,
     params: [payload.approvedQuoteVersionId, expectedRevision] },
     ineligible: windowUnavailable,
     writes(guard) {

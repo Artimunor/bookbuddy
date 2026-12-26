@@ -40,7 +40,7 @@ export function visitJson(j: string, v: string, booked: string, scope: string) {
         THEN 'no_crew_available' ELSE 'as_agreed' END) END),
     'offeredWindows', json(${jsonArray(`SELECT json_object('id', w.id, 'startsAt', w.starts_at, 'endsAt', w.ends_at,
       'expiresAt', w.expires_at, 'proposedAt', w.proposed_at, 'replacesWindowId', w.replaces_window_id,
-      'confirmationMode', CASE WHEN NOT (${scope}.role = 'customer') OR ${customer(scope, j, true)}
+      'confirmationMode', CASE WHEN NOT (${scope}.role = 'customer') OR (${proposedByOther("w", scope)} AND ${customer(scope, j, true)})
         THEN ${confirmationMode(j, v, "w", booked)} END) AS value
       FROM visit_windows w WHERE w.visit_id = ${v}.id AND w.state = 'proposed' AND w.provider_authorized = 1
         AND w.proposed_at <= ${at} AND w.expires_at > ${at}
