@@ -72,7 +72,7 @@ const guides: Record<ContextRole, Guide> = {
     ],
   },
   provider_admin: {
-    glyph: "decision",
+    glyph: "handHeart",
     about: t => ({
       name: t("web.portal.help.guide.admin.name"),
       tagline: t("web.portal.help.guide.admin.tagline"),

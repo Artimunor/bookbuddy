@@ -5,6 +5,7 @@ import { I18nManager, Platform, Text, View } from "react-native";
 export type BeaconIconName =
   | "bell"
   | "hand"
+  | "handHeart"
   | "mic"
   | "camera"
   | "photo"
@@ -52,6 +53,7 @@ export type BeaconIconName =
 const svgPaths: Record<BeaconIconName, string> = {
   bell: "M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0",
   hand: "M18 11V6a2 2 0 0 0-4 0v4M14 10V4a2 2 0 0 0-4 0v6M10 10V5a2 2 0 0 0-4 0v9a6 6 0 0 0 6 6h1a7 7 0 0 0 7-7v-3a2 2 0 0 0-2-2h0a2 2 0 0 0-2 2",
+  handHeart: "M15 10.5 11.7 7.2a2.25 2.25 0 0 1 3.1-3.25l.2.25.2-.25a2.25 2.25 0 0 1 3.1 3.25ZM3 13v8m0-6 2.7-1.6a4 4 0 0 1 2-.5H12a1.75 1.75 0 0 1 0 3.5H9.5M3 19.4h3l2.6 1.2a4 4 0 0 0 1.7.4H14a4 4 0 0 0 2.7-1.1l3.9-3.5a1.75 1.75 0 0 0-2.3-2.6L15 16",
   mic: "M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3ZM19 10v2a7 7 0 0 1-14 0v-2M12 19v3M8 22h8",
   camera: "M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3ZM12 16a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z",
   photo: "M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Zm1 11 4.5-4.5 3.5 3.5 2.5-2.5L19 16M15.5 9.5h.01",
@@ -100,6 +102,7 @@ const svgPaths: Record<BeaconIconName, string> = {
 const nativeSymbols: Record<BeaconIconName, ComponentProps<typeof SymbolView>["name"]> = {
   bell: { ios: "bell", android: "notifications", web: "notifications" },
   hand: { ios: "hand.raised", android: "front_hand", web: "front_hand" },
+  handHeart: { ios: "hands.sparkles", android: "volunteer_activism", web: "volunteer_activism" },
   mic: { ios: "mic", android: "mic", web: "mic" },
   camera: { ios: "camera", android: "photo_camera", web: "photo_camera" },
   photo: { ios: "photo", android: "image", web: "image" },

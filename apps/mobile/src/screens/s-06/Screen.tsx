@@ -147,7 +147,7 @@ export function YouView({ account, active, contexts, readingLocale, place, named
         <View style={{ flexGrow: 1, flexShrink: 1, minWidth: "45%", gap: space.grid[1] }}>
           <Copy variant="caption" style={muted}>{t("mobile.you.role")}</Copy>
           <View style={{ alignSelf: "flex-start" }}>
-            <Badge label={roleLabel(t, active.role)} tone="info" glyph="briefcase" />
+            <Badge label={roleLabel(t, active.role)} tone="info" glyph={active.role === "provider_admin" ? "handHeart" : "briefcase"} />
           </View>
           {(business || place) && <Copy variant="label" style={{ color: color.ink }}>{business ?? isolated(place!)}</Copy>}
           {namedApprover && <Copy variant="supporting" style={{ color: color.successInk }}>{t("mobile.you.approves")}</Copy>}
