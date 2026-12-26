@@ -5,13 +5,14 @@ import { useCallback, useEffect, useRef, useState, type ComponentRef, type RefOb
 import { AccessibilityInfo, Platform, View } from "react-native";
 import { useCommand, useRemote } from "../../api";
 import { useLocale, useT } from "../../i18n";
+import { roleRoots } from "../../navigation/access";
 import { usePendingDrafts, usePendingSends, useStagedMediaCount } from "../../repository/hooks";
 import { useSession } from "../../session";
 import { Badge, Button, Card, Dock, ListRow, Screen, Sheet, StatusBanner, TextField } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
 import { useBeaconTheme } from "../../ui/theme";
 import { appLanguageLabel, readingLanguageLabel } from "../s-12/language";
-import { businessLabel, initials, isolated, roleLabel, roleRoots, useAccountDetails, type RoleChoice } from "./account";
+import { businessLabel, initials, isolated, roleLabel, useAccountDetails, type RoleChoice } from "./account";
 import { SignOutSheet } from "./SignOutSheet";
 
 type PendingWork = { drafts?: number; waiting?: number; checking?: number; media?: number };
@@ -19,8 +20,8 @@ type AccountIdentity = { displayName: string | null; email?: string };
 
 export default function YouScreen() {
   const router = useRouter();
-  const { session, bootstrap, offlineBootstrap, offline, loading, canRetry, retry } = useAccountDetails();
-  const { preferences, status } = useSession();
+  const { session, bootstrap, offlineBootstrap, offline, canRetry, retry } = useAccountDetails();
+  const { preferences } = useSession();
   const [editing, setEditing] = useState(false);
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
   const signOutTrigger = useRef<ComponentRef<typeof View>>(null);
@@ -50,20 +51,17 @@ export default function YouScreen() {
   const pending = { drafts: drafts ?? undefined, waiting: sends?.waiting, checking: sends?.checking, media: media ?? undefined };
 
   useFocusEffect(useCallback(() => {
-    if (!session && status !== "loading") {
-      if (router.canDismiss()) router.dismissAll();
-      router.replace("/welcome");
-    } else if (openedSwitch.current) {
+    if (openedSwitch.current) {
       openedSwitch.current = false;
       if (Platform.OS !== "web" && switchTrigger.current) AccessibilityInfo.sendAccessibilityEvent(switchTrigger.current, "focus");
     }
     return () => setPlacesContext(null);
-  }, [router, session, status]));
+  }, []));
 
   if (!session) return null;
   return <>
     <YouView account={account} active={active ?? undefined} contexts={bootstrap?.contexts} readingLocale={preferences?.readingLocale}
-      pending={pending} loading={loading} canEdit={!!bootstrap && !offline} signOutTrigger={signOutTrigger} editTrigger={editTrigger} switchTrigger={switchTrigger}
+      pending={pending} canEdit={!!bootstrap && !offline} signOutTrigger={signOutTrigger} editTrigger={editTrigger} switchTrigger={switchTrigger}
       onRetry={canRetry ? retry : undefined} onSignOut={() => setConfirmingSignOut(true)} onEdit={() => setEditing(true)}
       openingPlaces={openingPlaces} onPlaces={() => {
         if (active?.role !== "customer" || openingPlaces) return;
@@ -80,7 +78,7 @@ export default function YouScreen() {
   </>;
 }
 
-export function YouView({ account, active, contexts, readingLocale, place, namedApprover, pending, loading, canEdit, openingPlaces,
+export function YouView({ account, active, contexts, readingLocale, place, namedApprover, pending, canEdit, openingPlaces,
   signOutTrigger, editTrigger, switchTrigger, onBack, onEdit, onSwitch, onPlaces, onDisplay, onPrivacy, onHistory, onHelp, onSignOut, onRetry }: {
   account?: AccountIdentity;
   active?: RoleChoice;
@@ -89,7 +87,6 @@ export function YouView({ account, active, contexts, readingLocale, place, named
   place?: string;
   namedApprover?: boolean;
   pending?: PendingWork;
-  loading?: boolean;
   canEdit?: boolean;
   openingPlaces?: boolean;
   signOutTrigger?: RefObject<ComponentRef<typeof View> | null>;
@@ -138,8 +135,7 @@ export function YouView({ account, active, contexts, readingLocale, place, named
         </View>
       </Card>
     ) : <>
-      <StatusBanner state={loading ? "last-confirmed" : "not-sent"}
-        label={loading ? t("mobile.you.loading") : t("mobile.you.unavailable")} />
+      <StatusBanner state="not-sent" label={t("mobile.you.unavailable")} />
       {onRetry && <Button variant="quiet" label={t("mobile.you.retry")} onPress={onRetry} />}
     </>}
     {active && <Card dense>
@@ -201,7 +197,7 @@ function EditName({ account, visible, returnFocusRef, onClose }: {
   onClose: () => void;
 }) {
   const t = useT();
-  const { bootstrap, offline } = useAccountDetails(false);
+  const { bootstrap, offline } = useAccountDetails();
   const { acceptBootstrap } = useSession();
   const command = useCommand(accountSettingsRoute);
   const [name, setName] = useState(account.displayName ?? "");

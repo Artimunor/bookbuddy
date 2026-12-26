@@ -24,7 +24,7 @@ type Contexts = NonNullable<SessionAccess["bootstrap"]>["contexts"];
 export default function DeleteHistoryScreen() {
   const router = useRouter();
   const auth = useAuthClient();
-  const { session, bootstrap, offline, loading, retry } = useAccountDetails();
+  const { session, bootstrap, offline, retry } = useAccountDetails();
   const [known, setKnown] = useState<{ device: EmailDevice; contexts: Contexts }>();
   const [failed, setFailed] = useState(false);
   const [tries, setTries] = useState(0);
@@ -43,7 +43,7 @@ export default function DeleteHistoryScreen() {
   if (session && auth && known) {
     return <History key={session.sessionId} auth={auth} {...known} offline={offline} onLeave={leave} onSavedLocations={onSavedLocations} />;
   }
-  return <DeleteHistoryView state={null} unavailable={failed || (!loading && !bootstrap)} offline={offline} email="" needed={null} canHide={false}
+  return <DeleteHistoryView state={null} unavailable={failed || !bootstrap} offline={offline} email="" needed={null} canHide={false}
     onRetry={() => { retry(); setTries((count) => count + 1); }} onLeave={leave} onSavedLocations={onSavedLocations} />;
 }
 

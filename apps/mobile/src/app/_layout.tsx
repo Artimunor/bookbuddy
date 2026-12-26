@@ -7,6 +7,7 @@ import { useApiAccess } from "../api/provider";
 import { LocaleProvider } from "../i18n";
 import { MediaTransferProvider } from "../media";
 import { ReadFailure } from "../navigation/ReadFailure";
+import { SessionGate } from "../navigation/SessionGate";
 import { SessionProvider, useSession } from "../session";
 import { DisplaySettingsProvider } from "../screens/s-12/preferences";
 import { pushPath, refreshPush } from "../system/push";
@@ -50,7 +51,8 @@ export default function RootLayout() {
             <StatusCardHost />
             <TripHost>
               <MediaTransferProvider>
-                <Stack screenOptions={{ headerShown: false }}>
+                <Stack screenOptions={{ headerShown: false }}
+                  screenLayout={({ route, children }) => <SessionGate root={route.name}>{children}</SessionGate>}>
                   <Stack.Screen name="(sheets)" options={{ presentation: "formSheet" }} />
                   <Stack.Screen name="(modals)" options={{ presentation: "fullScreenModal" }} />
                 </Stack>

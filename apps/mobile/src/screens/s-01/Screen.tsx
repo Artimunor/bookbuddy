@@ -1,25 +1,20 @@
 import { enabledLocales } from "@plannearby/i18n/locales";
-import { useLocalSearchParams, useRouter, type Href } from "expo-router";
-import { useEffect, useState } from "react";
+import { useFocusEffect, useRouter, type Href } from "expo-router";
+import { useCallback, useState } from "react";
 import { View } from "react-native";
 import { useLocale, useT } from "../../i18n";
+import { keptLink } from "../../navigation/return-target";
 import { BeaconIcon, Card, Dock, ListRow, Screen, Sheet, StatusBanner } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
 import { LiveCapsule } from "../../ui/live/LiveCapsule";
 import { useBeaconTheme } from "../../ui/theme";
 import { MarketEntry } from "../market/Entry";
-import { authFlow } from "../s-02/flow";
 
 export default function WelcomeScreen() {
   const router = useRouter();
-  const { opaque, linkKind } = useLocalSearchParams<{ opaque?: string; linkKind?: string }>();
-  useEffect(() => { if (opaque) authFlow.keepLink(opaque); }, [opaque]);
-  function open(path: Href) {
-    if (opaque) authFlow.keepLink(opaque);
-    router.push(path);
-  }
-  return <WelcomeView link={opaque || authFlow.hasLink ? linkKind === "update" ? "update" : "invite" : undefined}
-    onStart={() => open("/sign-in")} onMarket={() => open("/market" as Href)} />;
+  const [link, setLink] = useState(() => keptLink());
+  useFocusEffect(useCallback(() => setLink(keptLink()), []));
+  return <WelcomeView link={link} onStart={() => router.push("/sign-in")} onMarket={() => router.push("/market" as Href)} />;
 }
 
 export function WelcomeView({ link, onStart, onMarket }: {

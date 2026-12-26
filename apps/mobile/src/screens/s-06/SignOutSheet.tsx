@@ -9,10 +9,9 @@ import { useSync } from "../../sync/provider";
 import { Button, Sheet, StatusBanner } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
 
-export function SignOutSheet({ visible, onClose, onSignOut, returnFocusRef }: {
+export function SignOutSheet({ visible, onClose, returnFocusRef }: {
   visible: boolean;
   onClose: () => void;
-  onSignOut?: () => void;
   returnFocusRef?: RefObject<ComponentRef<typeof View> | null>;
 }) {
   const t = useT();
@@ -58,7 +57,6 @@ export function SignOutSheet({ visible, onClose, onSignOut, returnFocusRef }: {
   function finish(disposition: Disposition) {
     if (inFlight.current) return;
     inFlight.current = true;
-    onSignOut?.();
     void signOut(disposition);
   }
 

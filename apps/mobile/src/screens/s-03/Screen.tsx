@@ -8,7 +8,7 @@ import { useSession } from "../../session";
 import { Button, Card, CodeField, Dock, Screen, StatusBanner } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
 import { useBeaconTheme } from "../../ui/theme";
-import { afterAuthentication, authFlow, openAuthHelp, useAuthClient, useDeadline, useOffline, viewerTime } from "../s-02/flow";
+import { authFlow, openAuthHelp, useAfterAuthentication, useAuthClient, useDeadline, useOffline, viewerTime } from "../s-02/flow";
 
 type Variant = "waiting" | "wrong" | "expired" | "locked" | "superseded";
 type Issue = "unavailable" | "resend-uncertain" | "verify-uncertain" | "local-save";
@@ -21,6 +21,7 @@ export default function VerifyScreen() {
   const auth = useAuthClient();
   const offline = useOffline();
   const { acceptBootstrap } = useSession();
+  const afterAuthentication = useAfterAuthentication();
   const [flow] = useState(() => authFlow.challenge);
   const [attempt, setAttempt] = useState(flow?.attempt);
   const [offset, setOffset] = useState(flow?.offset ?? 0);
@@ -57,7 +58,7 @@ export default function VerifyScreen() {
     try {
       await acceptBootstrap(next.session, next.credential);
       pending.current = null;
-      afterAuthentication(router, next.session);
+      afterAuthentication(next.session);
     } catch { setIssue("local-save"); }
   }
 

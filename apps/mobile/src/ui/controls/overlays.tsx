@@ -1,11 +1,14 @@
 import { native } from "@plannearby/design-tokens";
-import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from "react";
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from "react";
 import { AccessibilityInfo, Keyboard, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBeaconTheme } from "../theme";
 import { Button, type ButtonVariant, type ControlAction } from "./actions";
 import { ScreenNoticeContext } from "./screen";
 import { Copy, controlMetrics } from "./shared";
+
+/** True keeps every sheet and dialog below it closed: a native modal would show above whatever covers its screen. */
+export const OverlaysHeld = createContext(false);
 
 export type OverlayProps = {
   visible: boolean;
@@ -57,11 +60,12 @@ export function Dialog({ cancel, confirm, actionOrder = "cancel-first", ...props
   );
 }
 
-function Overlay({ visible, title, subtitle, closeLabel, onClose, children, returnFocusRef, initialRef, kind, footer }: Omit<SheetProps, "closeLabel" | "dock"> & {
+function Overlay({ visible: wanted, title, subtitle, closeLabel, onClose, children, returnFocusRef, initialRef, kind, footer }: Omit<SheetProps, "closeLabel" | "dock"> & {
   closeLabel?: string;
   kind: "sheet" | "dialog";
   footer?: ReactNode;
 }) {
+  const visible = !useContext(OverlaysHeld) && wanted;
   const { scheme, color, field, radius, space, shadow } = useBeaconTheme();
   const { height } = useWindowDimensions();
   // A footer stays pinned so its controls are always in view; it scrolls only when it would take over the display.

@@ -1,16 +1,18 @@
 import { jobIdSchema, linkTokenSchema, openLinkRoute, sessionContextRoute, type SessionBootstrap } from "@plannearby/api-contract";
-import { Redirect, Stack, useLocalSearchParams, useRouter, type Href } from "expo-router";
+import { Stack, useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 import { useCommand, useRemote } from "../../api";
 import { useApiAccess } from "../../api/provider";
 import { useT } from "../../i18n";
+import { roleRoots } from "../../navigation/access";
+import { useRootStack } from "../../navigation/root-stack";
 import { usePendingDrafts } from "../../repository/hooks";
 import { useSession } from "../../session";
 import { Button, Dock, Sheet, StatusBanner } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
 import { useBeaconTheme } from "../../ui/theme";
-import { businessLabel, isolated, roleLabel, roleRoots, useAccountDetails, type RoleChoice } from "../s-06/account";
+import { businessLabel, isolated, roleLabel, useAccountDetails, type RoleChoice } from "../s-06/account";
 import { ChoiceRadio } from "../s-12/ChoiceRadio";
 
 type SwitchState = "switching" | "checking" | "failed" | "local";
@@ -31,12 +33,13 @@ function roleDestination(role: RoleChoice["role"], jobId?: string): Href {
 
 export default function SwitchRoleScreen() {
   const router = useRouter();
+  const { restart } = useRootStack();
   const { opaque: link, jobId: record } = useLocalSearchParams<{ opaque?: string; jobId?: string }>();
   const parsed = linkTokenSchema.safeParse(link);
   const opaque = parsed.success ? parsed.data : undefined;
   const t = useT();
-  const { session, bootstrap, offline, loading, canRetry, retry } = useAccountDetails(!link);
-  const { status, acceptBootstrap } = useSession();
+  const { session, bootstrap, offline, canRetry, retry } = useAccountDetails();
+  const { acceptBootstrap } = useSession();
   const { isOffline } = useApiAccess();
   const command = useCommand(sessionContextRoute);
   const opening = useRemote(openLinkRoute, { params: { opaque: opaque! } }, { enabled: !!session && !!opaque && !offline });
@@ -51,7 +54,7 @@ export default function SwitchRoleScreen() {
     ? linked?.choices.map(({ scope, businessName }) => scope.role === "customer" ? scope : { ...scope, businessName: businessName ?? undefined }) ?? []
     : bootstrap?.contexts ?? [];
   const selected = choices.find(({ contextId }) => contextId === (selection ?? active?.contextId));
-  const waiting = link ? !!opaque && !offline && (opening.status === "loading" || opening.status === "idle") : loading;
+  const waiting = !!opaque && !offline && (opening.status === "loading" || opening.status === "idle");
   const reload = link && opening.status === "error" ? () => { void opening.refresh(); } : !link && canRetry ? retry : undefined;
 
   function close() {
@@ -77,14 +80,12 @@ export default function SwitchRoleScreen() {
         confirmed.current = result.data;
       }
       await acceptBootstrap(confirmed.current);
-      if (router.canDismiss()) router.dismissAll();
-      if (opaque) router.replace({ pathname: "/l/[opaque]", params: { opaque } });
-      else router.replace(roleDestination(choice.role, jobIdSchema.safeParse(record).data));
+      restart(opaque ? { pathname: "/l/[opaque]", params: { opaque } } : roleDestination(choice.role, jobIdSchema.safeParse(record).data));
     } catch { setState(confirmed.current ? "local" : "checking"); }
     finally { inFlight.current = false; }
   }
 
-  if (!session && status !== "loading") return <Redirect href="/welcome" />;
+  if (!session) return null;
   return <>
     <Stack.Screen options={sheetPresentation} />
     <SwitchRoleView choices={choices} active={active} selected={selected} name={bootstrap?.account.displayName ?? undefined}

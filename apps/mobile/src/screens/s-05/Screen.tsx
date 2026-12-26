@@ -12,12 +12,13 @@ import { useCommand, useRemote, useSeedRemote } from "../../api";
 import { useApiAccess } from "../../api/provider";
 import type { RemoteStatus } from "../../api/requests";
 import { useFormat, useT } from "../../i18n";
+import { roleRoots } from "../../navigation/access";
+import { keepTarget } from "../../navigation/return-target";
 import { useSession } from "../../session";
 import { Button, Card, Dock, Screen } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
 import { useBeaconTheme } from "../../ui/theme";
-import { authFlow } from "../s-02/flow";
-import { isolated, roleLabel, roleRoots } from "../s-06/account";
+import { isolated, roleLabel } from "../s-06/account";
 import { SignOutSheet } from "../s-06/SignOutSheet";
 import { confirmAction } from "../s-17/confirmAction";
 import { OfferView } from "../w-03/Screen";
@@ -123,7 +124,7 @@ export default function LinkScreen({ invitationOnly = false }: { invitationOnly?
   const { opaque: raw, notificationId: rawNotification } = useLocalSearchParams<{ opaque?: string; notificationId?: string }>();
   const parsed = linkTokenSchema.safeParse(raw);
   const opaque = parsed.success ? parsed.data : undefined;
-  const { session, bootstrap, status, acceptBootstrap } = useSession();
+  const { session, bootstrap, acceptBootstrap } = useSession();
   const { offline } = useApiAccess();
   const remote = useRemote(openLinkRoute, { params: { opaque: opaque ?? "" } }, { enabled: !!session && !!opaque });
   const seed = useSeedRemote();
@@ -208,11 +209,7 @@ export default function LinkScreen({ invitationOnly = false }: { invitationOnly?
     router.replace(destination(link, active?.role, seed, remote.lastConfirmedAt));
   }, [invitationOnly, session, opaque, link, remote.lastConfirmedAt, terminalCover, router, active?.role, seed]));
 
-  if (status === "loading") return null;
-  if (!session) {
-    if (opaque) authFlow.keepLink(opaque);
-    return <Redirect href={{ pathname: "/welcome", params: { opaque, linkKind: invitationOnly ? "invite" : "update" } }} />;
-  }
+  if (!session) return null;
   if (!opaque) return <Redirect href={help()} />;
   if (!invitationOnly && remote.status === "error" && (remote.error?.code === "NOT_FOUND" || remote.error?.code === "UNAUTHENTICATED")) return <Redirect href={help()} />;
   if (!invitationOnly && link?.kind === "cover" && link.cover.audience === "worker" && !("gapId" in link.cover.offer)) {
@@ -242,9 +239,11 @@ export default function LinkScreen({ invitationOnly = false }: { invitationOnly?
     onDifferentAccount={() => setConfirmingSignOut(true)}
     onAccept={() => { if (invitation?.status === "pending") decide(invitation, "accept"); }}
     onDecline={() => { if (invitation?.status === "pending") decide(invitation, "decline"); }}
-    onSetup={() => { authFlow.keepLink(opaque); router.replace("/setup"); }} />;
-    <SignOutSheet visible={confirmingSignOut} onClose={() => setConfirmingSignOut(false)}
-      onSignOut={() => authFlow.keepLink(opaque)} />
+    onSetup={() => {
+      keepTarget({ root: "invite/[opaque]", segments: ["invite", "[opaque]"], params: { opaque } }, { accountId: session.accountId });
+      router.replace("/setup");
+    }} />
+    <SignOutSheet visible={confirmingSignOut} onClose={() => setConfirmingSignOut(false)} />
   </>;
 }
 

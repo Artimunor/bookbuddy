@@ -1,6 +1,5 @@
 import { type AccountSettingsPatch, type SessionBootstrap } from "@plannearby/api-contract";
 import { uuid } from "expo";
-import { useRouter } from "expo-router";
 import { useRef, useState, type ComponentRef } from "react";
 import { View } from "react-native";
 import { useFormat, useLocale, useT } from "../../i18n";
@@ -9,7 +8,7 @@ import { Button, Card, Dock, ListRow, Screen, Sheet, StatusBanner, SwitchRow, Te
 import { Copy } from "../../ui/controls/shared";
 import { TwoClock } from "../../ui/live/TwoClock";
 import { useBeaconTheme } from "../../ui/theme";
-import { afterAuthentication, useAuthClient, useOffline } from "../s-02/flow";
+import { useAfterAuthentication, useAuthClient, useOffline } from "../s-02/flow";
 
 const siteZone = "Europe/Madrid";
 const exampleStart = Date.UTC(2026, 10, 24, 8);
@@ -21,9 +20,9 @@ type Draft = { name: string; readingLocale: string | null; twoClock: boolean };
 type Status = "offline" | "failed" | "checking" | "local-update";
 
 export default function SetupScreen() {
-  const router = useRouter();
+  const afterAuthentication = useAfterAuthentication();
   const auth = useAuthClient();
-  const { bootstrap, session, status, acceptBootstrap } = useSession();
+  const { bootstrap, session, acceptBootstrap } = useSession();
   const offline = useOffline();
   const t = useT();
   const [loading, setLoading] = useState(false);
@@ -39,22 +38,20 @@ export default function SetupScreen() {
       const result = await auth.getSession();
       if (!result.ok || result.data.account.id !== session.accountId) { setLoadFailed(true); return; }
       await acceptBootstrap(result.data);
-      if (result.data.setup === "complete") afterAuthentication(router, result.data);
+      if (result.data.setup === "complete") afterAuthentication(result.data);
     } catch { setLoadFailed(true); }
     finally { loadingRef.current = false; setLoading(false); }
   }
 
   if (bootstrap) return <SetupForm key={bootstrap.account.id} session={bootstrap} />;
-  const context = status === "loading" ? undefined : !session || loadFailed ? t("mobile.auth.common.unavailable") : t("mobile.auth.setup.load");
+  const context = loadFailed ? t("mobile.auth.common.unavailable") : t("mobile.auth.setup.load");
   return <Screen title={t("mobile.auth.setup.title")} dock={<Dock context={context} primary={{
-    label: session ? t("mobile.auth.setup.loadAction") : t("mobile.auth.welcome.start"),
-    disabled: status === "loading" || (!!session && (offline || !auth)), busy: loading,
-    onPress: () => { if (session) void load(); else router.replace("/welcome"); },
+    label: t("mobile.auth.setup.loadAction"), disabled: offline || !auth, busy: loading, onPress: () => { void load(); },
   }} />}>{null}</Screen>;
 }
 
 function SetupForm({ session }: { session: SessionBootstrap }) {
-  const router = useRouter();
+  const afterAuthentication = useAfterAuthentication();
   const auth = useAuthClient();
   const { acceptBootstrap } = useSession();
   const offline = useOffline();
@@ -100,7 +97,7 @@ function SetupForm({ session }: { session: SessionBootstrap }) {
               const refreshed = await auth.getSession();
               if (refreshed.ok && refreshed.data.account.id === session.account.id) {
                 await acceptBootstrap(refreshed.data);
-                if (refreshed.data.setup === "complete") afterAuthentication(router, refreshed.data);
+                if (refreshed.data.setup === "complete") afterAuthentication(refreshed.data);
               }
             }
           }
@@ -110,7 +107,7 @@ function SetupForm({ session }: { session: SessionBootstrap }) {
         confirmed.current = result.data;
       }
       await acceptBootstrap(confirmed.current);
-      afterAuthentication(router, confirmed.current);
+      afterAuthentication(confirmed.current);
     } catch { setStatus(confirmed.current ? "local-update" : "failed"); }
     finally { saving.current = false; setBusy(false); }
   }

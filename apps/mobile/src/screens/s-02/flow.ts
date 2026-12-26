@@ -4,44 +4,38 @@ import { formatSiteDateTime } from "@plannearby/domain";
 import { uuid } from "expo";
 import { useNetworkState } from "expo-network";
 import { type Href } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppState, Platform } from "react-native";
 import { useApiClient } from "../../api";
 import { localPreferenceStorage } from "../../i18n/storage";
+import { landing } from "../../navigation/access";
+import { takeTarget } from "../../navigation/return-target";
+import { useRootStack } from "../../navigation/root-stack";
 
 export type EmailDevice = Omit<RouteRequest<typeof emailStartRoute.input>["body"], "attemptId">;
 type Challenge = { device: EmailDevice; attempt: EmailAttempt; offset: number };
 let challenge: Challenge | null = null;
-let opaqueLink: string | null = null;
 let emailDraft = "";
 
 export const authFlow = {
   get challenge() { return challenge; },
   get email() { return emailDraft; },
   set email(email: string) { emailDraft = email; },
-  get hasLink() { return opaqueLink !== null; },
-  keepLink(opaque: string) {
-    if (/^[A-Za-z0-9_-]{1,256}$/.test(opaque)) opaqueLink = opaque;
-  },
   verify(device: EmailDevice, attempt: EmailAttempt, serverTime: number) {
     challenge = { device, attempt, offset: serverTime - Date.now() };
   },
   leaveChallenge() { challenge = null; },
 };
 
-const roots = { customer: "/c/now", foreman: "/f/now", worker: "/w/now", provider_admin: "/p/now" } as const;
-
-export function afterAuthentication(router: { replace: (href: Href) => void }, session: SessionBootstrap) {
-  challenge = null;
-  emailDraft = "";
-  if (session.setup === "required") {
-    router.replace("/setup");
-    return;
-  }
-  const opaque = opaqueLink;
-  opaqueLink = null;
-  if (opaque) router.replace({ pathname: "/l/[opaque]", params: { opaque } });
-  else router.replace((session.activeContext ? roots[session.activeContext.role] : "/help") as Href);
+export function useAfterAuthentication() {
+  const { restart } = useRootStack();
+  return useCallback(({ account, setup, activeContext, contexts }: SessionBootstrap) => {
+    challenge = null;
+    emailDraft = "";
+    // The wanted page waits until setup is done.
+    const target = setup === "required" ? null : takeTarget({ accountId: account.id, setup, activeContext });
+    restart((target ?? landing({ setup, activeContext }, contexts)) as Href);
+  }, [restart]);
 }
 
 export function openAuthHelp(router: { push: (href: Href) => void }) { router.push("/help" as Href); }

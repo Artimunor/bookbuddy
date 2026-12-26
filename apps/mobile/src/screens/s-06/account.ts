@@ -5,14 +5,12 @@ import type { SessionContextSummary } from "../../session/offline-bootstrap";
 
 export type RoleChoice = Omit<SessionContextSummary, "businessName"> & { businessName?: string | null };
 export type Role = RoleChoice["role"];
-export const roleRoots = { customer: "/c/now", foreman: "/f/now", worker: "/w/now", provider_admin: "/p/now" } as const;
 
-export function useAccountDetails(enabled = true) {
-  const { session, bootstrap, offlineBootstrap, status, retry } = useSession();
+export function useAccountDetails() {
+  const { session, bootstrap, offlineBootstrap, retry } = useSession();
   const { offline, client } = useApiAccess();
   return { session, bootstrap, offlineBootstrap, offline,
-    loading: enabled && status === "loading",
-    canRetry: enabled && !!session && !bootstrap && !offline && !!client,
+    canRetry: !!session && !bootstrap && !offline && !!client,
     retry };
 }
 
