@@ -4,13 +4,13 @@ import { VISIT_STEPS, formatMoney, tradeLabelKey } from "@plannearby/domain";
 import type { Translator } from "@plannearby/i18n";
 import { createWebTranslator } from "@plannearby/i18n/web";
 import { sharedEnumLabel } from "@plannearby/i18n/shared";
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useLocation, useNavigationType } from "react-router";
-import { BookingCard, Button, PortalShell, TwoClock, type GlyphName, type JobLineProps, type PortalShellProps } from "../../ui";
+import { Button, Page, PortalShell, Row, TwoClock, type BadgeProps, type GlyphName, type JobLineProps, type PageProps, type PortalShellProps } from "../../ui";
 import { useSession } from "../session";
 import { useScrollMemory } from "../scroll";
 import { useUnread } from "../session/unread";
-import { formatPortalClock, formatPortalTime } from "../time";
+import { createTimes, type TimeOptions, type Times } from "../time";
 
 export function usePortal() {
   const session = useSession();
@@ -112,25 +112,17 @@ export function dayLine(labels: Record<(typeof VISIT_STEPS)[number], string>, st
       : t("web.portal.schedule.quiet"),
   };
 }
-export function date(locale: string, at: number, zone: string) {
-  return formatPortalTime(at, zone, locale)?.site ?? "";
+/** Every time a portal page shows goes through here, so the site's clock, the reader's own and the year follow one rule. */
+export function useTimes(): Times {
+  const { locale, preferences } = useSession();
+  return createTimes(locale, preferences?.twoClock ? preferences.displayZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone : undefined);
 }
-// Before a business claims a request there is no site zone, so its times read in the viewer's own zone.
-export function viewerTime(t: T, locale: string, at: number, viewerZone?: string) {
-  return t("web.portal.auth.yourTime", { time: new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", hourCycle: "h23", timeZone: viewerZone }).format(at) });
-}
-export function PortalClock({ at, end, zone, locale, viewerZone }: { at: number; end?: number; zone: string | null; locale: string; viewerZone?: string }) {
-  if (!zone) return <time dateTime={new Date(at).toISOString()}>{viewerTime(createWebTranslator(locale).t, locale, at, viewerZone)}</time>;
-  const clock = formatPortalClock(at, zone, locale, viewerZone, end);
-  return clock ? <TwoClock {...clock} /> : null;
+export function PortalClock({ at, zone, ...options }: { at: number; zone: string | null } & TimeOptions) {
+  return <TwoClock {...useTimes().clock(at, zone, options)} />;
 }
 // A job has a provider and a site zone once a business claims it; every visit belongs to a claimed job.
 export function claimed<J extends { providerName: string | null; siteZone: string | null }>(job: J): job is J & { providerName: string; siteZone: string } {
   return job.providerName !== null && job.siteZone !== null;
-}
-export function usePortalViewerZone() {
-  const { preferences } = useSession();
-  return preferences?.twoClock ? preferences.displayZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone : undefined;
 }
 export function money(locale: string, minor: number, currency: Parameters<typeof formatMoney>[1] = "EUR") {
   return formatMoney(minor, currency, locale);
@@ -141,7 +133,7 @@ export function SignOutControl() {
   if (!account) return null;
   const sending = signOutStatus === "sending";
   return <>
-    <Button variant="text" disabled={sending} pending={sending} onClick={signOut}>{t("web.portal.auth.signOut")}</Button>
+    <Button variant="secondary" disabled={sending} pending={sending} onClick={signOut}>{t("web.portal.auth.signOut")}</Button>
     {signOutStatus === "failed" && <p role="alert">{t("web.portal.auth.signOutFailed")}</p>}
   </>;
 }
@@ -149,7 +141,8 @@ export function SignOutControl() {
 // Pages remount their own Frame on navigation, so the previous path outlives any single Frame.
 let framePath: string | null = null;
 
-export function Frame({ current, title, children }: { current?: PortalShellProps["current"]; title: string; children: ReactNode }) {
+export function Frame({ current, ...page }: PageProps & { current?: PortalShellProps["current"] }) {
+  const { title } = page;
   const { account, t, locale } = usePortal();
   const unread = useUnread();
   const { pathname, key } = useLocation();
@@ -177,15 +170,37 @@ export function Frame({ current, title, children }: { current?: PortalShellProps
     help: { label: t("web.public.nav.help"), to: "/portal/help" },
   };
   const notifications = { label: t("web.portal.ps.notifications"), to: "/portal/notifications", unread: badge(unread?.notices), current: pathname === "/portal/notifications" };
-  return <PortalShell identity={{ name, initials: name.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase(), to: "/portal/settings" }} accountActions={account ? <SignOutControl /> : undefined} nav={nav} current={current} notifications={notifications} accountLabel={t("web.portal.work.account")} closeLabel={t("web.portal.work.close")} mainRef={main} navLabel={t("web.portal.work.navigation")} skipLabel={t("web.portal.work.skip")}><div className="bb-portal-frame">{children}</div></PortalShell>;
+  return <PortalShell identity={{ name, initials: name.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase(), to: "/portal/settings" }} accountActions={account ? <SignOutControl /> : undefined} nav={nav} current={current} notifications={notifications} accountLabel={t("web.portal.work.account")} closeLabel={t("web.portal.work.close")} mainRef={main} navLabel={t("web.portal.work.navigation")} skipLabel={t("web.portal.work.skip")}><Page {...page} /></PortalShell>;
 }
 function unreadValue(locale: string, count: number) {
   const format = new Intl.NumberFormat(locale);
   return count > 99 ? `${format.format(99)}+` : format.format(count);
 }
 type CustomerCard = Extract<JobsPage, { audience: "customer" }>["items"][number];
-export function Booking({ item, viewerZone }: { item: CustomerCard; viewerZone?: string }) {
-  const { t, locale } = usePortal();
-  const label = item.journey.cancelled ? t("web.portal.work.cancelled") : stageLabel(t, item.journey.step);
-  return <BookingCard to={`/portal/jobs/${encodeURIComponent(item.jobId)}`} title={jobTitle(t,item.title,item.reference)} reference={item.reference} place={[item.place.alias, item.providerName ?? t("web.portal.work.waitingForProvider")].join(" · ")} stage={{ label }} stageLine={line(t, item.journey)} next={item.nextVisit && <PortalClock at={item.nextVisit.window.startsAt} end={item.nextVisit.window.endsAt} zone={item.siteZone} locale={locale} viewerZone={viewerZone} />} />;
+export function jobStatus(t: T, { journey, nextStep, live }: Pick<CustomerCard, "journey" | "nextStep" | "live">): BadgeProps {
+  if (journey.cancelled) return { label: t("web.portal.work.cancelled"), glyph: "cancel" };
+  const stage: BadgeProps = journey.complete ? { label: stageLabel(t, journey.step), tone: "success" } : { label: stageLabel(t, journey.step), glyph: "clock" };
+  switch (nextStep?.kind) {
+    case "wait_for_provider": return { label: t("web.portal.work.waitingForProvider"), glyph: "clock" };
+    case "wait_for_quote": return { label: t("web.portal.work.noQuote"), glyph: "clock" };
+    case "review_quote": return { label: t("web.portal.status.quoteReview"), tone: "attention", glyph: "decision" };
+    case "read_quote": return { label: t("shared.notice.quoteReady"), tone: "info", glyph: "decision" };
+    case "wait_for_approver": return { label: t("web.portal.status.approval"), glyph: "clock" };
+    // Once a visit has taken place the job may be finished, so a wait for more times is not a fact to lead with.
+    case "wait_for_windows": return journey.step === "visit" ? stage : { label: t("web.portal.status.visitTimes"), glyph: "clock" };
+    case "pick_window": return { label: t("shared.notice.visitWindowsOffered"), tone: "attention", glyph: "calendar" };
+    case "review_revised_visit": return { label: t("web.portal.status.newTime"), tone: "attention", glyph: "replace" };
+    case "visit": return live ? { label: t("shared.notice.visitLive"), tone: "info", glyph: "crew" } : { label: t("web.portal.work.eventVisitBooked"), tone: "success", glyph: "calendar" };
+    case "review_change": return { label: t("web.portal.status.changeReview"), tone: "attention", glyph: "decision" };
+    case "review_completion": case "sign_off": return { label: t("shared.notice.completionReady"), tone: "attention", glyph: "decision" };
+    case "see_bill": return { label: t("shared.notice.billDue"), tone: "attention", glyph: "decision" };
+    case "open_case": return { label: t("shared.notice.caseOpened"), tone: "critical" };
+    default: return stage;
+  }
+}
+export function Booking({ item }: { item: CustomerCard }) {
+  const { t } = usePortal();
+  return <Row to={`/portal/jobs/${encodeURIComponent(item.jobId)}`} title={jobTitle(t, item.title, item.reference)}
+    detail={[item.place.alias, item.providerName, item.reference].filter(Boolean).join(" · ")} status={jobStatus(t, item)}
+    end={item.nextVisit && !item.journey.cancelled && <PortalClock at={item.nextVisit.window.startsAt} end={item.nextVisit.window.endsAt} zone={item.siteZone} />} />;
 }

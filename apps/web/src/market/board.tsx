@@ -28,8 +28,8 @@ export function MarketBoard({ view, market, onMarketChange, onApply, notice, min
   const [filters, setFilters] = useState(emptyFilters);
   const query = useMemo(() => marketQuery(market, filters), [market, filters]);
   return <>
-    <div className="space-y-3 [&_legend]:sr-only">
-      <SegmentedControl<MarketQuery["market"]> label={t("shared.market.title")} value={market}
+    <div className="space-y-3">
+      <SegmentedControl<MarketQuery["market"]> hideLabel label={t("shared.market.title")} value={market}
         onValueChange={onMarketChange} options={[
           { value: "work", label: t("shared.market.work") },
           { value: "workers", label: t("shared.market.workers") },

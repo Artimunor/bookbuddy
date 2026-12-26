@@ -51,8 +51,8 @@ export function HeroShowcase({ locale }: { locale: LocaleTag }) {
             reference="BB-1042"
             state={{ kind: "live", label: t("web.public.home.showcaseLiveStatus") }}
             clocks={{
-              site: { value: "09:10–09:20", zoneLabel: t("web.public.home.showcaseLiveSiteZone") },
-              viewer: { value: "08:10–08:20", zoneLabel: t("web.public.home.showcaseLiveViewerZone") },
+              main: { value: "09:10–09:20", zoneLabel: t("web.public.home.showcaseLiveSiteZone") },
+              own: { value: "08:10–08:20", zoneLabel: t("web.public.home.showcaseLiveViewerZone") },
             }}
             provenance={t("web.public.home.showcaseLiveProvenance")}
             stageLine={{
@@ -82,6 +82,7 @@ export function HeroShowcase({ locale }: { locale: LocaleTag }) {
         <div id="hero-panel-chat" role="tabpanel" aria-labelledby="hero-tab-chat" className="pn-showcase-body">
           <div className="bb-card space-y-4">
             <TwinBubble
+              originalShown
               author={{ name: "Mateo Ruiz", role: t("web.public.home.showcaseChatRole") }}
               time="08:52"
               original={{

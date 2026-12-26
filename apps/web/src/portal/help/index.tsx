@@ -5,7 +5,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { localizedPath } from "../../entry/public-paths";
 import { BrandLockup } from "../../public/brand";
-import { ActionLink, Button, Card, Dialog, ErrorState, Glyph, LoadingState, TextField } from "../../ui";
+import { ActionLink, Button, Card, Dialog, ErrorState, Glyph, LoadingState, Page, TextField } from "../../ui";
 import "../auth/styles.css";
 import { Frame } from "../now/common";
 import { useSession } from "../session";
@@ -20,14 +20,14 @@ export function Help() {
   const { hash, search } = useLocation();
   const navigate = useNavigate();
   const role = roleFromHash(hash) ?? bootstrap?.activeContext?.role ?? "customer";
-  const content = <div className="help-page">
-    <header className="help-hero">
+  const page = { width: "wide" as const, title: t("web.portal.help.title"), header: <header className="help-hero">
       <div>
         <h1>{t("web.portal.help.title")}</h1>
         <p className="help-lead">{t("web.portal.help.guide.intro")}</p>
       </div>
       <RoleChooser t={t} role={role} onChoose={next => navigate({ search, hash: next }, { replace: true, preventScrollReset: true })} />
-    </header>
+    </header> };
+  const content = <div className="help-page">
     <RoleGuide t={t} role={role} />
     <section aria-labelledby="help-support" className="help-columns help-support">
       <div className="help-aside">
@@ -44,7 +44,7 @@ export function Help() {
     </section>
   </div>;
   // Signed in, Help is one of the account's pages and keeps the portal's navigation; signed out it stands alone.
-  if (bootstrap) return <Frame current="help" title={t("web.portal.help.title")}>{content}</Frame>;
+  if (bootstrap) return <Frame current="help" {...page}>{content}</Frame>;
   return <div className="auth-page">
     <header className="auth-topbar">
       <div className="auth-topbar-inner help-topbar">
@@ -52,7 +52,7 @@ export function Help() {
         <ActionLink variant="text" className="help-back" to="/portal/sign-in">{t("web.portal.help.backSignIn")}</ActionLink>
       </div>
     </header>
-    <main id="main" className="help-shell">{content}</main>
+    <main id="main" className="help-shell"><Page {...page}>{content}</Page></main>
   </div>;
 }
 

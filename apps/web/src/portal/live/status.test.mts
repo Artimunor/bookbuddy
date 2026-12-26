@@ -3,7 +3,10 @@ import { customerLiveVisitSchema } from "@plannearby/api-contract";
 import { createWebTranslator } from "@plannearby/i18n/web";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { createTimes } from "../time";
 import { VisitStatus } from "./status";
+
+const times = createTimes("en");
 
 const start = Date.parse("2026-11-25T08:10:00Z");
 const end = start + 600_000;
@@ -21,7 +24,7 @@ const visit = customerLiveVisitSchema.parse({
 test("Live stops announcing the travel stage and removes the crew travel glyph at estimate expiry", () => {
   const { t } = createWebTranslator("en");
   const now = spyOn(Date, "now").mockReturnValue(end - 1);
-  const render = (data = visit) => renderToStaticMarkup(createElement(VisitStatus, { visit: data, t, locale: "en", viewer: undefined }));
+  const render = (data = visit) => renderToStaticMarkup(createElement(VisitStatus, { visit: data, t, times }));
   try {
     const active = render();
     expect(active).toContain('data-state="live"');
@@ -47,7 +50,7 @@ test("an expired estimate does not announce a milestone without crew confirmatio
   try {
     const unconfirmed = { ...visit, confirmedCrewNames: [] };
     for (const data of [unconfirmed, { ...unconfirmed, live: { ...visit.live, status: null, step: null, arrival: null } }]) {
-      const expired = renderToStaticMarkup(createElement(VisitStatus, { visit: data, t, locale: "en", viewer: undefined }));
+      const expired = renderToStaticMarkup(createElement(VisitStatus, { visit: data, t, times }));
       expect(expired).toContain("Arrival window passed; no arrival update yet");
       expect(expired).not.toContain('data-step="current"');
       expect(expired).not.toContain('aria-label="Step ');
@@ -61,7 +64,7 @@ test("a crew that set off without a published estimate reads on the way and keep
   const now = spyOn(Date, "now").mockReturnValue(at);
   try {
     const departed = { ...visit, live: { status: "on_the_way" as const, step: "on_the_way" as const, since: at, source: null, arrival: null, nextUpdateAt: null }, moments: [] };
-    const html = renderToStaticMarkup(createElement(VisitStatus, { visit: departed, t, locale: "en", viewer: undefined }));
+    const html = renderToStaticMarkup(createElement(VisitStatus, { visit: departed, t, times }));
     expect(html).toContain('data-state="live"');
     expect(html).toContain('aria-label="Step 2 of 5: On the way"');
     expect(html).toContain("09:05");

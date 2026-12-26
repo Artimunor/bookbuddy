@@ -1,8 +1,7 @@
 import type { AccountSettingsPatch } from "@plannearby/api-contract";
-import { Link } from "react-router";
 import { saveLocalePreference } from "../../public/locale";
 import { appLanguages } from "../../public/languages";
-import { Button, Card, Glyph, Picker, SegmentedControl, SwitchRow } from "../../ui";
+import { Button, Card, Picker, Row, RowList, SegmentedControl, SwitchRow } from "../../ui";
 import { Frame, SignOutControl, usePortal } from "../now/common";
 import { readingLanguageOptions } from "../reading-languages";
 import { usePortalAuth } from "../session";
@@ -21,22 +20,19 @@ export function Settings() {
     command.start({ operationId: crypto.randomUUID(), expectedRevision: bootstrap.preferences.revision, payload });
   }
   const readingLanguage = preferences.readingLocale ?? "";
-  return <Frame current="settings" title={t("web.portal.ps.languageDisplay")}><h1 className="text-page-title">{t("web.portal.ps.languageDisplay")}</h1>
+  return <Frame current="settings" width="form" title={t("web.portal.ps.languageDisplay")}>
     <Card><Picker grid label={t("web.portal.ps.appLanguage")} value={locale} options={appLanguages} disabled={disabled} onSelect={next => {
       saveLocalePreference(next);
       void save({ uiLocale: next });
     }} /></Card>
     <Card><Picker grid label={t("web.portal.auth.reading")} hint={t("web.portal.auth.originalHint")} value={readingLanguage} options={readingLanguageOptions(locale, t("web.portal.auth.original"))} disabled={disabled} onSelect={next => void save({ readingLocale: next || null })} /></Card>
-    <Card>
+    <Card><div className="space-y-4">
       <SwitchRow label={t("web.portal.auth.twoClock")} description={t("web.portal.auth.twoClockHint")} checked={preferences.twoClock} disabled={disabled} onCheckedChange={twoClock=>void save({twoClock, displayZone: twoClock ? Intl.DateTimeFormat().resolvedOptions().timeZone : null})}/>
       <SegmentedControl label={t("web.portal.ps.appearance")} value={preferences.theme} disabled={disabled} options={[{value:"system",label:t("web.portal.ps.system")},{value:"light",label:t("web.portal.ps.light")},{value:"dark",label:t("web.portal.ps.dark")}]} onValueChange={theme=>{ if(theme !== preferences.theme) void save({theme}); }}/>
-    </Card>
+    </div></Card>
     {command.state === "failed" && <p role="alert">{t("web.portal.auth.notSaved")}</p>}{command.state === "checking" && <><p role="status">{t("web.portal.auth.uncertain")}</p><Button onClick={command.check}>{t("web.portal.work.checkAgain")}</Button></>}<p>{t("web.portal.ps.unchangedTerms")}</p>
     <PendingReceiptNotice state={command.state} />
-    <Card><Link to="/portal/settings/history" className="flex min-h-11 items-center justify-between gap-3">
-      <span className="min-w-0"><span className="block text-label">{t("shared.history.title")}</span><span className="block text-supporting text-muted">{t("shared.history.hint")}</span></span>
-      <Glyph name="chevron" />
-    </Link></Card>
-    <Card><SignOutControl /></Card>
+    <RowList><Row to="/portal/settings/history" title={t("shared.history.title")} detail={t("shared.history.hint")} /></RowList>
+    <div><SignOutControl /></div>
   </Frame>;
 }

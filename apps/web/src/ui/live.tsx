@@ -56,7 +56,7 @@ export type LiveCapsuleProps = {
   reference: string;
   state: { kind: "live" | "quiet" | "paused" | "finished"; label: string };
   time?: string;
-  clocks?: Omit<TwoClockProps, "size">;
+  clocks?: Clock;
   provenance: string;
   stageLine: Omit<JobLineProps, "surface" | "quiet">;
   size?: "hero" | "card" | "pill";
@@ -93,51 +93,23 @@ export function LiveCapsule({ to, ariaLabel, source, sourceGlyph = "van", refere
     : <section className="bb-live-capsule" data-size={size} data-state={state.kind}>{content}</section>;
 }
 
-type ClockReading = { value: string; zoneLabel: string; dateTime?: string };
+export type ClockReading = { value: string; zoneLabel: string; dateTime?: string };
+/** `main` is the site's clock; `own` is the reader's, present only when it is wanted and reads differently. */
+export type Clock = { main: ClockReading; own?: ClockReading };
 
-export type TwoClockProps = {
-  site: ClockReading;
-  /** Include only when enabled and in a different zone; include the date in the value when it differs. */
-  viewer?: ClockReading;
-  size?: "label" | "display";
-};
+export type TwoClockProps = Clock & { size?: "text" | "label" | "display" };
 
-function ClockValue({ value, dateTime }: ClockReading) {
+function ClockValue({ value, dateTime }: Pick<ClockReading, "value" | "dateTime">) {
   return <bdi className="tabular-nums">{dateTime ? <time dateTime={dateTime}>{value}</time> : value}</bdi>;
 }
 
-export function TwoClock({ site, viewer, size = "label" }: TwoClockProps) {
+/** One line of text that takes the type of whatever holds it, unless `size` says otherwise. */
+export function TwoClock({ main, own, size = "text" }: TwoClockProps) {
   return (
-    <span className="bb-clock">
-      <span className="bb-clock-site">
-        <span className={size === "display" ? "text-display" : "text-label"}><ClockValue {...site} /></span>
-        <span className="text-supporting text-muted">{site.zoneLabel}</span>
-      </span>
-      {viewer && <span className="bb-clock-viewer text-supporting text-muted">
-        <ClockValue {...viewer} /> <span>{viewer.zoneLabel}</span>
-      </span>}
+    <span className="bb-clock" data-size={size}>
+      <span><span className="bb-clock-value"><ClockValue {...main} /></span>{main.zoneLabel && <>{" "}<span className="bb-clock-note">{main.zoneLabel}</span></>}</span>
+      {own && <>{" "}<span className="bb-clock-own bb-clock-note"><ClockValue {...own} /> {own.zoneLabel}</span></>}
     </span>
-  );
-}
-
-const arrivalGlyph: Record<"window" | "on-the-way" | "due" | "no-update", GlyphName> = {
-  window: "calendar", "on-the-way": "van", due: "clock", "no-update": "info",
-};
-
-export type ArrivalBandProps =
-  | { state: keyof typeof arrivalGlyph; label: string; clocks: Omit<TwoClockProps, "size">; provenance?: string; countdown?: string }
-  | { state: "arrived"; stamp: StampProps };
-
-export function ArrivalBand(props: ArrivalBandProps) {
-  if (props.state === "arrived") return <Stamp {...props.stamp} />;
-  const { state, label, clocks, provenance, countdown } = props;
-  return (
-    <div className="bb-arrival" data-state={state}>
-      <p className="flex items-center gap-2 text-label"><Glyph name={arrivalGlyph[state]} />{label}</p>
-      <TwoClock {...clocks} size="display" />
-      {countdown && <p className="text-supporting tabular-nums"><bdi>{countdown}</bdi></p>}
-      {provenance && <p className="text-supporting text-muted">{provenance}</p>}
-    </div>
   );
 }
 
@@ -181,22 +153,22 @@ export type StampProps = {
   actor?: { name: string; role: string };
   time: ReactNode;
   dateTime?: string;
-  delivery?: { state: "pending" | "rejected"; label: string };
-  photo?: { src: string; alt: string };
 };
 
-export function Stamp({ kind, title, glyph, context, actor, time, dateTime, delivery, photo }: StampProps) {
+export function Stamp({ kind, title, glyph, context, actor, time, dateTime }: StampProps) {
   return (
-    <article className="bb-stamp" data-delivery={delivery?.state}>
-      <span className="bb-stamp-icon"><Glyph name={delivery?.state === "rejected" ? "alert" : glyph ?? stampGlyph[kind]} /></span>
-      <div className="min-w-0">
-        <p className="text-label">{title}</p>
-        {context && <p className="text-supporting" dir="auto">{context}</p>}
-        {actor && <p className="text-supporting text-muted"><bdi>{actor.name}</bdi>{actor.role && <> · {actor.role}</>}</p>}
-        {delivery && <p className={`text-supporting ${delivery.state === "rejected" ? "text-critical-ink" : "text-attention-ink"}`}>{delivery.label}</p>}
-        {typeof time === "string" ? <p className="text-supporting text-muted"><ClockValue value={time} dateTime={dateTime} zoneLabel="" /></p> : time}
+    <article className="bb-stamp">
+      <span className="bb-stamp-icon"><Glyph name={glyph ?? stampGlyph[kind]} /></span>
+      <div className="bb-stamp-main">
+        <div className="bb-stamp-copy">
+          <p className="text-label">{title}</p>
+          {(context || actor) && <p className="text-supporting text-muted">
+            {context && <bdi>{context}</bdi>}{context && actor && " · "}
+            {actor && <><bdi>{actor.name}</bdi>{actor.role && <> · {actor.role}</>}</>}
+          </p>}
+        </div>
+        <p className="text-supporting text-muted">{typeof time === "string" ? <ClockValue value={time} dateTime={dateTime} /> : time}</p>
       </div>
-      {photo && <img className="bb-stamp-photo" src={photo.src} alt={photo.alt} loading="lazy" width={64} height={64} />}
     </article>
   );
 }

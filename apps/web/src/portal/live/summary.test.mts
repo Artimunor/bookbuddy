@@ -4,6 +4,7 @@ import { createWebTranslator } from "@plannearby/i18n/web";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
+import { createTimes } from "../time";
 import { VisitSummaryCard } from "./summary";
 
 const start = Date.parse("2026-11-25T08:00:00Z");
@@ -19,7 +20,7 @@ function card(visit: object) {
   const home = homeProjectionSchema.parse({ audience: "customer", unreadCount: 0, place: null, liveVisits: [{ ...base, visit }], decisions: [], upcoming: [], recent: [] });
   if (home.audience !== "customer") throw new Error("customer fixture expected");
   const { t } = createWebTranslator("en");
-  return renderToStaticMarkup(createElement(MemoryRouter, null, createElement(VisitSummaryCard, { item: home.liveVisits[0]!, to: "/portal/jobs/job-1/visits/visit-1", t, locale: "en" })));
+  return renderToStaticMarkup(createElement(MemoryRouter, null, createElement(VisitSummaryCard, { item: home.liveVisits[0]!, to: "/portal/jobs/job-1/visits/visit-1", t, times: createTimes("en") })));
 }
 
 test("a visit reads booked before the crew sets off and on the way after, with or without a shared position", () => {

@@ -7,7 +7,10 @@ import { MemoryRouter } from "react-router";
 import { createPortalApi } from "../session/api";
 import { jobHomeVisitLinks, liveVisitPath, splitUpcomingVisits } from "./navigation";
 import { readCustomerLiveVisit } from "./read";
+import { createTimes } from "../time";
 import { VisitSummaryCard } from "./summary";
+
+const times = createTimes("en");
 
 const job = { jobId: jobIdSchema.parse("job-1042"), journey: { step: "booked", cancelled: false, complete: false } } as const;
 const windowAction = { recordId: "proposal-1", at: null, waitingOn: null };
@@ -72,7 +75,7 @@ test("Live and today capsules link to the displayed visit and announce confirmed
   const active = home.liveVisits[0]!;
   const today = splitUpcomingVisits(home, now).today[0]!;
   const render = (item: typeof active | typeof today, visitId: string, bookedWindow?: typeof window) => renderToStaticMarkup(createElement(MemoryRouter, null,
-    createElement(VisitSummaryCard, { item, to: liveVisitPath(item.jobId, visitId), t, locale: "en", bookedWindow })));
+    createElement(VisitSummaryCard, { item, to: liveVisitPath(item.jobId, visitId), t, times, bookedWindow })));
   const clock = spyOn(Date, "now").mockReturnValue(now);
   try {
     const liveMarkup = render(active, active.visit.visitId);
@@ -82,7 +85,7 @@ test("Live and today capsules link to the displayed visit and announce confirmed
     const todayMarkup = render(today, today.nextVisit.visitId, today.nextVisit.window);
     expect(todayMarkup).toContain('href="/portal/jobs/madrid-today/live?visit=visit-afternoon"');
     expect(todayMarkup).toContain('data-state="quiet"');
-    expect(todayMarkup).toContain("Visit today");
+    expect(todayMarkup).toContain("Visit booked");
     expect(todayMarkup).not.toContain("Crew confirmed");
   } finally { clock.mockRestore(); }
 });
@@ -119,7 +122,7 @@ test("Job Home quiets the arrival band at the deadline without claiming an arriv
     arrivalWindow: { start, end, siteZone: active.siteZone }, source: { at: now, sharedByName: "Mateo" },
   } };
   const render = () => renderToStaticMarkup(createElement(MemoryRouter, null,
-    createElement(VisitSummaryCard, { item, to: liveVisitPath(item.jobId, item.visit.visitId), t, locale: "en" })));
+    createElement(VisitSummaryCard, { item, to: liveVisitPath(item.jobId, item.visit.visitId), t, times })));
   const clock = spyOn(Date, "now").mockReturnValue(end - 1);
   try {
     const current = render();
@@ -129,7 +132,7 @@ test("Job Home quiets the arrival band at the deadline without claiming an arriv
     clock.mockReturnValue(end);
     const expired = render();
     expect(expired).toContain('data-state="quiet"');
-    expect(expired).toContain("Last confirmed update");
+    expect(expired).toContain("Arrival window passed; no arrival update yet");
     expect(expired).not.toContain("00:40");
     expect(expired).not.toContain("Step 3 of 5: On site");
   } finally { clock.mockRestore(); }

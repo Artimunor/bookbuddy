@@ -13,7 +13,7 @@ import { usePortalAuth, useSession } from "../session";
 import { readingLanguageOptions, readingLanguages } from "../reading-languages";
 import { usePendingOperation } from "../session/pending-operation";
 import { PendingReceiptNotice } from "../session/pending-receipt";
-import { formatPortalClock, formatViewerTime } from "../time";
+import { portalClock } from "../time";
 import { attemptToken, authDraft, deviceId, sanitizeNextTarget, type Device } from "./flow";
 import "./styles.css";
 
@@ -94,7 +94,7 @@ function Frame({ step, children }: { step: 1 | 2 | 3; children: ReactNode }) {
   );
 }
 
-function viewerTime(locale: string, at: number) { return formatViewerTime(at, locale); }
+function viewerTime(locale: string, at: number) { return portalClock(at, null, locale, undefined, { show: "time" }).main.value; }
 function unknown(error: { code: string; delivery?: string }) {
   return error.delivery === "unknown" || error.code === "INTERNAL_ERROR";
 }
@@ -226,7 +226,6 @@ function EmailAuthForm({ mode }: { mode: "sign-in" | "register" }) {
                 : t("web.portal.auth.send"),
             disabled: busy || offline || remaining > 0 || status === "loading",
           }}
-          secondary={{ to: `/portal/help${query}`, label: t("web.portal.auth.help") }}
         />
       </form>
 
@@ -234,7 +233,7 @@ function EmailAuthForm({ mode }: { mode: "sign-in" | "register" }) {
         <Link to={isRegister ? `/portal/sign-in${query}` : `/portal/register${query}`}>
           {isRegister ? t("web.portal.auth.switchToSignIn") : t("web.portal.auth.switchToRegister")}
         </Link>
-        <Link to={localizedPath(locale, "/help")}>{t("web.public.nav.help")}</Link>
+        <Link to={`/portal/help${query}`}>{t("web.portal.auth.help")}</Link>
       </div>
     </Frame>
   );
@@ -331,7 +330,7 @@ export function Verify() {
     </div>
     {pending.current ? <Dock primary={{ label:t("web.portal.auth.check"), disabled:busy || offline, onClick:()=>void run("check") }} />
       : locked || current.attempt.state === "locked" ? <Dock primary={{ label:t("web.portal.auth.resend"), disabled:busy || offline || locked, onClick:()=>void run("resend") }} />
-        : <Dock context={code.length !== 6 && !expired ? t("web.portal.auth.enterSix") : undefined}
+        : <Dock note={code.length !== 6 && !expired ? t("web.portal.auth.enterSix") : undefined}
           primary={{ label:t("web.portal.auth.verify"), type:"submit", disabled:busy || offline || expired || code.length !== 6 }} />}
   </form></Frame>;
 }
@@ -374,14 +373,14 @@ function SetupForm({ session, next, accept, locale }: { session: SessionBootstra
     command.start({ operationId: crypto.randomUUID(), expectedRevision: session.preferences.revision,
       payload: { displayName: name.trim(), readingLocale: reading || null, twoClock, displayZone: twoClock ? viewerZone ?? null : null } });
   }
-  const example = formatPortalClock(Date.UTC(2026, 10, 24, 8), "Europe/Madrid", locale, twoClock ? viewerZone : undefined, Date.UTC(2026, 10, 24, 9));
+  const example = portalClock(Date.UTC(2026, 10, 24, 8), "Europe/Madrid", locale, twoClock ? viewerZone : undefined, { end: Date.UTC(2026, 10, 24, 9) });
   return <Frame step={3}><h1>{t("web.portal.auth.setupTitle")}</h1><form onSubmit={save}>
     <TextField label={t("web.portal.auth.name")} hint={t("web.portal.auth.nameHint")} value={name} maxLength={100} readOnly={checking || busy} onChange={(event) => setName(event.target.value)} />
     <Picker grid label={t("web.portal.auth.reading")} hint={t("web.portal.auth.originalHint")} value={reading}
       options={readingLanguageOptions(locale, t("web.portal.auth.original"))} disabled={checking || busy} onSelect={setReading} />
     <Card><div className="space-y-3">
       <SwitchRow label={t("web.portal.auth.twoClock")} description={t("web.portal.auth.twoClockHint")} checked={twoClock} disabled={checking || busy} onCheckedChange={setTwoClock} />
-      {example && <TwoClock {...example} />}
+      <TwoClock {...example} />
     </div></Card>
     <p className="text-supporting text-muted">{t("web.portal.auth.permissions")}</p>{offline && <p role="status">{t("web.portal.auth.offline")}</p>}
     {checking && <p role="status">{t("web.portal.auth.uncertain")}</p>}{command.state === "failed" && <p role="alert">{t("web.portal.auth.notSaved")}</p>}

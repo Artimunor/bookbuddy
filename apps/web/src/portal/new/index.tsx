@@ -4,7 +4,7 @@ import { looksLikeAccessCode, MAX_UNCLAIMED_REQUESTS_PER_REQUESTER } from "@plan
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, Outlet, useLocation, useNavigate, useOutletContext } from "react-router";
 import { ActionLink, Button, Card, Dialog, Dock, ErrorState, LoadingState, Picker, SegmentedControl, TextField } from "../../ui";
-import { Frame, usePortal, viewerTime } from "../now/common";
+import { Frame, usePortal, useTimes } from "../now/common";
 import { takeCheckedOpening } from "../notifications/handoff";
 import { languageFlag } from "../reading-languages";
 import { clearRequestDraft, draftHasContent, readRequestDraft, requestDraftKey, saveRequestDraft, type RequestDraft } from "../session/draft-storage";
@@ -80,8 +80,7 @@ export function Describe() {
     navigate(location.pathname, { replace: true, state: null });
   }, [again]);
   if (locked) return <Navigate replace to="/portal/new/review" />;
-  return <Frame title={t("web.portal.ps.describe")}>
-    <header className="space-y-1"><p className="text-supporting text-muted">{t("web.portal.ps.requestProgress", { step: 1 })}</p><h1 className="text-page-title">{t("web.portal.ps.describe")}</h1></header>
+  return <Frame width="form" title={t("web.portal.ps.describe")} context={t("web.portal.ps.requestProgress", { step: 1 })}>
     <Card><div className="space-y-3">
       <label className="bb-field"><span className="text-label">{t("web.portal.ps.description")}</span><textarea className="bb-input" dir="auto" rows={7} maxLength={16000} value={draft.text} onChange={e=>setDraft({...draft,text:e.target.value})}/></label>
       <Picker grid label={t("web.portal.ps.sourceLanguage")} value={language ?? languageUnsure}
@@ -91,7 +90,7 @@ export function Describe() {
       <p className="text-supporting text-muted">{t("web.portal.ps.anyLanguage")}</p>
       <p className="text-supporting text-muted">{t("web.portal.ps.translationNotice")}</p>
     </div></Card>
-    <Dock context={t("web.portal.ps.draftKept")} primary={{ label: t("web.portal.auth.continue"), disabled: !draft.text.trim(), onClick: () => navigate("/portal/new/place") }} />
+    <Dock note={t("web.portal.ps.draftKept")} primary={{ label: t("web.portal.auth.continue"), disabled: !draft.text.trim(), onClick: () => navigate("/portal/new/place") }} />
     <Dialog open={replacing !== null} onOpenChange={open=>{ if(!open) setReplacing(null); }} title={t("web.portal.ps.replaceDraftTitle")} description={t("web.portal.ps.replaceDraftDetail")} closeLabel={t("web.portal.work.close")}>
       <Button onClick={()=>{ if(replacing) start(replacing); setReplacing(null); }}>{t("web.portal.ps.replaceDraftConfirm")}</Button>
       <Button variant="secondary" onClick={()=>setReplacing(null)}>{t("web.portal.ps.replaceDraftKeep")}</Button>
@@ -129,8 +128,7 @@ export function RequestPlace() {
     : loading || mediaBusy ? t("web.portal.ps.blockBusy")
     : undefined;
   if (hasPending) return <Navigate replace to="/portal/new/review" />;
-  return <Frame title={t("web.portal.ps.placeAccess")}>
-    <header className="space-y-1"><p className="text-supporting text-muted">{t("web.portal.ps.requestProgress", { step: 2 })}</p><h1 className="text-page-title">{t("web.portal.ps.placeAccess")}</h1></header>
+  return <Frame width="form" title={t("web.portal.ps.placeAccess")} context={t("web.portal.ps.requestProgress", { step: 2 })}>
     {failed && !list && <ErrorState title={t("web.portal.work.failed")} retryLabel={t("web.portal.work.retry")} onRetry={() => setGeneration((n) => n + 1)} />}{(actionFailed || draft.restore?.failed) && <p role="alert">{t("web.portal.work.failed")}</p>}{((!list && !failed) || restoring) && <LoadingState label={t("web.portal.work.loading")} />}
     <Card><div className="space-y-3">
       {list && <><Picker label={t("web.portal.ps.choosePlace")} hint={t("web.portal.ps.choosePlaceHint")} disabled={loading || mediaBusy || restoring} value={draft.place?.id ?? ""} onSelect={id=>void select(id)}
@@ -151,7 +149,7 @@ export function RequestPlace() {
       {draft.arrangement === "someone_else" && <TextField label={t("web.portal.ps.contactName")} value={draft.contact} maxLength={100} onChange={e=>setDraft({...draft,contact:e.target.value})}/>}
     </div></Card>
     {draft.place?.state === "active" && <MediaPicker key={draft.mediaStage} caller="request" parentScopeId={draft.place.id} stageId={draft.mediaStage} value={draft.media} onChange={media=>setDraft(old=>({...old,media}))} onBusyChange={setMediaBusy}/>}
-    <Dock context={blockReason} primary={{ label:t("web.portal.ps.review"), disabled:!!blockReason, onClick:()=>navigate("/portal/new/review") }} />
+    <Dock note={blockReason} primary={{ label:t("web.portal.ps.review"), disabled:!!blockReason, onClick:()=>navigate("/portal/new/review") }} />
   </Frame>;
 }
 export function ReviewRequest() {
@@ -201,16 +199,15 @@ export function ReviewRequest() {
     setDraft(old => ({ ...old, place: null, restore: null, arrangement: "requester", contact: "", note: "", media: [], mediaStage: crypto.randomUUID() }));
     navigate(draft.text.trim() ? "/portal/new/place" : "/portal/new/describe", { replace: true });
   }
-  const viewerZone = preferences?.twoClock ? preferences.displayZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone : undefined;
+  const times = useTimes();
   const detail = receipt && "submittedAt" in receipt ? receipt : null;
   // A saved place that no longer loads leaves the text intact and asks for a place again.
   if (!receipt && !locked && !draft.place && draft.restore?.failed) return <Navigate replace to="/portal/new/place" />;
-  return <Frame title={receipt ? t("web.portal.ps.requestSent") : t("web.portal.ps.review")}>{receipt ? <>
-    <h1 className="text-page-title">{t("web.portal.ps.requestSent")}</h1>
-    <Card><p>{t("web.portal.ps.notBooking")}</p>{detail && <p className="text-supporting text-muted">{[detail.reference, viewerTime(t, locale, detail.submittedAt, viewerZone)].join(" · ")}</p>}</Card>
+  return <Frame width="form" title={receipt ? t("web.portal.ps.requestSent") : t("web.portal.ps.review")} context={receipt ? undefined : t("web.portal.ps.requestProgress", { step: 3 })}>{receipt ? <>
+    <Card><p>{t("web.portal.ps.notBooking")}</p>{detail && <p className="text-supporting text-muted">{[detail.reference, times.text(detail.submittedAt, null)].join(" · ")}</p>}</Card>
     {receipt.jobId && <Dock primary={{ to:`/portal/jobs/${encodeURIComponent(receipt.jobId)}`, label: t("web.portal.ps.openJob") }} />}
   </> : <>
-    <header className="space-y-1"><p className="text-supporting text-muted">{t("web.portal.ps.requestProgress", { step: 3 })}</p><h1 className="text-page-title">{t("web.portal.ps.review")}</h1><p className="text-supporting text-muted">{t("web.portal.ps.notBooking")}</p></header>
+    <p className="text-supporting text-muted">{t("web.portal.ps.notBooking")}</p>
     {reviewPlace && !busy ? <p role="status">{t("web.portal.ps.requestPlaceChanged")}</p>
       : command.canResend && !busy && <p role="status">{t("web.portal.ps.requestPending")}</p>}
     {(!checking || draft.text) && <Card title={t("web.portal.ps.description")} footer={!locked && <ActionLink variant="text" to="/portal/new/describe">{t("web.portal.ps.edit")}</ActionLink>}><p dir="auto">{draft.text}</p></Card>}
@@ -221,10 +218,10 @@ export function ReviewRequest() {
     </Card>}
     {command.state === "failed" && limit ? <p role="alert">{limit.retryAt === undefined
       ? t("web.portal.ps.requestLimit", { count: MAX_UNCLAIMED_REQUESTS_PER_REQUESTER })
-      : t("web.portal.ps.requestDailyLimit", { time: viewerTime(t, locale, limit.retryAt, viewerZone) })}</p>
+      : t("web.portal.ps.requestDailyLimit", { time: times.text(limit.retryAt, null) })}</p>
       : (command.state === "failed" || draft.restore?.failed || (needsPlaceRefresh && refreshFailed)) && <p role="alert">{t("web.portal.work.failed")}</p>}
     {checking && <p role="status">{t("web.portal.ps.requestChecking")}</p>}
-    <Dock context={t("web.portal.ps.noPayment")} primary={{
+    <Dock note={t("web.portal.ps.noPayment")} primary={{
       label: checking ? t("web.portal.work.checkAgain") : needsPlaceRefresh ? t("web.portal.ps.requestReviewPlace") : command.canResend ? t("web.portal.ps.requestSendAgain") : t("web.portal.ps.sendRequest"),
       pending:busy, disabled:busy || (!checking && !needsPlaceRefresh && !ready),
       onClick:checking ? command.check : needsPlaceRefresh ? () => void refreshPlace() : send,

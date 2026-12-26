@@ -13,12 +13,9 @@ export function Market() {
   const client = useMemo(() => createMarketClient(api), [api]);
   const view = useMarketView(locale, t, client);
   return <Frame current="market" title={t("shared.market.title")}>
-    {activeContext ? <Board view={{ ...view, context: activeContext }} /> : <>
-      <h1 className="text-page-title">{t("shared.market.title")}</h1>
-      <StatusBanner title={t("shared.market.loadError")} tone="critical" announce="assertive" action={
+    {activeContext ? <Board view={{ ...view, context: activeContext }} /> : <StatusBanner title={t("shared.market.loadError")} tone="critical" announce="assertive" action={
         <Button onClick={reload}>{t("shared.action.retry")}</Button>
-      } />
-    </>}
+      } />}
   </Frame>;
 }
 
@@ -38,10 +35,7 @@ function Board({ view }: { view: MemberView }) {
     return <MemberFeed key={revision} view={view} query={query} onNotice={setNotice} />;
   }
   return <>
-    <header className="flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-page-title">{t("shared.market.title")}</h1>
-      <Button onClick={() => setPosting(true)}>{t("shared.market.post")}</Button>
-    </header>
+    <div><Button onClick={() => setPosting(true)}>{t("shared.market.post")}</Button></div>
     <MarketBoard view={view} market={market} mine={feed}
       onMarketChange={tab => { setNotice(undefined); setMarket(tab); }} onApply={() => setNotice(undefined)}
       notice={notice && <StatusBanner announce="polite" tone={notice === "unavailable" ? "attention" : "success"}

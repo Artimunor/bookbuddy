@@ -1,37 +1,29 @@
+import { Button, StatusBanner, TwinText, type TwinContent } from "../../ui";
+import { usePortal, useTimes } from "../now/common";
 import { useSession } from "../session";
-import { usePortal } from "../now/common";
-import { PendingReceiptNotice } from "../session/pending-receipt";
 import type { PendingOperationState } from "../session/pending-operation";
-import { formatPortalTime, languageLabel } from "../time";
-import { Button } from "../../ui";
+import { PendingReceiptNotice } from "../session/pending-receipt";
+import { languageLabel } from "../time";
 
 export function useCloseout() {
-  const portal = usePortal();
-  const viewerZone = portal.preferences?.twoClock ? portal.preferences.displayZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone : undefined;
-  const time = (at: number, zone: string) => { const clock = formatPortalTime(at, zone, portal.locale, viewerZone); return [clock?.site, clock?.viewer].filter(Boolean).join(" · "); };
-  return { ...portal, time };
+  return { ...usePortal(), times: useTimes() };
 }
 
 type AuthoredValue = { original: { text: string; language: string }; reading: { status: "ready"; language: string; text: string } | { status: "pending" | "unavailable" } | null };
-export function Authored({ value }: { value: AuthoredValue }) {
+export function Authored({ value: { original, reading }, originalShown }: { value: AuthoredValue; originalShown?: boolean }) {
   const { t, locale } = usePortal();
-  const { original, reading } = value;
-  return <div className="bb-twin-card">
-    <div className="bb-twin-reading">
-      {reading?.status === "ready" ? <><p className="mb-1 text-caption text-muted">{t("web.portal.closeout.translation", {language:languageLabel(reading.language, locale)})}</p><p className="bb-passage" lang={reading.language} dir="auto">{reading.text}</p></>
-        : <p className="bb-passage" lang={original.language} dir="auto">{original.text}</p>}
-    </div>
-    {reading?.status === "ready" && <div className="bb-twin-original"><p className="mb-1 text-caption text-muted">{t("web.portal.closeout.original", {language:languageLabel(original.language, locale)})}</p><p className="bb-passage" lang={original.language} dir="auto">{original.text}</p></div>}
-    {reading?.status === "pending" && <p className="bb-twin-original text-supporting text-muted">{t("web.portal.closeout.pendingTranslation")}</p>}
-    {reading?.status === "unavailable" && <p className="bb-twin-original text-supporting text-muted">{t("web.portal.closeout.unavailableTranslation")}</p>}
-  </div>;
+  const twin: TwinContent["reading"] = !reading ? { state: "original" }
+    : reading.status === "ready" ? { state: "translated", passage: { text: reading.text, lang: reading.language },
+      translationLabel: t("web.portal.closeout.translation", { language: languageLabel(reading.language, locale) }),
+      originalLabel: t("web.portal.closeout.original", { language: languageLabel(original.language, locale) }) }
+    : { state: reading.status, label: reading.status === "pending" ? t("web.portal.closeout.pendingTranslation") : t("web.portal.closeout.unavailableTranslation") };
+  return <div className="bb-twin-card"><TwinText original={{ text: original.text, lang: original.language }} reading={twin} originalShown={originalShown} /></div>;
 }
-
 
 export function CommandState({ status, check }: { status: PendingOperationState; check: () => void }) {
   const { t } = usePortal();
-  if (status === "checking") return <div role="alert"><p>{t("web.portal.closeout.checking")}</p><Button onClick={check}>{t("web.portal.closeout.checkAgain")}</Button></div>;
-  if (status === "failed") return <p role="alert">{t("web.portal.closeout.failed")}</p>;
+  if (status === "checking") return <StatusBanner tone="attention" announce="assertive" title={t("web.portal.closeout.checking")} action={<Button variant="secondary" onClick={check}>{t("web.portal.closeout.checkAgain")}</Button>} />;
+  if (status === "failed") return <StatusBanner tone="critical" announce="assertive" title={t("web.portal.closeout.failed")} />;
   return <PendingReceiptNotice state={status} />;
 }
 export function useScopeKey() {

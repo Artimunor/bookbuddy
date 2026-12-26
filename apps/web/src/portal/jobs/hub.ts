@@ -76,6 +76,13 @@ export function manageActions(job: WholeJob) {
   };
 }
 
+/** Whether a visit is a fact, an expectation or neither, which is the only ground for "No visit confirmed yet". */
+export function visitFact(job: WholeJob): "booked" | "expected" | "none" {
+  if (job.nextVisit) return "booked";
+  const waiting = job.nextStep?.kind === "wait_for_windows" || job.nextStep?.kind === "pick_window";
+  return waiting && job.state === "open" && job.visit?.status !== "finished" ? "expected" : "none";
+}
+
 export function calendarVisit(job: WholeJob, now: number) {
   const visit = job.nextVisit;
   if (!visit || job.journey.cancelled || job.state !== "open" || visit.window.startsAt <= now) return null;

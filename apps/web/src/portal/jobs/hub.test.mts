@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { calendarVisit, manageActions, nextAction, records, type WholeJob } from "./hub";
+import { calendarVisit, manageActions, nextAction, records, visitFact, type WholeJob } from "./hub";
 
 const base = {
   jobId: "job-1", reference: "BB-1", title: "plumbing", siteZone: "Europe/Madrid", providerName: "Acme", state: "open",
@@ -76,4 +76,14 @@ test("the calendar offers only a future visit on an open job", () => {
   expect(calendarVisit(withJob({ nextVisit: visit }), 2_000)).toBeNull();
   expect(calendarVisit(withJob({ nextVisit: visit, state: "cancelled" }), 1_000)).toBeNull();
   expect(calendarVisit(base, 1_000)).toBeNull();
+});
+
+test("a visit is expected only while the job still waits for one", () => {
+  const waiting = { nextStep: { kind: "wait_for_windows", recordId: null, at: null, waitingOn: null } };
+  expect(visitFact(withJob({ ...waiting, nextVisit: { visitId: "visit-1", window: { startsAt: 1, endsAt: 2 } } }))).toBe("booked");
+  expect(visitFact(withJob(waiting))).toBe("expected");
+  expect(visitFact(withJob({ ...waiting, visit: { visitId: "visit-1", status: "finished", step: "finished", arrivalWindow: null, source: null } }))).toBe("none");
+  expect(visitFact(withJob({ ...waiting, state: "closed" }))).toBe("none");
+  expect(visitFact(withJob({ nextStep: { kind: "see_bill", recordId: null, at: null, waitingOn: null } }))).toBe("none");
+  expect(visitFact(withJob({ nextStep: { kind: "wait_for_provider", recordId: null, at: null, waitingOn: null } }))).toBe("none");
 });

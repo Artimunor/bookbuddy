@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { TwinText } from "../../ui";
 import type { T } from "../now/common";
 import { languageLabel } from "../time";
 import { twinReading, type FieldReading, type Passage, type ReadingLabels } from "./reading";
@@ -15,22 +16,9 @@ export function readingLabels(t: T, locale: string): ReadingLabels {
 }
 
 // For text that sits under a heading the page already has, so TwinCard's own title would repeat it.
-export function Authored({ original, view, labels, title }: { original: Passage; view: FieldReading; labels: ReadingLabels; title?: string }) {
-  const reading = twinReading(view, labels, original.lang);
-  if (reading.state === "original") return <p lang={original.lang} dir="auto">{original.text}</p>;
-  const translated = reading.state === "translated";
-  const lead = translated ? reading.passage : original;
-  const surface = <div className="bb-twin-surface">
-    <div className="bb-twin-reading">
-      {translated && reading.translationLabel && <p className="mb-1 text-caption text-muted">{reading.translationLabel}</p>}
-      <p className="bb-passage" dir="auto" lang={lead.lang}>{lead.text}</p>
-    </div>
-    {translated ? <div className="bb-twin-original">
-      <p className="mb-1 text-caption text-muted">{reading.originalLabel}</p>
-      <p className="bb-passage" dir="auto" lang={original.lang}>{original.text}</p>
-    </div> : <p className="bb-twin-original text-supporting text-muted">{reading.label}</p>}
-  </div>;
-  return title ? <div className="space-y-2"><h3 className="text-label">{title}</h3>{surface}</div> : surface;
+export function Authored({ original, view, labels, title, originalShown }: { original: Passage; view: FieldReading; labels: ReadingLabels; title?: string; originalShown?: boolean }) {
+  const text = <div className="bb-twin-card"><TwinText original={original} reading={twinReading(view, labels, original.lang)} originalShown={originalShown} /></div>;
+  return title ? <div className="space-y-2"><h3 className="text-label">{title}</h3>{text}</div> : text;
 }
 
 const REREAD_AFTER_MS = 10_000;

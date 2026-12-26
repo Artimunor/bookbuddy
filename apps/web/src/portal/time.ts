@@ -1,6 +1,7 @@
-import { formatSiteDateTime, formatTwoClock, formatZoneName, type ClockParts } from "@plannearby/domain";
+import { formatSiteDateTime, formatZoneName, type ClockParts } from "@plannearby/domain";
 import { languageName, resolveLocale } from "@plannearby/i18n/locales";
 import { createWebTranslator } from "@plannearby/i18n/web";
+import type { Clock, ClockReading } from "../ui";
 
 const regions: Record<string, string> = {
   "Europe/Madrid": "ES", "Atlantic/Canary": "ES",
@@ -27,8 +28,12 @@ export function languageLabel(tag: string | null | undefined, locale: string): s
 }
 
 export function zoneLabel(zone: string | null | undefined, parts: ClockParts, locale: string): string {
-  if (parts.zoneLabelKind === "viewer") return createWebTranslator(resolveLocale([locale])).t("shared.time.viewerZone");
+  if (parts.zoneLabelKind === "viewer") return viewerZoneLabel(locale);
   return siteZoneLabel(zone, locale, parts.zoneName);
+}
+
+function viewerZoneLabel(locale: string): string {
+  return createWebTranslator(resolveLocale([locale])).t("shared.time.viewerZone");
 }
 
 export function siteZoneLabel(zone: string | null | undefined, locale: string, name?: string | null): string {
@@ -40,38 +45,96 @@ export function siteZoneLabel(zone: string | null | undefined, locale: string, n
   return (name === undefined ? formatZoneName(Date.now(), zone, locale) : name) ?? "";
 }
 
-export function formatPortalClock(at: number, zone: string | null | undefined, locale: string, viewerZone?: string | null, end?: number, timeOnly = false) {
-  const clock = formatTwoClock(at, zone, viewerZone, locale);
-  if (clock.kind !== "available") return null;
-  const until = end === undefined ? null : formatTwoClock(end, zone, viewerZone, locale);
-  const includeSiteDate = !timeOnly || (until?.kind === "available" && until.site.date !== clock.site.date);
-  const siteEnd = until?.kind === "available" ? `–${until.site.date === clock.site.date ? until.site.time : until.siteTime}` : "";
-  let viewerEnd = "";
-  if (until?.kind === "available" && until.viewer && clock.viewer) {
-    const endDate = until.viewer.date ?? until.site.date;
-    const sameDate = endDate === (clock.viewer.date ?? clock.site.date);
-    viewerEnd = `–${sameDate ? until.viewer.time : `${endDate} · ${until.viewer.time}`}`;
+export type TimeOptions = {
+  end?: number;
+  /** `time` leaves the date out when the end is on the same day; `short` is for the edge of a list row. */
+  show?: "full" | "time" | "short";
+};
+
+const dateParts = {
+  day: { year: "numeric", month: "numeric", day: "numeric" },
+  short: { month: "short", day: "numeric" },
+  shortYear: { year: "numeric", month: "short", day: "numeric" },
+  fullYear: { year: "numeric", month: "short", day: "numeric", weekday: "short" },
+} as const satisfies Record<string, Intl.DateTimeFormatOptions>;
+const english = /^en(?:-|$)/i;
+const dateFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function dateFormatter(locale: string, zone: string, style: keyof typeof dateParts): Intl.DateTimeFormat {
+  const key = `${style}:${locale}:${zone}`;
+  let formatter = dateFormatters.get(key);
+  if (!formatter) {
+    // Portuguese short months read as whole words, so its dates stay numeric, as in the shared clock.
+    const numeric = style !== "day" && /^pt(?:-|$)/i.test(locale) ? { month: "2-digit", day: "2-digit" } as const : {};
+    dateFormatters.set(key, formatter = new Intl.DateTimeFormat(english.test(locale) ? "en-GB" : locale, { ...dateParts[style], ...numeric, timeZone: zone }));
   }
-  // Two zones that read the same wall clock on the same day need only one line.
-  const sameMoment = !!clock.viewer && !clock.viewerDateDiffers && clock.viewer.time === clock.site.time
-    && (until?.kind !== "available" || !until.viewer || (!until.viewerDateDiffers && until.viewer.time === until.site.time));
-  const dateTime = end === undefined ? new Date(at).toISOString() : undefined;
+  return formatter;
+}
+
+type Reading = { day: string; date: string; short: string; time: string; zoneName: string | null };
+
+function read(at: number, zone: string, locale: string, now: number): Reading | null {
+  const clock = formatSiteDateTime(at, zone, locale);
+  if (clock.kind !== "available") return null;
+  const day = dateFormatter("en", zone, "day");
+  const thisYear = day.format(at).slice(-4) === day.format(now).slice(-4);
   return {
-    site: { value: `${includeSiteDate ? clock.siteTime : clock.site.time}${siteEnd}`, dateTime, zoneLabel: zoneLabel(zone, clock.site, locale) },
-    viewer: clock.viewer && !sameMoment ? { value: `${clock.viewerTime}${viewerEnd}`, dateTime, zoneLabel: zoneLabel(viewerZone, clock.viewer, locale) } : undefined,
+    day: day.format(at), time: clock.site.time, zoneName: clock.site.zoneName,
+    date: thisYear ? clock.site.date : english.test(locale) ? `${clock.site.date} ${day.format(at).slice(-4)}` : dateFormatter(locale, zone, "fullYear").format(at),
+    short: dateFormatter(locale, zone, thisYear ? "short" : "shortYear").format(at),
   };
 }
 
-export function formatPortalTime(at: number, zone: string | null | undefined, locale: string, viewerZone?: string | null): { site: string; viewer: string | null } | null {
-  const clock = formatTwoClock(at, zone, viewerZone, locale);
-  if (clock.kind !== "available") return null;
-  const siteLabel = zoneLabel(zone, clock.site, locale);
-  const site = [clock.site.date, clock.site.time, siteLabel].filter(Boolean).join(" · ");
-  const viewer = clock.viewer ? `${clock.viewer.date ? `${clock.viewer.date} · ` : ""}${clock.viewer.time} ${zoneLabel(viewerZone, clock.viewer, locale)}` : null;
-  return { site, viewer };
+/** Without `viewerZone` the reader has not asked for their own clock. Without a site zone the reader's clock is the only one. */
+export function portalClock(at: number, zone: string | null, locale: string, viewerZone?: string, { end, show = "full" }: TimeOptions = {}): Clock {
+  const now = Date.now();
+  const device = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const site = zone ? read(at, zone, locale, now) : null;
+  const siteZone = site ? zone! : null;
+  const mainZone = siteZone ?? viewerZone ?? device();
+  const main = site ?? read(at, mainZone, locale, now) ?? read(at, "UTC", locale, now)!;
+  const until = end === undefined ? null : read(end, siteZone || mainZone, locale, now);
+  const mainLabel = siteZone ? siteZoneLabel(siteZone, locale, main.zoneName) : viewerZoneLabel(locale);
+  const dateTime = end === undefined ? new Date(at).toISOString() : undefined;
+  const reading = (value: string, zoneLabel: string): ClockReading => ({ value, zoneLabel, ...(dateTime ? { dateTime } : {}) });
+
+  function range(from: Reading, to: Reading | null, dated: boolean) {
+    if (to && to.day !== from.day) return `${from.date}, ${from.time} – ${to.date}, ${to.time}`;
+    return `${dated ? `${from.date}, ` : ""}${from.time}${to ? `–${to.time}` : ""}`;
+  }
+
+  if (show === "short") {
+    const edge = (value: Reading, last: Reading | null, today: boolean) => today ? range(value, last, false) : value.short;
+    const today = main.day === dateFormatter("en", mainZone, "day").format(now);
+    const value = edge(main, until, today);
+    const readerZone = viewerZone ?? device();
+    const reader = siteZone ? read(at, readerZone, locale, now) : null;
+    // The reader's clock decides whether a bare time could be misread, even when they have not asked to see it.
+    const differs = !!reader && edge(reader, end === undefined ? null : read(end, readerZone, locale, now), today) !== value;
+    return { main: reading(value, differs ? mainLabel : "") };
+  }
+
+  const clock: Clock = { main: reading(range(main, until, show === "full"), mainLabel) };
+  const own = siteZone && viewerZone ? read(at, viewerZone, locale, now) : null;
+  if (own) {
+    const ownUntil = end === undefined ? null : read(end, viewerZone!, locale, now);
+    // Two zones that read the same wall clock on the same day need only one of them.
+    if (range(own, ownUntil, true) !== range(main, until, true)) clock.own = reading(range(own, ownUntil, own.day !== main.day), viewerZoneLabel(locale));
+  }
+  return clock;
 }
 
-export function formatViewerTime(at: number, locale: string, zone = Intl.DateTimeFormat().resolvedOptions().timeZone): string {
-  const clock = formatSiteDateTime(at, zone, locale);
-  return clock.kind === "available" ? clock.site.time : "";
+export type Times = {
+  clock(at: number, zone: string | null, options?: TimeOptions): Clock;
+  text(at: number, zone: string | null, options?: TimeOptions): string;
+};
+
+export function createTimes(locale: string, viewerZone?: string): Times {
+  const clock: Times["clock"] = (at, zone, options) => portalClock(at, zone, locale, viewerZone, options);
+  return { clock, text: (at, zone, options) => clockText(clock(at, zone, options)) };
+}
+
+export function clockText({ main, own }: Clock): string {
+  const text = ({ value, zoneLabel }: ClockReading) => zoneLabel ? `${value} ${zoneLabel}` : value;
+  return own ? `${text(main)} · ${text(own)}` : text(main);
 }

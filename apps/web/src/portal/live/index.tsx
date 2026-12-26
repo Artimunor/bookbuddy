@@ -1,11 +1,10 @@
 import { idSchema } from "@plannearby/api-contract";
 import { withinVisitTrip } from "@plannearby/domain";
-import { Link, useParams, useSearchParams } from "react-router";
-import { ActionLink, Button, Card, Dock, LiveArrivalMap, LoadingState, Stamp, StatusBanner } from "../../ui";
-import { jobTitle, Frame, momentLabel, usePortal, usePortalViewerZone } from "../now/common";
+import { useParams, useSearchParams } from "react-router";
+import { Button, Card, Dock, LiveArrivalMap, LoadingState, Row, RowList, Stamp, StatusBanner } from "../../ui";
+import { jobTitle, Frame, momentLabel, PortalClock, usePortal, useTimes } from "../now/common";
 import { useSession } from "../session";
 import { useLiveHints } from "../session/live";
-import { formatPortalTime } from "../time";
 import { AttachmentThumb } from "../media";
 import { liveMapCopy } from "./copy";
 import { useLiveVisitRead } from "./read";
@@ -26,7 +25,7 @@ function LiveVisit({ id, visitId }: { id: string; visitId: string | null }) {
   useLiveHints(visitId && canSubscribe ? { kind: "customer-visit", opaqueId: visitId } : null, {
     onHint: read.hint, onPosition: read.live.receive, onUnavailable: read.hint, onScopeClosed: read.reauthorize,
   });
-  const viewer = usePortalViewerZone();
+  const times = useTimes();
   const locationShare = useLocationSharing({
     api,
     visitId,
@@ -40,18 +39,15 @@ function LiveVisit({ id, visitId }: { id: string; visitId: string | null }) {
   const message = visit?.jobThreadId ? `/portal/messages/${encodeURIComponent(visit.jobThreadId)}` : null;
   const completion = status === "finished" ? `${jobPath}/completion` : null;
   const windows = status === "no_crew_available" && visit ? `${jobPath}/windows?visit=${encodeURIComponent(visit.visitId)}` : null;
-  return <Frame title={t("web.portal.schedule.live")}><Link to={jobPath}>{t("web.portal.closeout.back")}</Link>
-    <header className="space-y-1">
-      <h1 className="text-page-title">{t("web.portal.schedule.live")}</h1>
-      {visit && <p className="text-supporting text-muted" dir="auto">{[jobTitle(t,visit.job.title,visit.job.reference), visit.job.reference, visit.job.placeAlias].filter(Boolean).join(" · ")}</p>}
-    </header>
+  return <Frame width="form" title={t("web.portal.schedule.live")} back={{ to: jobPath, label: t("web.portal.closeout.back") }}
+    context={visit && [jobTitle(t,visit.job.title,visit.job.reference), visit.job.reference, visit.job.placeAlias].filter(Boolean).join(" · ")}>
     {(failed || !visitId) && <StatusBanner title={t("web.portal.work.failed")} tone="critical"
-      action={visitId && <Button disabled={loading} onClick={() => void read.load()}>{t("web.portal.work.retry")}</Button>} />}
+      action={visitId && <Button variant="secondary" disabled={loading} onClick={() => void read.load()}>{t("web.portal.work.retry")}</Button>} />}
     {visitId && !visit && !failed && <LoadingState label={t("web.portal.work.loading")} />}
     {!visit && locationShare.sharing && <StatusBanner title={locationShare.error ?? t("web.portal.map.sharingLabel")} tone={locationShare.error ? "critical" : "info"} announce={locationShare.error ? "assertive" : undefined}
-      action={<Button disabled={locationShare.busy} onClick={() => locationShare.toggle(false)}>{t("web.portal.map.stopAction")}</Button>} />}
+      action={<Button variant="secondary" disabled={locationShare.busy} onClick={() => locationShare.toggle(false)}>{t("web.portal.map.stopAction")}</Button>} />}
     {visit && <>
-      <VisitStatus visit={visit} t={t} locale={locale} viewer={viewer} />
+      <VisitStatus visit={visit} t={t} times={times} />
       {(live.map || locationShare.sharing || (open && (status === "on_the_way" || status === "confirmed"))) && (
         <LiveArrivalMap
           map={live.map}
@@ -66,18 +62,15 @@ function LiveVisit({ id, visitId }: { id: string; visitId: string | null }) {
       )}
       <Card title={t("web.portal.schedule.moments")}>
         <div className="bb-moments" aria-live="polite">
-          {visit.moments.map(item => {
-            const time = formatPortalTime(item.recordedAt, visit.siteZone, locale, viewer);
-            return <div key={item.id}>
+          {visit.moments.map(item => <div key={item.id}>
               <Stamp kind={item.kind==="photo"?"photo":item.kind==="on_site"?"attendance":"crew"} title={momentLabel(t,item.kind)}
-                time={time && <><p className="text-supporting text-muted">{time.site}</p>{time.viewer && <p className="text-supporting text-muted">{time.viewer}</p>}</>}
+                time={<PortalClock at={item.recordedAt} zone={visit.siteZone} />}
                 {...("sharedByName" in item?{actor:{name:item.sharedByName,role:""}}:{})}/>
               {item.kind === "photo" && <>
                 <AttachmentThumb caller="update" parentScopeId={item.id} attachments={[{ attachmentId:item.photo.attachmentId, available:item.photo.availability==="available", photo:true, caption:item.caption?.original.text }]} />
                 {item.caption && <div>{item.caption.reading?.status==="ready" && <p lang={item.caption.reading.language} dir="auto">{item.caption.reading.text}</p>}<p lang={item.caption.original.language} dir="auto">{item.caption.original.text}</p></div>}
               </>}
-            </div>;
-          })}
+            </div>)}
           {!visit.moments.length && <p className="text-supporting text-muted">{t("web.portal.schedule.noMoments")}</p>}
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
@@ -85,9 +78,13 @@ function LiveVisit({ id, visitId }: { id: string; visitId: string | null }) {
           {visit.page.hasMore && visit.page.cursor && <Button variant="text" disabled={loading} onClick={() => void read.load(visit.page.cursor ?? undefined)}>{t("web.portal.schedule.more")}</Button>}
         </div>
       </Card>
-      {(completion || windows) && message && <ActionLink variant="text" to={message}>{t("web.portal.work.messages")}</ActionLink>}
-      <Dock primary={completion ? {to:completion,label:t("web.portal.closeout.review")} : windows ? {to:windows,label:t("web.portal.schedule.windows")} : message ? {to:message,label:t("web.portal.work.messages")} : {to:`${jobPath}/cancel`,label:t("web.portal.schedule.manage")}}
-        secondary={(completion || windows || message) ? {to:`${jobPath}/cancel`,label:t("web.portal.schedule.manage")} : undefined} />
+      <RowList>
+        {(completion || windows) && message && <Row lead="message" to={message} title={t("web.portal.work.messages")} />}
+        <Row lead="calendar" to={`${jobPath}/cancel`} title={t("web.portal.schedule.manage")} />
+      </RowList>
+      {completion ? <Dock primary={{ to: completion, label: t("web.portal.closeout.review") }} />
+        : windows ? <Dock primary={{ to: windows, label: t("web.portal.schedule.windows") }} />
+          : message && <Dock primary={{ to: message, label: t("web.portal.work.messages") }} />}
     </>}
   </Frame>;
 }

@@ -1,10 +1,9 @@
 import type { WebLiveArrivalMapCopy } from "../../ui";
 import type { T } from "../now/common";
-import { formatPortalClock, formatViewerTime } from "../time";
+import { portalClock } from "../time";
 
-export function liveMapCopy(t: T, locale: string, siteZone: string | null | undefined): WebLiveArrivalMapCopy {
-  const clock = (at: number, end?: number) => formatPortalClock(at, siteZone, locale, undefined, end, true)?.site.value
-    ?? [at, end].flatMap((value) => value === undefined ? [] : [formatViewerTime(value, locale)]).join("–");
+export function liveMapCopy(t: T, locale: string, siteZone: string | null): WebLiveArrivalMapCopy {
+  const clock = (at: number, end?: number) => portalClock(at, siteZone, locale, undefined, { end, show: "time" }).main.value;
   return {
     title: t("web.portal.map.title"),
     enRoute: (count) => t("web.portal.map.enRoute", { count }),

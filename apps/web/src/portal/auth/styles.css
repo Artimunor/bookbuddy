@@ -267,10 +267,18 @@
 }
 
 .auth-panel .bb-dock {
-  padding-inline: 0;
-  padding-block-end: 0;
-  background: transparent;
+  display: grid;
+  justify-items: stretch;
+  gap: 0.5rem;
 }
+.auth-panel .bb-dock-note { margin: 0; }
+.auth-panel .bb-dock-bar {
+  position: static;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.auth-panel .bb-dock-bar > .bb-button { flex: 1 1 0; }
 
 .auth-footer-switch {
   display: flex;

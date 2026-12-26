@@ -1,13 +1,12 @@
 import { useId, type ReactNode } from "react";
 import { Link, type To } from "react-router";
-import { ActionLink } from "./controls";
+import { ActionLink, Spinner } from "./controls";
 import { Glyph, type GlyphName } from "./glyph";
-import { JobLine, type JobLineProps } from "./live";
 
 const toneGlyphs = { neutral: "info", info: "info", success: "check", attention: "clock", critical: "alert" } as const;
 type Tone = keyof typeof toneGlyphs;
 
-type BadgeProps = { label: string; tone?: Tone; glyph?: GlyphName };
+export type BadgeProps = { label: string; tone?: Tone; glyph?: GlyphName };
 
 export function Badge({ label, tone = "neutral", glyph }: BadgeProps) {
   return <span className="bb-badge bb-tone" data-tone={tone}><Glyph name={glyph ?? toneGlyphs[tone]} />{label}</span>;
@@ -25,35 +24,76 @@ export function Card({ title, children, footer }: { title?: string; children: Re
   );
 }
 
-export type BookingCardProps = {
-  to: To;
-  title: string;
-  place: string;
-  reference?: string;
-  stage: BadgeProps;
-  stageLine?: Omit<JobLineProps, "compact" | "surface">;
-  next?: ReactNode;
-};
+export type SectionProps = { title: string; action?: ReactNode; children: ReactNode };
 
-export function BookingCard({ to, title, place, reference, stage, stageLine, next }: BookingCardProps) {
+/** Plain page content under a heading. A Card is for one object or one form; neither goes inside a Card. */
+export function Section({ title, action, children }: SectionProps) {
+  const id = useId();
   return (
-    <article>
-      <Link to={to} className="bb-card bb-booking-card">
-        <div className="bb-card-heading">
-          <div className="min-w-0">
-            <h3 className="text-label" dir="auto">{title}</h3>
-            <p className="text-supporting text-muted"><bdi>{place}</bdi></p>
-          </div>
-          {reference
-            ? <bdi className="bb-card-ref text-caption text-muted tabular-nums">{reference}</bdi>
-            : <Glyph name="chevron" />}
-        </div>
-        <div><Badge {...stage} /></div>
-        {stageLine && <JobLine {...stageLine} compact />}
-        {next && (typeof next === "string" ? <p className="text-supporting"><bdi>{next}</bdi></p> : next)}
-      </Link>
-    </article>
+    <section className="bb-section" aria-labelledby={id}>
+      <div className="bb-section-header"><h2 className="text-section-title" id={id}>{title}</h2>{action}</div>
+      {children}
+    </section>
   );
+}
+
+export type FactListProps = { items: readonly { label: string; value: ReactNode; strong?: boolean }[] };
+
+export function FactList({ items }: FactListProps) {
+  return (
+    <dl className="bb-facts">
+      {items.map(({ label, value, strong }) => <div key={label} data-strong={strong || undefined}><dt>{label}</dt><dd>{value}</dd></div>)}
+    </dl>
+  );
+}
+
+export type RowListProps = { label?: string; children: ReactNode };
+
+export function RowList({ label, children }: RowListProps) {
+  return <ul className="bb-rows" aria-label={label}>{children}</ul>;
+}
+
+export type RowProps = {
+  title: ReactNode;
+  detail?: ReactNode;
+  /** The time or amount at the row's far edge; it wraps under the copy when space is short. */
+  end?: ReactNode;
+  status?: BadgeProps;
+  lead?: GlyphName | { initials: string; tone?: "a" | "b" | "c" | "d" };
+  unreadLabel?: string;
+} & (
+  | { to: To; state?: unknown }
+  | { onClick: () => void; disabled?: boolean; pending?: boolean }
+  | { to?: never; onClick?: never }
+);
+
+/** One list item, so it belongs directly inside a RowList. */
+export function Row({ title, detail, end, status, lead, unreadLabel, ...target }: RowProps) {
+  const pending = "pending" in target && target.pending;
+  const content = <>
+    {lead && (typeof lead === "string"
+      ? <span className="bb-row-lead"><Glyph name={lead} /></span>
+      : <span className="bb-avatar" data-tone={lead.tone ?? "a"} aria-hidden="true"><bdi>{lead.initials}</bdi></span>)}
+    <span className="bb-row-main">
+      <span className="bb-row-copy">
+        <span className="bb-row-title">
+          {unreadLabel && <><span className="bb-row-dot" aria-hidden="true" /><span className="sr-only">{unreadLabel} </span></>}
+          <bdi>{title}</bdi>
+        </span>
+        {detail && <span className="bb-row-detail"><bdi>{detail}</bdi></span>}
+      </span>
+      {(status || end) && <span className="bb-row-side">{status && <Badge {...status} />}{end && <span className="bb-row-end">{end}</span>}</span>}
+    </span>
+  </>;
+  const unread = unreadLabel ? true : undefined;
+  if ("to" in target && target.to !== undefined) return <li><Link to={target.to} state={"state" in target ? target.state : undefined} className="bb-row" data-unread={unread}>{content}<Glyph name="chevron" className="bb-row-chevron" /></Link></li>;
+  if ("onClick" in target && target.onClick) return <li>
+    <button type="button" className="bb-row" data-unread={unread} disabled={target.disabled} aria-busy={pending || undefined} aria-disabled={pending || undefined}
+      onClick={pending ? undefined : target.onClick}>
+      {content}{pending ? <Spinner /> : <Glyph name="chevron" className="bb-row-chevron" />}
+    </button>
+  </li>;
+  return <li><div className="bb-row" data-unread={unread}>{content}</div></li>;
 }
 
 export type NeedsYouCardProps = {
@@ -62,18 +102,20 @@ export type NeedsYouCardProps = {
   detail: string;
   deadline?: ReactNode;
   action: { label: string; to: To };
+  /** The night panel, for the one decision a page is about. At most one per page. */
+  featured?: boolean;
 };
 
-export function NeedsYouCard({ status, title, detail, deadline, action }: NeedsYouCardProps) {
+export function NeedsYouCard({ status, title, detail, deadline, action, featured }: NeedsYouCardProps) {
   return (
-    <article className="bb-card bb-tone" data-tone="attention">
+    <article className={featured ? "bb-night" : "bb-card bb-tone"} data-tone={featured ? undefined : "attention"}>
       {status && <div><Badge label={status} tone="attention" /></div>}
       <div>
-        <h3 className="text-section-title" dir="auto">{title}</h3>
-        <p className="mt-1" dir="auto">{detail}</p>
+        <h3 className={featured ? "text-page-title" : "text-section-title"}><bdi>{title}</bdi></h3>
+        <p className="mt-1"><bdi>{detail}</bdi></p>
         {deadline && (typeof deadline === "string" ? <p className="mt-2 text-supporting tabular-nums"><bdi>{deadline}</bdi></p> : <div className="mt-2">{deadline}</div>)}
       </div>
-      <div><ActionLink to={action.to}>{action.label}</ActionLink></div>
+      <div><ActionLink to={action.to} variant={featured ? "live" : "primary"}>{action.label}</ActionLink></div>
     </article>
   );
 }
@@ -107,22 +149,27 @@ export type TwinContent = {
     | { state: "original" }
     | { state: "translated"; passage: AuthoredPassage; originalLabel: string; translationLabel?: string }
     | { state: "pending" | "unavailable"; label: string };
+  /** Keeps the original open beside its translation, wherever a person approves binding text. */
+  originalShown?: boolean;
 };
 
 function Passage({ text, lang }: AuthoredPassage) {
   return <p className="bb-passage" dir="auto" lang={lang}>{text}</p>;
 }
 
-function TwinText({ original, reading }: TwinContent) {
+export function TwinText({ original, reading, originalShown }: TwinContent) {
   return <>
     <div className="bb-twin-reading">
       {reading.state === "translated" && reading.translationLabel && <p className="mb-1 text-caption text-muted">{reading.translationLabel}</p>}
       <Passage {...(reading.state === "translated" ? reading.passage : original)} />
     </div>
-    {reading.state === "translated" ? <div className="bb-twin-original">
+    {reading.state === "translated" ? originalShown ? <div className="bb-twin-original">
       <p className="mb-1 text-caption text-muted">{reading.originalLabel}</p>
       <Passage {...original} />
-    </div> : reading.state !== "original" && <p className="bb-twin-original text-supporting text-muted">{reading.label}</p>}
+    </div> : <details className="bb-twin-original">
+      <summary>{reading.originalLabel}</summary>
+      <Passage {...original} />
+    </details> : reading.state !== "original" && <p className="bb-twin-original text-supporting text-muted">{reading.label}</p>}
   </>;
 }
 
@@ -137,9 +184,9 @@ export type TwinBubbleProps = TwinContent & {
 export function TwinBubble({ author, time, outgoing, correction, delivery, ...content }: TwinBubbleProps) {
   return (
     <article className="bb-twin-bubble" data-outgoing={outgoing || undefined}>
-      <p className="text-supporting text-muted">
-        <bdi>{author.name}</bdi>{author.role && <> · {author.role}</>}
-        {typeof time === "string" ? time && <> · <bdi className="tabular-nums">{time}</bdi></> : time}
+      <p className="bb-twin-head">
+        <span><bdi className="bb-twin-author">{author.name}</bdi>{author.role && <> · {author.role}</>}</span>{" "}
+        {typeof time === "string" ? <bdi className="tabular-nums">{time}</bdi> : time}
       </p>
       <div className="bb-twin-surface"><TwinText {...content} /></div>
       {(correction || delivery) && <div className="flex flex-wrap gap-2">

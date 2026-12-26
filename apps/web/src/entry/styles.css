@@ -2,4 +2,5 @@
 @source "..";
 @import "@plannearby/design-tokens/css";
 @import "../ui/beacon.css";
+@import "../ui/map.css";
 @import "../public/styles.css";

@@ -46,7 +46,7 @@
   .gallery-visit { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
   .gallery-text { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .gallery-fields { display: grid; gap: 1rem; }
-  .gallery-dock-frame { border: 1px solid var(--beacon-color-separator); border-radius: var(--radius-card); overflow: clip; }
+  .gallery-pages { display: grid; gap: 3rem; }
   @media (width < 48rem) {
     .gallery-grid { grid-template-columns: minmax(0, 1fr); }
   }

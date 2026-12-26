@@ -9,7 +9,7 @@ import { useOffline } from "../offline";
 import { usePortalAuth } from "../session";
 import { readRequestDraft, requestDraftKey, type RequestDraft } from "../session/draft-storage";
 import { pendingOperationKey, readPendingOperation } from "../session/pending-storage";
-import { formatViewerTime } from "../time";
+import { clockText, portalClock } from "../time";
 
 function groupCopy(t: T): Record<HistoryGroup, { label: string; detail: string }> {
   return {
@@ -68,9 +68,8 @@ export function DeleteHistory() {
   const identity = `${bootstrap.sessionId}:${activeContext?.contextId ?? ""}`;
   const draftKey = requestDraftKey(identity), sentKey = pendingOperationKey(identity, "submit-request");
   const props = { controller, state, offline, t, locale };
-  return <Frame current="settings" title={t("shared.history.title")}>
-    <div className="-ms-3.5"><ActionLink variant="text" to="/portal/settings">{t("shared.action.back")}</ActionLink></div>
-    <h1 ref={heading} tabIndex={-1} className="text-page-title">{step === "code" ? t("shared.history.codeTitle") : t("shared.history.title")}</h1>
+  return <Frame current="settings" width="form" title={step === "code" ? t("shared.history.codeTitle") : t("shared.history.title")} headingRef={heading}
+    back={{ to: "/portal/settings", label: t("shared.action.back") }}>
     {offline && <p role="status">{t("web.portal.auth.offline")}</p>}
     {!history && !offline && (problem && !busy
       ? <ErrorState title={t("web.portal.work.failed")} retryLabel={t("web.portal.work.retry")} onRetry={() => void controller.load()} />
@@ -106,7 +105,7 @@ export function Choose({ controller, state, history, offline, needed, canHide, t
           checked={chosen.includes(group)} disabled={blocked || offline || busy !== null} onCheckedChange={(on) => controller.choose(group, on)} />
           <Names history={history} group={group} locale={locale} /></Fragment>;
       })}
-    </div></Card> : <Card><EmptyState glyph="check" title={t("shared.history.empty")} detail={t("shared.history.emptyDetail")} /></Card>}
+    </div></Card> : <EmptyState glyph="check" title={t("shared.history.empty")} detail={t("shared.history.emptyDetail")} />}
     <Card title={t("shared.history.staysTitle")}><div className="space-y-2">
       <p>{t("shared.history.staysBody")}</p>
       <ul className="text-supporting text-muted tabular-nums">
@@ -126,7 +125,7 @@ export function Choose({ controller, state, history, offline, needed, canHide, t
       <SwitchRow label={t("shared.history.hide")} description={t("shared.history.hideDetail")} checked={history.hiddenBefore !== null}
         disabled={offline || busy !== null} onCheckedChange={(hidden) => void controller.setHidden(hidden)} />
       {history.hiddenBefore !== null && <p className="text-supporting text-muted">{t("shared.history.hiddenSince", {
-        time: new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(history.hiddenBefore),
+        time: clockText(portalClock(history.hiddenBefore, null, locale)),
       })}</p>}
       {visibilityProblem && <p role="alert">{t("shared.history.hideFailed")}</p>}
     </Card></div>}
@@ -141,7 +140,7 @@ function codeIssue(t: T, locale: string, problem: HistoryProblem | null, limited
     case "wait": {
       if (problem.until === null) return t("web.portal.auth.unavailable");
       if (!limited) return null;
-      const time = formatViewerTime(problem.until, locale);
+      const time = portalClock(problem.until, null, locale, undefined, { show: "time" }).main.value;
       return problem.request === "code" ? t("web.portal.auth.rate", { time }) : t("web.portal.auth.locked", { time });
     }
     default: return null;

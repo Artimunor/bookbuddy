@@ -1,7 +1,7 @@
 import { createFieldClient, createScheduleClient } from "@plannearby/api-client";
 import type { JobWindows } from "@plannearby/api-contract";
 import { useEffect, useMemo, useState } from "react";
-import { usePortal, PortalClock, usePortalViewerZone } from "../now/common";
+import { usePortal } from "../now/common";
 
 export function useScheduleClients() {
   const { api } = usePortal();
@@ -15,9 +15,4 @@ export function useWindows(id: string) {
   async function refresh(signal?: AbortSignal) { const r = await schedule.getJobWindows(id, signal ? { signal } : undefined); if (signal?.aborted) return; if (r.ok) { setData(r.data); setFailed(false); } else { setData(null); setFailed(true); } }
   useEffect(() => { const controller = new AbortController(); setData(null); setFailed(false); void refresh(controller.signal); return () => controller.abort(); }, [schedule, id, bootstrap?.sessionId, activeContext?.contextId]);
   return { schedule, data, setData, failed, refresh };
-}
-export function WindowTime({ start, end, zone }: { start: number; end: number; zone: string }) {
-  const { locale } = usePortal();
-  const viewerZone = usePortalViewerZone();
-  return <PortalClock at={start} end={end} zone={zone} locale={locale} viewerZone={viewerZone} />;
 }

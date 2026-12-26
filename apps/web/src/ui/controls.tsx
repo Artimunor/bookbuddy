@@ -16,6 +16,10 @@ type ButtonAppearance = {
   className?: string;
 };
 
+export function Spinner() {
+  return <span className="bb-spinner" aria-hidden="true" />;
+}
+
 export type ButtonProps = ButtonAppearance & Omit<ComponentPropsWithoutRef<"button">, keyof ButtonAppearance> & {
   pending?: boolean;
 };
@@ -29,7 +33,7 @@ export function Button({ children, variant = "primary", className = "", pending 
         if (unavailable) event.preventDefault();
         else onClick?.(event);
       }}>
-      {pending && <span className="bb-spinner" aria-hidden="true" />}
+      {pending && <Spinner />}
       {children}
     </button>
   );
@@ -41,25 +45,26 @@ export function ActionLink({ children, variant = "primary", className = "", to }
   return <Link to={to} className={`bb-button ${buttonVariants[variant]} ${className}`}>{children}</Link>;
 }
 
-type ActionBarProps = {
-  context?: string;
-  primary: ({ to: To } | Pick<ButtonProps, "type" | "onClick" | "form" | "disabled" | "pending">) & { label: string; live?: boolean };
-  secondary?: { label: string; onClick: NonNullable<ButtonProps["onClick"]>; disabled?: boolean } | { label: string; to: To };
-};
+export type PageAction = { label: string; variant?: "primary" | "live" | "secondary" | "destructive" }
+  & ({ to: To } | Pick<ButtonProps, "type" | "onClick" | "form" | "disabled" | "pending">);
 
-export function Dock({ context, primary: { label, live, ...primary }, secondary }: ActionBarProps) {
-  const contextId = useId();
+/** `secondary` is only the other half of a decision, such as Decline. A place to go is a Row on the page. */
+export type DockProps = { note?: string; primary: PageAction; secondary?: PageAction };
+
+function DockAction({ action: { label, variant, ...action }, describedBy }: { action: PageAction; describedBy?: string }) {
+  return "to" in action
+    ? <ActionLink to={action.to} variant={variant}>{label}</ActionLink>
+    : <Button {...action} variant={variant} aria-describedby={describedBy}>{label}</Button>;
+}
+
+export function Dock({ note, primary, secondary, stacked }: DockProps & { stacked?: boolean }) {
+  const noteId = useId();
+  const main = <DockAction key="primary" action={primary} describedBy={note ? noteId : undefined} />;
+  const other = secondary && <DockAction key="secondary" action={{ variant: "secondary", ...secondary }} />;
   return (
-    <div className="bb-dock">
-      {context && <p id={contextId} className="text-supporting text-muted">{context}</p>}
-      <div className="bb-dock-actions">
-        {secondary && ("to" in secondary
-          ? <ActionLink variant="text" to={secondary.to}>{secondary.label}</ActionLink>
-          : <Button variant="text" disabled={secondary.disabled} onClick={secondary.onClick}>{secondary.label}</Button>)}
-        {"to" in primary
-          ? <ActionLink to={primary.to} variant={live ? "live" : "primary"}>{label}</ActionLink>
-          : <Button {...primary} aria-describedby={context ? contextId : undefined} variant={live ? "live" : "primary"}>{label}</Button>}
-      </div>
+    <div className="bb-dock" data-stacked={stacked}>
+      {note && <p id={noteId} className="bb-dock-note">{note}</p>}
+      <div className="bb-dock-bar">{stacked ? [main, other] : [other, main]}</div>
     </div>
   );
 }
@@ -101,28 +106,56 @@ export function CodeField({ length = 6, ...props }: CodeFieldProps) {
     maxLength={length} pattern={`[0-9]{${length}}`} data-code="true" />;
 }
 
-type ChoiceOption<T> = { value: T; label: ReactNode; disabled?: boolean };
-type ChoiceGroupProps<T extends string> = {
+export type ChoiceGroupProps<T extends string> = {
   label: string;
-  options: readonly ChoiceOption<T>[];
+  options: readonly { value: T; label: ReactNode; detail?: ReactNode; disabled?: boolean }[];
   value: T | null;
   onValueChange: (value: T) => void;
   disabled?: boolean;
+  /** `grid` sets short options side by side. */
+  layout?: "stack" | "grid";
 };
 
-export function ChoiceGroup<T extends string>({ label, options, value, onValueChange, disabled }: ChoiceGroupProps<T>) {
+export function ChoiceGroup<T extends string>({ label, options, value, onValueChange, disabled, layout = "stack" }: ChoiceGroupProps<T>) {
   const groupId = useId();
-  return <fieldset disabled={disabled} className="bb-field bb-choices">
+  return <fieldset disabled={disabled} className="bb-field bb-choices" data-layout={layout}>
     <legend className="mb-2 text-label">{label}</legend>
     {options.map(option => <label className="bb-choice" key={option.value}>
       <input className="sr-only" type="radio" name={groupId} value={option.value}
         checked={value === option.value} disabled={option.disabled} onChange={() => onValueChange(option.value)} />
       <span className="bb-choice-body">
         <span className="bb-choice-indicator" aria-hidden="true">{value === option.value && <Glyph name="check" />}</span>
-        <span className="min-w-0">{option.label}</span>
+        <span className="min-w-0"><span className="bb-choice-label">{option.label}</span>{option.detail && <span className="bb-choice-detail">{option.detail}</span>}</span>
       </span>
     </label>)}
   </fieldset>;
+}
+
+export type StarRatingProps = {
+  label: string;
+  /** 0 while nothing is chosen. */
+  value: number;
+  onValueChange: (value: number) => void;
+  starLabel: (count: number) => string;
+  disabled?: boolean;
+};
+
+const stars = [1, 2, 3, 4, 5];
+
+export function StarRating({ label, value, onValueChange, starLabel, disabled }: StarRatingProps) {
+  const groupId = useId();
+  return (
+    <fieldset disabled={disabled} className="bb-field min-w-0">
+      <legend className="mb-2 text-label">{label}</legend>
+      <div className="bb-stars">
+        {stars.map((star) => <label className="bb-star" key={star} data-on={star <= value || undefined}>
+          <input className="sr-only" type="radio" name={groupId} value={star} checked={star === value} aria-label={starLabel(star)}
+            onChange={() => onValueChange(star)} />
+          <span><Glyph name="star" /></span>
+        </label>)}
+      </div>
+    </fieldset>
+  );
 }
 
 export type SegmentedControlProps<T extends string> = {
@@ -132,21 +165,22 @@ export type SegmentedControlProps<T extends string> = {
   onValueChange: (value: T) => void;
   name?: string;
   disabled?: boolean;
+  /** For tabs, where the page already says what the choice is about. */
+  hideLabel?: boolean;
 };
 
-export function SegmentedControl<T extends string>({ label, options, value, onValueChange, name, disabled }: SegmentedControlProps<T>) {
+/** For two or three short options; use ChoiceGroup or Picker for more. */
+export function SegmentedControl<T extends string>({ label, options, value, onValueChange, name, disabled, hideLabel }: SegmentedControlProps<T>) {
   const groupId = useId();
   return (
     <fieldset disabled={disabled} className="bb-field min-w-0">
-      <legend className="mb-2 text-label">{label}</legend>
-      <div className="flex flex-wrap gap-2">
+      <legend className={hideLabel ? "sr-only" : "mb-2 text-label"}>{label}</legend>
+      <div className="bb-segments">
         {options.map((option) => (
           <label className="bb-segment" key={option.value}>
             <input className="sr-only" type="radio" name={name ?? groupId} value={option.value} checked={value === option.value}
               disabled={option.disabled} onChange={() => onValueChange(option.value)} />
-            <span className="bb-segment-label">
-              {value === option.value && <span aria-hidden="true">✓ </span>}{option.label}
-            </span>
+            <span className="bb-segment-label">{option.label}</span>
           </label>
         ))}
       </div>

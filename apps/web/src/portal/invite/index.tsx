@@ -3,11 +3,10 @@ import type { InvitationOpening } from "@plannearby/api-contract";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useParams } from "react-router";
 import { Button, Card, Dialog, Dock, ErrorState, LoadingState, StatusBanner } from "../../ui";
-import { Frame, usePortal } from "../now/common";
+import { Frame, usePortal, useTimes } from "../now/common";
 import { takeCheckedOpening } from "../notifications/handoff";
 import { usePendingOperation } from "../session/pending-operation";
 import { PendingReceiptNotice } from "../session/pending-receipt";
-import { formatPortalTime } from "../time";
 
 type InvitationAction = "accept" | "decline";
 type InvitationOperation = { operationId: string; invitationId: string };
@@ -42,10 +41,8 @@ function InvitationPage({ opaque, loading }: { opaque: string; loading: boolean 
     (action === "decline" ? decline : accept).start({ operationId: crypto.randomUUID(), invitationId: opening.id });
     setDialog(null);
   }
-  const viewerZone = bootstrap?.preferences.twoClock ? bootstrap.preferences.displayZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone : undefined;
-  const expires = opening?.status === "pending" ? formatPortalTime(opening.expiresAt,opening.siteZone,locale,viewerZone) : null;
-  const expiryLabel = opening?.status === "pending" ? expires?.site ?? t("web.portal.auth.yourTime",{time:new Intl.DateTimeFormat(locale,{dateStyle:"medium",timeStyle:"short",timeZone:viewerZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone}).format(opening.expiresAt)}) : "";
-  return <Frame title={t("web.portal.ps.invitationTitle")}><h1 className="text-page-title">{t("web.portal.ps.invitationTitle")}</h1>
+  const times = useTimes();
+  return <Frame width="form" title={t("web.portal.ps.invitationTitle")}>
     {!opening && !failed && <LoadingState label={t("web.portal.work.loading")} />}
     {failed && <ErrorState title={t("web.portal.work.failed")} retryLabel={t("web.portal.work.retry")} onRetry={() => { setFailed(false); setGeneration(n => n + 1); }} />}
     {command.state === "failed" && <p role="alert">{t("web.portal.work.failed")}</p>}
@@ -62,8 +59,7 @@ function InvitationPage({ opaque, loading }: { opaque: string; loading: boolean 
           <p className="text-section-title" dir="auto">{opening.grant.kind === "business_role" ? opening.grant.businessName : opening.grant.placeAlias}</p>
           {opening.grant.kind === "business_role" && <p className="text-label">{opening.grant.role === "foreman" ? t("web.portal.work.crew") : t("web.portal.ps.worker")}</p>}
           <p>{opening.grant.kind === "place_view" ? t("web.portal.ps.inviteView") : opening.grant.kind === "place_transfer" ? t("web.portal.ps.inviteTransfer") : t("web.portal.ps.inviteBusiness")}</p>
-          <p className="text-supporting text-muted">{t("web.portal.ps.invitationExpiry",{date:expiryLabel})}</p>
-          {expires?.viewer && <p className="text-supporting text-muted">{expires.viewer}</p>}
+          <p className="text-supporting text-muted">{t("web.portal.ps.invitationExpiry",{date:times.text(opening.expiresAt,opening.siteZone)})}</p>
         </div></Card>
         <Dock primary={{ label:t("web.portal.ps.acceptInvite"), disabled:busy || !bootstrap, onClick:()=>setDialog("accept") }}
           secondary={{ label:t("web.portal.ps.declineInvite"), disabled:busy || !bootstrap, onClick:()=>setDialog("decline") }} />
