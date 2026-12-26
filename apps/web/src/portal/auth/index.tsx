@@ -346,14 +346,18 @@ function SetupForm({ session, next, accept, locale }: { session: SessionBootstra
     command.start({ operationId: crypto.randomUUID(), expectedRevision: session.preferences.revision,
       payload: { displayName: name.trim(), readingLocale: reading || null, twoClock, displayZone: twoClock ? viewerZone ?? null : null } });
   }
-  const example = portalClock(Date.UTC(2026, 10, 24, 8), "Europe/Madrid", locale, twoClock ? viewerZone : undefined, { end: Date.UTC(2026, 10, 24, 9) });
+  // Counted from today, so the difference between the two clocks is the one in force now.
+  const [exampleStart] = useState(() => new Date().setUTCHours(8, 0, 0, 0));
+  const example = portalClock(exampleStart, "Europe/Madrid", locale, twoClock ? viewerZone : undefined, { end: exampleStart + 3_600_000, show: "time" });
   return <Frame step={3} title={t("web.portal.auth.setupTitle")}><form onSubmit={save}>
-    <TextField label={t("web.portal.auth.name")} hint={t("web.portal.auth.nameHint")} value={name} maxLength={100} autoComplete="name" readOnly={checking || busy} onChange={(event) => setName(event.target.value)} />
-    <Picker grid label={t("web.portal.auth.reading")} hint={t("web.portal.auth.originalHint")} value={reading}
-      options={readingLanguageOptions(locale, t("web.portal.auth.original"))} disabled={checking || busy} onSelect={setReading} />
+    <div className="auth-fields">
+      <TextField label={t("web.portal.auth.name")} hint={t("web.portal.auth.nameHint")} value={name} maxLength={100} autoComplete="name" readOnly={checking || busy} onChange={(event) => setName(event.target.value)} />
+      <Picker grid label={t("web.portal.auth.reading")} hint={t("web.portal.auth.originalHint")} value={reading}
+        options={readingLanguageOptions(locale, t("web.portal.auth.original"))} disabled={checking || busy} onSelect={setReading} />
+    </div>
     <div className="auth-time">
       <SwitchRow label={t("web.portal.auth.twoClock")} description={t("web.portal.auth.twoClockHint")} checked={twoClock} disabled={checking || busy} onCheckedChange={setTwoClock} />
-      <div className="auth-example"><Glyph name="calendar" /><TwoClock {...example} /></div>
+      <div className="auth-example"><p>{t("web.portal.auth.exampleTime")}</p><TwoClock {...example} /></div>
     </div>
     {offline && <StatusBanner tone="attention" announce="polite" title={t("web.portal.auth.offline")} />}
     {checking && <StatusBanner tone="attention" announce="polite" title={t("web.portal.auth.uncertain")} />}
