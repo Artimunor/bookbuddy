@@ -14,7 +14,7 @@ export function Authored({ value: { original, reading }, originalShown }: { valu
   const { t, locale } = usePortal();
   const twin: TwinContent["reading"] = !reading ? { state: "original" }
     : reading.status === "ready" ? { state: "translated", passage: { text: reading.text, lang: reading.language },
-      translationLabel: t("web.portal.closeout.translation", { language: languageLabel(reading.language, locale) }),
+      translationLabel: t("web.portal.work.machineTranslation", { language: languageLabel(reading.language, locale) }),
       originalLabel: t("web.portal.closeout.original", { language: languageLabel(original.language, locale) }) }
     : { state: reading.status, label: reading.status === "pending" ? t("web.portal.closeout.pendingTranslation") : t("web.portal.closeout.unavailableTranslation") };
   return <div className="bb-twin-card"><TwinText original={{ text: original.text, lang: original.language }} reading={twin} originalShown={originalShown} /></div>;
