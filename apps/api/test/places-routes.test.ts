@@ -1,6 +1,6 @@
 import { expect, spyOn, test } from "bun:test";
 import {
-  acceptInvitationRoute, archivePlaceRoute, getPlaceRoute, invitePlacePersonRoute, listPlacesRoute, openLinkRoute,
+  acceptInvitationRoute, archivePlaceRoute, getJobsRoute, getPlaceRoute, invitePlacePersonRoute, listPlacesRoute, openLinkRoute,
   operationIdHeader, patchPlacePersonRoute, reissueInvitationRoute, resultSchema, transferPlaceRoute,
 } from "@plannearby/api-contract";
 import type { ResponseSchema } from "@plannearby/api-contract";
@@ -462,6 +462,38 @@ test.each(["invitation", "edit"] as const)("%s restores view with a new history 
     await request("after-regain", "BB-NEXT", start + 4);
     const visible = data(getPlaceRoute.output, await f.request(path, viewer));
     expect(visible.bookings.map(({ jobId }) => jobId)).toEqual(["after-regain"]);
+  } finally { f.db.close(); clock.mockRestore(); }
+});
+
+test("a place names its bookings as Bookings does, for the same readers, and by reference without a trade", async () => {
+  const clock = spyOn(Date, "now").mockReturnValue(start);
+  const f = await fixture();
+  try {
+    const viewer = await f.account("viewer"), place = await f.activate(await f.create());
+    const job = (id: string, trade: string | null, submittedAt: number) => f.db.batch([
+      f.db.prepare(`INSERT INTO jobs (id, reference, business_id, place_id, requester_id, trade, origin, state)
+        VALUES (?, ?, 'business', ?, 'owner', ?, 'plannearby', 'open')`).bind(id, `BB-${id.toUpperCase()}`, place.id, trade),
+      f.db.prepare(`INSERT INTO requests (job_id, original_text, arrival_arrangement, submitted_at)
+        VALUES (?, 'Fixture work', 'requester', ?)`).bind(id, submittedAt),
+    ]);
+    await job("before", "locksmith", start);
+    clock.mockReturnValue(start + 1);
+    const invite = data(invitePlacePersonRoute.output, await f.issue(place, "viewer@example.test", "invite"));
+    data(acceptInvitationRoute.output, await f.request(`/invitations/${invite.id}/accept`, viewer, { op: "accept" }));
+    clock.mockReturnValue(start + 2);
+    await job("named", "plumbing", start + 2);
+    await job("untitled", null, start + 2);
+    const titles = async (user: typeof viewer) => Object.fromEntries(data(getPlaceRoute.output, await f.request(`/places/${place.id}`, user))
+      .bookings.map(({ jobId, title }) => [jobId, title]));
+    const listed = async (user: typeof viewer) => {
+      const page = data(getJobsRoute.output, await f.request("/jobs", user));
+      if (page.audience !== "customer") throw new Error("Expected the customer's bookings");
+      return Object.fromEntries(page.items.map(({ jobId, title, reference }) => [jobId, title ?? reference]));
+    };
+    const recent = { named: "plumbing", untitled: "BB-UNTITLED" };
+    expect(await titles(f.owner)).toEqual({ ...recent, before: "locksmith" });
+    expect(await titles(viewer)).toEqual(recent);
+    for (const user of [f.owner, viewer]) expect(await listed(user)).toEqual(await titles(user));
   } finally { f.db.close(); clock.mockRestore(); }
 });
 

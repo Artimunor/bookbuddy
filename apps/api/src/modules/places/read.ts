@@ -105,10 +105,9 @@ const invitations = `SELECT json_group_array(json(value)) FROM (SELECT ${managed
       AND (${inviteKind("i")} <> 'place_transfer' OR (${owner} AND ${currentTransferMailbox("i")} IS NOT NULL))
     ORDER BY i.issued_at DESC, i.id)`;
 
-// The deployed schema has no authored short title or customer field/aftercare
-// stamps yet. Use the reference as its label; only persisted milestones advance it.
+// Installed apps require a title, so a job without a trade is named by its reference.
 const bookings = `SELECT json_group_array(json(value)) FROM (SELECT json_object(
-      'jobId', j.id, 'reference', j.reference, 'title', j.reference, 'state', j.state,
+      'jobId', j.id, 'reference', j.reference, 'title', coalesce(nullif(j.trade, ''), j.reference), 'state', j.state,
       'journeyStep', CASE WHEN (${liveJob}) OR EXISTS (SELECT 1 FROM visits v WHERE v.job_id = j.id AND v.state = 'finished') THEN 'visit'
         WHEN EXISTS (SELECT 1 FROM visits v JOIN visit_windows w ON w.visit_id = v.id
           WHERE v.job_id = j.id AND v.state = 'booked' AND w.state = 'confirmed') THEN 'booked'
