@@ -10,6 +10,12 @@ export function pickVisit(data: JobWindows | null, visitId: string | null, windo
   return { visit, gone: !visit };
 }
 
+/** Withdrawing from the contract outlives cancelling a visit, and no other page links to it, so it takes the row over instead of disappearing with it. */
+export function visitExit(visit: Visit | null, withdrawable: boolean): "manage" | "withdrawal" | null {
+  if (visit && (visit.actions.canCancelFeeFree || visit.actions.canRequestReschedule)) return "manage";
+  return withdrawable ? "withdrawal" : null;
+}
+
 /** Deadlines only for windows this reader can confirm; `shared` when one line can speak for all of them. */
 export function replyDeadlines(windows: Visit["offeredWindows"]): { shared: number | null; each: ReadonlyMap<string, number> } {
   const open = windows.filter(({ confirmationMode }) => confirmationMode !== null);

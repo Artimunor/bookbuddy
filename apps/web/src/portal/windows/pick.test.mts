@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { JobWindows } from "@plannearby/api-contract";
-import { pickVisit, replyDeadlines } from "./pick";
+import { pickVisit, replyDeadlines, visitExit } from "./pick";
 
 type Offer = JobWindows["visits"][number]["offeredWindows"][number];
 const offer = (id: string, expiresAt = 1, confirmationMode: Offer["confirmationMode"] = "booking") => ({ id, expiresAt, confirmationMode }) as unknown as Offer;
@@ -33,4 +33,13 @@ test("a deadline is given only for windows the reader can confirm", () => {
   expect(replyDeadlines([offer("a", 5, null), offer("b", 5, null)])).toEqual({ shared: null, each: new Map() });
   expect(replyDeadlines([offer("a", 5), offer("b", 5), offer("c", 9, null)])).toEqual({ shared: 5, each: new Map() });
   expect(replyDeadlines([offer("a", 5), offer("b", 9), offer("c", 7, null)])).toEqual({ shared: null, each: new Map([["a", 5], ["b", 9]]) });
+});
+
+test("a visit that cannot be moved or cancelled links to neither, but the way to withdrawal stays", () => {
+  const started = { actions: { canCancelFeeFree: false, canRequestReschedule: false } } as unknown as JobWindows["visits"][number];
+  const requested = { actions: { canCancelFeeFree: true, canRequestReschedule: false } } as unknown as JobWindows["visits"][number];
+  expect(visitExit(requested, true)).toBe("manage");
+  expect(visitExit(started, true)).toBe("withdrawal");
+  expect(visitExit(null, true)).toBe("withdrawal");
+  expect(visitExit(started, false)).toBeNull();
 });

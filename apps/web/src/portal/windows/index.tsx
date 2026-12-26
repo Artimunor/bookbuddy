@@ -6,7 +6,7 @@ import "../quote/styles.css";
 import { usePendingOperation } from "../session/pending-operation";
 import { PendingReceiptNotice } from "../session/pending-receipt";
 import { currentVisit, useWindows } from "./common";
-import { pickVisit, replyDeadlines } from "./pick";
+import { pickVisit, replyDeadlines, visitExit } from "./pick";
 
 export function Windows() {
   const { id = "" } = useParams(); const [search] = useSearchParams(); const { t, locale } = usePortal(); const times = useTimes();
@@ -24,6 +24,7 @@ export function Windows() {
   useEffect(() => { if (!taken && visit?.offeredWindows.length === 1 && visit.offeredWindows[0]?.confirmationMode) setSelection(visit.offeredWindows[0].id); }, [visit?.id, visit?.revision, taken]);
   const windows = visit?.offeredWindows ?? []; const selected = windows.find(w => w.id === selection); const booked = visit?.bookedWindow; const busy = command.state === "sending" || command.state === "checking";
   const action = booked ? t("web.portal.schedule.acceptWindow") : t("web.portal.schedule.confirmWindow");
+  const exit = visitExit(visit, !!data?.withdrawalQuoteVersionId);
   const manage = `/portal/jobs/${encodeURIComponent(id)}/cancel${visit ? `?visit=${encodeURIComponent(visit.id)}` : ""}`;
   const proposed = windows.length > 0; const requested = visit?.rescheduleRequest?.state === "requested" ? visit.rescheduleRequest : null;
   const chooseBy = (at: number) => t("web.portal.work.chooseBy", { time: times.text(at, data?.siteZone ?? null) });
@@ -66,7 +67,8 @@ export function Windows() {
       {gone && <EmptyState glyph="clock" title={t("web.portal.schedule.taken")} action={(current?.offeredWindows.length || (current?.bookedWindow && current.state === "booked"))
         ? <ActionLink to={`/portal/jobs/${encodeURIComponent(id)}/windows`}>{current.offeredWindows.some(w => w.confirmationMode) ? t("web.portal.schedule.choose") : t("web.portal.schedule.yourVisit")}</ActionLink> : undefined} />}
       {!gone && !proposed && !booked && <EmptyState glyph="calendar" title={t("web.portal.schedule.none")} />}
-      {!gone && <RowList><Row lead="replace" to={manage} title={t("web.portal.schedule.manage")} /></RowList>}
+      {exit === "manage" && <RowList><Row lead="replace" to={manage} title={t("web.portal.schedule.manage")} /></RowList>}
+      {exit === "withdrawal" && <RowList><Row lead="decision" to={`/portal/jobs/${encodeURIComponent(id)}/withdrawal`} title={t("web.portal.schedule.withdrawal")} detail={t("web.portal.schedule.withdrawalExplain")} /></RowList>}
       <Dialog open={dialog} onOpenChange={setDialog} title={action} closeLabel={t("web.portal.work.close")} footer={<Button disabled={!selected || !visit || busy} onClick={() => { if (selected && visit) command.start({windowId:selected.id, operationId:crypto.randomUUID(),expectedRevision:visit.revision,approvedQuoteVersionId:data.approvedQuote?.id ?? null}); }}>{action}</Button>}>
         <div className="space-y-4">
           <div>

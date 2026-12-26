@@ -22,6 +22,7 @@ export function Cancel() {
   const busy = command.state === "sending" || command.state === "checking"; const alternatives = !!visit?.offeredWindows.some(w=>w.confirmationMode); const requested = visit?.rescheduleRequest?.state === "requested"; const cancelled = visit?.state === "cancelled";
   function send(kind: Operation["kind"]) { if (!visit || busy || (kind === "cancel" && !visit.bookedWindow)) return; command.start({kind,visitId:visit.id,operationId:crypto.randomUUID(),expectedRevision:visit.revision,bookedWindowId:visit.bookedWindow?.id ?? null,requestId:crypto.randomUUID()}); }
   const booked = cancelled ? null : visit?.bookedWindow;
+  const open = !requested && !cancelled && !!visit; const possible = open && (alternatives || visit.actions.canRequestReschedule || visit.actions.canCancelFeeFree);
   return <Frame title={t("web.portal.schedule.manage")} back={{ to: `/portal/jobs/${encodeURIComponent(id)}`, label: t("web.portal.closeout.back") }}
     context={data && `${jobTitle(t,data.job.title,data.job.reference)} · ${data.job.reference}`}
     asideFirst
@@ -32,7 +33,7 @@ export function Cancel() {
       </div>}
       {visit?.actions.canCancelFeeFree && <p className="decision-check"><Glyph name="check" />{t("web.portal.schedule.noFee")}</p>}
     </section>}
-    actions={data && !requested && !cancelled && visit ? { primary: choice === "reschedule" ? alternatives
+    actions={data && possible ? { primary: choice === "reschedule" ? alternatives
         ? {to:`/portal/jobs/${encodeURIComponent(id)}/windows?visit=${encodeURIComponent(visit.id)}`,label:t("web.portal.schedule.choose")}
         : {label:t("web.portal.schedule.request"),disabled:!visit.actions.canRequestReschedule || busy,onClick:()=>send("request")}
         : {label:t("web.portal.schedule.cancel"),variant:"destructive",disabled:!visit.actions.canCancelFeeFree || !visit.bookedWindow || busy,onClick:()=>setDialog(true)} } : undefined}>
@@ -44,9 +45,10 @@ export function Cancel() {
     {data && <>
       {requested && <StatusBanner announce="polite" title={t("web.portal.schedule.requested")} {...(visit?.rescheduleRequest ? { detail: t("web.portal.schedule.replyBy", { time: times.text(visit.rescheduleRequest.replyBy, data.siteZone) }) } : {})} />}
       {cancelled && <StatusBanner announce="polite" tone="success" title={t("web.portal.schedule.cancelledDone")} {...(visit?.cancellation ? { detail: times.text(visit.cancellation.at, data.siteZone) } : {})} />}
+      {open && !possible && <StatusBanner tone="neutral" title={t("web.portal.schedule.manageNone")} />}
       {!visit && <EmptyState glyph="calendar" title={t("web.portal.schedule.none")} />}
       <div className="decision-options">
-        {!requested && !cancelled && visit && <ChoiceGroup label={t("web.portal.schedule.options")} value={choice} onValueChange={setChoice} options={[
+        {possible && <ChoiceGroup label={t("web.portal.schedule.options")} value={choice} onValueChange={setChoice} options={[
           {value:"reschedule",label:t("web.portal.schedule.reschedule"),detail:t("web.portal.schedule.keep")},
           {value:"cancel",label:t("web.portal.schedule.cancel"),detail:t("web.portal.schedule.cancelEffect")},
         ]} />}
