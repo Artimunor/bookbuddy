@@ -9,7 +9,7 @@ type Target = { root: string; pathname: string; params: Params; accountId: strin
 const lifetime = 30 * 60_000;
 const links: Readonly<Record<string, "update" | "invite">> = { "l/[opaque]": "update", "invite/[opaque]": "invite" };
 // The start, steps of another task, and pages that only make sense on top of the one that opened them.
-const passing: readonly string[] = ["index", "setup", "confirm", "(sheets)", "(modals)"];
+const passing: readonly string[] = ["index", "(signed-out)", "setup", "confirm", "(sheets)", "(modals)"];
 
 // Memory only: what someone was about to open must not reach a URL, the disk or the next start of the app.
 let target: Target | null = null;
