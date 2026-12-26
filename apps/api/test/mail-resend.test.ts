@@ -186,6 +186,17 @@ test("Resend transport never logs or surfaces the API key, recipient, or mail bo
   for (const spy of spies) expect(spy).not.toHaveBeenCalled();
 });
 
+test("both transports pass a reply address in its own field", async () => {
+  const fetcher = mock<MailFetch>(async () => new Response(JSON.stringify({ id: "re_reply" }), { status: 200 }));
+  const send = mock(async (_message: unknown) => ({ messageId: "cf-reply" }));
+  const message = { to: sampleMessage.to, replyTo: "sender@example.test", subject: "Subject", text: "Text" };
+  await createMailDelivery(resendEnv, fetcher)!.send(message, "effect-reply");
+  await createMailDelivery({ MAIL_TRANSPORT: "cloudflare", MAIL_FROM: resendEnv.MAIL_FROM, SEND_EMAIL: { send } as unknown as SendEmail })!
+    .send(message, "effect-reply");
+  expect(JSON.parse(fetcher.mock.calls[0]![1].body as string)).toMatchObject({ to: [message.to], reply_to: message.replyTo });
+  expect(send).toHaveBeenCalledWith(expect.objectContaining({ to: message.to, replyTo: message.replyTo }));
+});
+
 test("transport selection never falls back across transports and fails closed on missing or invalid config", async () => {
   const bindingSend = mock(async () => ({ messageId: "cf-id" }));
   const binding = { send: bindingSend } as unknown as SendEmail;

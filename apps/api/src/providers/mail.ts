@@ -5,6 +5,7 @@ import type { AuthBindings } from "../config";
 
 export interface MailMessage {
   readonly to: string;
+  readonly replyTo?: string;
   readonly subject: string;
   readonly text: string;
   // Only the isolated local fixture supplies a code here, never generated OTPs.
@@ -12,6 +13,8 @@ export interface MailMessage {
 }
 export type MailResult = { state: "delivered"; providerRef?: string } | { state: "failed" | "retryable" | "unknown" };
 export interface MailDelivery {
+  // Without this a send whose outcome is unknown must not be repeated: it may have arrived.
+  readonly refusesDuplicates?: boolean;
   // effectId names the outbox intent on every attempt; a transport may give it to its provider to refuse duplicates.
   send(message: MailMessage, effectId: string): Promise<MailResult>;
 }
@@ -58,9 +61,9 @@ export function createMailDelivery(env: AuthBindings, fetcher?: MailFetch): Mail
   if (transport.kind === "resend") return createResendDelivery(transport.apiKey, `${senderName} <${transport.from}>`, fetcher);
   const from = { name: senderName, email: transport.from };
   const { binding } = transport;
-  return { async send({ to, subject, text }) {
+  return { async send({ to, replyTo, subject, text }) {
     try {
-      const result = await binding.send({ from, to, subject, text });
+      const result = await binding.send({ from, to, subject, text, ...(replyTo && { replyTo }) });
       return typeof result?.messageId === "string" && result.messageId
         ? { state: "delivered", providerRef: result.messageId }
         : { state: "delivered" };

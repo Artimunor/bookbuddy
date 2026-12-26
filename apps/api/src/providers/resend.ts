@@ -8,7 +8,8 @@ const timeoutMs = 10_000;
 
 export function createResendDelivery(apiKey: string, from: string, transport: MailFetch = fetch): MailDelivery {
   return {
-    async send({ to, subject, text }, effectId) {
+    refusesDuplicates: true,
+    async send({ to, replyTo, subject, text }, effectId) {
       let response: Response;
       try {
         response = await transport(endpoint, {
@@ -19,7 +20,7 @@ export function createResendDelivery(apiKey: string, from: string, transport: Ma
             "User-Agent": userAgent,
             "Idempotency-Key": effectId,
           },
-          body: JSON.stringify({ from, to: [to], subject, text }),
+          body: JSON.stringify({ from, to: [to], reply_to: replyTo, subject, text }),
           // Workers on compatibility_date 2026-11-24 reject redirect: "error"; manual prevents forwarding the key to another host.
           redirect: "manual",
           signal: AbortSignal.timeout(timeoutMs),
