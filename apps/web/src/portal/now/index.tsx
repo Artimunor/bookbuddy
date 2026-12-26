@@ -106,8 +106,9 @@ export function Now() {
     {firstDecision && <Section title={t("web.portal.work.needsYou")}>
       <Decision t={t} level={3} featured={!firstLive} kind={firstDecision.kind} to={decisionPath(firstDecision.jobId, firstDecision.kind, firstDecision.recordId)}
         subject={jobAndPlace(t, firstDecision)} reference={firstDecision.reference} amount={decisionAmount(locale, firstDecision.kind, firstDecision.amount)}
-        detail={decisionDeadline(t, times, firstDecision.kind, firstDecision.dueAt, firstDecision.siteZone)
-          ?? (firstDecision.sent.by ? t("web.portal.work.sent", { name: firstDecision.sent.by, date: times.text(firstDecision.sent.at, firstDecision.siteZone, { show: "short" }) }) : null)} />
+        detail={firstDecision.dueAt === null && firstDecision.sent.by
+          ? [t("web.portal.work.sent", { name: firstDecision.sent.by, date: times.text(firstDecision.sent.at, firstDecision.siteZone, { show: "short" }) })]
+          : decisionDeadline(t, times, firstDecision.kind, firstDecision.dueAt, firstDecision.siteZone)} />
       {otherDecisions.length > 0 && <div className="decision-rows amount-rows"><RowList>{otherDecisions.map((item) => {
         const status = decisionStatus(t, item.kind);
         return <Row key={item.recordId} to={decisionPath(item.jobId, item.kind, item.recordId)} lead={status.glyph ?? "decision"} title={status.label}

@@ -5,7 +5,7 @@ import { ActionLink, Button, EmptyState, ErrorState, LoadingState, Row, RowList,
 import { useUnreadFeed } from "../session/unread";
 import { Frame, jobStatus, jobTitle, PortalClock, usePortal, useTimes } from "../now/common";
 import { decisionDeadline, isDecision } from "../now/decision";
-import { TopHeader } from "../now/header";
+import { Dotted, TopHeader } from "../now/header";
 import "./styles.css";
 
 type Page = Extract<JobsPage, { audience: "customer" }>;
@@ -20,8 +20,9 @@ function BookingRow({ item }: { item: Item }) {
   const { t } = usePortal();
   const times = useTimes();
   const { jobId, title, reference, place, providerName, nextStep, nextVisit, siteZone, finalAt, state, journey } = item;
+  const deadline = nextStep && isDecision(nextStep.kind) ? decisionDeadline(t, times, nextStep.kind, nextStep.at, siteZone) : null;
   const end = state !== "open" || journey.cancelled ? finalAt !== null && <PortalClock at={finalAt} zone={siteZone} show="short" />
-    : nextStep && isDecision(nextStep.kind) ? decisionDeadline(t, times, nextStep.kind, nextStep.at, siteZone)
+    : deadline ? deadline.length > 0 && <Dotted>{deadline}</Dotted>
     : nextVisit && <PortalClock at={nextVisit.window.startsAt} end={nextVisit.window.endsAt} zone={siteZone} />;
   return <Row to={`/portal/jobs/${encodeURIComponent(jobId)}`} title={[jobTitle(t, title, reference), place.alias].join(" · ")}
     detail={[providerName, reference].filter(Boolean).join(" · ")} status={jobStatus(t, item)} end={end} />;

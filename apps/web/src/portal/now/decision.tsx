@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 import type { To } from "react-router";
 import { ActionLink, Glyph } from "../../ui";
 import { jobStatus, money, type T } from "./common";
-import type { Times } from "../time";
+import { clockText, type Times } from "../time";
+import { Dotted } from "./header";
 import "./styles.css";
 
 type Home = Extract<HomeProjection, { audience: "customer" }>;
@@ -44,14 +45,16 @@ export function decisionStatus(t: T, kind: DecisionKind) {
   });
 }
 
-/** A bill has none here: collection may be on hold, and only the bill page knows. */
-export function decisionDeadline(t: T, times: Times, kind: DecisionKind, at: number | null, zone: string | null) {
-  if (at === null || kind === "see_bill") return null;
-  const date = times.text(at, zone);
-  switch (kind) {
-    case "pick_window": case "review_revised_visit": return t("web.portal.work.chooseBy", { time: date });
-    default: return t("web.portal.work.expiry", { date });
-  }
+/**
+ * The site's deadline, then the reader's own time as a separate fact, so a line can break between them.
+ * A bill has none here: collection may be on hold, and only the bill page knows.
+ */
+export function decisionDeadline(t: T, times: Times, kind: DecisionKind, at: number | null, zone: string | null): string[] {
+  if (at === null || kind === "see_bill") return [];
+  const { main, own } = times.clock(at, zone);
+  const date = clockText({ main });
+  const deadline = kind === "pick_window" || kind === "review_revised_visit" ? t("web.portal.work.chooseBy", { time: date }) : t("web.portal.work.expiry", { date });
+  return own ? [deadline, clockText({ main: own })] : [deadline];
 }
 
 export function decisionAmount(locale: string, kind: DecisionKind, amount: { minor: number; currency: "EUR" } | null) {
@@ -67,7 +70,7 @@ type DecisionProps = {
   subject: string;
   reference?: string;
   amount: string | null;
-  detail: string | null;
+  detail: readonly string[];
   /** The night panel; a page shows at most one, and a live visit has the first claim to it. */
   featured: boolean;
   level: 2 | 3;
@@ -88,7 +91,7 @@ export function Decision({ t, kind, to, subject, reference, amount, detail, feat
               : <Heading className="decision-card-heading"><span className="decision-card-icon"><Glyph name={status.glyph ?? "decision"} /></span>{status.label}</Heading>}
             {amount && <p className="decision-card-amount"><bdi>{amount}</bdi></p>}
           </div>
-          {detail && <p className="decision-card-detail">{detail}</p>}
+          {detail.length > 0 && <p className="decision-card-detail"><Dotted>{detail}</Dotted></p>}
         </div>
         <ActionLink to={to} variant={featured ? "live" : "primary"}>{decisionAction(t, kind)}</ActionLink>
       </div>

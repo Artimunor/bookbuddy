@@ -12,13 +12,13 @@ afterAll(() => { setSystemTime(); });
 
 test("a bill is announced without a demand or a due date, because its collection may be on hold", () => {
   expect(decisionStatus(t, "see_bill").label).toBe("Bill issued");
-  expect(decisionDeadline(t, createTimes("en"), "see_bill", at, "Europe/Madrid")).toBeNull();
+  expect(decisionDeadline(t, createTimes("en"), "see_bill", at, "Europe/Madrid")).toEqual([]);
 });
 
 test("a deadline gives its date and time on the site's clock, and the reader's own where that differs", () => {
-  expect(decisionDeadline(t, createTimes("en"), "pick_window", at, "Europe/Madrid")).toBe("Choose by Thu 26 Nov, 09:00 Spain time");
+  expect(decisionDeadline(t, createTimes("en"), "pick_window", at, "Europe/Madrid")).toEqual(["Choose by Thu 26 Nov, 09:00 Spain time"]);
   expect(decisionDeadline(t, createTimes("en", "Europe/London"), "review_quote", at, "Europe/Madrid"))
-    .toBe("Valid until Thu 26 Nov, 09:00 Spain time · 08:00 your time");
+    .toEqual(["Valid until Thu 26 Nov, 09:00 Spain time", "08:00 your time"]);
 });
 
 test("a decision about visit times names its window, so a job with several proposals opens the right visit", () => {
