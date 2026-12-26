@@ -7,6 +7,8 @@
   "compatibility_date": "2026-11-24",
   "workers_dev": false,
   "preview_urls": false,
+  // Stated because new Workers default to it on, and request URLs carry signed file links and invitation tokens.
+  "observability": { "enabled": false },
   "routes": [{ "pattern": "plannearby.com", "custom_domain": true }],
   "assets": {
     "directory": "./dist",
