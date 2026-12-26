@@ -1,8 +1,7 @@
 import { uuid } from "expo";
-import { Directory, File, Paths } from "expo-file-system";
 import { authenticateAsync, getEnrolledLevelAsync, SecurityLevel } from "expo-local-authentication";
 import { AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY } from "expo-secure-store";
-import { deleteDatabaseAsync, openDatabaseAsync } from "expo-sqlite";
+import { openDatabaseAsync } from "expo-sqlite";
 import { Platform } from "react-native";
 import { clearEphemeralStagedFiles, eraseStagedFile, listStagedFiles } from "../media/files.native";
 import { saveSecurely } from "../session/secure-items";
@@ -11,34 +10,25 @@ import { createMemoryExecutor } from "./memory";
 import { createRepositoryAccess } from "./open-policy";
 import { MobileRepository } from "./repository";
 import { createSqliteExecutor } from "./sqlite";
+import { storeKey } from "./store";
+import { excludedFromBackup, startNextStoreDirectory, storeContents, storeLocation } from "./store-files.native";
 
-const databaseName = "plannearby.sqlite";
-const keyName = "plannearby.sqlite-key.v1";
 let opening: Promise<MobileRepository> | undefined;
 let memory: MobileRepository | undefined;
 
-// SQLite's own words for a wrong key or damaged pages. A full disk or a busy file reads differently and may pass.
-const isUnreadable = (error: unknown) => /file is not a database|database disk image is malformed/.test(String(error));
-
-async function open(replaceUnreadable: boolean): Promise<MobileRepository> {
-  const directory = new Directory(Paths.document, "PlanNearbyOffline");
-  const path = decodeURIComponent(new URL(directory.uri).pathname);
-  if (Platform.OS === "ios" && !new File(directory, ".no-backup").exists) throw new Error("Offline storage is not excluded from backup");
+async function open(): Promise<MobileRepository> {
+  if (Platform.OS === "ios" && !excludedFromBackup()) throw new Error("Offline storage is not excluded from backup");
+  const { databaseName, directory, keyName } = storeLocation();
   const items = secureItems({ keychainAccessible: AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY });
-  let key = await items.get(keyName);
+  let key = storeKey(await items.get(keyName), storeContents());
   if (key === null) {
-    if (new File(directory, databaseName).exists) {
-      if (!replaceUnreadable) throw new Error("Offline storage key is unavailable");
-      await deleteDatabaseAsync(databaseName, path);
-    }
     // Use only variable nibbles from three platform-CSPRNG UUIDs (no version or variant bits).
     const randomHex = [uuid.v4(), uuid.v4(), uuid.v4()].map((id) => id.replaceAll("-", ""))
       .map((hex) => hex.slice(0, 12) + hex.slice(13, 16) + hex.slice(17)).join("");
     key = randomHex.slice(0, 64);
     await saveSecurely(items, keyName, key);
   }
-  if (!/^[0-9a-f]{64}$/.test(key)) throw new Error("Invalid offline storage key");
-  const db = await openDatabaseAsync(databaseName, { useNewConnection: true }, path);
+  const db = await openDatabaseAsync(databaseName, { useNewConnection: true }, decodeURIComponent(new URL(directory.uri).pathname));
   try {
     const cipher = await db.getFirstAsync<{ cipher_version: string }>("PRAGMA cipher_version");
     if (!cipher?.cipher_version) throw new Error("Offline storage requires a SQLCipher native build");
@@ -53,14 +43,18 @@ async function open(replaceUnreadable: boolean): Promise<MobileRepository> {
     return repository;
   } catch (error) {
     await db.closeAsync();
-    if (!replaceUnreadable || !isUnreadable(error)) throw error;
-    await deleteDatabaseAsync(databaseName, path);
-    return open(false);
+    throw error;
   }
 }
 
-function openPersistentRepository(replaceUnreadable: boolean): Promise<MobileRepository> {
-  return opening ??= open(replaceUnreadable).catch((error: unknown) => { opening = undefined; throw error; });
+function openPersistentRepository(): Promise<MobileRepository> {
+  return opening ??= open().catch((error: unknown) => { opening = undefined; throw error; });
+}
+
+/** Leaves the current store as it is; the next open makes a new one beside it. */
+export async function startNextStore() {
+  startNextStoreDirectory();
+  opening = undefined;
 }
 
 function openMemoryRepository(): MobileRepository {
@@ -72,7 +66,7 @@ function openMemoryRepository(): MobileRepository {
 
 const access = createRepositoryAccess({
   eligible: async () => await getEnrolledLevelAsync() !== SecurityLevel.NONE,
-  existing: () => new File(new Directory(Paths.document, "PlanNearbyOffline"), databaseName).exists,
+  existing: () => Object.values(storeContents()).includes(true),
   authenticate: async (promptMessage) => (await authenticateAsync({ promptMessage, disableDeviceFallback: false })).success,
   sweepEphemeral: clearEphemeralStagedFiles,
   persistent: openPersistentRepository,

@@ -1,9 +1,10 @@
 import { Directory, File, Paths, UploadType } from "expo-file-system";
+import { stagedDirectory } from "../repository/store-files.native";
 import type { AttachmentId, PreparedMedia } from "./types";
 import type { TransferFiles } from "./queue";
 
 function stagingDirectory(persistent: boolean) {
-  return persistent ? new Directory(Paths.document, "PlanNearbyOffline", "staged-media") : new Directory(Paths.cache, "PlanNearbyStagedMedia");
+  return persistent ? stagedDirectory() : new Directory(Paths.cache, "PlanNearbyStagedMedia");
 }
 
 export function listStagedFiles(persistent = true): string[] {
