@@ -187,7 +187,7 @@ export function jobStatus(t: T, { journey, nextStep, live }: Pick<CustomerCard, 
     case "read_quote": return { label: t("shared.notice.quoteReady"), tone: "info", glyph: "decision" };
     case "wait_for_approver": return { label: t("web.portal.status.approval"), glyph: "clock" };
     // Once a visit has taken place the job may be finished, so a wait for more times is not a fact to lead with.
-    case "wait_for_windows": return journey.step === "visit" ? stage : { label: t("web.portal.status.visitTimes"), glyph: "clock" };
+    case "wait_for_windows": return journey.step === "visit" ? { label: t("web.portal.work.eventQuoteApproved"), tone: "success" } : { label: t("web.portal.status.visitTimes"), glyph: "clock" };
     case "pick_window": return { label: t("shared.notice.visitWindowsOffered"), tone: "attention", glyph: "calendar" };
     case "review_revised_visit": return { label: t("web.portal.status.newTime"), tone: "attention", glyph: "replace" };
     case "visit": return live ? { label: t("shared.notice.visitLive"), tone: "info", glyph: "crew" } : { label: t("web.portal.work.eventVisitBooked"), tone: "success", glyph: "calendar" };
