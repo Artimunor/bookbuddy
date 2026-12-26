@@ -1,6 +1,6 @@
 import { SymbolView } from "expo-symbols";
 import { memo, type ComponentProps } from "react";
-import { I18nManager, Platform, Text, View } from "react-native";
+import { I18nManager, Image, Platform, Text, View } from "react-native";
 
 export type BeaconIconName =
   | "bell"
@@ -99,10 +99,9 @@ const svgPaths: Record<BeaconIconName, string> = {
   send: "M21 3 10 14M21 3l-7 18-4-7-7-4 18-7Z",
 };
 
-const nativeSymbols: Record<BeaconIconName, ComponentProps<typeof SymbolView>["name"]> = {
+const nativeSymbols: Record<Exclude<BeaconIconName, "handHeart">, ComponentProps<typeof SymbolView>["name"]> = {
   bell: { ios: "bell", android: "notifications", web: "notifications" },
   hand: { ios: "hand.raised", android: "front_hand", web: "front_hand" },
-  handHeart: { ios: "hands.sparkles", android: "volunteer_activism", web: "volunteer_activism" },
   mic: { ios: "mic", android: "mic", web: "mic" },
   camera: { ios: "camera", android: "photo_camera", web: "photo_camera" },
   photo: { ios: "photo", android: "image", web: "image" },
@@ -250,6 +249,19 @@ export const BeaconIcon = memo(function BeaconIcon({
           )}
         </svg>
       </View>
+    );
+  }
+
+  // SF Symbols has no giving hand, so native ships the web drawing as a template image.
+  if (name === "handHeart") {
+    return (
+      <Image
+        source={require("../../../assets/glyphs/hand-heart.png")}
+        tintColor={color}
+        style={{ width: size, height: size }}
+        accessible={false}
+        aria-hidden
+      />
     );
   }
 
