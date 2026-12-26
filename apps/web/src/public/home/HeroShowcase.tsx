@@ -59,10 +59,8 @@ export function HeroShowcase({ locale }: { locale: LocaleTag }) {
               stages,
               currentId: "on-the-way",
               ariaLabel: t("web.public.home.showcaseLiveStatus"),
-              fractionToNext: 0.45,
               labelAll: true,
             }}
-            size="hero"
           />
 
           <div className="bb-card">
@@ -113,7 +111,7 @@ export function HeroShowcase({ locale }: { locale: LocaleTag }) {
       {tab === "quote" && (
         <div id="hero-panel-quote" role="tabpanel" aria-labelledby="hero-tab-quote" className="pn-showcase-body">
           <div className="bb-card space-y-4">
-            <div className="bb-card-heading">
+            <div className="flex items-start justify-between gap-control-gap">
               <div>
                 <p className="text-section-title">{t("web.public.home.showcaseQuoteTitle")}</p>
                 <p className="text-supporting text-muted">BB-1042 · Reformas Ruiz</p>
@@ -121,20 +119,15 @@ export function HeroShowcase({ locale }: { locale: LocaleTag }) {
               <Badge label={t("web.public.home.showcaseQuoteBadge")} tone="success" />
             </div>
 
-            <div className="bb-inset-list">
-              <div className="bb-detail-row">
-                <span>{t("web.public.home.showcaseQuoteLine1")}</span>
-                <strong className="tabular-nums">€160.00</strong>
-              </div>
-              <div className="bb-detail-row">
-                <span>{t("web.public.home.showcaseQuoteLine2")}</span>
-                <strong className="tabular-nums">€80.00</strong>
-              </div>
-              <div className="bb-detail-row">
-                <strong>{t("web.public.home.showcaseQuoteTotal")}</strong>
-                <strong className="tabular-nums">€240.00</strong>
-              </div>
-            </div>
+            <dl className="divide-y divide-separator">
+              {[
+                [t("web.public.home.showcaseQuoteLine1"), "€160.00"],
+                [t("web.public.home.showcaseQuoteLine2"), "€80.00"],
+                [t("web.public.home.showcaseQuoteTotal"), "€240.00"],
+              ].map(([label, amount]) => <div key={label} className="flex items-baseline justify-between gap-4 py-3 first:pt-0 last:pb-0 last:font-bold">
+                <dt>{label}</dt><dd className="font-bold whitespace-nowrap tabular-nums">{amount}</dd>
+              </div>)}
+            </dl>
 
             <p className="text-supporting text-muted">{t("web.public.home.showcaseQuoteNote")}</p>
           </div>

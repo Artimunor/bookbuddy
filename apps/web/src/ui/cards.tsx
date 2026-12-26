@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from "react";
 import { Link, type To } from "react-router";
-import { ActionLink, Spinner } from "./controls";
+import { Spinner } from "./controls";
 import { Glyph, type GlyphName } from "./glyph";
 
 const toneGlyphs = { neutral: "info", info: "info", success: "check", attention: "clock", critical: "alert" } as const;
@@ -62,7 +62,7 @@ export type RowProps = {
   lead?: GlyphName | { initials: string; tone?: "a" | "b" | "c" | "d" };
   unreadLabel?: string;
 } & (
-  | { to: To; state?: unknown }
+  | { to: To; state?: unknown; current?: boolean; onFollow?: () => void }
   | { onClick: () => void; disabled?: boolean; pending?: boolean }
   | { to?: never; onClick?: never }
 );
@@ -86,7 +86,10 @@ export function Row({ title, detail, end, status, lead, unreadLabel, ...target }
     </span>
   </>;
   const unread = unreadLabel ? true : undefined;
-  if ("to" in target && target.to !== undefined) return <li><Link to={target.to} state={"state" in target ? target.state : undefined} className="bb-row" data-unread={unread}>{content}<Glyph name="chevron" className="bb-row-chevron" /></Link></li>;
+  if ("to" in target && target.to !== undefined) {
+    const { to, state, current, onFollow } = target;
+    return <li><Link to={to} state={state} onClick={onFollow} aria-current={current ? "page" : undefined} className="bb-row" data-unread={unread}>{content}<Glyph name="chevron" className="bb-row-chevron" /></Link></li>;
+  }
   if ("onClick" in target && target.onClick) return <li>
     <button type="button" className="bb-row" data-unread={unread} disabled={target.disabled} aria-busy={pending || undefined} aria-disabled={pending || undefined}
       onClick={pending ? undefined : target.onClick}>
@@ -94,30 +97,6 @@ export function Row({ title, detail, end, status, lead, unreadLabel, ...target }
     </button>
   </li>;
   return <li><div className="bb-row" data-unread={unread}>{content}</div></li>;
-}
-
-export type NeedsYouCardProps = {
-  status?: string;
-  title: string;
-  detail: string;
-  deadline?: ReactNode;
-  action: { label: string; to: To };
-  /** The night panel, for the one decision a page is about. At most one per page. */
-  featured?: boolean;
-};
-
-export function NeedsYouCard({ status, title, detail, deadline, action, featured }: NeedsYouCardProps) {
-  return (
-    <article className={featured ? "bb-night" : "bb-card bb-tone"} data-tone={featured ? undefined : "attention"}>
-      {status && <div><Badge label={status} tone="attention" /></div>}
-      <div>
-        <h3 className={featured ? "text-page-title" : "text-section-title"}><bdi>{title}</bdi></h3>
-        <p className="mt-1"><bdi>{detail}</bdi></p>
-        {deadline && (typeof deadline === "string" ? <p className="mt-2 text-supporting tabular-nums"><bdi>{deadline}</bdi></p> : <div className="mt-2">{deadline}</div>)}
-      </div>
-      <div><ActionLink to={action.to} variant={featured ? "live" : "primary"}>{action.label}</ActionLink></div>
-    </article>
-  );
 }
 
 export type StatusBannerProps = {
@@ -177,11 +156,9 @@ export type TwinBubbleProps = TwinContent & {
   author: { name: string; role?: string };
   time: ReactNode;
   outgoing?: boolean;
-  correction?: string;
-  delivery?: { label: string; state: "queued" | "failed" };
 };
 
-export function TwinBubble({ author, time, outgoing, correction, delivery, ...content }: TwinBubbleProps) {
+export function TwinBubble({ author, time, outgoing, ...content }: TwinBubbleProps) {
   return (
     <article className="bb-twin-bubble" data-outgoing={outgoing || undefined}>
       <p className="bb-twin-head">
@@ -189,25 +166,6 @@ export function TwinBubble({ author, time, outgoing, correction, delivery, ...co
         {typeof time === "string" ? <bdi className="tabular-nums">{time}</bdi> : time}
       </p>
       <div className="bb-twin-surface"><TwinText {...content} /></div>
-      {(correction || delivery) && <div className="flex flex-wrap gap-2">
-        {correction && <Badge label={correction} tone="info" />}
-        {delivery && <Badge label={delivery.label} tone={delivery.state === "failed" ? "critical" : "attention"} />}
-      </div>}
     </article>
   );
-}
-
-export type TwinCardProps = TwinContent & { title: string; footer?: ReactNode; embedded?: boolean };
-
-export function TwinCard({ title, footer, embedded = false, ...content }: TwinCardProps) {
-  if (embedded) {
-    return (
-      <div className="bb-twin-card space-y-2">
-        <h3 className="text-label">{title}</h3>
-        <TwinText {...content} />
-        {footer && <div className="bb-card-footer">{footer}</div>}
-      </div>
-    );
-  }
-  return <Card title={title} footer={footer}><div className="bb-twin-card"><TwinText {...content} /></div></Card>;
 }

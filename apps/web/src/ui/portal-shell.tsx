@@ -1,5 +1,6 @@
 import { useId, useState, type ReactNode, type Ref } from "react";
 import { Link, type To } from "react-router";
+import { Row, RowList } from "./cards";
 import { Glyph, type GlyphName } from "./glyph";
 import { Sheet } from "./overlays";
 
@@ -14,7 +15,7 @@ type Unread = { value: string; label: string };
 type NavItem = { label: string; to: To; unread?: Unread };
 
 export type PortalShellProps = {
-  identity: { name: string; initials: string; detail?: string; to?: To };
+  identity: { name: string; initials: string; to?: To };
   accountActions?: ReactNode;
   nav: Record<Destination, NavItem>;
   current?: Destination;
@@ -40,10 +41,7 @@ export function PortalShell({ identity, accountActions, nav, current, notificati
   const accountCurrent = current !== undefined && (accountDestinations as readonly string[]).includes(current);
   const person = <>
     <span className="bb-avatar" data-tone="a" aria-hidden="true"><bdi>{identity.initials}</bdi></span>
-    <span className="min-w-0">
-      <bdi className="block text-label">{identity.name}</bdi>
-      {identity.detail && <bdi className="block text-supporting text-muted">{identity.detail}</bdi>}
-    </span>
+    <bdi className="min-w-0 text-label">{identity.name}</bdi>
   </>;
 
   return (
@@ -103,13 +101,10 @@ export function PortalShell({ identity, accountActions, nav, current, notificati
         </ul>
       </nav>
       <Sheet title={accountLabel} closeLabel={closeLabel} open={accountOpen} onOpenChange={setAccountOpen}>
-        <ul className="bb-inset-list">
-          {accountDestinations.map((destination) => <li key={destination}>
-            <Link to={nav[destination].to} className="bb-sheet-link" aria-current={current === destination ? "page" : undefined} onClick={() => setAccountOpen(false)}>
-              <Glyph name={icons[destination]} /><span className="text-label">{nav[destination].label}</span>
-            </Link>
-          </li>)}
-        </ul>
+        <RowList>
+          {accountDestinations.map((destination) => <Row key={destination} to={nav[destination].to} lead={icons[destination]} title={nav[destination].label}
+            current={current === destination} onFollow={() => setAccountOpen(false)} />)}
+        </RowList>
       </Sheet>
     </div>
   );

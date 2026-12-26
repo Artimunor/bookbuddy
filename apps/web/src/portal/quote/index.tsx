@@ -125,15 +125,15 @@ function QuoteView({ id, version }: { id: string; version: string }) {
       {noted && <MachineNote t={t} locale={locale} language={machineLanguage} />}
       <Section title={t("web.portal.work.scope")}><AgreedText original={{ text: quote.scope, lang: quote.originalLocale }} view={scopeView} labels={labels} noted={noted} /></Section>
       {quote.exclusions && <Section title={t("web.portal.work.exclusions")}><AgreedText original={{ text: quote.exclusions, lang: quote.originalLocale }} view={exclusionsView} labels={labels} noted={noted} /></Section>}
-      <div className="bb-section decision-lines">
+      <div className="bb-section">
         {!noted && machineLine?.kind === "machine" && <MachineNote t={t} locale={locale} language={machineLine.passage.lang} />}
-        <QuoteTable caption={t("web.portal.work.items")} labels={{ item: t("web.portal.work.item"), quantity: t("web.portal.work.quantity"), amount: t("web.portal.work.amount"), missing: "—" }} lines={lines.map(({ item, view }) => ({
+        <QuoteTable caption={t("web.portal.work.items")} labels={{ item: t("web.portal.work.item"), quantity: t("web.portal.work.quantity"), amount: t("web.portal.work.amount") }} lines={lines.map(({ item, view }) => ({
           id: String(item.lineNo),
           label: view.kind === "original" ? item.originalLabel : view.passage.text,
           labelLang: view.kind === "original" ? quote.originalLocale : view.passage.lang,
           ...(view.kind === "original" ? {} : { description: { text: item.originalLabel, lang: quote.originalLocale } }),
-          current: { quantity: String(item.quantity), amount: money(locale, item.netMinor + item.taxMinor, quote.currency) },
-        }))} totals={[{ id: "total", label: t("web.portal.work.total"), current: amount, emphasis: true }]} />
+          quantity: String(item.quantity), amount: money(locale, item.netMinor + item.taxMinor, quote.currency),
+        }))} total={{ label: t("web.portal.work.total"), amount }} />
       </div>
       <Section title={t("web.portal.work.terms")}><AgreedText original={{ text: quote.terms.originalText, lang: quote.terms.contractLocale }} view={termsView} labels={labels} noted={noted} /></Section>
       {versions && versions.versions.length > 1 && <Section title={t("web.portal.work.versions")}><RowList>{versions.versions.map((item) => {

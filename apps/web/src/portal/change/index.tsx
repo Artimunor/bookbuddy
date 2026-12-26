@@ -84,14 +84,14 @@ function ChangeView({ id, version }: { id: string; version: string }) {
     {change && base && <div className="decision-sections">
       {noted && <MachineNote t={t} locale={locale} language={machineLanguage} />}
       <Section title={t("web.portal.schedule.whatChanges")}><AgreedText original={{text:change.originalText,lang:change.originalLocale}} view={textView} labels={labels} noted={noted} /></Section>
-      <div className="bb-section decision-lines">
+      <div className="bb-section">
         {!noted && machineLine?.kind === "machine" && <MachineNote t={t} locale={locale} language={machineLine.passage.lang} />}
-        <QuoteTable caption={t("web.portal.work.items")} labels={{ item: t("web.portal.work.item"), quantity: t("web.portal.work.quantity"), amount: t("web.portal.work.amount"), missing: "—" }} lines={lines.map(({ item, view }) => ({
+        <QuoteTable caption={t("web.portal.work.items")} labels={{ item: t("web.portal.work.item"), quantity: t("web.portal.work.quantity"), amount: t("web.portal.work.amount") }} lines={lines.map(({ item, view }) => ({
           id: String(item.lineNo),
           label: view.kind === "original" ? item.originalLabel : view.passage.text,
           labelLang: view.kind === "original" ? change.originalLocale : view.passage.lang,
           ...(view.kind === "original" ? {} : { description: { text: item.originalLabel, lang: change.originalLocale } }),
-          current: { quantity: String(item.quantity), amount: signed(item.netMinor + item.taxMinor, change.currency) },
+          quantity: String(item.quantity), amount: signed(item.netMinor + item.taxMinor, change.currency),
         }))} />
       </div>
       <Section title={t("web.portal.schedule.timing")}><AgreedText original={{text:change.timing,lang:change.originalLocale}} view={timingView} labels={labels} noted={noted} /></Section>

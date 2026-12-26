@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { Button } from "./controls";
 
 export type DialogProps = {
@@ -7,12 +7,11 @@ export type DialogProps = {
   title: string;
   description?: string;
   closeLabel: string;
-  initialFocusRef?: RefObject<HTMLElement | null>;
   children: ReactNode;
   footer?: ReactNode;
 };
 
-function Overlay({ open, onOpenChange, title, description, closeLabel, initialFocusRef, children, footer, sheet = false }: DialogProps & { sheet?: boolean }) {
+function Overlay({ open, onOpenChange, title, description, closeLabel, children, footer, sheet = false }: DialogProps & { sheet?: boolean }) {
   const id = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLDivElement>(null);
@@ -24,15 +23,13 @@ function Overlay({ open, onOpenChange, title, description, closeLabel, initialFo
     if (!dialog || !open) return;
     const previousFocus = document.activeElement;
     dialog.showModal();
-    const initialFocus = initialFocusRef?.current;
-    if (initialFocus && dialog.contains(initialFocus)) initialFocus.focus({ preventScroll: true });
-    else closeRef.current?.querySelector("button")?.focus({ preventScroll: true });
+    closeRef.current?.querySelector("button")?.focus({ preventScroll: true });
 
     return () => {
       if (dialog.open) dialog.close();
       if (previousFocus instanceof HTMLElement && previousFocus.isConnected) previousFocus.focus({ preventScroll: true });
     };
-  }, [open, initialFocusRef]);
+  }, [open]);
 
   return (
     <dialog ref={dialogRef} className={`bb-overlay ${sheet ? "bb-overlay--sheet" : ""}`}

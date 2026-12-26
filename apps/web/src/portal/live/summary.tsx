@@ -50,5 +50,5 @@ export function VisitSummaryCard({ item, to, t, times, bookedWindow, onJobPage }
   const accessibleName = [sourceLabel, shownReference, state.label, clocks && [clocksLabel, clockText(clocks)].filter(Boolean).join(" "), stageLine.ariaLabel, provenance].filter(Boolean).join(" · ");
 
   return <LiveCapsule to={to} source={sourceLabel} reference={shownReference} state={state}
-    clocks={clocks} clocksLabel={clocksLabel} provenance={provenance} stageLine={stageLine} size="hero" ariaLabel={accessibleName} />;
+    clocks={clocks} clocksLabel={clocksLabel} provenance={provenance} stageLine={stageLine} ariaLabel={accessibleName} />;
 }

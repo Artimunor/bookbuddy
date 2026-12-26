@@ -4,8 +4,8 @@ import { createWebTranslator } from "@plannearby/i18n/web";
 import { BrowserRouter, useLocation } from "react-router";
 import {
   ActionLink, Badge, Button, Card, ChoiceGroup, CodeField, CrewDots, Dialog, Dock, EmptyState, ErrorState, FactList, JobLine,
-  LiveArrivalMap, LiveCapsule, LoadingState, NeedsYouCard, Page, PortalShell, QuoteTable, Row, RowList, Section, SegmentedControl, Sheet, Stamp,
-  StarRating, StatusBanner, SwitchRow, TextField, TwinBubble, TwinCard, TwoClock, type Clock, type JobLineProps, type PortalShellProps,
+  LiveArrivalMap, LiveCapsule, LoadingState, Page, PortalShell, QuoteTable, Row, RowList, Section, SegmentedControl, Sheet, Stamp,
+  StarRating, StatusBanner, SwitchRow, TextField, TwinBubble, TwinText, TwoClock, type Clock, type JobLineProps, type PortalShellProps,
 } from "..";
 import { liveMapCopy } from "../../portal/live/copy";
 import "../../entry/styles.css";
@@ -27,7 +27,6 @@ const day: JobLineProps = {
     { id: "work", label: "Working" }, { id: "done", label: "Finished" },
   ],
   currentId: "travel", ariaLabel: "Step 2 of 5, On the way; arrival is an estimate.",
-  fractionToNext: 0.4, estimateLabel: "Progress toward the shared arrival estimate",
 };
 
 const journey: JobLineProps = {
@@ -111,7 +110,7 @@ function Gallery() {
     if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
   }, [hash]);
 
-  return <PortalShell identity={{ name: "Claire Martin", initials: "CM", detail: "Villa Mar · Customer", to: "#settings" }}
+  return <PortalShell identity={{ name: "Claire Martin", initials: "CM", to: "#settings" }}
       nav={navigation} current="now" accountLabel="Account" closeLabel="Close" navLabel="Customer portal" skipLabel="Skip to content">
     <header className="gallery-intro" id="now">
       <div>
@@ -124,28 +123,26 @@ function Gallery() {
 
     <Specimen id="visit" label="01 / VISIT" title="A visit, at a glance">
       <div className="gallery-grid gallery-visit">
-        <LiveCapsule to="#activity" size="hero" source="Reformas Ruiz" reference="BB-1042" clocks={clocks}
+        <LiveCapsule to="#activity" source="Reformas Ruiz" reference="BB-1042" clocks={clocks}
           state={{ kind: "live", label: "Crew on the way" }}
           ariaLabel="Crew on the way, arriving 09:10 to 09:20 Spain time. Shared by Mateo at 08:52 Spain time. Open visit."
           provenance="Shared by Mateo · 08:52 Spain time" stageLine={day} />
-        <LiveCapsule to="#activity" size="card" source="Terrace door repair" reference="BB-1042" state={{ kind: "quiet", label: "Visit booked" }}
-          clocks={clocks} ariaLabel="Visit booked, 09:10 to 09:20 Spain time" provenance="" stageLine={{ ...journey, labelAll: true }} />
+        <LiveCapsule to="#activity" source="Terrace door repair" reference="BB-1042" state={{ kind: "quiet", label: "Visit booked" }}
+          clocks={clocks} clocksLabel="Booked window" ariaLabel="Visit booked, booked window 09:10 to 09:20 Spain time" provenance="" stageLine={{ ...journey, labelAll: true }} />
       </div>
       <LiveArrivalMap map={sampleMap} now={mapNow} estimates={{ "crew:visit-1": mapArrival }} sharing={shareLocation} onToggleShare={setShareLocation}
         copy={liveMapCopy(createWebTranslator("en").t, "en", "Europe/Madrid")} />
       <div className="gallery-grid gallery-visit" id="activity">
         <Card title="Visit crew"><CrewDots people={crew} status="on-the-way" statusLabel="On the way" /></Card>
-        <Card title="Latest stamp"><Stamp kind="crew" title="Arrival estimate shared" actor={{ name: "Mateo Ruiz", role: "Foreman" }} time="08:52 Spain time" dateTime="2026-11-24T08:52:00+01:00" /></Card>
+        <Card title="Latest stamp"><Stamp kind="crew" title="Arrival estimate shared" actor={{ name: "Mateo Ruiz", role: "Foreman" }} time="08:52 Spain time" /></Card>
       </div>
     </Specimen>
 
-    <Specimen id="bookings" label="02 / BOOKINGS" title="What needs you">
+    <Specimen id="bookings" label="02 / BOOKINGS" title="Banners and times">
       <div className="gallery-grid">
-        <NeedsYouCard featured status="Quote to review" title="Terrace door repair" detail="Villa Mar · €280.00" deadline={<TwoClock {...visitClock} />} action={{ label: "Review quote", to: "#quote" }} />
-        <NeedsYouCard status="Decision due" title="Updated quote" detail="Review a separate change before any additional work begins." deadline="Reply by Fri 27 Nov · Spain time" action={{ label: "Review quote", to: "#quote" }} />
         <Card title="Service windows">
           <StatusBanner title="Waiting for confirmation" detail="Your original visit is still booked." tone="info" />
-          <div className="mt-4 grid justify-items-start gap-3"><TwoClock {...visitClock} /><TwoClock {...visitClock} size="label" /><TwoClock {...clocks} size="display" /></div>
+          <div className="mt-4 grid justify-items-start gap-3"><TwoClock {...visitClock} /><TwoClock {...clocks} size="display" /></div>
         </Card>
       </div>
     </Specimen>
@@ -199,22 +196,19 @@ function Gallery() {
           <TwinBubble author={{ name: "Nadia Benali" }} time="08:55" outgoing
             original={{ text: "سأنتظر عند المدخل الرئيسي.", lang: "ar" }} reading={{ state: "pending", label: "Translation pending" }} />
         </div>
-        <TwinCard originalShown title="Quote scope" original={{ text: "Sustituir los rodillos de la puerta de la terraza y comprobar su cierre.", lang: "es" }}
+        <Card title="Quote scope"><div className="bb-twin-card"><TwinText originalShown original={{ text: "Sustituir los rodillos de la puerta de la terraza y comprobar su cierre.", lang: "es" }}
           reading={{ state: "translated", passage: { text: "Replace the terrace-door rollers and test that the door closes properly.", lang: "en" },
-            translationLabel: "Reading copy · English", originalLabel: "Issued original · Spanish" }}
-          footer={<Badge label="Issued original retained" tone="neutral" glyph="decision" />} />
+            translationLabel: "Reading copy · English", originalLabel: "Issued original · Spanish" }} /></div></Card>
       </div>
     </Specimen>
 
-    <Specimen id="quote" label="06 / QUOTE" title="Compare without guessing">
-      <QuoteTable caption="Terrace door repair · Quote comparison" compare
-        labels={{ item: "Line item", quantity: "Qty", amount: "Amount", previous: "Version 1", current: "Version 2", missing: "Not included" }}
+    <Specimen id="quote" label="06 / QUOTE" title="What is priced, line by line">
+      <QuoteTable caption="Line items" labels={{ item: "Line item", quantity: "Qty", amount: "Amount" }}
         lines={[
-          { id: "labour", label: "Labour", previous: { quantity: "1", amount: "€160.00" }, current: { quantity: "1", amount: "€160.00" } },
-          { id: "rollers", label: "Replacement rollers", previous: { quantity: "2", amount: "€80.00" }, current: { quantity: "2", amount: "€80.00" } },
-          { id: "guide", label: "Door guide", changeLabel: "Added in version 2", previous: null, current: { quantity: "1", amount: "€40.00" } },
+          { id: "labour", label: "Labour", description: { text: "Mano de obra", lang: "es" }, quantity: "1", amount: "€160.00" },
+          { id: "rollers", label: "Replacement rollers", description: { text: "Rodillos de repuesto", lang: "es" }, quantity: "2", amount: "€80.00" },
         ]}
-        totals={[{ id: "total", label: "Total", previous: "€240.00", current: "€280.00", emphasis: true }]} />
+        total={{ label: "Total", amount: "€240.00" }} />
     </Specimen>
 
     <Specimen id="settings" label="07 / CONTROLS" title="Built for different conditions">
