@@ -42,16 +42,15 @@ bunx --no-install wrangler secret put RESEND_API_KEY --env production
 bunx --no-install wrangler secret put SUPPORT_EMAIL --env production
 ```
 
-## R2 evidence storage
+## Photo and voice note storage
 
-The production config has no R2 binding, so photo and voice attachments answer 503. To enable them, enable R2 on the account, create the private bucket `plannearby-evidence`, add a CORS rule for the web origin and a lifecycle rule that aborts incomplete multipart uploads, and create S3 credentials. Then restore the `EVIDENCE` binding and the `R2_ACCOUNT_ID` and `R2_EVIDENCE_BUCKET` vars (the bucket name must match the binding) in `env.production`, and set the credentials:
+The private bucket `plannearby-evidence` was created in the EU jurisdiction, which cannot be changed later. It needs no access keys: files pass through the API Worker, and their links are signed with `OTP_HMAC_KEY`. Changing that secret breaks links already issued, for at most ten minutes.
 
-```sh
-bunx --no-install wrangler secret put R2_ACCESS_KEY_ID --env production
-bunx --no-install wrangler secret put R2_SECRET_ACCESS_KEY --env production
-```
+On the bucket, leave public access and custom domains off and add no CORS or lifecycle rule. A lifecycle rule would delete files that people keep. Do not remove the `EVIDENCE` binding once files exist.
 
-Set these only for the corresponding enabled features. For `CASE_STEWARD_ACCOUNT_ID`, verify the production case steward independently; do not copy the fixture account ID.
+## Optional features
+
+Set these only for the features you enable. For `CASE_STEWARD_ACCOUNT_ID`, verify the production case steward independently; do not copy the fixture account ID.
 
 ```sh
 bunx --no-install wrangler secret put CASE_STEWARD_ACCOUNT_ID --env production
