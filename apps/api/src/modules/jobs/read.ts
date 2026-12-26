@@ -11,12 +11,12 @@ import { approvedInvoice, customerBillReader, invoiceLines, paymentHead } from "
 import { visibleThreadFor } from "../chat/links";
 import { routedReviewer } from "../commercial/policy";
 import { crewDepartedAt, crewUnderway, withinTrip } from "../field/customer-visit";
-import { customerJobVisitOpeningSql, latestStamp, onSite, sentWithDeparture, travelKinds } from "../field/live";
+import { customerJobVisitOpeningSql, latestStamp, latestTravel, onSite, sentWithDeparture } from "../field/live";
 import { readyAttachmentSql } from "../media/policy";
 import { unreadCounts } from "../notifications/unread";
 import type { UnreadCounts } from "../notifications/unread";
 import { placeCapability } from "../places/policy";
-import { approvedVersion, noWithdrawal } from "../schedule/policy";
+import { approvedVersion, bookingGrant, noWithdrawal } from "../schedule/policy";
 import { workerHomeOffers } from "../schedule/shifts";
 import { documentTranslation } from "../translation/documents";
 import { foremanScope, handoffPreviewDeadlinesSql, handoffRecipientAllowed, initialHandoffAllowed, latestHandoff,
@@ -42,7 +42,7 @@ const visitState = `SELECT visit_id, CASE WHEN trip_open THEN coalesce(step, 'on
     FROM visible_jobs j JOIN reader s ON s.role IN ('customer', 'foreman') JOIN visits v ON v.job_id = j.id AND v.state = 'booked'
     JOIN visit_windows booked ON booked.visit_id = v.id AND booked.state = 'confirmed'
     LEFT JOIN customer_updates stamp ON stamp.id = ${latestStamp("'on_site', 'working'")} AND ${onSite}
-    LEFT JOIN customer_updates estimate ON estimate.id = ${latestStamp(travelKinds)}
+    LEFT JOIN customer_updates estimate ON estimate.id = ${latestTravel}
       AND estimate.kind IN ('on_the_way', 'arrival_revised') AND estimate.band_end > ${at} AND ${withinTrip(at)}
       AND ${latestStamp("'on_site', 'working', 'finished'")} IS NULL AND NOT ${sentWithDeparture("estimate")}
     WHERE j.state = 'open' AND ${at} >= booked.starts_at - ${VISIT_TRIP_LEAD_MS} AND ${at} < booked.ends_at + ${visitDayMargin}
@@ -101,8 +101,10 @@ const liveHandoff = `h.state = 'offered' AND h.offered_at <= ${at} AND h.expires
 const stuckHandoff = `(h.state IN ('declined', 'expired') OR (h.state = 'offered' AND h.expires_at <= ${at}))`;
 const canApprove = (v: string) => `p.named_approver_id = s.account_id AND s.account_id NOT IN (${v}.author_id, ${v}.publisher_id)
   AND ${placeCapability("p.id", "s.account_id", "approve")}`;
-const canBook = placeCapability("p.id", "s.account_id", "book");
-const nextProposal = `SELECT w.id FROM visits v JOIN visit_windows w ON w.visit_id = v.id WHERE v.job_id = j.id
+// Only one that this reader may confirm.
+const nextProposal = `SELECT w.id FROM visits v JOIN visit_windows w ON w.visit_id = v.id
+  JOIN (SELECT id AS place_id, named_approver_id FROM places) place ON place.place_id = j.place_id
+  WHERE v.job_id = j.id AND w.proposed_by <> s.account_id AND ${bookingGrant("s", "place")}
   AND v.state IN ('planned', 'booked') AND w.state = 'proposed' AND w.provider_authorized = 1
   AND w.proposed_at <= ${at} AND w.expires_at > ${at}
   AND (w.replaces_window_id IS NULL OR EXISTS (SELECT 1 FROM visit_windows old WHERE old.id = w.replaces_window_id AND old.state = 'confirmed'))
@@ -116,8 +118,7 @@ const changePacket = `json_object('versionId', ch.id, 'state', ch.state, 'minor'
   'issuedAt', ch.issued_at, 'expiresAt', ch.expires_at, 'by', ${nameOf("ch.publisher_id")},
   'canApprove', ${canApprove("ch")})`;
 const proposalPacket = `json_object('id', offered.id, 'proposedAt', offered.proposed_at, 'expiresAt', offered.expires_at,
-  'revised', offered.replaces_window_id IS NOT NULL, 'canBook', ${canBook},
-  'by', ${nameOf("offered.proposed_by")})`;
+  'revised', offered.replaces_window_id IS NOT NULL, 'by', ${nameOf("offered.proposed_by")})`;
 // An unclaimed request has no business yet; every claimed job has both.
 const jobFrom = `JOIN places p ON p.id = j.place_id LEFT JOIN businesses b ON b.id = j.business_id
   LEFT JOIN operating_areas area ON area.id = b.catchment_id JOIN accounts customer ON customer.id = j.requester_id`;
@@ -538,7 +539,7 @@ function read(access: SessionAccess, mode: ReadMode, options: {
         CASE WHEN j.audience = 'customer' AND j.state = 'open' THEN min(
           coalesce(CASE WHEN q.state = 'issued' AND q.expires_at > ${at} AND ${canApprove("q")} THEN q.expires_at END, 9007199254740991),
           coalesce(CASE WHEN ch.state = 'issued' AND ch.expires_at > ${at} AND ${canApprove("ch")} THEN ch.expires_at END, 9007199254740991),
-          coalesce(CASE WHEN offered.id IS NOT NULL AND ${canBook} THEN offered.expires_at END, 9007199254740991)) END AS decision_sort
+          coalesce(offered.expires_at, 9007199254740991)) END AS decision_sort
         ${customerSteps ? ", p.state AS place_state, p.owner_id, p.named_approver_id" : ""}
       FROM job_keys j CROSS JOIN reader s JOIN places p ON p.id = j.place_id
       LEFT JOIN visit_windows w ON w.id = j.window_id LEFT JOIN job_handoffs h ON h.id = j.handoff_id
@@ -655,7 +656,7 @@ interface Published {
   versionId: string; minor: number; issuedAt: number; expiresAt: number; by: string; canApprove: number | null;
 }
 interface Proposed {
-  id: string; proposedAt: number; expiresAt: number; revised: number; canBook: number; by: string;
+  id: string; proposedAt: number; expiresAt: number; revised: number; by: string;
 }
 // Only an unclaimed request, which has no business yet, lacks a zone.
 interface Heading { jobId: string; reference: string; title: string | null; siteZone: string | null }
@@ -767,13 +768,13 @@ function customerStep(job: Job, now: number) {
   const { quote, proposal, change, next, approver, signOff, customerBill } = job;
   if (change?.state === "issued" && change.expiresAt > now) return change.canApprove
     ? action("review_change", change.versionId, change.expiresAt) : action("wait_for_approver", null, null, approver);
-  if (proposal?.revised && proposal.canBook) return action("review_revised_visit", proposal.id, proposal.expiresAt);
+  if (proposal?.revised) return action("review_revised_visit", proposal.id, proposal.expiresAt);
   if (signOff) return action("sign_off", signOff.completionId);
   if (customerBill?.status === "due") return action("see_bill", customerBill.billId, customerBill.dueAt);
   if (quote?.state === "issued" && quote.expiresAt > now) return quote.canApprove
     ? action("review_quote", quote.versionId, quote.expiresAt) : action("wait_for_approver", null, null, approver);
   if (next) return action("visit", next.visitId, next.startsAt);
-  if (proposal?.canBook) return action("pick_window", proposal.id, proposal.expiresAt);
+  if (proposal) return action("pick_window", proposal.id, proposal.expiresAt);
   if (quote?.state === "approved") return job.signedOff || customerBill || job.completion?.state === "submitted" ? null : action("wait_for_windows");
   return action("wait_for_quote");
 }
@@ -788,7 +789,7 @@ function customerDecisions(job: Job, now: number) {
     ...(change?.state === "issued" && change.canApprove && change.expiresAt > now ? [{ ...common, kind: "review_change",
       recordId: change.versionId, amount: change.minor < 0 ? null : { minor: change.minor, currency: "EUR" },
       sent: { at: change.issuedAt, by: change.by }, dueAt: change.expiresAt }] : []),
-    ...(proposal?.canBook ? [{ ...common, kind: proposal.revised ? "review_revised_visit" : "pick_window", recordId: proposal.id,
+    ...(proposal ? [{ ...common, kind: proposal.revised ? "review_revised_visit" : "pick_window", recordId: proposal.id,
       amount: null, sent: { at: proposal.proposedAt, by: proposal.by }, dueAt: proposal.expiresAt }] : []),
     ...(signOff ? [{ ...common, kind: "sign_off", recordId: signOff.completionId, amount: null,
       sent: { at: signOff.submittedAt, by: signOff.by }, dueAt: null }] : []),

@@ -57,16 +57,18 @@ export function customerStampSql(stamp: string, providerName: string): string {
           WHERE linked.update_id = ${stamp}.id ORDER BY media.id LIMIT 1`)}
         ELSE value END FROM stamp_base`)} END`;
 }
-export const travelKinds = "'on_the_way', 'arrival_revised', 'arrival_withdrawn', 'cover_arranging', 'no_crew_available'";
-export const latestStamp = (kinds: string) => `(SELECT cu.id FROM customer_updates cu WHERE cu.visit_id = v.id AND cu.kind IN (${kinds})
-  AND (cu.booked_window_id IS NULL OR cu.booked_window_id = booked.id)
+export const latestStamp = (kinds: string, current = "1") => `(SELECT cu.id FROM customer_updates cu WHERE cu.visit_id = v.id AND cu.kind IN (${kinds})
+  AND (cu.booked_window_id IS NULL OR cu.booked_window_id = booked.id) AND ${current}
   AND ${publishedCustomerUpdate("cu")} ORDER BY cu.recorded_at DESC, cu.rowid DESC LIMIT 1)`;
+// A visit keeps its stamps when it is moved, and what was said of the journey to the old booking is not true of the new one.
+export const latestTravel = latestStamp("'on_the_way', 'arrival_revised', 'arrival_withdrawn', 'cover_arranging', 'no_crew_available'",
+  "cu.recorded_at >= booked.confirmed_at");
 const beforeOnSite = `NOT EXISTS (SELECT 1 FROM customer_updates cu WHERE cu.visit_id = v.id
   AND cu.kind IN ('on_site', 'working', 'finished') AND cu.recorded_at <= ${at}) AND NOT (${onSite})`;
 const travelCurrent = (idSql: string) => `EXISTS (SELECT 1 FROM customer_updates prior
-  WHERE prior.id = ${latestStamp(travelKinds)} AND prior.id = ${idSql} AND prior.kind IN ('on_the_way', 'arrival_revised')
+  WHERE prior.id = ${latestTravel} AND prior.id = ${idSql} AND prior.kind IN ('on_the_way', 'arrival_revised')
   AND NOT EXISTS (SELECT 1 FROM customer_updates successor WHERE successor.visit_id = v.id AND successor.corrects_id = prior.id))`;
-const mayShareNewEstimate = `NOT EXISTS (SELECT 1 FROM customer_updates cu WHERE cu.id = ${latestStamp(travelKinds)}
+const mayShareNewEstimate = `NOT EXISTS (SELECT 1 FROM customer_updates cu WHERE cu.id = ${latestTravel}
   AND cu.kind IN ('on_the_way', 'arrival_revised'))`;
 
 const confirmedNames = `(SELECT json_group_array(name) FROM (SELECT DISTINCT worker.id, trim(worker.display_name) AS name
@@ -75,8 +77,9 @@ const confirmedNames = `(SELECT json_group_array(name) FROM (SELECT DISTINCT wor
   ORDER BY name COLLATE NOCASE, name))`;
 
 // Only facts the customer may know feed the capsule: published stamps, and that the crew set off (the customer is told so).
-// Expiry quiets an estimate; it never suggests a check-in.
+// Expiry quiets an estimate; it never suggests a check-in, and it leaves a departure standing.
 const isEstimate = "arrival.kind IN ('on_the_way', 'arrival_revised')";
+const estimateHolds = `(${isEstimate} AND arrival.band_end > ${at})`;
 export const sentWithDeparture = (stamp: string) => `EXISTS (SELECT 1 FROM visit_activity_events trip
   WHERE trip.visit_id = v.id AND trip.customer_update_id = ${stamp}.id)`;
 // An estimate sent with a departure lapses with it, or it would tell of a check-in under review; the foreman's own lapses at arrival.
@@ -85,34 +88,33 @@ const estimateLapsed = `(${isEstimate} AND (NOT (${withinTrip(at)}) OR CASE WHEN
   THEN stamps.departed_at IS NULL ELSE stamps.step_id IS NOT NULL END))`;
 // Once everybody has left, unfinished work says nothing about now.
 const stepHolds = "(step.kind = 'finished' OR (step.id IS NOT NULL AND stamps.present))";
-const departed = `(stamps.shortage_id IS NULL AND step.id IS NULL AND (${isEstimate}) IS NOT TRUE AND stamps.departed_at IS NOT NULL)`;
+const departed = `(stamps.shortage_id IS NULL AND step.id IS NULL AND ${estimateHolds} IS NOT TRUE AND stamps.departed_at IS NOT NULL)`;
 /** SQL for when the crew set off and for whether somebody is there while the trip is open, where the caller has read them already. */
 export interface VisitUnderway { departedAt: string; present: string }
 const readUnderway: VisitUnderway = { departedAt: crewDepartedAt("v", "booked"), present: `(${onSite} AND ${withinTrip(at)})` };
 const customerLiveSelection = (arrivalSql: string, projection: string, { departedAt, present } = readUnderway) => scalar(`WITH stamps AS MATERIALIZED (
   SELECT ${latestStamp("'on_site', 'working', 'finished'")} AS step_id,
-    ${latestStamp(travelKinds)} AS arrival_id,
+    ${latestTravel} AS arrival_id,
     ${latestStamp("'crew_confirmed', 'crew_updated', 'cover_arranging'")} AS crew_id,
     ${latestStamp("'on_site', 'working', 'paused', 'finished', 'cover_arranging'")} AS status_id,
     ${currentNoCrewStamp("v.id", "booked")} AS shortage_id,
     ${departedAt} AS departed_at, ${present} AS present
 ), basis AS (
   SELECT CASE WHEN stamps.shortage_id IS NOT NULL THEN NULL WHEN ${stepHolds} THEN step.kind
-      WHEN ${isEstimate} AND arrival.band_end > ${at} THEN 'on_the_way'
-      WHEN ${departed} THEN 'on_the_way'
+      WHEN ${estimateHolds} OR ${departed} THEN 'on_the_way'
       WHEN crew.kind IN ('crew_confirmed', 'crew_updated') THEN 'confirmed' END AS step,
     CASE WHEN stamps.shortage_id IS NOT NULL THEN 'no_crew_available' WHEN status.kind = 'paused' THEN 'paused' WHEN step.kind = 'finished' THEN 'finished'
       WHEN crew.kind = 'cover_arranging' AND (step.id IS NULL OR (crew.recorded_at, crew.rowid) > (step.recorded_at, step.rowid))
-        AND ((${isEstimate}) IS NOT TRUE OR arrival.band_end <= ${at}) THEN 'cover_arranging'
+        AND ${estimateHolds} IS NOT TRUE THEN 'cover_arranging'
       WHEN ${stepHolds} THEN step.kind
-      WHEN ${isEstimate} THEN CASE WHEN arrival.band_end > ${at} THEN 'on_the_way' END
-      WHEN ${departed} THEN 'on_the_way'
+      WHEN ${estimateHolds} OR ${departed} THEN 'on_the_way'
+      WHEN ${isEstimate} THEN NULL
       WHEN crew.kind IN ('crew_confirmed', 'crew_updated') THEN 'confirmed' END AS status,
-    CASE WHEN step.id IS NULL AND ${isEstimate} AND arrival.band_end > ${at}
+    CASE WHEN step.id IS NULL AND ${estimateHolds}
       THEN ${arrivalSql} END AS arrival,
     CASE WHEN stamps.shortage_id IS NOT NULL THEN stamps.shortage_id WHEN status.kind = 'paused' THEN status.id WHEN step.kind = 'finished' THEN step.id
       WHEN crew.kind = 'cover_arranging' AND (step.id IS NULL OR (crew.recorded_at, crew.rowid) > (step.recorded_at, step.rowid))
-        AND ((${isEstimate}) IS NOT TRUE OR arrival.band_end <= ${at}) THEN crew.id
+        AND ${estimateHolds} IS NOT TRUE THEN crew.id
       WHEN ${departed} THEN NULL
       ELSE coalesce(CASE WHEN ${stepHolds} THEN step.id END, CASE WHEN arrival.kind <> 'no_crew_available' THEN arrival.id END, crew.id) END AS source_id,
     CASE WHEN ${departed} THEN stamps.departed_at END AS departed_at
@@ -182,8 +184,8 @@ function visitControlProjection(includeCustomerZone: boolean, scope = "scope") {
       WHEN NOT (${onSite}) THEN json_object('status', 'not_on_site') ELSE json_object('status', 'ready') END),
     'permittedUpdates', json((SELECT json_group_array(kind) FROM (
       SELECT 'on_the_way' AS kind WHERE ${beforeOnSite} AND ${mayShareNewEstimate}
-      UNION ALL SELECT 'arrival_revised' WHERE ${beforeOnSite} AND ${travelCurrent(latestStamp(travelKinds))}
-      UNION ALL SELECT 'arrival_withdrawn' WHERE ${beforeOnSite} AND ${travelCurrent(latestStamp(travelKinds))}
+      UNION ALL SELECT 'arrival_revised' WHERE ${beforeOnSite} AND ${travelCurrent(latestTravel)}
+      UNION ALL SELECT 'arrival_withdrawn' WHERE ${beforeOnSite} AND ${travelCurrent(latestTravel)}
       UNION ALL SELECT 'paused' WHERE (SELECT kind FROM work) = 'work_started'
       UNION ALL SELECT 'photo') WHERE v.state = 'booked' AND ${jobOpen()})),
     'arrivalMap', json(${foremanArrivalMapSql(scope)}))`);

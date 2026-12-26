@@ -950,8 +950,16 @@ const twoTrips = async (f: Field, at: Clock) => {
 const twoTripsRead: Screens = { customer: "next on_the_way", customerJob: "next on_the_way map, visit on_the_way map",
   foreman: "next on_the_way", foremanJob: "next map, visit map", worker: "next on_the_way check_in" };
 
-const announce = async (f: Field, startsAt: number, endsAt: number) => expect((await f.rawCall("foreman", "POST", updatePath,
-  operation("announce", { id: "announced", kind: "on_the_way", band: { startsAt, endsAt } }, 0), "announce")).status).toBe(200);
+const announce = async (f: Field, startsAt: number, endsAt: number, revision = 0) => expect((await f.rawCall("foreman", "POST", updatePath,
+  operation(`announce-${revision}`, { id: `announced-${revision}`, kind: "on_the_way", band: { startsAt, endsAt } }, revision), `announce-${revision}`)).status).toBe(200);
+/** The customer agrees to half an hour later, which releases the crew. */
+const moveVisit = (f: Field) => f.db.batch([
+  f.db.prepare("UPDATE visit_windows SET state = 'superseded' WHERE id = 'window'"),
+  f.db.prepare(`INSERT INTO visit_windows (id, visit_id, replaces_window_id, starts_at, ends_at, expires_at, provider_authorized, proposed_at, proposed_by,
+    confirmed_at, confirmed_by, state) VALUES ('moved', 'visit', 'window', ?1, ?2, ?1, 1, ?3, 'foreman', ?3, 'customer', 'confirmed')`)
+    .bind(start + 30 * minute, end + 30 * minute, Date.now()),
+  f.db.prepare("UPDATE assignments SET state = 'released' WHERE state = 'confirmed'"),
+]);
 
 const states: [state: string, arrange: (f: Field, at: Clock) => Promise<void>, expected: Screens][] = [
   ["confirmed", async (_, at) => { at(start - 60 * minute); },
@@ -979,6 +987,20 @@ const states: [state: string, arrange: (f: Field, at: Clock) => Promise<void>, e
   ["announced by its foreman, then left by everyone within the estimate", async (f, at) => {
     at(start - 60 * minute); await announce(f, start - 5 * minute, end); await inAndOut(f, at);
   }, { customer: "visit confirmed", customerJob: "visit confirmed", foreman: "visit confirmed", foremanJob: "visit", worker: "visit departed view_shift" }],
+  ["announced by its foreman, then moved within the same trip", async (f, at) => {
+    at(start - 60 * minute); await announce(f, start - 5 * minute, start + 5 * minute); at(start - 50 * minute); await moveVisit(f); at(start - 40 * minute);
+  }, { customer: "visit later", customerJob: "visit confirmed", foreman: "visit later", foremanJob: "visit", worker: "-" }],
+  ["announced by its foreman, moved, then announced again", async (f, at) => {
+    at(start - 60 * minute); await announce(f, start - 5 * minute, start + 5 * minute); at(start - 50 * minute); await moveVisit(f);
+    at(start - 40 * minute); await announce(f, start + 25 * minute, start + 35 * minute, 1);
+  }, { customer: "visit on_the_way", customerJob: "visit on_the_way", foreman: "visit on_the_way", foremanJob: "visit", worker: "-" }],
+  ["on the way past the estimate its lead sent", async (f, at) => {
+    at(start - 60 * minute); await f.setOff("worker", "assignment", "crew_and_customer"); at(start - 40 * minute);
+  }, { customer: "visit on_the_way", customerJob: "visit on_the_way", foreman: "visit on_the_way", foremanJob: "visit", worker: "visit on_the_way check_in" }],
+  ["on the way past the estimate its foreman sent", async (f, at) => {
+    at(start - 60 * minute); await announce(f, start - 50 * minute, start - 40 * minute); at(start - 55 * minute); await f.setOff("helper", "second-assignment", "crew_only");
+    at(start - 40 * minute);
+  }, { customer: "visit on_the_way", customerJob: "visit on_the_way", foreman: "visit on_the_way", foremanJob: "visit", worker: "visit confirmed view_shift" }],
   ["on site before the booked start", async (f, at) => {
     at(start - 25 * minute); await f.setOff("worker", "assignment", "crew_and_customer"); at(start - 20 * minute); await attend(f, "worker", "assignment", "arrival");
   }, { customer: "visit on_site", customerJob: "visit on_site", foreman: "visit on_site", foremanJob: "visit", worker: "visit on_site check_out" }],
@@ -1051,6 +1073,25 @@ test.each(states)("a visit %s reads the same for its customer, foreman and worke
     expect(await screens(f)).toEqual(expected);
   } finally { f.db.close(); clock.mockRestore(); }
 }, 15_000);
+
+test("a departure that outlives its estimate tells when the crew set off, not who or when they arrive", async () => {
+  const clock = spyOn(Date, "now").mockReturnValue(now);
+  const f = await fixture();
+  try {
+    await staySignedIn(f);
+    const left = start - 60 * minute;
+    clock.mockReturnValue(left); await f.setOff("worker", "assignment", "crew_and_customer");
+    clock.mockReturnValue(left + 20 * minute);
+    const live = customerLiveVisitSchema.parse((await f.rawCall("customer", "GET", livePath)).body.data);
+    expect(live.live).toEqual({ step: "on_the_way", status: "on_the_way", since: left, source: null, arrival: null, nextUpdateAt: null });
+    expect(live.arrivalMap?.travelers ?? []).toEqual([]);
+    expect((await f.rawCall("customer", "GET", "/jobs/job")).body.data.job.visit)
+      .toEqual({ visitId: "visit", status: "on_the_way", step: "on_the_way", arrivalWindow: null, source: null });
+    expect((await f.rawCall("customer", "GET", "/home")).body.data.liveVisits)
+      .toMatchObject([{ crewName: null, visit: { status: "on_the_way", arrival: null, source: { at: left, by: null } } }]);
+    expect((await f.rawCall("outside", "GET", livePath)).status).toBe(404);
+  } finally { f.db.close(); clock.mockRestore(); }
+});
 
 test("a customer reads the same whether a worker tapped too early, has a check-in under review, or did nothing", async () => {
   const clock = spyOn(Date, "now");

@@ -50,7 +50,7 @@ export const scheduler = (scope: string) => `(${scope}.role IN ('foreman', 'prov
   AND ${businessCapability(currentMembership(scope, at), "schedule_correction", at)})`;
 export const namedApprover = (scope: string, j = "j") => `(${j}.named_approver_id = ${scope}.account_id
   AND ${placeCapability(`${j}.place_id`, `${scope}.account_id`, "approve")})`;
-const bookingGrant = (scope: string, j: string) => `(${namedApprover(scope, j)}
+export const bookingGrant = (scope: string, j: string) => `(${namedApprover(scope, j)}
   OR ${placeCapability(`${j}.place_id`, `${scope}.account_id`, "book")})`;
 
 export function customer(scope: string, j = "j", manage = false) {

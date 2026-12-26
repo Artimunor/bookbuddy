@@ -99,7 +99,7 @@ async function fixture() {
     const { batch, query } = db.calls;
     const response = await app.request(base + path, {
       method: body === undefined ? "GET" : "POST",
-      headers: { Authorization: `Bearer ${credentials.get(user)}` },
+      headers: { Authorization: `Bearer ${credentials.get(user)}`, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
       body: body === undefined ? undefined : JSON.stringify(body),
     }, env, execution);
     const exactLiveRead = body === undefined && path.startsWith("/visits/");
@@ -149,6 +149,34 @@ test("customer pages honor current place access and history, publish only issued
     expect(await f.request("/jobs/unassigned", "viewer")).toMatchObject({ status: 404, body: noAccess });
     date.mockReturnValue(expiry);
     expect((await f.request("/home", "owner")).body).toMatchObject({ data: { decisions: [], liveVisits: [{ jobId: "mine" }] } });
+  } finally { f.db.close(); date.mockRestore(); }
+});
+
+const whoMayConfirm: [string, (db: TestD1) => D1PreparedStatement[], User, boolean][] = [
+  ["its named approver, who has no booking grant", () => [], "owner", true],
+  ["a named approver whose approval grant has ended", (db) => [db.prepare("UPDATE place_grants SET revoked_at = ? WHERE id = 'owner-approve'").bind(now)], "owner", false],
+  ["somebody with a booking grant", (db) => [grant(db, "viewer-book", "viewer", "book", 1)], "viewer", true],
+  ["somebody whose booking grant has not started", (db) => [grant(db, "viewer-book", "viewer", "book", now + 1)], "viewer", false],
+  ["somebody who may only look", () => [], "viewer", false],
+  ["the one who proposed them", (db) => [grant(db, "owner-book", "owner", "book", 1), db.prepare("UPDATE visit_windows SET proposed_by = 'owner' WHERE id = 'proposed'")], "owner", false],
+];
+const grant = (db: TestD1, id: string, user: User, capability: string, from: number) => db.prepare(`INSERT INTO place_grants
+  (id, place_id, account_id, capability, issuer_id, valid_from) VALUES (?, 'place', ?, ?, 'owner', ?)`).bind(id, user, capability, from);
+test.each(whoMayConfirm)("proposed visit times wait for %s only where they may be confirmed", async (_who, arrange, user, decides) => {
+  const date = spyOn(Date, "now").mockReturnValue(now);
+  const f = await fixture();
+  try {
+    await f.db.batch([
+      f.db.prepare("UPDATE quote_versions SET state = 'withdrawn' WHERE id = 'issued'"),
+      f.db.prepare("INSERT INTO visits (id, job_id, kind, state) VALUES ('planned', 'unassigned', 'assessment', 'planned')"),
+      f.db.prepare(`INSERT INTO visit_windows (id, visit_id, starts_at, ends_at, expires_at, provider_authorized, proposed_at, proposed_by, state)
+        VALUES ('proposed', 'planned', ?, ?, ?, 1, ?, 'foreman', 'proposed')`).bind(now + 60 * minute, now + 90 * minute, expiry, old + 6),
+      ...arrange(f.db),
+    ]);
+    expect((await f.request("/home", user)).body).toMatchObject({ data: { decisions: decides
+      ? [{ jobId: "unassigned", kind: "pick_window", recordId: "proposed", sent: { by: "foreman" }, dueAt: expiry }] : [] } });
+    const { data } = (await f.request("/jobs/unassigned", user)).body as { data: { job: { nextStep: { kind: string } } } };
+    expect(data.job.nextStep.kind === "pick_window").toBe(decides);
   } finally { f.db.close(); date.mockRestore(); }
 });
 
@@ -252,13 +280,81 @@ test("Now without a place never shows another account's place, one whose access 
     };
     await f.db.prepare("UPDATE place_grants SET valid_until = ? WHERE id = 'shared-viewer'").bind(now).run();
     await ended();
-    await f.db.prepare("UPDATE place_grants SET valid_until = NULL WHERE id = 'shared-viewer'").run();
+    await f.db.prepare("UPDATE place_grants SET valid_until = NULL, valid_from = ? WHERE id = 'shared-viewer'").bind(now + 1).run();
+    await ended();
+    date.mockReturnValue(now + 1);
     expect(await home("viewer")).toMatchObject({ live: ["shared-job"] });
+    date.mockReturnValue(now);
+    await f.db.prepare("UPDATE place_grants SET valid_from = 1 WHERE id = 'shared-viewer'").run();
     await f.db.prepare("UPDATE place_grants SET revoked_at = ? WHERE id = 'shared-viewer'").bind(now).run();
     await ended();
 
     await f.db.prepare("UPDATE place_grants SET revoked_at = ? WHERE id = 'viewer-view'").bind(now).run();
     expect(await home("viewer")).toMatchObject({ place: undefined, live: [], upcoming: [], decisions: [], recent: [] });
+  } finally { f.db.close(); date.mockRestore(); }
+});
+
+test("Now shows a reader without approval at one place and with only a view of priced work at another nothing to decide and no price", async () => {
+  const date = spyOn(Date, "now").mockReturnValue(now);
+  const f = await fixture();
+  try {
+    await bookAt(f.db, { place: "shared", owner: "other", job: "shared-job", reference: "BB-7", startsAt: now + 10 * minute, endsAt: now + 30 * minute });
+    await f.db.batch([
+      f.db.prepare("UPDATE place_grants SET revoked_at = ? WHERE id = 'owner-approve'").bind(now),
+      f.db.prepare("INSERT INTO place_people(place_id,account_id,verified_from,history_from) VALUES ('shared','owner',1,1)"),
+      f.db.prepare(`INSERT INTO place_grants(id,place_id,account_id,capability,issuer_id,valid_from) VALUES
+        ('viewer-approve','place','viewer','approve','owner',1), ('shared-owner','shared','owner','view','other',1)`),
+      f.db.prepare("UPDATE places SET named_approver_id = 'viewer' WHERE id = 'place'"),
+      f.db.prepare(`INSERT INTO bills (id, job_id, business_id, number, version, net_minor, tax_minor, total_minor, currency, line_items,
+        issued_at, due_at, state) VALUES ('shared-bill', 'shared-job', 'business', 'INV-7', 1, 100, 20, 120, 'EUR',
+        '[{"originalLabel":"Door","originalLanguage":"en","netMinor":100,"taxMinor":20}]', ?, ?, 'issued')`).bind(old + 8, expiry),
+    ]);
+    const { data } = resultSchema(getHomeRoute.output).parse((await f.request("/home", "owner")).body) as { data?: HomeProjection };
+    const place = { placeId: "place", alias: "Private alias" }, booked = { step: "booked", cancelled: false, complete: false } as const;
+    const common = { title: null, siteZone: "Europe/Madrid", journey: booked, state: "open", finalAt: null, providerName: "Provider", live: false } as const;
+    const upcoming = (visitId: string, startsAt: number, endsAt: number) => ({ visitId, window: { startsAt, endsAt } });
+    const moment = (jobId: string, recordId: string, kind: string, at: number, by: string | null) => ({ jobId, recordId, kind, at, by });
+    expect<unknown>(data).toEqual({
+      audience: "customer", unreadCount: 0, unreadMessages: { jobs: 0, sessions: 0 }, place, liveVisits: [], decisions: [],
+      upcoming: [
+        { ...common, jobId: "mine", reference: "BB-1", place, nextVisit: upcoming("visit", now + 5 * minute, now + 45 * minute),
+          nextStep: { kind: "visit", recordId: "visit", at: now + 5 * minute, waitingOn: null } },
+        { ...common, jobId: "shared-job", reference: "BB-7", place: { placeId: "shared", alias: "Alias shared" },
+          nextVisit: upcoming("shared-job-visit", now + 10 * minute, now + 30 * minute),
+          nextStep: { kind: "wait_for_approver", recordId: null, at: null, waitingOn: "other" } },
+      ],
+      recent: [
+        moment("shared-job", "shared-job-window", "visit_booked", old + 2 * minute, "other"), moment("mine", "window", "visit_booked", old + 2 * minute, "owner"),
+        moment("shared-job", "shared-job-issued", "quote_issued", old + 6, "admin"), moment("unassigned", "issued", "quote_issued", old + 5, "admin"),
+        moment("unassigned", "unassigned", "requested", old + 2, "owner"), moment("mine", "mine", "requested", old, "owner"),
+        moment("shared-job", "shared-job", "requested", old, "other"),
+      ],
+    });
+  } finally { f.db.close(); date.mockRestore(); }
+});
+
+test("switching context swaps Now between a person's own places and their work, without mixing them", async () => {
+  const date = spyOn(Date, "now").mockReturnValue(now);
+  const f = await fixture();
+  try {
+    await f.db.prepare("INSERT INTO account_preferences (account_id) VALUES ('foreman')").run();
+    await bookAt(f.db, { place: "own", owner: "foreman", job: "own-job", reference: "BB-8", startsAt: now + 10 * minute, endsAt: now + 30 * minute });
+    const home = async () => JSON.stringify((await f.request("/home", "foreman")).body);
+    const switchTo = async (contextId: string) => expect((await f.request("/session/context", "foreman",
+      { operationId: `to-${contextId}`, payload: { contextId } })).status).toBe(200);
+    const atWork = async () => {
+      const text = await home();
+      expect(JSON.parse(text)).toMatchObject({ data: { audience: "foreman", laterVisits: [{ jobId: "mine" }] } });
+      expect(text).not.toMatch(/own-job|Alias own|BB-8/);
+    };
+    await atWork();
+    await switchTo("foreman-customer");
+    const text = await home();
+    expect(JSON.parse(text)).toMatchObject({ data: { audience: "customer", place: { placeId: "own" }, liveVisits: [], upcoming: [{ jobId: "own-job" }] } });
+    expect(text).not.toMatch(/"mine"|BB-1"|unassigned|Private alias/);
+    expect(await f.request("/home?placeId=place", "foreman")).toMatchObject({ status: 404, body: noAccess });
+    await switchTo("foreman-staff");
+    await atWork();
   } finally { f.db.close(); date.mockRestore(); }
 });
 
