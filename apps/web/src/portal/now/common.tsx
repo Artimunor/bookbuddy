@@ -193,7 +193,8 @@ export function jobStatus(t: T, { journey, nextStep, live }: Pick<CustomerCard, 
     case "visit": return live ? { label: t("shared.notice.visitLive"), tone: "info", glyph: "crew" } : { label: t("web.portal.work.eventVisitBooked"), tone: "success", glyph: "calendar" };
     case "review_change": return { label: t("web.portal.status.changeReview"), tone: "attention", glyph: "decision" };
     case "review_completion": case "sign_off": return { label: t("shared.notice.completionReady"), tone: "attention", glyph: "decision" };
-    case "see_bill": return { label: t("shared.notice.billDue"), tone: "attention", glyph: "decision" };
+    // Collection may be on hold, which only the bill page knows, so no list may say that money is due.
+    case "see_bill": return { label: t("web.portal.work.eventBill"), tone: "info", glyph: "decision" };
     case "open_case": return { label: t("shared.notice.caseOpened"), tone: "critical" };
     default: return stage;
   }

@@ -49,7 +49,7 @@ function RecordLine({ row, locale, t }: { row: RecordRow; locale: string; t: T }
     case "bill": {
       const { status, total } = row.bill;
       return <Row lead="decision" to={row.to} title={t("web.portal.closeout.bill")} end={money(locale, total.minor, total.currency)}
-        detail={status === "due" ? t("web.portal.closeout.billDueDate") : status === "checking" ? t("shared.notice.billChecking") : t("web.portal.work.paid")} />;
+        detail={status === "due" ? t("web.portal.closeout.billIssued") : status === "checking" ? t("shared.notice.billChecking") : t("web.portal.work.paid")} />;
     }
     case "case": return <Row lead="alert" to={row.to} title={t("web.portal.hub.case", { reference: row.item.reference })}
       {...(row.item.state === "open" || row.item.state === "awaiting_plan"
