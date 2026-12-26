@@ -1,6 +1,6 @@
 import { useGlobalSearchParams, useIsFocused, useRouter, useSegments } from "expo-router";
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
-import { StyleSheet, View } from "react-native";
+import { Keyboard, StyleSheet, View } from "react-native";
 import { useApiAccess } from "../api/provider";
 import { useT } from "../i18n";
 import { useSession } from "../session";
@@ -30,10 +30,11 @@ export function SessionGate({ root, routeKey, children }: { root: string; routeK
     if (mounted) opened.current = true;
     else if (opened.current && steps.includes(root) && gate.state !== "signed_out") leave(routeKey);
   }, [mounted, root, routeKey, gate.state, leave]);
+  useEffect(() => { if (covered) Keyboard.dismiss(); }, [covered]);
   return <>
     {mounted ? <OverlaysHeld value={covered}>
-      <View style={styles.fill} aria-hidden={covered} accessibilityElementsHidden={covered}
-        importantForAccessibility={covered ? "no-hide-descendants" : "auto"}>{children}</View>
+      {/* Not displayed rather than painted over: a hardware keyboard would still reach what is only out of sight. */}
+      <View style={covered ? styles.hidden : styles.fill}>{children}</View>
     </OverlaysHeld> : null}
     {open ? null : <View style={StyleSheet.absoluteFill}><Closed root={root} gate={gate} opened={opened} /></View>}
   </>;
@@ -110,4 +111,4 @@ function Blank() {
   return <View style={[styles.fill, { backgroundColor: color.canvas }]} />;
 }
 
-const styles = StyleSheet.create({ fill: { flex: 1 } });
+const styles = StyleSheet.create({ fill: { flex: 1 }, hidden: { display: "none" } });

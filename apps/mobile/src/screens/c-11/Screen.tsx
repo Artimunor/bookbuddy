@@ -1,12 +1,13 @@
 import { getJobBillRoute, type BillProjection } from "@plannearby/api-contract";
 import { billPayGuidance, billStanding } from "@plannearby/domain";
-import { useLocalSearchParams, useRouter, type Href } from "expo-router";
-import { Linking, Share, View } from "react-native";
+import { useLocalSearchParams, useNavigation, useRouter, type Href } from "expo-router";
+import { AppState, Linking, Share, View } from "react-native";
 import { useRemote } from "../../api";
 import { useApiAccess } from "../../api/provider";
 import type { RemoteStatus } from "../../api/requests";
 import { useFormat, useT } from "../../i18n";
 import { tradeName } from "../../i18n/trade";
+import { useRepository } from "../../repository/hooks";
 import { Badge, Button, Card, Dock, Screen } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
 import { Stamp } from "../../ui/live";
@@ -17,15 +18,18 @@ import { billLabel } from "./label";
 
 type CustomerBill = Extract<BillProjection, { audience: "customer" }>;
 export default function BillScreen() {
-  const { jobId } = useLocalSearchParams<{ jobId: string }>(); const router = useRouter(); const { client, isOffline } = useApiAccess();
+  const { jobId } = useLocalSearchParams<{ jobId: string }>(); const router = useRouter(); const { client, isOffline, requests } = useApiAccess();
+  const repo = useRepository(); const navigation = useNavigation();
   const remote = useRemote(getJobBillRoute, { params: { j: jobId ?? "" } }, { enabled: !!jobId });
   const data = remote.status === "ready" && remote.data?.audience === "customer" ? remote.data : null;
+  // The system shows these over everything, a lock that came while the answer was on its way included.
+  const mayPresent = () => requests.allows(getJobBillRoute.auth, repo) && navigation.isFocused() && AppState.currentState === "active";
   async function openBill() {
     if (!client || !jobId || isOffline()) return;
     const fresh = await client.request(getJobBillRoute, { params: { j: jobId } });
     if (fresh.ok && !isOffline() && fresh.data.audience === "customer") {
       const current = fresh.data.bill;
-      if (current && current.id === data?.bill?.id && current.documentUrl) await Linking.openURL(current.documentUrl);
+      if (current && current.id === data?.bill?.id && current.documentUrl && mayPresent()) await Linking.openURL(current.documentUrl);
     }
   }
   async function shareReference() {
@@ -33,7 +37,7 @@ export default function BillScreen() {
     const fresh = await client.request(getJobBillRoute, { params: { j: jobId } });
     if (fresh.ok && !isOffline() && fresh.data.audience === "customer") {
       const current = fresh.data.bill;
-      if (current && current.id === data?.bill?.id && current.outcome.status === "due" && current.paymentInstructions) await Share.share({ message: current.paymentInstructions.reference });
+      if (current && current.id === data?.bill?.id && current.outcome.status === "due" && current.paymentInstructions && mayPresent()) await Share.share({ message: current.paymentInstructions.reference });
     }
   }
   return <BillView data={data} status={remote.status} onBack={() => router.back()} onRetry={() => { void remote.refresh(); }} onOpen={() => { void openBill(); }} onShare={() => { void shareReference(); }} onNavigate={(path) => router.push(path as Href)} />;
