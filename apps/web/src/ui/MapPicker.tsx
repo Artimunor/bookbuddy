@@ -11,45 +11,57 @@ import {
   type MapPickerProps,
   type MapViewport,
 } from "@plannearby/domain";
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { Button } from "./controls";
 import { Glyph } from "./glyph";
 import { MAP_TILE_URLS, useMapScheme } from "./map-tiles";
 
 const PIN_ZOOM = 17;
-const HEIGHT = 320;
 // A press that travels less than this is a tap that drops the pin, not a drag.
 const TAP_SLOP = 6;
 const KEY_PAN = 80;
 
-type View = { center: GeoCoords; zoom: number };
 type Point = { x: number; y: number };
 type Gesture = { start: Point; moved: boolean; multi: boolean; pinch: { distance: number; mid: Point } | null };
 
+export type MapView = { center: GeoCoords; zoom: number };
+
+type MapPickerWebProps = Omit<MapPickerProps, "labels"> & {
+  labels: MapPickerProps["labels"] & { keys: string };
+  /** Where the map opens while the place has no pin; the whole world when nothing is known. */
+  startView?: MapView;
+  /** The written address, to compare with the map. */
+  address?: string | null;
+  /** What can be done next, beside dropping the pin. */
+  actions?: ReactNode;
+};
+
 const clampZoom = (zoom: number) => Math.min(MAP_PICKER_ZOOM_RANGE.max, Math.max(MAP_PICKER_ZOOM_RANGE.min, zoom));
 
-export function MapPicker({ value, initialCenter, onChange, disabled = false, labels }: MapPickerProps) {
+export function MapPicker({ value, initialCenter, startView, address, actions, onChange, disabled = false, labels }: MapPickerWebProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const titleId = useId();
   const hintId = useId();
-  const [width, setWidth] = useState(520);
-  const [view, setView] = useState<View>(() => {
+  const keysId = useId();
+  const [size, setSize] = useState({ width: 520, height: 320 });
+  const [view, setView] = useState<MapView>(() => {
     const center = value ?? initialCenter;
-    return center ? { center, zoom: PIN_ZOOM } : MAP_PICKER_WORLD_VIEW;
+    return center ? { center, zoom: PIN_ZOOM } : startView ?? MAP_PICKER_WORLD_VIEW;
   });
   const [dragging, setDragging] = useState(false);
   const pointers = useRef(new Map<number, Point>());
   const gesture = useRef<Gesture | null>(null);
-  const widthRef = useRef(width);
-  widthRef.current = width;
+  const sizeRef = useRef(size);
+  sizeRef.current = size;
 
-  const viewport = useMemo(() => mapViewportAt(view.center, view.zoom, width, HEIGHT), [view, width]);
+  const viewport = useMemo(() => mapViewportAt(view.center, view.zoom, size.width, size.height), [view, size]);
   const tileUrl = MAP_TILE_URLS[useMapScheme()];
   const tiles = useMemo(() => buildSlippyTileGrid(viewport, tileUrl), [viewport, tileUrl]);
   const pin = value ? projectToViewport(value, viewport) : null;
 
   function update(change: (viewport: MapViewport) => MapViewport) {
     setView(current => {
-      const next = change(mapViewportAt(current.center, current.zoom, widthRef.current, HEIGHT));
+      const next = change(mapViewportAt(current.center, current.zoom, sizeRef.current.width, sizeRef.current.height));
       return { center: next.center, zoom: next.zoom };
     });
   }
@@ -58,8 +70,11 @@ export function MapPicker({ value, initialCenter, onChange, disabled = false, la
     const el = stageRef.current;
     if (!el) return;
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(entries => {
-      const next = Math.round(entries[0]?.contentRect.width ?? 0);
-      if (next > 120) setWidth(previous => Math.abs(previous - next) > 2 ? next : previous);
+      const box = entries[0]?.contentRect;
+      if (!box) return;
+      const next = { width: Math.round(box.width), height: Math.round(box.height) };
+      if (next.width > 120 && next.height > 120) setSize(previous =>
+        Math.abs(previous.width - next.width) > 2 || Math.abs(previous.height - next.height) > 2 ? next : previous);
     });
     observer?.observe(el);
     // React registers wheel listeners as passive, and the page must not scroll while the map zooms.
@@ -151,21 +166,18 @@ export function MapPicker({ value, initialCenter, onChange, disabled = false, la
   }
 
   return (
-    <section className="bb-card bb-arrival-map bb-map-picker">
-      <div className="bb-map-header">
-        <span className="bb-map-beacon" aria-hidden="true"><Glyph name="pin" /></span>
-        <div className="bb-map-heading">
-          <h3 className="text-label text-ink">{labels.title}</h3>
-          <p id={hintId} className="text-supporting text-muted">{labels.hint}</p>
-        </div>
+    <section className="bb-card bb-map-picker" aria-labelledby={titleId}>
+      <div className="bb-map-heading">
+        <h2 id={titleId} className="text-section-title">{labels.title}</h2>
+        {address && <p className="bb-map-address" dir="auto">{address}</p>}
+        <p id={hintId} className="text-supporting text-muted">{labels.hint}</p>
       </div>
       <div
         ref={stageRef}
         className="bb-map-stage"
-        style={{ height: `${HEIGHT}px` }}
         role="application"
         aria-label={labels.title}
-        aria-describedby={hintId}
+        aria-describedby={`${hintId} ${keysId}`}
         tabIndex={0}
         data-dragging={dragging || undefined}
         onPointerDown={down}
@@ -203,9 +215,11 @@ export function MapPicker({ value, initialCenter, onChange, disabled = false, la
         </div>
         <span className="bb-map-attribution">{labels.attribution}</span>
       </div>
-      <Button variant="secondary" disabled={disabled} onClick={dropAtCentre}>
-        {labels.dropHere}
-      </Button>
+      <p id={keysId} className="bb-map-keys text-supporting text-muted">{labels.keys}</p>
+      <div className="bb-card-footer">
+        <Button variant="secondary" disabled={disabled} onClick={dropAtCentre}>{labels.dropHere}</Button>
+        {actions}
+      </div>
     </section>
   );
 }
