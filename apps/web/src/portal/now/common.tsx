@@ -6,7 +6,7 @@ import { createWebTranslator } from "@plannearby/i18n/web";
 import { sharedEnumLabel } from "@plannearby/i18n/shared";
 import { useEffect, useMemo, useRef } from "react";
 import { useLocation, useNavigationType } from "react-router";
-import { Button, Page, PortalShell, Row, TwoClock, type BadgeProps, type GlyphName, type JobLineProps, type PageProps, type PortalShellProps } from "../../ui";
+import { Button, Page, PortalShell, TwoClock, type BadgeProps, type GlyphName, type JobLineProps, type PageProps, type PortalShellProps } from "../../ui";
 import { useSession } from "../session";
 import { useScrollMemory } from "../scroll";
 import { useUnread } from "../session/unread";
@@ -197,10 +197,4 @@ export function jobStatus(t: T, { journey, nextStep, live }: Pick<CustomerCard, 
     case "open_case": return { label: t("shared.notice.caseOpened"), tone: "critical" };
     default: return stage;
   }
-}
-export function Booking({ item }: { item: CustomerCard }) {
-  const { t } = usePortal();
-  return <Row to={`/portal/jobs/${encodeURIComponent(item.jobId)}`} title={jobTitle(t, item.title, item.reference)}
-    detail={[item.place.alias, item.providerName, item.reference].filter(Boolean).join(" · ")} status={jobStatus(t, item)}
-    end={item.nextVisit && !item.journey.cancelled && <PortalClock at={item.nextVisit.window.startsAt} end={item.nextVisit.window.endsAt} zone={item.siteZone} />} />;
 }
