@@ -1,7 +1,7 @@
 import { createHistoryController, type HistoryController, type HistoryProblem, type HistoryState } from "@plannearby/api-client";
 import { HISTORY_GROUPS, historyGroupLimit, type AccountHistory, type HistoryGroup } from "@plannearby/api-contract";
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ActionLink, Button, Card, CodeField, Dock, EmptyState, ErrorState, LoadingState, StatusBanner, SwitchRow } from "../../ui";
+import { Button, Card, CodeField, EmptyState, ErrorState, LoadingState, Section, StatusBanner, SwitchRow } from "../../ui";
 import { attemptToken, deviceId } from "../auth/flow";
 import { useClock } from "../clock";
 import { Frame, usePortal, type T } from "../now/common";
@@ -10,6 +10,7 @@ import { usePortalAuth } from "../session";
 import { readRequestDraft, requestDraftKey, type RequestDraft } from "../session/draft-storage";
 import { pendingOperationKey, readPendingOperation } from "../session/pending-storage";
 import { clockText, portalClock } from "../time";
+import "./styles.css";
 
 function groupCopy(t: T): Record<HistoryGroup, { label: string; detail: string }> {
   return {
@@ -68,9 +69,9 @@ export function DeleteHistory() {
   const identity = `${bootstrap.sessionId}:${activeContext?.contextId ?? ""}`;
   const draftKey = requestDraftKey(identity), sentKey = pendingOperationKey(identity, "submit-request");
   const props = { controller, state, offline, t, locale };
-  return <Frame current="settings" width="form" title={step === "code" ? t("shared.history.codeTitle") : t("shared.history.title")} headingRef={heading}
+  return <Frame current="settings" title={step === "code" ? t("shared.history.codeTitle") : t("shared.history.title")} headingRef={heading}
     back={{ to: "/portal/settings", label: t("shared.action.back") }}>
-    {offline && <p role="status">{t("web.portal.auth.offline")}</p>}
+    {offline && <StatusBanner tone="attention" announce="polite" title={t("web.portal.auth.offline")} />}
     {!history && !offline && (problem && !busy
       ? <ErrorState title={t("web.portal.work.failed")} retryLabel={t("web.portal.work.retry")} onRetry={() => void controller.load()} />
       : <LoadingState label={t("web.portal.work.loading")} />)}
@@ -94,42 +95,47 @@ export function Choose({ controller, state, history, offline, needed, canHide, t
   const limited = useClock(problem?.kind === "wait" ? problem.until ?? 0 : 0) > 0;
   const issue = codeIssue(t, locale, problem, limited);
   const { kept } = history;
-  return <>
-    {filled.length ? <Card><p>{t("shared.history.intro")}</p><div className="mt-3">
-      {filled.map((group) => {
-        const count = history.groups[group].length;
-        const blocked = needed.includes(group);
-        return <Fragment key={group}><SwitchRow label={`${groups[group].label} · ${number.format(count)}`}
-          description={blocked ? group === "places" ? t("shared.history.placesNeeded") : t("shared.history.uploadsNeeded")
-            : count >= historyGroupLimit ? `${groups[group].detail} ${t("shared.history.countLimit", { count })}` : groups[group].detail}
-          checked={chosen.includes(group)} disabled={blocked || offline || busy !== null} onCheckedChange={(on) => controller.choose(group, on)} />
-          <Names history={history} group={group} locale={locale} /></Fragment>;
-      })}
-    </div></Card> : <EmptyState glyph="check" title={t("shared.history.empty")} detail={t("shared.history.emptyDetail")} />}
-    <Card title={t("shared.history.staysTitle")}><div className="space-y-2">
-      <p>{t("shared.history.staysBody")}</p>
-      <ul className="text-supporting text-muted tabular-nums">
-        {kept.jobs > 0 && <li>{t("shared.history.keptJobs", { count: kept.jobs })}</li>}
-        {kept.attendance > 0 && <li>{t("shared.history.keptAttendance", { count: kept.attendance })}</li>}
-        {kept.messages > 0 && <li>{t("shared.history.keptMessages", { count: kept.messages })}</li>}
-        {kept.ratings > 0 && <li>{t("shared.history.keptRatings", { count: kept.ratings })}</li>}
-      </ul>
-    </div></Card>
-    {filled.length > 0 && <>
-      <p className="text-label">{t("shared.history.final")}</p>
-      {issue && <p role="alert">{issue}</p>}
-      <div><Button pending={busy === "code"} disabled={!chosen.length || offline || limited || busy !== null && busy !== "code"}
-        onClick={() => void controller.requestCode()}>{t("shared.history.sendCode")}</Button></div>
-    </>}
-    {canHide && <div className="mt-6"><Card>
-      <SwitchRow label={t("shared.history.hide")} description={t("shared.history.hideDetail")} checked={history.hiddenBefore !== null}
-        disabled={offline || busy !== null} onCheckedChange={(hidden) => void controller.setHidden(hidden)} />
-      {history.hiddenBefore !== null && <p className="text-supporting text-muted">{t("shared.history.hiddenSince", {
-        time: clockText(portalClock(history.hiddenBefore, null, locale)),
-      })}</p>}
-      {visibilityProblem && <p role="alert">{t("shared.history.hideFailed")}</p>}
-    </Card></div>}
-  </>;
+  return <div className="history">
+    {filled.length ? <Card>
+      <p>{t("shared.history.intro")}</p>
+      <div className="mt-3">
+        {filled.map((group) => {
+          const count = history.groups[group].length;
+          const blocked = needed.includes(group);
+          return <Fragment key={group}><SwitchRow label={`${groups[group].label} · ${number.format(count)}`}
+            description={blocked ? group === "places" ? t("shared.history.placesNeeded") : t("shared.history.uploadsNeeded")
+              : count >= historyGroupLimit ? `${groups[group].detail} ${t("shared.history.countLimit", { count })}` : groups[group].detail}
+            checked={chosen.includes(group)} disabled={blocked || offline || busy !== null} onCheckedChange={(on) => controller.choose(group, on)} />
+            <Names history={history} group={group} locale={locale} /></Fragment>;
+        })}
+      </div>
+      <div className="history-action">
+        <p className="text-label">{t("shared.history.final")}</p>
+        {issue && <StatusBanner tone="critical" announce="assertive" title={issue} />}
+        <Button pending={busy === "code"} disabled={!chosen.length || offline || limited || busy !== null && busy !== "code"}
+          onClick={() => void controller.requestCode()}>{t("shared.history.sendCode")}</Button>
+      </div>
+    </Card> : <EmptyState glyph="check" title={t("shared.history.empty")} detail={t("shared.history.emptyDetail")} />}
+    <div className="history-side">
+      <Section title={t("shared.history.staysTitle")}>
+        <p>{t("shared.history.staysBody")}</p>
+        <ul className="text-supporting text-muted tabular-nums">
+          {kept.jobs > 0 && <li>{t("shared.history.keptJobs", { count: kept.jobs })}</li>}
+          {kept.attendance > 0 && <li>{t("shared.history.keptAttendance", { count: kept.attendance })}</li>}
+          {kept.messages > 0 && <li>{t("shared.history.keptMessages", { count: kept.messages })}</li>}
+          {kept.ratings > 0 && <li>{t("shared.history.keptRatings", { count: kept.ratings })}</li>}
+        </ul>
+      </Section>
+      {canHide && <div className="history-hide">
+        <SwitchRow label={t("shared.history.hide")} description={t("shared.history.hideDetail")} checked={history.hiddenBefore !== null}
+          disabled={offline || busy !== null} onCheckedChange={(hidden) => void controller.setHidden(hidden)} />
+        {history.hiddenBefore !== null && <p className="text-supporting">{t("shared.history.hiddenSince", {
+          time: clockText(portalClock(history.hiddenBefore, null, locale)),
+        })}</p>}
+        {visibilityProblem && <StatusBanner tone="critical" announce="assertive" title={t("shared.history.hideFailed")} />}
+      </div>}
+    </div>
+  </div>;
 }
 
 function codeIssue(t: T, locale: string, problem: HistoryProblem | null, limited: boolean): string | null {
@@ -161,47 +167,51 @@ export function Confirm({ controller, state, history, offline, email, t, locale 
   useEffect(() => { if (wrong !== null || expired) setCode(""); }, [wrong, expired]);
   const issue = codeIssue(t, locale, problem, limited);
   const usable = sent !== null && !expired && !locked;
-  return <>
-    <Card><div className="space-y-3">
-      <p>{t("web.portal.auth.sentTo", { email })}</p>
-      <CodeField label={t("web.portal.auth.code")} value={code} disabled={!usable || unconfirmed || busy !== null}
-        onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
-        error={wrong !== null ? t("web.portal.auth.wrong", { count: wrong }) : sent && expired ? t("web.portal.auth.expired") : undefined} />
-      {!unconfirmed && <>
-        <p className="text-supporting text-muted">{resendIn > 0 ? t("web.portal.auth.resendIn", { seconds: Math.ceil(resendIn / 1000) }) : t("web.portal.auth.spam")}</p>
-        <Button variant="text" className="-ms-3.5" pending={busy === "code"} disabled={offline || limited || resendIn > 0}
-          onClick={() => { setCode(""); void controller.resend(); }}>{t("web.portal.auth.resend")}</Button>
-      </>}
-    </div></Card>
-    <Card title={t("shared.history.goesTitle")}><ul className="bb-inset-list">
-      {chosen.map((group) => <li key={group}><p className="text-label">{groups[group].label} · {number.format(history.groups[group].length)}</p>
-        <p className="text-supporting text-muted">{groups[group].detail}</p>
-        <Names history={history} group={group} locale={locale} /></li>)}
-    </ul></Card>
-    <Card title={t("shared.history.staysTitle")}><p>{t("shared.history.staysBody")}</p></Card>
-    <p className="text-label">{t("shared.history.final")}</p>
-    {issue && <p role="alert">{issue}</p>}
-    <div className="flex flex-wrap gap-3">
-      {problem?.kind === "unconfirmed" && problem.request === "deletion"
-        ? <Button disabled={offline} onClick={() => void controller.retryDeletion()}>{t("web.portal.work.checkAgain")}</Button>
-        : <>
-          <Button variant="destructive" pending={busy === "deletion"} disabled={offline || !usable || code.length !== 6 || busy === "code"}
-            onClick={() => void controller.confirm(code)}>{t("shared.history.delete")}</Button>
-          <Button variant="text" disabled={busy !== null} onClick={controller.back}>{t("shared.history.change")}</Button>
-        </>}
+  return <div className="history">
+    <Card title={t("shared.history.goesTitle")}>
+      <ul className="history-goes">
+        {chosen.map((group) => <li key={group}><p className="text-label">{groups[group].label} · {number.format(history.groups[group].length)}</p>
+          <p className="text-supporting text-muted">{groups[group].detail}</p>
+          <Names history={history} group={group} locale={locale} /></li>)}
+      </ul>
+      <div className="history-action">
+        <p>{t("web.portal.auth.sentTo", { email })}</p>
+        <div className="history-code">
+          <CodeField label={t("web.portal.auth.code")} value={code} disabled={!usable || unconfirmed || busy !== null}
+            onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+            error={wrong !== null ? t("web.portal.auth.wrong", { count: wrong }) : sent && expired ? t("web.portal.auth.expired") : undefined} />
+          {!unconfirmed && <div className="history-resend">
+            <p className="text-supporting text-muted">{resendIn > 0 ? t("web.portal.auth.resendIn", { seconds: Math.ceil(resendIn / 1000) }) : t("web.portal.auth.spam")}</p>
+            {resendIn <= 0 && <Button variant="text" pending={busy === "code"} disabled={offline || limited}
+              onClick={() => { setCode(""); void controller.resend(); }}>{t("web.portal.auth.resend")}</Button>}
+          </div>}
+        </div>
+        <p className="text-label">{t("shared.history.final")}</p>
+        {issue && <StatusBanner tone="critical" announce="assertive" title={issue} />}
+        <div className="flex flex-wrap gap-3">
+          {problem?.kind === "unconfirmed" && problem.request === "deletion"
+            ? <Button disabled={offline} onClick={() => void controller.retryDeletion()}>{t("web.portal.work.checkAgain")}</Button>
+            : <>
+              <Button variant="destructive" pending={busy === "deletion"} disabled={offline || !usable || code.length !== 6 || busy === "code"}
+                onClick={() => void controller.confirm(code)}>{t("shared.history.delete")}</Button>
+              <Button variant="text" disabled={busy !== null} onClick={controller.back}>{t("shared.history.change")}</Button>
+            </>}
+        </div>
+      </div>
+    </Card>
+    <div className="history-side">
+      <Section title={t("shared.history.staysTitle")}><p>{t("shared.history.staysBody")}</p></Section>
     </div>
-  </>;
+  </div>;
 }
 
 function Done({ controller, state: { deleted }, t }: StepProps) {
   const groups = groupCopy(t);
-  return <>
+  return <div className="history-done">
     <StatusBanner tone="success" announce="polite" title={t("shared.history.doneTitle")} detail={t("shared.history.doneBody")} />
-    <Card><div className="space-y-2">
-      <ul>{deleted.map((group) => <li key={group} className="text-label">{groups[group].label}</li>)}</ul>
-      {deleted.includes("uploads") && <p>{t("shared.history.uploadsLater")}</p>}
-      <p className="text-supporting text-muted">{t("shared.history.otherDevices")}</p>
-    </div></Card>
-    <Dock primary={{ label: t("shared.action.close"), onClick: controller.back }} />
-  </>;
+    <ul className="history-goes">{deleted.map((group) => <li key={group} className="text-label">{groups[group].label}</li>)}</ul>
+    {deleted.includes("uploads") && <p>{t("shared.history.uploadsLater")}</p>}
+    <p className="text-supporting text-muted">{t("shared.history.otherDevices")}</p>
+    <div><Button onClick={controller.back}>{t("shared.action.close")}</Button></div>
+  </div>;
 }
