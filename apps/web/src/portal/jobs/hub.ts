@@ -1,6 +1,6 @@
 import type { JobDetail } from "@plannearby/api-contract";
 import { canManageVisit } from "@plannearby/domain";
-import { jobHomeVisitLinks, visitOnSiteDay } from "../live/navigation";
+import { jobHomeVisitLinks, manageVisitPath, visitOnSiteDay } from "../live/navigation";
 import { claimed } from "../now/common";
 
 export type WholeJob = Extract<Extract<JobDetail, { audience: "customer" }>["job"], { view: "whole" }>;
@@ -67,10 +67,14 @@ export function records(job: WholeJob): RecordRow[] {
 
 export type RequestAgainState = { requestAgain: { text: string; placeId: string; language: string | null } };
 
-export function manageActions(job: WholeJob) {
+/** `started` says whether the booked start of `nextVisit` has passed on the server's clock. */
+export function manageActions(job: WholeJob, started: boolean) {
   const home = root(job.jobId);
+  const visitId = job.nextVisit?.visitId;
+  // `visit` reports on today's visit, which need not be the one that can still be moved.
+  const status = job.visit?.visitId === visitId ? job.visit?.status ?? null : null;
   return {
-    cancel: canManageVisit(job) ? `${home}/cancel?visit=${encodeURIComponent(job.nextVisit!.visitId)}` : null,
+    cancel: visitId && canManageVisit(job) ? manageVisitPath(job.jobId, { visitId, live: { status } }, started) : null,
     reportProblem: job.canReport ? `${home}/cases/new` : null,
     // Contact, note and media belong to the original visit and are never carried into a new request.
     requestAgain: job.requestText ? { requestAgain: { text: job.requestText.text, placeId: job.place.placeId, language: job.requestText.language } } satisfies RequestAgainState : null,

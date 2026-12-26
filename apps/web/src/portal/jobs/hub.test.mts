@@ -22,7 +22,7 @@ const full = {
 test("a response without any optional field shows only what the job card proves", () => {
   expect(records(withJob({ providerName: null, siteZone: null }))).toEqual([]);
   expect(records(base).map((row) => row.kind)).toEqual(["messages"]);
-  expect(manageActions(base)).toEqual({ cancel: null, reportProblem: null, requestAgain: null });
+  expect(manageActions(base, false)).toEqual({ cancel: null, reportProblem: null, requestAgain: null });
   expect(nextAction(base)).toBeNull();
 });
 
@@ -35,21 +35,34 @@ test("closed and cancelled jobs keep every record", () => {
 
 test("cancelling needs an open, claimed job with a booked visit; reporting needs canReport", () => {
   const booked = { nextVisit: { visitId: "visit-1", window: { startsAt: 1, endsAt: 2 } } };
-  expect(manageActions(withJob(booked)).cancel).toBe("/portal/jobs/job-1/cancel?visit=visit-1");
-  expect(manageActions(withJob({ ...booked, journey: { step: "booked", cancelled: true, complete: false } })).cancel).toBeNull();
-  expect(manageActions(base).cancel).toBeNull();
-  expect(manageActions(withJob({ ...booked, state: "closed" })).cancel).toBeNull();
-  expect(manageActions(withJob({ ...booked, state: "cancelled" })).cancel).toBeNull();
-  expect(manageActions(withJob({ ...booked, providerName: null, siteZone: null })).cancel).toBeNull();
-  expect(manageActions(withJob(full)).reportProblem).toBeNull();
-  expect(manageActions(withJob({ ...full, canReport: true })).reportProblem).toBe("/portal/jobs/job-1/cases/new");
+  expect(manageActions(withJob(booked), false).cancel).toBe("/portal/jobs/job-1/cancel?visit=visit-1");
+  expect(manageActions(withJob({ ...booked, journey: { step: "booked", cancelled: true, complete: false } }), false).cancel).toBeNull();
+  expect(manageActions(base, false).cancel).toBeNull();
+  expect(manageActions(withJob({ ...booked, state: "closed" }), false).cancel).toBeNull();
+  expect(manageActions(withJob({ ...booked, state: "cancelled" }), false).cancel).toBeNull();
+  expect(manageActions(withJob({ ...booked, providerName: null, siteZone: null }), false).cancel).toBeNull();
+  expect(manageActions(withJob(full), false).reportProblem).toBeNull();
+  expect(manageActions(withJob({ ...full, canReport: true }), false).reportProblem).toBe("/portal/jobs/job-1/cases/new");
+});
+
+test("cancelling is offered only until the visit's booked start and only while its work has not begun", () => {
+  const nextVisit = { visitId: "visit-1", window: { startsAt: 1, endsAt: 2 } };
+  const cancel = (visit: object | undefined, started: boolean) => manageActions(withJob({ nextVisit, visit }), started).cancel;
+  const visit = (visitId: string, status: string) => ({ visitId, status, step: null, arrivalWindow: null, source: null });
+  const path = "/portal/jobs/job-1/cancel?visit=visit-1";
+  expect(cancel(undefined, false)).toBe(path);
+  expect(cancel(undefined, true)).toBeNull();
+  expect(cancel(visit("visit-1", "on_the_way"), false)).toBe(path);
+  expect(cancel(visit("visit-1", "on_the_way"), true)).toBeNull();
+  expect(cancel(visit("visit-1", "working"), false)).toBeNull();
+  expect(cancel(visit("visit-0", "finished"), false)).toBe(path);
 });
 
 test("request again carries only the words, the place and the language the words were written in", () => {
   const job = withJob({ requestText: { text: "Leaking tap", language: null }, attachmentIds: ["media-1"] });
-  expect(manageActions(job).requestAgain).toEqual({ requestAgain: { text: "Leaking tap", placeId: "place-1", language: null } });
+  expect(manageActions(job, false).requestAgain).toEqual({ requestAgain: { text: "Leaking tap", placeId: "place-1", language: null } });
   const written = withJob({ requestText: { text: "Grifo roto", language: "es" } });
-  expect(manageActions(written).requestAgain).toEqual({ requestAgain: { text: "Grifo roto", placeId: "place-1", language: "es" } });
+  expect(manageActions(written, false).requestAgain).toEqual({ requestAgain: { text: "Grifo roto", placeId: "place-1", language: "es" } });
 });
 
 test("a legacy claimed job without a thread id opens the inbox", () => {

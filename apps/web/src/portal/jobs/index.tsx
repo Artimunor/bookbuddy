@@ -4,6 +4,7 @@ import { ActionLink, Button, Dialog, ErrorState, Glyph, JobLine, LoadingState, R
 import { claimed, jobStatus, jobTitle, Frame, line, momentGlyph, momentLabel, money, PortalClock, usePortal, useTimes, visitLabels, type T } from "../now/common";
 import { Decision, decisionAmount, decisionDeadline, isDecision } from "../now/decision";
 import { Dotted } from "../now/header";
+import { useArrivalExpired } from "../live/arrival";
 import { jobHomeVisitLinks, liveVisitPath } from "../live/navigation";
 import { VisitSummaryCard } from "../live/summary";
 import { takeCheckedOpening } from "../notifications/handoff";
@@ -129,6 +130,7 @@ export function JobHome() {
   const { jobs, locale, t, bootstrap, activeContext } = usePortal();
   const times = useTimes();
   const [job, setJob] = useState<WholeJob | null>(null);
+  const [serverAhead, setServerAhead] = useState(0);
   const [failed, setFailed] = useState(false);
   const [generation, setGeneration] = useState(0);
   const [confirmWithdraw, setConfirmWithdraw] = useState(false);
@@ -143,7 +145,9 @@ export function JobHome() {
     const controller = new AbortController(); setJob(null); setFailed(false);
     void jobs.getJob(id, { view: "whole" }, { signal: controller.signal }).then((result) => {
       if (controller.signal.aborted) return;
-      if (result.ok && result.data.audience === "customer" && result.data.job.view === "whole") setJob(result.data.job); else setFailed(true);
+      if (result.ok && result.data.audience === "customer" && result.data.job.view === "whole") {
+        setJob(result.data.job); setServerAhead(result.meta.serverTime - Date.now());
+      } else setFailed(true);
     });
     return () => controller.abort();
   }, [id, jobs, generation, location.state, bootstrap?.sessionId, activeContext?.contextId]);
@@ -151,7 +155,8 @@ export function JobHome() {
   const withdrawing = withdraw.state === "sending" || withdraw.state === "checking";
   const action = job ? nextAction(job) : null;
   const rows = job ? records(job).filter((row) => row.kind !== "rating" || row.rating !== "open" || action?.id !== "rate") : [];
-  const manage = job ? manageActions(job) : null;
+  const started = useArrivalExpired(job?.nextVisit ? job.nextVisit.window.startsAt - serverAhead : undefined);
+  const manage = job ? manageActions(job, started) : null;
   const canWithdraw = waiting && job?.state === "open";
   const showManage = !!manage && !!(manage.cancel || manage.reportProblem || manage.requestAgain || canWithdraw);
   const now = Date.now();
