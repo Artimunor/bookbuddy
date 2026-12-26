@@ -5,7 +5,7 @@ import type { Bindings } from "../src/bindings";
 import { randomToken } from "../src/modules/auth/crypto";
 import { hashSessionCredential } from "../src/modules/auth/session";
 import { createCursorCodec } from "../src/modules/sync/cursor";
-import { createTestD1 } from "./d1";
+import { createTestD1, explainStatement, maxStatementCursors } from "./d1";
 import type { TestD1 } from "./d1";
 
 const now = Date.UTC(2026, 10, 24, 23, 45);
@@ -109,6 +109,19 @@ async function fixture() {
   }
   return { db, request };
 }
+
+test("Now stays clear of D1's cursor limit, with and without a chosen place", async () => {
+  const date = spyOn(Date, "now").mockReturnValue(now);
+  const f = await fixture();
+  try {
+    const prepare = spyOn(f.db, "prepare");
+    for (const path of ["/home", "/home?placeId=place"]) expect((await f.request(path, "owner")).status).toBe(200);
+    const statements = prepare.mock.calls.map(([sql]) => sql);
+    prepare.mockRestore();
+    expect(statements.length).toBeGreaterThan(0);
+    for (const sql of statements) expect((await explainStatement(f.db, sql)).cursors).toBeLessThan(maxStatementCursors);
+  } finally { f.db.close(); date.mockRestore(); }
+});
 
 test("customer pages honor current place access and history, publish only issued facts, and use site day in one D1 call", async () => {
   const date = spyOn(Date, "now").mockReturnValue(now);

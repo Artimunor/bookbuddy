@@ -413,9 +413,9 @@ const overviewPacket = `json_object(
   'eligibility', json_object('status', coalesce((SELECT ${eligibilityStatus("e")} ${eligibilityFrom}
     AND e.membership_id IS NULL ORDER BY e.checked_at DESC, e.id LIMIT 1), 'pending'),
     'pendingReviewCount', (SELECT count(*) ${eligibilityFrom} AND e.state = 'pending')),
-  'offeredCount', (SELECT count(*) FROM sorted_jobs WHERE state = 'open' AND offered_live),
-  'nextReplyAt', (SELECT min(reply_at) FROM sorted_jobs WHERE state = 'open' AND offered_live),
-  'unassignedCount', (SELECT count(*) FROM sorted_jobs WHERE state = 'open' AND accountable_foreman_membership_id IS NULL),
+  'offeredCount', totals.offered,
+  'nextReplyAt', totals.next_reply_at,
+  'unassignedCount', totals.unassigned,
   'commercialReviewCount', (SELECT count(*) FROM pending_reviews),
   'bills', json((SELECT json_object('openCount', count(*), 'totalMinor', coalesce(sum(invoice.total_minor), 0), 'currency', 'EUR')
     FROM bills invoice WHERE invoice.business_id = s.business_id AND invoice.state = 'issued' AND invoice.issued_at <= ${at}
@@ -427,8 +427,12 @@ const overviewPacket = `json_object(
   `FROM sorted_jobs j JOIN job_handoffs h ON h.id = j.handoff_id ${jobFrom}
     WHERE j.state = 'open' AND j.handoff_stuck ORDER BY coalesce(h.ended_at, h.expires_at), j.id LIMIT ${pageSize}`)}))`;
 
-const defaultPlace = `(SELECT id FROM job_places p WHERE i.place_id IS NULL OR p.id = i.place_id
-  ORDER BY p.owned DESC, p.id LIMIT 1)`;
+// D1 allows a statement 50,000 cursors and SQLite compiles a CTE's body, with every CTE under it, again at each reference,
+// MATERIALIZED or not. The place is therefore read once for the jobs and kept out of `reader`, which everything references.
+const chosenPlace = (implicitHome: boolean) => `${implicitHome ? `${homePlace}, ` : ""}chosen_place AS MATERIALIZED (
+  SELECT p.* FROM job_places p CROSS JOIN input i${implicitHome ? " LEFT JOIN home_place" : ""}
+  WHERE i.place_id IS NULL OR p.id = i.place_id
+  ORDER BY ${implicitHome ? "p.id = home_place.place_id DESC, " : ""}p.owned DESC, p.id LIMIT 1)`;
 const visitStateFor = (jobs: string, scope: string) => `visit_state AS MATERIALIZED (${
   visitState(`${jobs} j JOIN ${scope} s ON s.role IN ('customer', 'foreman')`, "s.role = 'foreman'")})`;
 // Home without a place opens on that of the current visit, so it needs the state of every open job before it knows its scope. D1
@@ -442,12 +446,11 @@ const homePlace = `open_jobs AS MATERIALIZED (SELECT j.id, j.state, j.place_id, 
   ORDER BY ${underwayFirst}, w.starts_at > ${at}, CASE WHEN w.starts_at <= ${at} THEN w.ends_at ELSE w.starts_at END, j.place_id, j.id
   LIMIT 1)`;
 
-const readScope = (implicitHome: boolean) => `${implicitHome ? `${homePlace}, ` : ""}reader AS MATERIALIZED (
+const readScope = `reader AS MATERIALIZED (
   SELECT s.*, ${currentMembership("s", at)} AS membership_id,
-    b.public_name AS business_name, b.state AS business_state, area.name AS area_name, area.site_zone,
-    ${implicitHome ? `coalesce(home_place.place_id, ${defaultPlace})` : defaultPlace} AS selected_place
+    b.public_name AS business_name, b.state AS business_state, area.name AS area_name, area.site_zone
   FROM live_scope s CROSS JOIN input i LEFT JOIN businesses b ON b.id = s.business_id
-  LEFT JOIN operating_areas area ON area.id = b.catchment_id${implicitHome ? " LEFT JOIN home_place" : ""}
+  LEFT JOIN operating_areas area ON area.id = b.catchment_id
   WHERE (i.business_id IS NULL OR (s.role = 'provider_admin' AND s.business_id = i.business_id))
     AND (s.role = 'customer' OR ${currentMembership("s", at)} IS NOT NULL)
     AND (i.place_id IS NULL OR (s.role = 'customer' AND EXISTS (SELECT 1 FROM job_places p WHERE p.id = i.place_id)))
@@ -463,9 +466,9 @@ function read(access: SessionAccess, mode: ReadMode, options: {
   const implicitHome = mode === "home" && placeId === null;
   const customerSteps = mode !== "intake" && mode !== "overview";
   const isOverview = mode === "home" || mode === "overview";
+  const places = mode === "home" ? "chosen_place" : "job_places";
   const jobFilter = detail ? "j.id = (SELECT job_id FROM input)"
-    : mode === "home" ? `(s.role <> 'customer' OR j.place_id = s.selected_place)`
-    : placeId ? "j.place_id = (SELECT place_id FROM input)" : "1";
+    : placeId && mode !== "home" ? "j.place_id = (SELECT place_id FROM input)" : "1";
   const intakeFilter = mode === "intake" ? "j.id = (SELECT job_id FROM input)"
     : mode === "list" || mode === "home" ? "1" : "0";
   const openFilter = mode === "home" ? "1" : mode === "list" && segment === "incoming"
@@ -474,31 +477,33 @@ function read(access: SessionAccess, mode: ReadMode, options: {
   const ordered = "rank, time, id";
   const selected = detail ? "SELECT * FROM sorted_jobs" : mode === "list" ? `SELECT * FROM sorted_jobs j
     WHERE ${segment === "incoming" ? "0" : matching} AND ${after("j")} ORDER BY ${ordered} LIMIT ${pageSize + 1}`
-    : `SELECT j.* FROM sorted_jobs j WHERE id IN (
-      SELECT id FROM (SELECT id FROM sorted_jobs WHERE visit_starts <= ${at} ORDER BY visit_starts, id LIMIT ${pageSize})
-      UNION SELECT id FROM (SELECT id FROM sorted_jobs WHERE visit_starts > ${at} ORDER BY visit_starts, id LIMIT ${pageSize})
-      ${mode === "home" ? `UNION SELECT id FROM (SELECT id FROM sorted_jobs due WHERE state = 'open' AND (decision_at IS NOT NULL OR sign_off_id IS NOT NULL
-          OR EXISTS (SELECT 1 ${billWithPayment} WHERE bill.id = due.customer_bill_id AND ${paymentStatus} = 'due'))
-        ORDER BY decision_at NULLS LAST, id LIMIT ${pageSize})
-      UNION SELECT id FROM (SELECT id FROM sorted_jobs WHERE state = 'open' AND write_quote ORDER BY submitted_at, id LIMIT ${pageSize})` : ""}
-    ) ORDER BY ${ordered}`;
+    : `SELECT * FROM (SELECT j.*, row_number() OVER (PARTITION BY started ORDER BY visit_starts, id) AS visit_no
+        ${mode === "home" ? `, row_number() OVER (PARTITION BY due ORDER BY decision_at NULLS LAST, id) AS due_no,
+        row_number() OVER (PARTITION BY quoting ORDER BY submitted_at, id) AS quote_no` : ""}
+      FROM (SELECT j.*, visit_starts <= ${at} AS started
+        ${mode === "home" ? `, state = 'open' AND (decision_at IS NOT NULL OR sign_off_id IS NOT NULL
+          OR EXISTS (SELECT 1 ${billWithPayment} WHERE bill.id = j.customer_bill_id AND ${paymentStatus} = 'due')) AS due,
+        state = 'open' AND write_quote AS quoting` : ""} FROM sorted_jobs j) j)
+      WHERE (started IS NOT NULL AND visit_no <= ${pageSize})
+        ${mode === "home" ? `OR (due AND due_no <= ${pageSize}) OR (quoting AND quote_no <= ${pageSize})` : ""}
+      ORDER BY ${ordered}`;
   const input = link
     ? `SELECT NULL, ${link.job}, NULL, -1, 0, '', ${link.visit} FROM link_scope ${link.scope}`
     : "VALUES (?, ?, ?, ?, ?, ?, NULL)";
 
   return scopedStatement(access, `,
     input(place_id, job_id, business_id, rank, time, cursor_id, visit_id) AS (${input}),
-    job_places AS MATERIALIZED (${customerPlaces("live_scope", at)}), ${readScope(implicitHome)},
+    job_places AS MATERIALIZED (${customerPlaces("live_scope", at)}), ${mode === "home" ? `${chosenPlace(implicitHome)}, ` : ""}${readScope},
     visible_jobs AS MATERIALIZED (
       SELECT j.id, j.reference, j.business_id, j.place_id, j.requester_id, j.request_operation_id,
         j.accountable_foreman_membership_id, j.trade, j.origin, j.state, j.revision, j.closed_at,
         j.site_alias, j.site_address
-      FROM (${scopedJobIds("reader", "job_places", at, jobFilter)}) k JOIN jobs j ON j.id = k.resource_id
+      FROM (${scopedJobIds("reader", places, at, jobFilter)}) k JOIN jobs j ON j.id = k.resource_id
       ${mode === "home" || mode === "list" ? `CROSS JOIN reader s WHERE NOT ${hiddenPastJob("s", at)}` : ""}
       UNION ALL
       SELECT j.id, j.reference, NULL, j.place_id, j.requester_id, j.request_operation_id, NULL, j.trade, 'plannearby', 'open', 0, NULL,
         p.alias, NULL
-      FROM reader s JOIN job_places p ON s.role = 'customer' JOIN open_requests j ON j.place_id = p.id
+      FROM reader s JOIN ${places} p ON s.role = 'customer' JOIN open_requests j ON j.place_id = p.id
       WHERE (${jobFilter}) AND (j.requester_id = s.account_id OR j.submitted_at >= p.history_from)
     ),
     ${implicitHome ? "" : `${visitStateFor("visible_jobs", "reader")},`}
@@ -567,7 +572,7 @@ function read(access: SessionAccess, mode: ReadMode, options: {
     )${history ? `, ${historySql(mode === "whole")}` : ""}
     SELECT (SELECT json_object(
       'audience', s.role, 'businessName', s.business_name, 'siteZone', s.site_zone,
-      'place', json((SELECT ${placePacket("p")} FROM job_places p WHERE p.id = s.selected_place)),
+      'place', json(${mode === "home" ? `(SELECT ${placePacket("p")} FROM chosen_place p)` : "null"}),
       'unread', json(${mode === "home" || mode === "list" ? unreadCounts("s.context_id") : "null"}),
       'offers', json(${mode === "home" ? `CASE WHEN s.role = 'worker'
         THEN ${workerHomeOffers("s.membership_id", "s.business_id")} ELSE '[]' END` : "'[]'"}),
@@ -579,18 +584,20 @@ function read(access: SessionAccess, mode: ReadMode, options: {
         UNION ALL
         SELECT ${openPacket("s.site_zone", false)}, k.rank, k.time, k.resource_id FROM open_intake k ${openRowFrom} CROSS JOIN reader s
       ) u ORDER BY u.rank, u.time, u.id LIMIT ${pageSize + 1}`)}),
-      'counts', json_object('active', (SELECT count(*) FROM sorted_jobs WHERE state = 'open'),
-        'past', (SELECT count(*) FROM sorted_jobs WHERE state <> 'open'),
+      'counts', json_object('active', totals.active, 'past', totals.past,
         'incoming', (SELECT count(*) FROM intake) + ${mode === "list" || mode === "home"
           ? `(SELECT count(*) FROM (SELECT 1 FROM (${openRequestIds("reader", "1")}) LIMIT 99))` : "0"},
-        'needsYou', (SELECT count(*) FROM sorted_jobs WHERE needs_you),
-        'writeQuote', (SELECT count(*) FROM sorted_jobs WHERE state = 'open' AND write_quote)),
+        'needsYou', totals.needing, 'writeQuote', totals.quoting),
       'live', json(${mode !== "list" || (segment === "active" && cursor.rank < 0) ? "null" : `(SELECT ${jobPacket("list")} FROM sorted_jobs j ${jobRowFrom}
         WHERE j.visit_starts <= ${at} OR vs.status IS NOT NULL ORDER BY ${underwayFirst}, j.visit_starts, j.id LIMIT 1)`}),
       'history', json(${history ? `CASE WHEN s.role ${mode === "whole" ? "IN ('customer', 'foreman')" : "= 'customer'"} THEN ${jsonRows(historyPacket,
         `FROM history e LEFT JOIN accounts a ON a.id = e.actor_id WHERE ${after("e")} ORDER BY e.time, e.id LIMIT ${pageSize + 1}`)} ELSE '[]' END` : "'[]'"}),
       'overview', json(${isOverview ? `CASE WHEN s.role = 'provider_admin' THEN ${overviewPacket} END` : "null"})
-    ) FROM reader s${link ? " WHERE EXISTS (SELECT 1 FROM visible_jobs)" : ""}) AS value FROM acting_session`,
+    ) FROM reader s CROSS JOIN (SELECT count(*) FILTER (WHERE state = 'open') AS active, count(*) FILTER (WHERE state <> 'open') AS past,
+        count(*) FILTER (WHERE needs_you) AS needing, count(*) FILTER (WHERE state = 'open' AND write_quote) AS quoting,
+        count(*) FILTER (WHERE state = 'open' AND offered_live) AS offered, min(CASE WHEN state = 'open' AND offered_live THEN reply_at END) AS next_reply_at,
+        count(*) FILTER (WHERE state = 'open' AND accountable_foreman_membership_id IS NULL) AS unassigned
+      FROM sorted_jobs) totals${link ? " WHERE EXISTS (SELECT 1 FROM visible_jobs)" : ""}) AS value FROM acting_session`,
   ...(link ? [] : [placeId, id, businessId, cursor.rank, cursor.time, cursor.id]));
 }
 

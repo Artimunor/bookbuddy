@@ -8,7 +8,7 @@ import { randomToken } from "../src/modules/auth/crypto";
 import { hashSessionCredential } from "../src/modules/auth/session";
 import { createLinkTarget, linkTokenFor } from "../src/modules/links";
 import type { ExpoFetch, ExpoMessage } from "../src/providers/expo-push";
-import { createTestD1 } from "./d1";
+import { createTestD1, explainStatement, maxStatementCursors } from "./d1";
 import type { TestD1 } from "./d1";
 
 const now = 1_800_000_000_000;
@@ -145,7 +145,9 @@ test("opaque open keeps invitation, recipient, role and live job checks in one D
     for (const sql of statements) {
       expect(Buffer.byteLength(sql)).toBeLessThanOrEqual(100_000);
       // Local workerd refused a 264,000-instruction link statement with SQLITE_NOMEM; this suite's SQLite runs it.
-      expect((await db.prepare(`EXPLAIN ${sql}`).all()).results.length).toBeLessThan(50_000);
+      const { instructions, cursors } = await explainStatement(db, sql);
+      expect(instructions).toBeLessThan(50_000);
+      expect(cursors).toBeLessThan(maxStatementCursors);
     }
     expect(await open(inviteToken, other)).toEqual(unavailable("unavailable"));
     expect(await open("place-link")).toEqual(unavailable("unavailable"));

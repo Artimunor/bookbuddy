@@ -213,6 +213,14 @@ export class TestD1 implements D1Database {
   }
 }
 
+// Production D1 refuses a statement past 50,000 cursors with "too many CTEs". This suite's SQLite predates that limit, and
+// every reference to a CTE takes the cursors of its whole body again, so one more reference can multiply them.
+export const maxStatementCursors = 40_000;
+export async function explainStatement(db: TestD1, sql: string): Promise<{ instructions: number; cursors: number }> {
+  const { results } = await db.prepare(`EXPLAIN ${sql}`).all<{ opcode: string; p1: number }>();
+  return { instructions: results.length, cursors: Math.max(...results.map(({ opcode, p1 }) => opcode.startsWith("Open") ? p1 : 0)) };
+}
+
 // `before` names the first migration to hold back, for tests that seed an older
 // schema and then apply the rest with applyHeldMigrations.
 export async function createTestD1(
