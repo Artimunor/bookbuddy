@@ -58,7 +58,7 @@ type AccountPending = { key: string; value: Pending | null };
 
 export function LocaleProvider({ children }: { children: ReactNode }) {
   const { client, isOffline, requests, setRequestLocale } = useApiAccess();
-  const { session, bootstrap, preferences, acceptBootstrap } = useSession();
+  const { session, bootstrap, preferences, expectBootstrap } = useSession();
   const scope = useRepository();
   const device = useLocales();
   const tags = useMemo(() => device.map(({ languageTag }) => languageTag), [device]);
@@ -117,11 +117,12 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
       setAccountPending({ key, value: choice });
       await localPreferenceStorage.write(key, JSON.stringify(choice)).catch(() => undefined);
       if (revision === null || !client || !requests.active || scope?.isActive === false || isOffline()) return;
+      const accept = expectBootstrap();
       const result = await createAuthClient(client).patchSettings({
         operationId: choice.operationId, expectedRevision: revision, payload: { uiLocale: next },
       });
       if (!result.ok || !requests.active || (scope && !scope.isActive)) return;
-      await acceptBootstrap(result.data);
+      if (!await accept(result.data)) return;
       setAccountPending((current) => current?.key === key ? { key, value: null } : current);
       await localPreferenceStorage.remove(key).catch(() => undefined);
     } catch {

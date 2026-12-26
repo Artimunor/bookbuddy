@@ -2,7 +2,7 @@ import { createApiClient } from "@plannearby/api-client";
 import { accountIdSchema, sessionBootstrapSchema } from "@plannearby/api-contract";
 import { expect, test } from "bun:test";
 import { createRepositoryAccess } from "../repository/open-policy";
-import { readUnlockedSession, watchBackgroundLock } from "./lifecycle";
+import { acceptOnce, readUnlockedSession, sessionFence, watchBackgroundLock } from "./lifecycle";
 import { projectOfflineBootstrap } from "./offline-bootstrap";
 import { parseStoredSession, sendRevocation, settleSignOut } from "./sign-out";
 import type { ActiveSession, EndingSession, Revocation } from "./sign-out";
@@ -135,4 +135,48 @@ test("a session that expires behind the unlock prompt has ended rather than stay
   const repository = { getOfflineBootstrap: async () => cached };
   const open = async () => { now++; return { status: "open" as const, repository }; };
   expect(await readUnlockedSession(record, open, () => now)).toBe("expired");
+});
+
+test("an answer is refused once the sign-in it was asked under has ended, changed or been given up", () => {
+  const fence = sessionFence();
+  const before = fence.expect();
+  const leaving = new AbortController();
+  const given = fence.expect(leaving.signal);
+  expect([before(), given()]).toEqual([true, true]);
+  leaving.abort();
+  expect([before(), given()]).toEqual([true, false]);
+  // Signed out, and in again as the same person: the first answer still belongs to the sign-in that ended.
+  fence.advance();
+  fence.advance();
+  expect(before()).toBe(false);
+  expect(fence.expect()()).toBe(true);
+});
+
+test("a refused new sign-in is ended on the server once, and one that could not be saved may be tried again", async () => {
+  const fence = sessionFence();
+  const proof = record.proof!;
+  const fresh = { ...bootstrap, revocationProof: proof };
+  const revoked: unknown[] = [];
+  let writable = false;
+  const accept = (live: () => boolean) => acceptOnce(async () => {
+    if (!live()) return false;
+    if (!writable) throw new Error("No SecureStore write");
+    return true;
+  }, (revocation) => { revoked.push(revocation); });
+
+  const saved = accept(fence.expect());
+  await expect(saved(fresh, record.credential!)).rejects.toThrow("No SecureStore write");
+  writable = true;
+  expect(await saved(fresh, record.credential!)).toBe(true);
+  fence.advance();
+  expect(await saved(fresh, record.credential!)).toBe(true);
+  expect(revoked).toEqual([]);
+
+  const late = accept(fence.expect());
+  const settings = accept(fence.expect());
+  fence.advance();
+  expect(await late(fresh, record.credential!)).toBe(false);
+  expect(await late(fresh, record.credential!)).toBe(false);
+  expect(await settings(fresh)).toBe(false);
+  expect(revoked).toEqual([{ mode: "native", sessionId: bootstrap.sessionId, proof }]);
 });

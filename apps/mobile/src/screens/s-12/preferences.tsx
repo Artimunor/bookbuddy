@@ -6,13 +6,13 @@ import { useCommand } from "../../api";
 import { useApiAccess } from "../../api/provider";
 import { useLocale } from "../../i18n";
 import { useRepository } from "../../repository/hooks";
-import { useSession } from "../../session";
+import { useSession, type AcceptBootstrap } from "../../session";
 import { BeaconThemeProvider, type BeaconAppearance } from "../../ui/theme";
 
 export type DisplaySettings = { readingLocale: string | null; twoClock: boolean; fieldMode: boolean; theme: BeaconAppearance };
 type DisplayPatch = Partial<DisplaySettings>;
 type Phase = "saving" | "checking" | "unsaved" | "local";
-type SaveIntent = { sessionId: string; operationId: string; expectedRevision: number; patch: AccountSettingsPatch; confirmed?: SessionBootstrap };
+type SaveIntent = { sessionId: string; operationId: string; expectedRevision: number; patch: AccountSettingsPatch; confirmed?: { session: SessionBootstrap; accept: AcceptBootstrap } };
 
 type DisplayAccess = {
   settings: DisplaySettings;
@@ -25,7 +25,7 @@ type DisplayAccess = {
 const DisplayContext = createContext<DisplayAccess | null>(null);
 
 export function DisplaySettingsProvider({ children }: { children: ReactNode }) {
-  const { session, bootstrap, preferences, acceptBootstrap } = useSession();
+  const { session, bootstrap, preferences, expectBootstrap } = useSession();
   const { isOffline } = useApiAccess();
   const { chooseLocale } = useLocale();
   const scope = useRepository();
@@ -49,6 +49,7 @@ export function DisplaySettingsProvider({ children }: { children: ReactNode }) {
     let completed = intent;
     try {
       if (!completed.confirmed) {
+        const accept = expectBootstrap();
         const result = await run({ body: { operationId: intent.operationId, expectedRevision: intent.expectedRevision, payload: intent.patch } });
         if (!result.ok) {
           const uncertain = ("delivery" in result.error && result.error.delivery === "unknown") || result.error.code === "INTERNAL_ERROR"
@@ -56,13 +57,14 @@ export function DisplaySettingsProvider({ children }: { children: ReactNode }) {
           setTransaction({ intent, phase: uncertain ? "checking" : "unsaved" });
           return;
         }
-        completed = { ...intent, confirmed: result.data };
+        completed = { ...intent, confirmed: { session: result.data, accept } };
       }
       if (scope && !scope.isActive) {
         setTransaction(undefined);
         return;
       }
-      await acceptBootstrap(completed.confirmed!);
+      const { session: answer, accept } = completed.confirmed!;
+      await accept(answer);
       setTransaction(undefined);
     } catch {
       setTransaction({ intent: completed, phase: completed.confirmed ? "local" : "checking" });

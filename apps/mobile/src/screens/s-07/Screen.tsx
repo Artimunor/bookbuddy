@@ -8,7 +8,7 @@ import { useT } from "../../i18n";
 import { roleRoots } from "../../navigation/access";
 import { useRootStack } from "../../navigation/root-stack";
 import { usePendingDrafts } from "../../repository/hooks";
-import { useSession } from "../../session";
+import { useSession, type AcceptBootstrap } from "../../session";
 import { Button, Dock, Sheet, StatusBanner } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
 import { useBeaconTheme } from "../../ui/theme";
@@ -39,14 +39,14 @@ export default function SwitchRoleScreen() {
   const opaque = parsed.success ? parsed.data : undefined;
   const t = useT();
   const { session, bootstrap, offline, canRetry, retry } = useAccountDetails();
-  const { acceptBootstrap } = useSession();
+  const { expectBootstrap } = useSession();
   const { isOffline } = useApiAccess();
   const command = useCommand(sessionContextRoute);
   const opening = useRemote(openLinkRoute, { params: { opaque: opaque! } }, { enabled: !!session && !!opaque && !offline });
   const [selection, setSelection] = useState<RoleChoice["contextId"]>();
   const [state, setState] = useState<SwitchState>();
   const inFlight = useRef(false);
-  const confirmed = useRef<SessionBootstrap | null>(null);
+  const confirmed = useRef<{ session: SessionBootstrap; accept: AcceptBootstrap } | null>(null);
   const drafts = usePendingDrafts() ?? 0;
   const active = bootstrap?.activeContext ?? session?.activeContext ?? undefined;
   const linked = opening.data?.kind === "switch_context" ? opening.data : undefined;
@@ -70,6 +70,7 @@ export default function SwitchRoleScreen() {
     setState("switching");
     try {
       if (!confirmed.current) {
+        const accept = expectBootstrap();
         const result = await command.run({ body: { payload: { contextId: choice.contextId } } });
         if (!result.ok) {
           const unknown = ("delivery" in result.error && result.error.delivery === "unknown") || result.error.code === "INTERNAL_ERROR";
@@ -77,9 +78,14 @@ export default function SwitchRoleScreen() {
           return;
         }
         if (result.data.activeContext?.contextId !== choice.contextId) { setState("failed"); return; }
-        confirmed.current = result.data;
+        confirmed.current = { session: result.data, accept };
       }
-      await acceptBootstrap(confirmed.current);
+      const { session: answer, accept } = confirmed.current;
+      if (!await accept(answer)) {
+        confirmed.current = null;
+        setState(undefined);
+        return;
+      }
       restart(opaque ? { pathname: "/l/[opaque]", params: { opaque } } : roleDestination(choice.role, jobIdSchema.safeParse(record).data));
     } catch { setState(confirmed.current ? "local" : "checking"); }
     finally { inFlight.current = false; }

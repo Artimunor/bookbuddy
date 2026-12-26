@@ -124,7 +124,7 @@ export default function LinkScreen({ invitationOnly = false }: { invitationOnly?
   const { opaque: raw, notificationId: rawNotification } = useLocalSearchParams<{ opaque?: string; notificationId?: string }>();
   const parsed = linkTokenSchema.safeParse(raw);
   const opaque = parsed.success ? parsed.data : undefined;
-  const { session, bootstrap, acceptBootstrap } = useSession();
+  const { session, bootstrap, expectBootstrap } = useSession();
   const { offline } = useApiAccess();
   const remote = useRemote(openLinkRoute, { params: { opaque: opaque ?? "" } }, { enabled: !!session && !!opaque });
   const seed = useSeedRemote();
@@ -164,14 +164,18 @@ export default function LinkScreen({ invitationOnly = false }: { invitationOnly?
       return;
     }
     void (async () => {
+      const accept = expectBootstrap();
       const outcome = await switchContext.run({ body: { payload: { contextId: current.context.scope.contextId } } });
       if (!outcome.ok || outcome.data.activeContext?.contextId !== current.context.scope.contextId) {
         setNavigationFailed(true); navigating.current = false; return;
       }
-      try { await acceptBootstrap(outcome.data); router.replace(roleRoots[current.context.scope.role]); }
+      try {
+        if (await accept(outcome.data)) router.replace(roleRoots[current.context.scope.role]);
+        else navigating.current = false;
+      }
       catch { setNavigationFailed(true); navigating.current = false; }
     })();
-  }, [newlyAccepted, session?.activeContext?.contextId, router, switchContext.run, acceptBootstrap]));
+  }, [newlyAccepted, session?.activeContext?.contextId, router, switchContext.run, expectBootstrap]));
 
   function decide(invitation: Pending, kind: "accept" | "decline") {
     if (offline || accept.state === "sending" || accept.state === "checking" || decline.state === "sending" || decline.state === "checking") return;

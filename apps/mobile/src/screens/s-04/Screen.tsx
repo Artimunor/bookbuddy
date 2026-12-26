@@ -3,7 +3,7 @@ import { uuid } from "expo";
 import { useRef, useState, type ComponentRef } from "react";
 import { View } from "react-native";
 import { useFormat, useLocale, useT } from "../../i18n";
-import { useSession } from "../../session";
+import { useSession, type AcceptBootstrap } from "../../session";
 import { Button, Card, Dock, ListRow, Screen, Sheet, StatusBanner, SwitchRow, TextField } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
 import { TwoClock } from "../../ui/live/TwoClock";
@@ -22,7 +22,7 @@ type Status = "offline" | "failed" | "checking" | "local-update";
 export default function SetupScreen() {
   const afterAuthentication = useAfterAuthentication();
   const auth = useAuthClient();
-  const { bootstrap, session, acceptBootstrap } = useSession();
+  const { bootstrap, session, expectBootstrap } = useSession();
   const offline = useOffline();
   const t = useT();
   const [loading, setLoading] = useState(false);
@@ -35,10 +35,10 @@ export default function SetupScreen() {
     setLoading(true);
     setLoadFailed(false);
     try {
+      const accept = expectBootstrap();
       const result = await auth.getSession();
       if (!result.ok || result.data.account.id !== session.accountId) { setLoadFailed(true); return; }
-      await acceptBootstrap(result.data);
-      if (result.data.setup === "complete") afterAuthentication(result.data);
+      if (await accept(result.data) && result.data.setup === "complete") afterAuthentication(result.data);
     } catch { setLoadFailed(true); }
     finally { loadingRef.current = false; setLoading(false); }
   }
@@ -53,7 +53,7 @@ export default function SetupScreen() {
 function SetupForm({ session }: { session: SessionBootstrap }) {
   const afterAuthentication = useAfterAuthentication();
   const auth = useAuthClient();
-  const { acceptBootstrap } = useSession();
+  const { expectBootstrap } = useSession();
   const offline = useOffline();
   const { explicitChoice } = useLocale();
   const format = useFormat();
@@ -68,7 +68,7 @@ function SetupForm({ session }: { session: SessionBootstrap }) {
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
   const command = useRef<{ operationId: string; expectedRevision: number; payload: AccountSettingsPatch } | null>(null);
-  const confirmed = useRef<SessionBootstrap | null>(null);
+  const confirmed = useRef<{ session: SessionBootstrap; accept: AcceptBootstrap } | null>(null);
 
   async function save() {
     const name = draft.name.trim();
@@ -84,6 +84,7 @@ function SetupForm({ session }: { session: SessionBootstrap }) {
             displayZone: hasViewerZone && draft.twoClock ? viewerZone ?? null : null,
             ...(session.preferences.uiLocale === null && explicitChoice ? { uiLocale: explicitChoice } : {}) },
         };
+        const accept = expectBootstrap();
         const result = await auth.patchSettings(submission);
         if (!result.ok) {
           if (("delivery" in result.error && result.error.delivery === "unknown") || result.error.code === "INTERNAL_ERROR"
@@ -94,20 +95,20 @@ function SetupForm({ session }: { session: SessionBootstrap }) {
             command.current = null;
             setStatus("failed");
             if (result.error.code === "STALE_REVISION") {
+              const acceptCurrent = expectBootstrap();
               const refreshed = await auth.getSession();
-              if (refreshed.ok && refreshed.data.account.id === session.account.id) {
-                await acceptBootstrap(refreshed.data);
-                if (refreshed.data.setup === "complete") afterAuthentication(refreshed.data);
-              }
+              if (refreshed.ok && refreshed.data.account.id === session.account.id
+                && await acceptCurrent(refreshed.data) && refreshed.data.setup === "complete") afterAuthentication(refreshed.data);
             }
           }
           return;
         }
         command.current = null;
-        confirmed.current = result.data;
+        confirmed.current = { session: result.data, accept };
       }
-      await acceptBootstrap(confirmed.current);
-      afterAuthentication(confirmed.current);
+      const { session: answer, accept } = confirmed.current;
+      if (await accept(answer)) afterAuthentication(answer);
+      else confirmed.current = null;
     } catch { setStatus(confirmed.current ? "local-update" : "failed"); }
     finally { saving.current = false; setBusy(false); }
   }

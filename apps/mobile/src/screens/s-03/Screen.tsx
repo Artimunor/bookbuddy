@@ -4,7 +4,7 @@ import { useRouter } from "expo-router";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { TextInput, View } from "react-native";
 import { useLocale, useT } from "../../i18n";
-import { useSession } from "../../session";
+import { useSession, type AcceptBootstrap } from "../../session";
 import { Button, Card, CodeField, Dock, Screen, StatusBanner } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
 import { useBeaconTheme } from "../../ui/theme";
@@ -14,13 +14,13 @@ type Variant = "waiting" | "wrong" | "expired" | "locked" | "superseded";
 type Issue = "unavailable" | "resend-uncertain" | "verify-uncertain" | "local-save";
 type Pending = { kind: "verify"; operationId: string; code: string }
   | { kind: "resend" }
-  | { kind: "local-save"; session: SessionBootstrap; credential?: string };
+  | { kind: "local-save"; session: SessionBootstrap; credential?: string; accept: AcceptBootstrap };
 
 export default function VerifyScreen() {
   const router = useRouter();
   const auth = useAuthClient();
   const offline = useOffline();
-  const { acceptBootstrap } = useSession();
+  const { expectBootstrap } = useSession();
   const afterAuthentication = useAfterAuthentication();
   const [flow] = useState(() => authFlow.challenge);
   const [attempt, setAttempt] = useState(flow?.attempt);
@@ -33,6 +33,7 @@ export default function VerifyScreen() {
   const field = useRef<ComponentRef<typeof TextInput>>(null);
   const pending = useRef<Pending | null>(null);
   const inFlight = useRef(false);
+  const [leaving] = useState(() => new AbortController());
   const left = useDeadline(attempt?.resendAt ?? 0, offset, attempt?.state !== "locked");
   const lockLeft = useDeadline(attempt?.retryAt ?? 0, offset);
   const expires = useDeadline(attempt?.expiresAt ?? 0, offset);
@@ -41,7 +42,18 @@ export default function VerifyScreen() {
       : !expires || attempt.state === "expired" ? "expired" : wrong === null ? "waiting" : "wrong";
   useEffect(() => { if (focusRequest) field.current?.focus(); }, [focusRequest]);
 
+  function abandon() {
+    leaving.abort();
+    const unsaved = pending.current;
+    pending.current = null;
+    // Refused by now, which also ends that sign-in on the server.
+    if (unsaved?.kind === "local-save") void unsaved.accept(unsaved.session, unsaved.credential).catch(() => undefined);
+  }
+  const abandonRef = useRef(abandon);
+  useEffect(() => () => abandonRef.current(), []);
+
   function changeEmail() {
+    abandon();
     authFlow.leaveChallenge();
     if (router.canGoBack()) router.back();
     else router.replace("/sign-in");
@@ -56,9 +68,9 @@ export default function VerifyScreen() {
   async function secureSession(next: Extract<Pending, { kind: "local-save" }>) {
     pending.current = next;
     try {
-      await acceptBootstrap(next.session, next.credential);
+      const saved = await next.accept(next.session, next.credential);
       pending.current = null;
-      afterAuthentication(next.session);
+      if (saved) afterAuthentication(next.session);
     } catch { setIssue("local-save"); }
   }
 
@@ -108,12 +120,13 @@ export default function VerifyScreen() {
       const check = unknown?.kind === "verify" ? unknown : null;
       if (!check && ((variant !== "waiting" && variant !== "wrong") || !/^\d{6}$/.test(code))) return;
       const proof = check ?? { kind: "verify" as const, operationId: uuid.v4(), code };
+      const accept = expectBootstrap(leaving.signal);
       const result = await auth.verify(attempt.attemptId, { operationId: proof.operationId, payload: { ...flow.device, code: proof.code } });
       pending.current = null;
       setIssue(undefined);
       if (result.ok) {
         switch (result.data.status) {
-          case "verified": await secureSession({ kind: "local-save", session: result.data.session, credential: result.data.credential }); break;
+          case "verified": await secureSession({ kind: "local-save", session: result.data.session, credential: result.data.credential, accept }); break;
           case "wrong_code": setWrong(result.data.triesLeft); setCode(""); requestFocus((n) => n + 1); break;
           case "expired": setCode(""); setAttempt({ ...attempt, state: "expired" }); break;
         }

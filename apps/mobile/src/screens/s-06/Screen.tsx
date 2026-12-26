@@ -7,7 +7,7 @@ import { useCommand, useRemote } from "../../api";
 import { useLocale, useT } from "../../i18n";
 import { roleRoots } from "../../navigation/access";
 import { usePendingDrafts, usePendingSends, useStagedMediaCount } from "../../repository/hooks";
-import { useSession } from "../../session";
+import { useSession, type AcceptBootstrap } from "../../session";
 import { Badge, Button, Card, Dock, ListRow, Screen, Sheet, StatusBanner, TextField } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
 import { useBeaconTheme } from "../../ui/theme";
@@ -198,12 +198,12 @@ function EditName({ account, visible, returnFocusRef, onClose }: {
 }) {
   const t = useT();
   const { bootstrap, offline } = useAccountDetails();
-  const { acceptBootstrap } = useSession();
+  const { expectBootstrap } = useSession();
   const command = useCommand(accountSettingsRoute);
   const [name, setName] = useState(account.displayName ?? "");
   const [state, setState] = useState<"saving" | "checking" | "failed" | "local">();
   const inFlight = useRef(false);
-  const confirmed = useRef<typeof bootstrap>(null);
+  const confirmed = useRef<{ session: NonNullable<typeof bootstrap>; accept: AcceptBootstrap } | null>(null);
   useEffect(() => {
     if (visible && !inFlight.current && !confirmed.current && state !== "checking" && state !== "local") {
       setName(account.displayName ?? "");
@@ -217,15 +217,16 @@ function EditName({ account, visible, returnFocusRef, onClose }: {
     setState("saving");
     try {
       if (!confirmed.current) {
+        const accept = expectBootstrap();
         const result = await command.run({ body: { expectedRevision: bootstrap.preferences.revision, payload: { displayName: value } } });
         if (!result.ok) {
           setState(("delivery" in result.error && result.error.delivery === "unknown") || result.error.code === "INTERNAL_ERROR" ? "checking" : "failed");
           return;
         }
-        confirmed.current = result.data;
+        confirmed.current = { session: result.data, accept };
       }
-      await acceptBootstrap(confirmed.current);
-      setName(confirmed.current.account.displayName ?? "");
+      const { session, accept } = confirmed.current;
+      if (await accept(session)) setName(session.account.displayName ?? "");
       setState(undefined);
       confirmed.current = null;
       onClose();
