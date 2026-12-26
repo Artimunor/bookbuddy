@@ -60,7 +60,7 @@ export function QuoteTable({ caption, labels, lines, totals, compare = false }: 
             return <tr key={line.id}>
               <th id={rowId} scope="row" headers={itemId}>
                 <bdi lang={line.labelLang}>{line.label}</bdi>
-                {line.description && <span className="bb-passage block text-supporting text-muted" dir="auto" lang={line.description.lang}>{line.description.text}</span>}
+                {line.description && <span className="block text-supporting text-muted"><bdi lang={line.description.lang}>{line.description.text}</bdi></span>}
                 {compare && line.changeLabel && <span className="block text-supporting text-info-ink">{line.changeLabel}</span>}
               </th>
               {columns.flatMap((column) => [
