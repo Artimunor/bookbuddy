@@ -46,7 +46,7 @@ export function decisionStatus(t: T, kind: DecisionKind) {
 /** A bill has none here: collection may be on hold, and only the bill page knows. */
 export function decisionDeadline(t: T, times: Times, kind: DecisionKind, at: number | null, zone: string | null) {
   if (at === null || kind === "see_bill") return null;
-  const date = times.text(at, zone, { show: "short" });
+  const date = times.text(at, zone);
   switch (kind) {
     case "pick_window": case "review_revised_visit": return t("web.portal.work.chooseBy", { time: date });
     default: return t("web.portal.work.expiry", { date });
