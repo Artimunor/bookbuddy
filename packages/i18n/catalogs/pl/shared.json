@@ -152,7 +152,7 @@
   "shared.notice.billChecking": "Płatność jest sprawdzana",
   "shared.notice.billCollectionDeferred": "Pobranie płatności odroczone",
   "shared.notice.billCollectionReleased": "Pobranie płatności wznowione",
-  "shared.notice.billDue": "Rachunek do zapłaty",
+  "shared.notice.billDue": "Płatność niezarejestrowana",
   "shared.notice.billIssued": "Wystawiono rachunek",
   "shared.notice.billPaid": "Rachunek opłacony",
   "shared.notice.caseAcknowledgementDue": "Problem wymaga potwierdzenia",

@@ -264,7 +264,8 @@ function RecordRow({ record, onNavigate }: { record: HubRecord; onNavigate: (pat
     }
     case "bill": {
       const { total, status } = record.bill;
-      const label = status === "paid" ? t("mobile.customerHome.paid") : status === "checking" ? t("shared.notice.billChecking") : t("mobile.aftercare.billDue");
+      // Collection may be on hold, which only the bill page knows, so this row may not say that money is due.
+      const label = status === "paid" ? t("mobile.customerHome.paid") : status === "checking" ? t("shared.notice.billChecking") : t("mobile.jobHome.eventBill");
       return row(t("mobile.aftercare.bill"), `${format.money(total.minor, total.currency)} · ${label}`);
     }
     case "case": return row(t("mobile.jobHome.caseRecord", { reference: record.reference }),

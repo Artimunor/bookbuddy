@@ -152,7 +152,7 @@
   "shared.notice.billChecking": "Betalningen kontrolleras",
   "shared.notice.billCollectionDeferred": "Indrivning uppskjuten",
   "shared.notice.billCollectionReleased": "Indrivning återupptagen",
-  "shared.notice.billDue": "Faktura förfallen",
+  "shared.notice.billDue": "Betalning inte registrerad",
   "shared.notice.billIssued": "Faktura utfärdad",
   "shared.notice.billPaid": "Faktura betald",
   "shared.notice.caseAcknowledgementDue": "Problemet behöver bekräftas",

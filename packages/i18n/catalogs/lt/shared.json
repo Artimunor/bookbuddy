@@ -152,7 +152,7 @@
   "shared.notice.billChecking": "Mokėjimas tikrinamas",
   "shared.notice.billCollectionDeferred": "Lėšų surinkimas atidėtas",
   "shared.notice.billCollectionReleased": "Lėšų surinkimas atnaujintas",
-  "shared.notice.billDue": "Sąskaitą reikia apmokėti",
+  "shared.notice.billDue": "Mokėjimas neužregistruotas",
   "shared.notice.billIssued": "Sąskaita išrašyta",
   "shared.notice.billPaid": "Sąskaita apmokėta",
   "shared.notice.caseAcknowledgementDue": "Problemą reikia patvirtinti",

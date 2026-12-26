@@ -5,6 +5,8 @@
   "mobile.aftercare.bill": "Bille agus taifead íocaíochta",
   "mobile.aftercare.billDates": "Seolta {sent} · dlite {due}",
   "mobile.aftercare.billDue": "Bille dlite",
+  "mobile.aftercare.billHold": "Tá {amount} den bhille seo ar fionraí. An chéad athbhreithniú eile: {time}.",
+  "mobile.aftercare.billSent": "Seolta {sent}",
   "mobile.aftercare.caseOpen": "Cás oscailte · {reference}",
   "mobile.aftercare.checking": "An toradh á sheiceáil…",
   "mobile.aftercare.checkingTransfer": "Á sheiceáil leis an soláthraí · ná híoc arís",

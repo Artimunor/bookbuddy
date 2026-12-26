@@ -50,7 +50,9 @@ export function Booking({ item, onPress, quiet = false }: { item: CustomerCard; 
 }
 export function DecisionLabel({ decision }: { decision: Decision }) {
   const t = useT(); const format = useFormat();
-  return <><Badge label={t("mobile.customerHome.decisionDue")} tone="attention" /><Copy variant="sectionTitle">{decisionAction(t, decision.kind)}{decision.amount ? ` · ${format.money(decision.amount.minor, decision.amount.currency)}` : ""}</Copy><Copy>{[decision.title || t("mobile.customerHome.untitled"), decision.reference, decision.place.alias].join(" · ")}</Copy><Journey journey={decision.journey} quiet /></>;
+  // A bill's collection may be on hold, which only the bill page knows, so it is announced without a demand.
+  const bill = decision.kind === "see_bill";
+  return <><Badge label={bill ? t("mobile.jobHome.eventBill") : t("mobile.customerHome.decisionDue")} tone={bill ? "info" : "attention"} /><Copy variant="sectionTitle">{decisionAction(t, decision.kind)}{decision.amount ? ` · ${format.money(decision.amount.minor, decision.amount.currency)}` : ""}</Copy><Copy>{[decision.title || t("mobile.customerHome.untitled"), decision.reference, decision.place.alias].join(" · ")}</Copy><Journey journey={decision.journey} quiet /></>;
 }
 export function decisionAction(t: Translator<"mobile">["t"], kind: Decision["kind"]): string {
   switch (kind) {

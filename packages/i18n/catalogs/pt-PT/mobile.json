@@ -5,6 +5,8 @@
   "mobile.aftercare.bill": "Fatura e registo de pagamento",
   "mobile.aftercare.billDates": "Enviada {sent} · vence {due}",
   "mobile.aftercare.billDue": "Fatura a pagamento",
+  "mobile.aftercare.billHold": "{amount} desta fatura está retido. Próxima análise: {time}.",
+  "mobile.aftercare.billSent": "Enviada {sent}",
   "mobile.aftercare.caseOpen": "Processo aberto · {reference}",
   "mobile.aftercare.checking": "A verificar o resultado…",
   "mobile.aftercare.checkingTransfer": "A verificar com o prestador · não volte a pagar",

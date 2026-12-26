@@ -5,6 +5,8 @@
   "mobile.aftercare.bill": "Účet a záznam o platbe",
   "mobile.aftercare.billDates": "Odoslané {sent} · splatné {due}",
   "mobile.aftercare.billDue": "Účet na úhradu",
+  "mobile.aftercare.billHold": "{amount} z tohto vyúčtovania je pozastavených. Ďalšia kontrola: {time}.",
+  "mobile.aftercare.billSent": "Odoslané {sent}",
   "mobile.aftercare.caseOpen": "Prípad otvorený · {reference}",
   "mobile.aftercare.checking": "Kontroluje sa výsledok…",
   "mobile.aftercare.checkingTransfer": "Overuje sa u poskytovateľa · neplaťte znova",

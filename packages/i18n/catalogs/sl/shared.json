@@ -152,7 +152,7 @@
   "shared.notice.billChecking": "Plačilo se preverja",
   "shared.notice.billCollectionDeferred": "Izterjava odložena",
   "shared.notice.billCollectionReleased": "Izterjava nadaljevana",
-  "shared.notice.billDue": "Račun je zapadel",
+  "shared.notice.billDue": "Plačilo ni zabeleženo",
   "shared.notice.billIssued": "Račun izdan",
   "shared.notice.billPaid": "Račun plačan",
   "shared.notice.caseAcknowledgementDue": "Težavo je treba potrditi",

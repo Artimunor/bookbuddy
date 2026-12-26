@@ -5,6 +5,8 @@
   "mobile.aftercare.bill": "Lasku ja maksutiedot",
   "mobile.aftercare.billDates": "Lähetetty {sent} · eräpäivä {due}",
   "mobile.aftercare.billDue": "Lasku erääntyy",
+  "mobile.aftercare.billHold": "{amount} tästä laskusta on pidossa. Seuraava tarkistus: {time}.",
+  "mobile.aftercare.billSent": "Lähetetty {sent}",
   "mobile.aftercare.caseOpen": "Tapaus avoinna · {reference}",
   "mobile.aftercare.checking": "Tarkistetaan tulosta…",
   "mobile.aftercare.checkingTransfer": "Tarkistetaan palveluntarjoajalta · älä maksa uudelleen",

@@ -5,6 +5,8 @@
   "mobile.aftercare.bill": "Rēķins un maksājuma ieraksts",
   "mobile.aftercare.billDates": "Nosūtīts {sent} · apmaksas termiņš {due}",
   "mobile.aftercare.billDue": "Rēķins jāapmaksā",
+  "mobile.aftercare.billHold": "{amount} no šī rēķina ir aizturēti. Nākamā pārskatīšana: {time}.",
+  "mobile.aftercare.billSent": "Nosūtīts {sent}",
   "mobile.aftercare.caseOpen": "Lieta atvērta · {reference}",
   "mobile.aftercare.checking": "Pārbauda rezultātu…",
   "mobile.aftercare.checkingTransfer": "Pārbaudām ar pakalpojumu sniedzēju · nemaksājiet vēlreiz",

@@ -5,6 +5,8 @@
   "mobile.aftercare.bill": "Rachunek i historia płatności",
   "mobile.aftercare.billDates": "Wysłano {sent} · termin {due}",
   "mobile.aftercare.billDue": "Rachunek do zapłaty",
+  "mobile.aftercare.billHold": "{amount} z tego rachunku jest wstrzymane. Następna weryfikacja: {time}.",
+  "mobile.aftercare.billSent": "Wysłano {sent}",
   "mobile.aftercare.caseOpen": "Sprawa otwarta · {reference}",
   "mobile.aftercare.checking": "Sprawdzanie wyniku…",
   "mobile.aftercare.checkingTransfer": "Sprawdzanie u wykonawcy · nie płać ponownie",

@@ -152,7 +152,7 @@
   "shared.notice.billChecking": "Makset kontrollitakse",
   "shared.notice.billCollectionDeferred": "Makse sissenõudmine edasi lükatud",
   "shared.notice.billCollectionReleased": "Makse sissenõudmine jätkub",
-  "shared.notice.billDue": "Arve tasumisele",
+  "shared.notice.billDue": "Makset pole registreeritud",
   "shared.notice.billIssued": "Arve esitatud",
   "shared.notice.billPaid": "Arve tasutud",
   "shared.notice.caseAcknowledgementDue": "Probleem vajab kinnitamist",

@@ -5,6 +5,8 @@
   "mobile.aftercare.bill": "Sąskaita ir mokėjimo įrašas",
   "mobile.aftercare.billDates": "Išsiųsta {sent} · apmokėti iki {due}",
   "mobile.aftercare.billDue": "Sąskaita apmokėtina",
+  "mobile.aftercare.billHold": "{amount} iš šios sąskaitos sulaikyta. Kita peržiūra: {time}.",
+  "mobile.aftercare.billSent": "Išsiųsta {sent}",
   "mobile.aftercare.caseOpen": "Atvejis atidarytas · {reference}",
   "mobile.aftercare.checking": "Tikrinamas rezultatas…",
   "mobile.aftercare.checkingTransfer": "Tikrinama su teikėju · nemokėkite dar kartą",

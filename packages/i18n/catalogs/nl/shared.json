@@ -152,7 +152,7 @@
   "shared.notice.billChecking": "Betaling wordt gecontroleerd",
   "shared.notice.billCollectionDeferred": "Incasso uitgesteld",
   "shared.notice.billCollectionReleased": "Incasso hervat",
-  "shared.notice.billDue": "Factuur te betalen",
+  "shared.notice.billDue": "Betaling niet geregistreerd",
   "shared.notice.billIssued": "Factuur verstuurd",
   "shared.notice.billPaid": "Factuur betaald",
   "shared.notice.caseAcknowledgementDue": "Probleem moet worden bevestigd",

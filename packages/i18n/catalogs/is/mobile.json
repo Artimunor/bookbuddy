@@ -5,6 +5,8 @@
   "mobile.aftercare.bill": "Reikningur og greiðsluyfirlit",
   "mobile.aftercare.billDates": "Sent {sent} · gjalddagi {due}",
   "mobile.aftercare.billDue": "Reikningur á gjalddaga",
+  "mobile.aftercare.billHold": "{amount} af þessum reikningi er í bið. Næsta yfirferð: {time}.",
+  "mobile.aftercare.billSent": "Sent {sent}",
   "mobile.aftercare.caseOpen": "Mál opið · {reference}",
   "mobile.aftercare.checking": "Athuga niðurstöðu…",
   "mobile.aftercare.checkingTransfer": "Athuga hjá þjónustuaðila · ekki greiða aftur",

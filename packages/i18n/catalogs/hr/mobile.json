@@ -5,6 +5,8 @@
   "mobile.aftercare.bill": "Račun i evidencija plaćanja",
   "mobile.aftercare.billDates": "Poslano {sent} · dospijeće {due}",
   "mobile.aftercare.billDue": "Račun za plaćanje",
+  "mobile.aftercare.billHold": "{amount} ovog računa je na čekanju. Sljedeći pregled: {time}.",
+  "mobile.aftercare.billSent": "Poslano {sent}",
   "mobile.aftercare.caseOpen": "Slučaj otvoren · {reference}",
   "mobile.aftercare.checking": "Provjera rezultata…",
   "mobile.aftercare.checkingTransfer": "Provjera kod izvođača · nemojte ponovno platiti",

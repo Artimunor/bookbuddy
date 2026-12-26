@@ -5,6 +5,8 @@
   "mobile.aftercare.bill": "Faktura og betalingsoversikt",
   "mobile.aftercare.billDates": "Sendt {sent} · forfall {due}",
   "mobile.aftercare.billDue": "Faktura til betaling",
+  "mobile.aftercare.billHold": "{amount} av denne fakturaen er holdt tilbake. Neste gjennomgang: {time}.",
+  "mobile.aftercare.billSent": "Sendt {sent}",
   "mobile.aftercare.caseOpen": "Sak åpen · {reference}",
   "mobile.aftercare.checking": "Sjekker resultatet …",
   "mobile.aftercare.checkingTransfer": "Sjekker med leverandøren · ikke betal på nytt",

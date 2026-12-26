@@ -152,7 +152,7 @@
   "shared.notice.billChecking": "Pagamento in verifica",
   "shared.notice.billCollectionDeferred": "Incasso rinviato",
   "shared.notice.billCollectionReleased": "Incasso ripreso",
-  "shared.notice.billDue": "Fattura in scadenza",
+  "shared.notice.billDue": "Pagamento non registrato",
   "shared.notice.billIssued": "Fattura emessa",
   "shared.notice.billPaid": "Fattura pagata",
   "shared.notice.caseAcknowledgementDue": "Problema da confermare",

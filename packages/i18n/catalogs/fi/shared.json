@@ -152,7 +152,7 @@
   "shared.notice.billChecking": "Maksua tarkistetaan",
   "shared.notice.billCollectionDeferred": "Perintä lykätty",
   "shared.notice.billCollectionReleased": "Perintä jatkuu",
-  "shared.notice.billDue": "Lasku erääntynyt",
+  "shared.notice.billDue": "Maksua ei ole kirjattu",
   "shared.notice.billIssued": "Lasku annettu",
   "shared.notice.billPaid": "Lasku maksettu",
   "shared.notice.caseAcknowledgementDue": "Ongelma vaatii kuittauksen",

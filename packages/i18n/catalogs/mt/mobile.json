@@ -5,6 +5,8 @@
   "mobile.aftercare.bill": "Rekord tal-kont u l-ħlas",
   "mobile.aftercare.billDates": "Mibgħut {sent} · dovut {due}",
   "mobile.aftercare.billDue": "Kont dovut",
+  "mobile.aftercare.billHold": "{amount} minn dan il-kont huma miżmuma. Reviżjoni li jmiss: {time}.",
+  "mobile.aftercare.billSent": "Mibgħut {sent}",
   "mobile.aftercare.caseOpen": "Każ miftuħ · {reference}",
   "mobile.aftercare.checking": "Qed jiġi ċċekkjat ir-riżultat…",
   "mobile.aftercare.checkingTransfer": "Qed niċċekkjaw mal-fornitur · terġax tħallas",

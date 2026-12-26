@@ -152,7 +152,7 @@
   "shared.notice.billChecking": "Maksājums tiek pārbaudīts",
   "shared.notice.billCollectionDeferred": "Maksājuma iekasēšana atlikta",
   "shared.notice.billCollectionReleased": "Maksājuma iekasēšana atsākta",
-  "shared.notice.billDue": "Rēķins jāapmaksā",
+  "shared.notice.billDue": "Maksājums nav reģistrēts",
   "shared.notice.billIssued": "Rēķins izrakstīts",
   "shared.notice.billPaid": "Rēķins samaksāts",
   "shared.notice.caseAcknowledgementDue": "Problēma jāapstiprina",

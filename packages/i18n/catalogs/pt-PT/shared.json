@@ -152,7 +152,7 @@
   "shared.notice.billChecking": "Pagamento em verificação",
   "shared.notice.billCollectionDeferred": "Cobrança adiada",
   "shared.notice.billCollectionReleased": "Cobrança retomada",
-  "shared.notice.billDue": "Fatura por pagar",
+  "shared.notice.billDue": "Pagamento não registado",
   "shared.notice.billIssued": "Fatura emitida",
   "shared.notice.billPaid": "Fatura paga",
   "shared.notice.caseAcknowledgementDue": "Problema por confirmar",

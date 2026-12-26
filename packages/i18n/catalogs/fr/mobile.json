@@ -5,6 +5,8 @@
   "mobile.aftercare.bill": "Facture et suivi de paiement",
   "mobile.aftercare.billDates": "Envoyée le {sent} · échéance {due}",
   "mobile.aftercare.billDue": "Facture à régler",
+  "mobile.aftercare.billHold": "{amount} de cette facture est en attente. Prochain examen : {time}.",
+  "mobile.aftercare.billSent": "Envoyée le {sent}",
   "mobile.aftercare.caseOpen": "Dossier ouvert · {reference}",
   "mobile.aftercare.checking": "Vérification du résultat…",
   "mobile.aftercare.checkingTransfer": "Vérification auprès du prestataire · ne payez pas deux fois",

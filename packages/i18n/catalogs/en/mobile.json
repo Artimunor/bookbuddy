@@ -5,6 +5,8 @@
   "mobile.aftercare.bill": "Bill and payment record",
   "mobile.aftercare.billDates": "Sent {sent} · due {due}",
   "mobile.aftercare.billDue": "Bill due",
+  "mobile.aftercare.billHold": "{amount} of this bill is on hold. Next review: {time}.",
+  "mobile.aftercare.billSent": "Sent {sent}",
   "mobile.aftercare.caseOpen": "Case open · {reference}",
   "mobile.aftercare.checking": "Checking the result…",
   "mobile.aftercare.checkingTransfer": "Checking with the provider · don’t pay again",

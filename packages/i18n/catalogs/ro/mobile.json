@@ -5,6 +5,8 @@
   "mobile.aftercare.bill": "Factură și evidența plății",
   "mobile.aftercare.billDates": "Trimisă la {sent} · scadentă la {due}",
   "mobile.aftercare.billDue": "Factură scadentă",
+  "mobile.aftercare.billHold": "{amount} din această factură este blocată temporar. Următoarea verificare: {time}.",
+  "mobile.aftercare.billSent": "Trimisă la {sent}",
   "mobile.aftercare.caseOpen": "Caz deschis · {reference}",
   "mobile.aftercare.checking": "Se verifică rezultatul…",
   "mobile.aftercare.checkingTransfer": "Se verifică la furnizor · nu plăti din nou",

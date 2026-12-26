@@ -5,6 +5,8 @@
   "mobile.aftercare.bill": "Rechnung und Zahlungsnachweis",
   "mobile.aftercare.billDates": "Gesendet {sent} · fällig {due}",
   "mobile.aftercare.billDue": "Rechnung fällig",
+  "mobile.aftercare.billHold": "{amount} dieser Rechnung sind zurückgestellt. Nächste Prüfung: {time}.",
+  "mobile.aftercare.billSent": "Gesendet {sent}",
   "mobile.aftercare.caseOpen": "Fall offen · {reference}",
   "mobile.aftercare.checking": "Ergebnis wird geprüft…",
   "mobile.aftercare.checkingTransfer": "Prüfung beim Anbieter läuft · nicht erneut zahlen",

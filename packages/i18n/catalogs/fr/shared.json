@@ -152,7 +152,7 @@
   "shared.notice.billChecking": "Paiement en cours de vérification",
   "shared.notice.billCollectionDeferred": "Encaissement différé",
   "shared.notice.billCollectionReleased": "Encaissement repris",
-  "shared.notice.billDue": "Facture à régler",
+  "shared.notice.billDue": "Paiement non enregistré",
   "shared.notice.billIssued": "Facture émise",
   "shared.notice.billPaid": "Facture payée",
   "shared.notice.caseAcknowledgementDue": "Problème à accuser réception",

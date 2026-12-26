@@ -1,4 +1,5 @@
 import { getJobBillRoute, type BillProjection, type LinkOpening } from "@plannearby/api-contract";
+import { billStanding } from "@plannearby/domain";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useParams } from "react-router";
 import { Button, Card, EmptyState, ErrorState, FactList, Glyph, LoadingState, Row, RowList, Section, Stamp, StatusBanner, type BadgeProps } from "../../ui";
@@ -19,9 +20,11 @@ function BillPage({ id }: { id: string }) {
   const bill = data?.bill;
   const jobPath = `/portal/jobs/${encodeURIComponent(id)}`;
   const due = bill?.outcome.status === "due" && bill.state === "issued";
+  const held = !!bill && billStanding(bill) === "held";
   const status: BadgeProps | undefined = !bill ? undefined
     : bill.outcome.status === "paid" ? { label: t("web.portal.closeout.paid"), tone: "success" }
     : bill.outcome.status === "checking" ? undefined
+    : held ? { label: t("shared.notice.billCollectionDeferred"), tone: "info", glyph: "pause" }
     : due ? { label: t("web.portal.closeout.due"), tone: "attention" } : { label: t("web.portal.work.replaced"), glyph: "replace" };
   const lines = (bill?.lines ?? []).map(line => ({ line, label: { original: { text: line.originalLabel, language: line.originalLanguage }, reading: line.labelReading } }));
   const howToPay = due && bill.paymentInstructions ? [{ original: bill.paymentInstructions.instructions, reading: null }] : [];
@@ -50,7 +53,7 @@ function BillPage({ id }: { id: string }) {
       {due ? <div className="bb-night bill-pay">
         <div>
           {amount}
-          <p className="bill-due"><span>{t("web.portal.closeout.billDueDate")}</span> <PortalClock at={bill.dueAt} zone={data.job.siteZone} /></p>
+          {!held && <p className="bill-due"><span>{t("web.portal.closeout.billDueDate")}</span> <PortalClock at={bill.dueAt} zone={data.job.siteZone} /></p>}
         </div>
         {bill.activeDeferral && <p className="bill-hold"><Glyph name="pause" /><span>{t("web.portal.closeout.billHold", { amount: money(locale, bill.activeDeferral.amountMinor, bill.currency), time: times.text(bill.activeDeferral.reviewAt, data.job.siteZone) })}</span></p>}
         {(bill.paymentInstructions || !bill.activeDeferral) && <section className="bill-how" aria-labelledby="bill-how">

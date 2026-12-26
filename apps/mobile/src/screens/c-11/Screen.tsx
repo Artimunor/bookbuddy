@@ -1,4 +1,5 @@
 import { getJobBillRoute, type BillProjection } from "@plannearby/api-contract";
+import { billStanding } from "@plannearby/domain";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { Linking, Share, View } from "react-native";
 import { useRemote } from "../../api";
@@ -11,6 +12,7 @@ import { Stamp } from "../../ui/live";
 import { useBeaconTheme } from "../../ui/theme";
 import { readingLanguageLabel } from "../s-12/language";
 import { ReadState, siteTime } from "../c-10/Screen";
+import { billLabel } from "./label";
 
 type CustomerBill = Extract<BillProjection, { audience: "customer" }>;
 export default function BillScreen() {
@@ -38,7 +40,7 @@ export default function BillScreen() {
 export function BillView({ data, status, onBack, onRetry, onOpen, onShare, onNavigate }: { data: CustomerBill | null; status: RemoteStatus; onBack: () => void; onRetry: () => void; onOpen: () => void; onShare: () => void; onNavigate: (path: string) => void }) {
   const t = useT(); const format = useFormat(); const { color, space } = useBeaconTheme();
   const read = status === "ready" ? data : null; const bill = read?.bill; const root = `/c/jobs/${read?.job.jobId ?? ""}`;
-  const label = bill?.outcome.status === "paid" ? t("mobile.aftercare.paid") : bill?.outcome.status === "checking" ? t("mobile.aftercare.recordChecking") : bill?.activeDeferral ? t("mobile.aftercare.due") : t("mobile.aftercare.billDue");
+  const standing = bill && billStanding(bill);
   const dock = bill?.documentUrl ? <Dock primary={{ label: t("mobile.aftercare.openBill"), glyph: "≋", onPress: onOpen }} /> : undefined;
   return <Screen title={t("mobile.aftercare.bill")} subtitle={read ? [read.job.reference, read.job.title, read.job.placeAlias].filter(Boolean).join(" · ") : undefined} navigation={{ kind: "back", label: t("mobile.aftercare.back"), onPress: onBack }} dock={dock}>
     <ReadState status={status} onRetry={onRetry} />
@@ -46,14 +48,16 @@ export function BillView({ data, status, onBack, onRetry, onOpen, onShare, onNav
       <Card>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.grid[2], alignItems: "center", justifyContent: "space-between" }}>
           <Copy variant="supporting">{read.job.providerDisplayName}</Copy>
-          <Badge label={label} tone={bill.outcome.status === "paid" ? "success" : "attention"} glyph={bill.outcome.status === "paid" ? "✓" : "◷"} />
+          <Badge label={billLabel(t, bill)} tone={standing === "paid" ? "success" : standing === "held" ? "info" : "attention"} glyph={standing === "paid" ? "✓" : standing === "held" ? "Ⅱ" : "◷"} />
         </View>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.grid[2], alignItems: "baseline", justifyContent: "space-between" }}>
           <Copy variant="display" style={{ fontVariant: ["tabular-nums"] }}>{format.money(bill.totalMinor, bill.currency)}</Copy>
           <Copy variant="supporting" style={{ color: color.muted }}>{t("mobile.customerQuote.total")}</Copy>
         </View>
         <Copy variant="label">{bill.number}</Copy>
-        <Copy variant="supporting" style={{ color: color.muted }}>{t("mobile.aftercare.billDates", { sent: format.lines(bill.issuedAt, read.job.siteZone)?.site ?? "", due: format.lines(bill.dueAt, read.job.siteZone)?.site ?? "" })}</Copy>
+        {bill.activeDeferral && <Copy>{t("mobile.aftercare.billHold", { amount: format.money(bill.activeDeferral.amountMinor, bill.currency), time: format.lines(bill.activeDeferral.reviewAt, read.job.siteZone)?.site ?? "" })}</Copy>}
+        <Copy variant="supporting" style={{ color: color.muted }}>{standing === "held" ? t("mobile.aftercare.billSent", { sent: format.lines(bill.issuedAt, read.job.siteZone)?.site ?? "" })
+          : t("mobile.aftercare.billDates", { sent: format.lines(bill.issuedAt, read.job.siteZone)?.site ?? "", due: format.lines(bill.dueAt, read.job.siteZone)?.site ?? "" })}</Copy>
         {bill.matchesApprovedScope && <Copy variant="supporting" style={{ color: color.successInk }}>✓ {t("mobile.aftercare.matches")}</Copy>}
         {bill.openCases.map(item => <Button key={item.id} variant="quiet" label={t("mobile.aftercare.caseOpen", { reference: item.reference })} onPress={() => onNavigate(`${root}/case/${item.id}`)} />)}
         <Copy variant="label" accessibilityRole="header">{t("mobile.aftercare.lines")}</Copy>

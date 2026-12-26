@@ -1,4 +1,4 @@
-import type { PaidRecordKind } from "./states";
+import type { BillState, PaidRecordKind } from "./states";
 
 export const AFTERCARE_TARGETS = {
   signOffReminderCalendarDays: 3,
@@ -32,3 +32,16 @@ export const CASE_EVENT_KINDS = [
   "reported", "reporter_update", "acknowledged", "substantive_update", "correction_requested", "resolved", "closed", "provider_packet",
 ] as const;
 export const BILL_DEFERRAL_DISPOSITIONS = ["resume_collection", "invoice_correction", "refund_instruction"] as const;
+
+/**
+ * What a bill asks of its customer. Collection on hold for the whole total asks for nothing, and a partial hold
+ * leaves the rest due.
+ */
+export function billStanding(bill: {
+  state: BillState; totalMinor: number; outcome: { status: BillPaymentStatus }; activeDeferral: { amountMinor: number } | null;
+}) {
+  if (bill.outcome.status !== "due") return bill.outcome.status;
+  if (bill.state !== "issued") return "replaced";
+  if (!bill.activeDeferral) return "due";
+  return bill.activeDeferral.amountMinor < bill.totalMinor ? "partly_held" : "held";
+}

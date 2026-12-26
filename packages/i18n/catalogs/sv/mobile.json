@@ -5,6 +5,8 @@
   "mobile.aftercare.bill": "Faktura och betalningshistorik",
   "mobile.aftercare.billDates": "Skickad {sent} · förfaller {due}",
   "mobile.aftercare.billDue": "Faktura att betala",
+  "mobile.aftercare.billHold": "{amount} av den här fakturan är pausat. Nästa granskning: {time}.",
+  "mobile.aftercare.billSent": "Skickad {sent}",
   "mobile.aftercare.caseOpen": "Öppet ärende · {reference}",
   "mobile.aftercare.checking": "Kontrollerar resultatet…",
   "mobile.aftercare.checkingTransfer": "Kontrollerar med utföraren · betala inte igen",

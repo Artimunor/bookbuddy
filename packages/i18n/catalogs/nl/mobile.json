@@ -5,6 +5,8 @@
   "mobile.aftercare.bill": "Factuur- en betaaloverzicht",
   "mobile.aftercare.billDates": "Verzonden {sent} · vervaldatum {due}",
   "mobile.aftercare.billDue": "Factuur te betalen",
+  "mobile.aftercare.billHold": "{amount} van deze factuur staat in de wacht. Volgende beoordeling: {time}.",
+  "mobile.aftercare.billSent": "Verzonden {sent}",
   "mobile.aftercare.caseOpen": "Melding open · {reference}",
   "mobile.aftercare.checking": "Resultaat controleren…",
   "mobile.aftercare.checkingTransfer": "Controleren bij aanbieder · betaal niet nogmaals",

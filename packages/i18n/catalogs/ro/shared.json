@@ -152,7 +152,7 @@
   "shared.notice.billChecking": "Plata este verificată",
   "shared.notice.billCollectionDeferred": "Încasare amânată",
   "shared.notice.billCollectionReleased": "Încasare reluată",
-  "shared.notice.billDue": "Factură scadentă",
+  "shared.notice.billDue": "Plată neînregistrată",
   "shared.notice.billIssued": "Factură emisă",
   "shared.notice.billPaid": "Factură plătită",
   "shared.notice.caseAcknowledgementDue": "Problema trebuie confirmată",

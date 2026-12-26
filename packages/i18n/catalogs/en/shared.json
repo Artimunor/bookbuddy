@@ -152,7 +152,7 @@
   "shared.notice.billChecking": "Payment being checked",
   "shared.notice.billCollectionDeferred": "Payment collection deferred",
   "shared.notice.billCollectionReleased": "Payment collection resumed",
-  "shared.notice.billDue": "Bill due",
+  "shared.notice.billDue": "Payment not recorded",
   "shared.notice.billIssued": "Bill issued",
   "shared.notice.billPaid": "Bill paid",
   "shared.notice.caseAcknowledgementDue": "Problem needs acknowledging",

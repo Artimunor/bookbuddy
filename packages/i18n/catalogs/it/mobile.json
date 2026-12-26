@@ -5,6 +5,8 @@
   "mobile.aftercare.bill": "Fattura e registro pagamenti",
   "mobile.aftercare.billDates": "Inviata il {sent} · scadenza {due}",
   "mobile.aftercare.billDue": "Fattura da pagare",
+  "mobile.aftercare.billHold": "{amount} di questa fattura è in sospeso. Prossima verifica: {time}.",
+  "mobile.aftercare.billSent": "Inviata il {sent}",
   "mobile.aftercare.caseOpen": "Pratica aperta · {reference}",
   "mobile.aftercare.checking": "Verifica dell’esito…",
   "mobile.aftercare.checkingTransfer": "Verifica con il fornitore · non pagare di nuovo",

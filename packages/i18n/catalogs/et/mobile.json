@@ -5,6 +5,8 @@
   "mobile.aftercare.bill": "Arve ja maksekirje",
   "mobile.aftercare.billDates": "Saadetud {sent} · tähtaeg {due}",
   "mobile.aftercare.billDue": "Arve ootab tasumist",
+  "mobile.aftercare.billHold": "{amount} sellest arvest on ootel. Järgmine ülevaatus: {time}.",
+  "mobile.aftercare.billSent": "Saadetud {sent}",
   "mobile.aftercare.caseOpen": "Juhtum avatud · {reference}",
   "mobile.aftercare.checking": "Tulemuse kontrollimine…",
   "mobile.aftercare.checkingTransfer": "Kontrollime teenusepakkujaga · ära maksa uuesti",

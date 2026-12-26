@@ -152,7 +152,7 @@
   "shared.notice.billChecking": "Zahlung wird geprüft",
   "shared.notice.billCollectionDeferred": "Zahlungseinzug aufgeschoben",
   "shared.notice.billCollectionReleased": "Zahlungseinzug wieder aufgenommen",
-  "shared.notice.billDue": "Rechnung fällig",
+  "shared.notice.billDue": "Zahlung nicht erfasst",
   "shared.notice.billIssued": "Rechnung gestellt",
   "shared.notice.billPaid": "Rechnung bezahlt",
   "shared.notice.caseAcknowledgementDue": "Problem muss bestätigt werden",

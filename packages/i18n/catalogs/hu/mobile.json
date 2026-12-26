@@ -5,6 +5,8 @@
   "mobile.aftercare.bill": "Számla és fizetési bizonylat",
   "mobile.aftercare.billDates": "Elküldve: {sent} · esedékes: {due}",
   "mobile.aftercare.billDue": "Fizetendő számla",
+  "mobile.aftercare.billHold": "A számlából {amount} függőben van. Következő felülvizsgálat: {time}.",
+  "mobile.aftercare.billSent": "Elküldve: {sent}",
   "mobile.aftercare.caseOpen": "Nyitott ügy · {reference}",
   "mobile.aftercare.checking": "Eredmény ellenőrzése…",
   "mobile.aftercare.checkingTransfer": "Egyeztetés a szolgáltatóval · ne fizess újra",

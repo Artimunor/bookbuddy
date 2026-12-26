@@ -152,7 +152,7 @@
   "shared.notice.billChecking": "Greiðsla í athugun",
   "shared.notice.billCollectionDeferred": "Innheimtu frestað",
   "shared.notice.billCollectionReleased": "Innheimta hafin á ný",
-  "shared.notice.billDue": "Reikningur á gjalddaga",
+  "shared.notice.billDue": "Greiðsla ekki skráð",
   "shared.notice.billIssued": "Reikningur gefinn út",
   "shared.notice.billPaid": "Reikningur greiddur",
   "shared.notice.caseAcknowledgementDue": "Vandamál þarf staðfestingu",

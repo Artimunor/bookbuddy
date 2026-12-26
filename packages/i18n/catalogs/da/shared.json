@@ -152,7 +152,7 @@
   "shared.notice.billChecking": "Betaling kontrolleres",
   "shared.notice.billCollectionDeferred": "Opkrævning udskudt",
   "shared.notice.billCollectionReleased": "Opkrævning genoptaget",
-  "shared.notice.billDue": "Regning forfalden",
+  "shared.notice.billDue": "Betaling ikke registreret",
   "shared.notice.billIssued": "Regning udstedt",
   "shared.notice.billPaid": "Regning betalt",
   "shared.notice.caseAcknowledgementDue": "Problem skal bekræftes",

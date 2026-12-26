@@ -5,6 +5,8 @@
   "mobile.aftercare.bill": "Сметка и данни за плащане",
   "mobile.aftercare.billDates": "Изпратена на {sent} · падеж {due}",
   "mobile.aftercare.billDue": "Дължима сметка",
+  "mobile.aftercare.billHold": "{amount} от тази сметка е задържана. Следващ преглед: {time}.",
+  "mobile.aftercare.billSent": "Изпратена на {sent}",
   "mobile.aftercare.caseOpen": "Отворен случай · {reference}",
   "mobile.aftercare.checking": "Проверява се резултатът…",
   "mobile.aftercare.checkingTransfer": "Проверяваме с изпълнителя · не плащайте отново",

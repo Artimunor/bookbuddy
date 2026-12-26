@@ -152,7 +152,7 @@
   "shared.notice.billChecking": "Betalingen kontrolleres",
   "shared.notice.billCollectionDeferred": "Innkreving utsatt",
   "shared.notice.billCollectionReleased": "Innkreving gjenopptatt",
-  "shared.notice.billDue": "Regning forfalt",
+  "shared.notice.billDue": "Betaling ikke registrert",
   "shared.notice.billIssued": "Regning utstedt",
   "shared.notice.billPaid": "Regning betalt",
   "shared.notice.caseAcknowledgementDue": "Problemet må bekreftes",

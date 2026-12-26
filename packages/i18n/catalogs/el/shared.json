@@ -152,7 +152,7 @@
   "shared.notice.billChecking": "Η πληρωμή ελέγχεται",
   "shared.notice.billCollectionDeferred": "Η είσπραξη αναβλήθηκε",
   "shared.notice.billCollectionReleased": "Η είσπραξη συνεχίστηκε",
-  "shared.notice.billDue": "Ο λογαριασμός είναι ληξιπρόθεσμος",
+  "shared.notice.billDue": "Η πληρωμή δεν καταγράφηκε",
   "shared.notice.billIssued": "Εκδόθηκε λογαριασμός",
   "shared.notice.billPaid": "Ο λογαριασμός πληρώθηκε",
   "shared.notice.caseAcknowledgementDue": "Το πρόβλημα χρειάζεται επιβεβαίωση",

@@ -281,7 +281,6 @@ function BillCard({ bill, payee, sent, paid, siteZone, ready, canSwitchToProvide
         {preview && <>
           <Copy variant="sectionTitle">{amount}</Copy>
           <Copy>{t("mobile.aftercare.due")}</Copy>
-          {payee && <Copy>{t("mobile.aftercare.payDirect", { provider: payee })}</Copy>}
         </>}
       </Card>
       {canSwitchToProvider && <Card>

@@ -5,6 +5,8 @@
   "mobile.aftercare.bill": "Λογαριασμός και αρχείο πληρωμής",
   "mobile.aftercare.billDates": "Εστάλη {sent} · λήξη {due}",
   "mobile.aftercare.billDue": "Οφειλόμενος λογαριασμός",
+  "mobile.aftercare.billHold": "Ποσό {amount} από αυτόν τον λογαριασμό είναι σε αναμονή. Επόμενος έλεγχος: {time}.",
+  "mobile.aftercare.billSent": "Εστάλη {sent}",
   "mobile.aftercare.caseOpen": "Ανοιχτή υπόθεση · {reference}",
   "mobile.aftercare.checking": "Έλεγχος αποτελέσματος…",
   "mobile.aftercare.checkingTransfer": "Γίνεται έλεγχος με τον πάροχο · μην πληρώσετε ξανά",

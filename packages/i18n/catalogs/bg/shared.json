@@ -152,7 +152,7 @@
   "shared.notice.billChecking": "Плащането се проверява",
   "shared.notice.billCollectionDeferred": "Събирането на плащането е отложено",
   "shared.notice.billCollectionReleased": "Събирането на плащането е подновено",
-  "shared.notice.billDue": "Фактурата е дължима",
+  "shared.notice.billDue": "Плащането не е отбелязано",
   "shared.notice.billIssued": "Фактурата е издадена",
   "shared.notice.billPaid": "Фактурата е платена",
   "shared.notice.caseAcknowledgementDue": "Проблемът изисква потвърждение",

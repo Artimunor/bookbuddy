@@ -152,7 +152,7 @@
   "shared.notice.billChecking": "Platba sa overuje",
   "shared.notice.billCollectionDeferred": "Výber platby odložený",
   "shared.notice.billCollectionReleased": "Výber platby obnovený",
-  "shared.notice.billDue": "Faktúra na úhradu",
+  "shared.notice.billDue": "Platba nezaznamenaná",
   "shared.notice.billIssued": "Faktúra vystavená",
   "shared.notice.billPaid": "Faktúra zaplatená",
   "shared.notice.caseAcknowledgementDue": "Problém čaká na potvrdenie",

@@ -152,7 +152,7 @@
   "shared.notice.billChecking": "A fizetés ellenőrzés alatt",
   "shared.notice.billCollectionDeferred": "Beszedés elhalasztva",
   "shared.notice.billCollectionReleased": "Beszedés folytatva",
-  "shared.notice.billDue": "Számla esedékes",
+  "shared.notice.billDue": "Fizetés nincs rögzítve",
   "shared.notice.billIssued": "Számla kiállítva",
   "shared.notice.billPaid": "Számla kifizetve",
   "shared.notice.caseAcknowledgementDue": "A problémát nyugtázni kell",

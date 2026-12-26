@@ -5,6 +5,8 @@
   "mobile.aftercare.bill": "Regning og betalingsoversigt",
   "mobile.aftercare.billDates": "Sendt {sent} · forfalder {due}",
   "mobile.aftercare.billDue": "Regning forfalden",
+  "mobile.aftercare.billHold": "{amount} af denne regning er sat i bero. Næste gennemgang: {time}.",
+  "mobile.aftercare.billSent": "Sendt {sent}",
   "mobile.aftercare.caseOpen": "Sag åben · {reference}",
   "mobile.aftercare.checking": "Tjekker resultatet…",
   "mobile.aftercare.checkingTransfer": "Tjekker med udbyderen · betal ikke igen",
