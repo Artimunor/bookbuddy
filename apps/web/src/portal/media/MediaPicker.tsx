@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Button, Card, Glyph } from "../../ui";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { Button, Glyph } from "../../ui";
 import { usePortal } from "../now/common";
 import { canRecordVoice, captureVoice } from "./capture";
 import { preparePhoto, prepareVoice, uploadMedia, type PendingMedia } from "./upload";
@@ -62,44 +62,57 @@ export function MediaPicker({ caller, parentScopeId, stageId, value, onChange, o
       return [prepareVoice(voice.blob, voice.durationMs)];
     });
   }
-  const photoDisabled = disabled || busy || !!pending.current.length || value.filter(item => item.kind === "photo").length >= 5;
-  return <Card title={t("web.portal.media.title")}><div className="space-y-3">
-    <p className="text-supporting text-muted">{t("web.portal.media.hint")}</p>
+  const titleId = useId();
+  const photoItems = value.filter(item => item.kind === "photo");
+  const voice = value.find(item => item.kind === "voice");
+  const held = pending.current.length > 0;
+  const photoDisabled = disabled || busy || held || photoItems.length >= 5;
+  function removeLabel(title: string) { return `${t("web.portal.media.remove")}: ${title}`; }
+  function remove(id: string) {
+    setPreviews(previous => { const next = new Map(previous); next.delete(id); return next; });
+    onChange(value.filter(entry => entry.id !== id));
+  }
+  return <div className="media-picker" role="group" aria-labelledby={titleId}>
+    <div>
+      <p className="text-label" id={titleId}>{t("web.portal.media.title")}</p>
+      <p className="mt-1 text-supporting text-muted">{t("web.portal.media.hint")}</p>
+    </div>
     <input ref={input} hidden type="file" accept="image/*" multiple disabled={photoDisabled}
       onChange={event => { photos(event.currentTarget.files); event.currentTarget.value = ""; }} />
-    <div className="flex flex-wrap gap-3">
-      <Button variant="secondary" disabled={photoDisabled} onClick={() => input.current?.click()}><Glyph name="photo" />{t("web.portal.media.addPhotos")}</Button>
-      {canRecordVoice() && (stopRecording ? <Button onClick={stopRecording}>{t("web.portal.media.stop")}</Button>
-        : <Button variant="secondary" disabled={disabled || busy || !!pending.current.length || value.some(item => item.kind === "voice")} onClick={start}>{t("web.portal.media.record")}</Button>)}
-    </div>
+    <ul className="media-tiles">
+      {photoItems.map((item, index) => {
+        const title = `${t("web.portal.media.photo")} ${index + 1}`;
+        const preview = previews.get(item.id);
+        return <li key={item.id}>
+          <div className="media-tile">{preview ? <PhotoPreview blob={preview} title={title} /> : <><Glyph name="photo" />{title}</>}</div>
+          <button type="button" className="media-remove" aria-label={removeLabel(title)} disabled={disabled || busy} onClick={() => remove(item.id)}><span><Glyph name="cancel" /></span></button>
+        </li>;
+      })}
+      {photoItems.length < 5 && <li><button type="button" className="media-add" disabled={photoDisabled} onClick={() => input.current?.click()}><Glyph name="photo" />{t("web.portal.media.addPhotos")}</button></li>}
+      {voice ? <li>
+        <div className="media-tile"><Glyph name="mic" />{t("web.portal.media.voice")}</div>
+        <button type="button" className="media-remove" aria-label={removeLabel(t("web.portal.media.voice"))} disabled={disabled || busy} onClick={() => remove(voice.id)}><span><Glyph name="cancel" /></span></button>
+      </li> : canRecordVoice() && !stopRecording && <li><button type="button" className="media-add" disabled={disabled || busy || held} onClick={start}><Glyph name="mic" />{t("web.portal.media.record")}</button></li>}
+    </ul>
+    {stopRecording && <div className="media-recording">
+      <Glyph name="mic" /><p className="text-supporting" role="status">{t("web.portal.media.recording")}</p>
+      <Button variant="secondary" onClick={stopRecording}>{t("web.portal.media.stop")}</Button>
+    </div>}
     {busy && !stopRecording && <p className="text-supporting text-muted" role="status">{t("web.portal.media.uploading")}</p>}
     {failed && <p className="text-supporting text-critical-ink" role="alert">{t("web.portal.media.failed")}</p>}
-    {failed && pending.current.length > 0 && <div className="flex flex-wrap gap-3">
+    {failed && held && <div className="flex flex-wrap gap-3">
       <Button variant="secondary" disabled={disabled || busy} onClick={() => void run(async () => pending.current)}>{t("web.portal.media.retry")}</Button>
       <Button variant="text" disabled={busy} onClick={() => { pending.current = []; batchStage.current = null; setFailed(false); }}>{t("web.portal.media.remove")}</Button>
     </div>}
-    {value.length > 0 && <ul className="bb-inset-list">{value.map((item, index) => {
-      const title = `${item.kind === "photo" ? t("web.portal.media.photo") : t("web.portal.media.voice")} ${index + 1}`;
-      const preview = previews.get(item.id);
-      return <li key={item.id} className="flex flex-wrap items-center gap-3">
-        {preview ? <PhotoPreview blob={preview} /> : <span className="bb-stamp-icon"><Glyph name={item.kind === "photo" ? "photo" : "message"} /></span>}
-        <span className="text-label">{title}</span>
-        <Button variant="text" className="ms-auto" aria-label={`${t("web.portal.media.remove")}: ${title}`} disabled={disabled || busy}
-          onClick={() => {
-            if (preview) setPreviews(previous => { const next = new Map(previous); next.delete(item.id); return next; });
-            onChange(value.filter(entry => entry.id !== item.id));
-          }}>{t("web.portal.media.remove")}</Button>
-      </li>;
-    })}</ul>}
-  </div></Card>;
+  </div>;
 }
 
-function PhotoPreview({ blob }: { blob: Blob }) {
+function PhotoPreview({ blob, title }: { blob: Blob; title: string }) {
   const [src, setSrc] = useState<string>();
   useEffect(() => {
     const url = URL.createObjectURL(blob);
     setSrc(url);
     return () => URL.revokeObjectURL(url);
   }, [blob]);
-  return src ? <img className="bb-stamp-photo" src={src} alt="" width={64} height={64} /> : null;
+  return src ? <img src={src} alt={title} /> : null;
 }
