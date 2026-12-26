@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { localizedPath } from "../../entry/public-paths";
 import { BrandLockup } from "../../public/brand";
-import { LocaleDropdown } from "../../public/LocaleDropdown";
+import { appLanguages, LocaleDropdown } from "../../public/LocaleDropdown";
 import { ActionLink, Button, Card, CodeField, Dock, ErrorState, LoadingState, Select, SwitchRow, TextField, TwoClock } from "../../ui";
 import { useClock } from "../clock";
 import { useOffline } from "../offline";
@@ -43,8 +43,9 @@ function Frame({ step, children }: { step: 1 | 2 | 3; children: ReactNode }) {
             </Link>
             {!bootstrap && (
               <LocaleDropdown
-                currentTag={locale}
+                value={locale}
                 label={t("web.public.nav.language")}
+                options={appLanguages}
                 onSelect={setGuestLocale}
               />
             )}

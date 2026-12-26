@@ -1,25 +1,33 @@
-import { enabledLocales, type LocaleTag } from "@plannearby/i18n/locales";
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { enabledLocales, type LocaleFlag, type LocaleTag } from "@plannearby/i18n/locales";
+import { useId, useRef, useState, type KeyboardEvent } from "react";
+import { flushSync } from "react-dom";
 import { Link } from "react-router";
 import { FlagIcon } from "./flags";
-import { saveLocalePreference } from "./locale";
 
-type BaseProps = {
-  currentTag: LocaleTag;
+export type LanguageOption<T extends string = string> = {
+  value: T;
+  name: string;
+  flag?: LocaleFlag;
+  /** Set only when `name` is written in that language. */
+  lang?: string;
+};
+
+export const appLanguages: readonly LanguageOption<LocaleTag>[] = enabledLocales.map(
+  ({ tag, autonym, flag }) => ({ value: tag, name: autonym, flag, lang: tag }),
+);
+
+export type LocaleDropdownProps<T extends string> = {
   label: string;
-};
-
-type LinkModeProps = BaseProps & {
-  hrefFor: (tag: LocaleTag) => string;
-  onSelect?: (tag: LocaleTag) => void;
-};
-
-type ActionModeProps = BaseProps & {
-  hrefFor?: undefined;
-  onSelect: (tag: LocaleTag) => void;
-};
-
-export type LocaleDropdownProps = LinkModeProps | ActionModeProps;
+  value: T;
+  options: readonly LanguageOption<T>[];
+  /** A labelled form control in place of the flag-only header button. */
+  field?: boolean;
+  hint?: string;
+  disabled?: boolean;
+} & (
+  | { hrefFor: (value: T) => string; onSelect?: (value: T) => void }
+  | { hrefFor?: undefined; onSelect: (value: T) => void }
+);
 
 function ChevronDownIcon() {
   return (
@@ -55,145 +63,158 @@ function CheckIcon() {
   );
 }
 
-export function LocaleDropdown({ currentTag, label, hrefFor, onSelect }: LocaleDropdownProps) {
+function OptionFlag({ flag, className }: { flag: LocaleFlag | undefined; className: string }) {
+  if (flag) return <FlagIcon code={flag} className={className} />;
+  return (
+    <svg
+      className={`pn-flag ${className}`}
+      viewBox="0 0 24 18"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <circle cx="12" cy="9" r="7.5" />
+      <path d="M4.5 9h15M12 1.5c4 4 4 11 0 15-4-4-4-11 0-15" />
+    </svg>
+  );
+}
+
+export function LocaleDropdown<T extends string>({
+  label,
+  value,
+  options,
+  field = false,
+  hint,
+  disabled,
+  hrefFor,
+  onSelect,
+}: LocaleDropdownProps<T>) {
   const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const menuId = useId();
-  const current = enabledLocales.find((entry) => entry.tag === currentTag) ?? enabledLocales[0]!;
+  const id = useId();
+  const triggerId = `${id}-trigger`;
+  const panelId = `${id}-panel`;
+  const hintId = `${id}-hint`;
+  const selected = options.find((entry) => entry.value === value) ?? options[0]!;
+  const name = `${label}: ${selected.name}`;
 
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-        triggerRef.current?.focus();
-      }
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open]);
+  function close() {
+    panelRef.current?.hidePopover();
+    triggerRef.current?.focus();
+  }
 
-  function focusItem(index: number) {
-    const items = menuRef.current?.querySelectorAll<HTMLElement>("[data-locale-option]");
-    if (!items?.length) return;
-    const clamped = ((index % items.length) + items.length) % items.length;
-    items[clamped]?.focus();
+  function choose(next: T) {
+    close();
+    onSelect?.(next);
   }
 
   function handleTriggerKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
-      setOpen(true);
-      requestAnimationFrame(() => {
-        const currentIndex = enabledLocales.findIndex((entry) => entry.tag === current.tag);
-        focusItem(currentIndex >= 0 ? currentIndex : 0);
-      });
+      panelRef.current?.togglePopover(true);
     }
   }
 
-  function handleMenuKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const items = menuRef.current?.querySelectorAll<HTMLElement>("[data-locale-option]");
-    if (!items?.length) return;
-    const active = Array.prototype.indexOf.call(items, document.activeElement);
-    if (event.key === "ArrowDown") {
+  function handlePanelKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    // Focusing the trigger first lets Tab carry on from it.
+    if (event.key === "Tab") return close();
+    if (event.key === "Escape") {
       event.preventDefault();
-      focusItem(active + 1);
-    } else if (event.key === "ArrowUp") {
-      event.preventDefault();
-      focusItem(active - 1);
-    } else if (event.key === "Home") {
-      event.preventDefault();
-      focusItem(0);
-    } else if (event.key === "End") {
-      event.preventDefault();
-      focusItem(items.length - 1);
+      return close();
     }
-  }
-
-  function choose(tag: LocaleTag) {
-    saveLocalePreference(tag);
-    onSelect?.(tag);
-    setOpen(false);
+    const menu = menuRef.current;
+    if (!menu) return;
+    const items = Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitemradio"]'));
+    const count = items.length;
+    const active = items.indexOf(document.activeElement as HTMLElement);
+    const columns = getComputedStyle(menu).gridTemplateColumns.split(" ").length;
+    let next: number;
+    if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = count - 1;
+    else if (event.key === "ArrowRight") next = (active + 1) % count;
+    else if (event.key === "ArrowLeft") next = (active - 1 + count) % count;
+    else if (event.key === "ArrowDown") next = active + columns < count ? active + columns : active % columns;
+    else if (event.key === "ArrowUp")
+      next = active >= columns ? active - columns : active + columns * Math.floor((count - 1 - active) / columns);
+    else return;
+    event.preventDefault();
+    items[next]?.focus();
   }
 
   return (
-    <div ref={rootRef} className="pn-locale-dropdown" data-open={open ? "true" : undefined}>
+    <div className={field ? "pn-locale-dropdown bb-field" : "pn-locale-dropdown"} data-open={open ? "true" : undefined}>
+      {field && <label htmlFor={triggerId} className="text-label">{label}</label>}
       <button
         ref={triggerRef}
+        id={triggerId}
         type="button"
-        className="pn-locale-trigger"
-        aria-label={`${label}: ${current.autonym}`}
-        title={`${label}: ${current.autonym}`}
+        className={field ? "bb-input pn-locale-field" : "pn-locale-trigger"}
+        popoverTarget={panelId}
+        disabled={disabled}
+        aria-label={name}
+        aria-describedby={hint ? hintId : undefined}
+        title={field ? undefined : name}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-controls={menuId}
-        onClick={() => setOpen((prev) => !prev)}
+        aria-controls={panelId}
         onKeyDown={handleTriggerKeyDown}
       >
-        <FlagIcon code={current.flag} className="pn-locale-trigger-flag" />
+        <OptionFlag flag={selected.flag} className="pn-locale-trigger-flag" />
+        {field && <span className="pn-locale-option-name" lang={selected.lang}>{selected.name}</span>}
         <ChevronDownIcon />
       </button>
+      {hint && <p id={hintId} className="text-supporting text-muted">{hint}</p>}
 
-      {open && (
-        <div
-          ref={menuRef}
-          id={menuId}
-          role="menu"
-          aria-label={label}
-          className="pn-locale-menu"
-          onKeyDown={handleMenuKeyDown}
-        >
-          {enabledLocales.map((entry) => {
-            const active = entry.tag === current.tag;
-            const content = (
-              <>
-                <FlagIcon code={entry.flag} className="pn-locale-option-flag" />
-                <span className="pn-locale-option-name">{entry.autonym}</span>
-                {active && <CheckIcon />}
-              </>
-            );
-            if (hrefFor) {
-              return (
-                <Link
-                  key={entry.tag}
-                  to={hrefFor(entry.tag)}
-                  role="menuitemradio"
-                  aria-checked={active}
-                  lang={entry.tag}
-                  data-locale-option=""
-                  className={`pn-locale-option${active ? " is-active" : ""}`}
-                  onClick={() => choose(entry.tag)}
-                >
-                  {content}
-                </Link>
-              );
-            }
-            return (
-              <button
-                key={entry.tag}
-                type="button"
-                role="menuitemradio"
-                aria-checked={active}
-                lang={entry.tag}
-                data-locale-option=""
-                className={`pn-locale-option${active ? " is-active" : ""}`}
-                onClick={() => choose(entry.tag)}
-              >
-                {content}
-              </button>
-            );
-          })}
-        </div>
-      )}
+      <div
+        ref={panelRef}
+        id={panelId}
+        popover="auto"
+        className="pn-locale-panel"
+        onKeyDown={handlePanelKeyDown}
+        onBeforeToggle={(event) => {
+          // The panel must have its content before it is shown and positioned.
+          if (event.newState === "open") flushSync(() => setOpen(true));
+        }}
+        onToggle={(event) => {
+          if (event.newState === "open") {
+            menuRef.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
+          } else setOpen(false);
+        }}
+      >
+        {open && (
+          <>
+            <p className="pn-locale-heading" aria-hidden="true">{label}</p>
+            <div ref={menuRef} role="menu" aria-label={label} className="pn-locale-menu">
+              {options.map((entry) => {
+                const active = entry === selected;
+                const props = {
+                  role: "menuitemradio",
+                  "aria-checked": active,
+                  lang: entry.lang,
+                  className: "pn-locale-option",
+                  onClick: () => choose(entry.value),
+                };
+                const content = (
+                  <>
+                    <OptionFlag flag={entry.flag} className="pn-locale-option-flag" />
+                    <span className="pn-locale-option-name">{entry.name}</span>
+                    {active && <CheckIcon />}
+                  </>
+                );
+                return hrefFor ? (
+                  <Link key={entry.value} to={hrefFor(entry.value)} {...props}>{content}</Link>
+                ) : (
+                  <button key={entry.value} type="button" {...props}>{content}</button>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </div>
     </div>
   );
 }

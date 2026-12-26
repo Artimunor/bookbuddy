@@ -5,7 +5,7 @@ import { renderToStaticMarkup, renderToString } from "react-dom/server";
 import { createStaticHandler, createStaticRouter, MemoryRouter, StaticRouterProvider } from "react-router";
 import { routes } from "../entry/routes";
 import { FlagIcon } from "./flags";
-import { LocaleDropdown } from "./LocaleDropdown";
+import { appLanguages, LocaleDropdown } from "./LocaleDropdown";
 
 test("every enabled EU and EFTA locale renders a non-empty inline SVG flag", () => {
   expect(enabledLocales).toHaveLength(27);
@@ -23,9 +23,10 @@ test("closed LocaleDropdown trigger displays only the selected language flag wit
       MemoryRouter,
       null,
       createElement(LocaleDropdown, {
-        currentTag: "pt-PT",
+        value: "pt-PT",
         label: "Idioma",
-        hrefFor: (tag) => `/${tag}/`,
+        options: appLanguages,
+        hrefFor: (tag: string) => `/${tag}/`,
       }),
     ),
   );
@@ -37,6 +38,25 @@ test("closed LocaleDropdown trigger displays only the selected language flag wit
   expect(html).toContain('aria-label="Idioma: Português"');
   expect(html).toContain('aria-haspopup="menu"');
   expect(html).toContain('aria-expanded="false"');
+});
+
+test("the form-field picker is named by its label and choice, and stays shut while a save runs", () => {
+  const html = renderToStaticMarkup(
+    createElement(LocaleDropdown, {
+      field: true,
+      value: "de",
+      label: "App language",
+      hint: "Hint",
+      options: appLanguages,
+      disabled: true,
+      onSelect: () => {},
+    }),
+  );
+  const trigger = /<button [^>]*>/.exec(html)![0];
+  expect(trigger).toContain('aria-label="App language: Deutsch"');
+  expect(trigger).toContain('disabled=""');
+  expect(html).toContain(`<label for="${/ id="([^"]+)"/.exec(trigger)![1]}"`);
+  expect(html).toContain(`<p id="${/aria-describedby="([^"]+)"/.exec(trigger)![1]}"`);
 });
 
 test("public layout renders flag dropdown in header and all 27 EU and EFTA languages with flags in footer", async () => {

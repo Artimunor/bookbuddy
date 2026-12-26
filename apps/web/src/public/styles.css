@@ -298,9 +298,16 @@
   }
 
   .pn-locale-dropdown {
-    position: relative;
+    anchor-scope: --pn-locale;
+  }
+
+  .pn-locale-dropdown:not(.bb-field) {
     display: inline-flex;
     align-items: center;
+  }
+
+  .pn-locale-dropdown > button {
+    anchor-name: --pn-locale;
   }
 
   .pn-locale-trigger {
@@ -315,13 +322,43 @@
     background: var(--beacon-color-surface);
     color: var(--beacon-color-ink);
     cursor: pointer;
-    transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+    transition: background-color 140ms ease, border-color 140ms ease;
   }
 
-  .pn-locale-trigger:hover,
+  .pn-locale-trigger:is(:hover, :active),
   .pn-locale-dropdown[data-open="true"] .pn-locale-trigger {
     background: var(--beacon-color-subtle);
     border-color: var(--beacon-color-outline);
+  }
+
+  .pn-locale-field {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    text-align: start;
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease;
+  }
+
+  /* `.bb-input:read-only` matches every button, so the enabled fill has to be restated. */
+  .pn-locale-field.bb-input:enabled {
+    background: var(--beacon-color-surface);
+  }
+
+  .pn-locale-field.bb-input:enabled:is(:hover, :active),
+  .pn-locale-dropdown[data-open="true"] .pn-locale-field {
+    background: var(--beacon-color-subtle);
+    border-color: var(--beacon-color-brand-ink);
+  }
+
+  .pn-locale-field:disabled {
+    color: var(--beacon-color-muted);
+    cursor: not-allowed;
+  }
+
+  .pn-locale-trigger:focus-visible {
+    outline: var(--beacon-focus-ring-width) solid var(--beacon-color-focus-ring);
+    outline-offset: var(--beacon-focus-ring-gap);
   }
 
   .pn-locale-trigger-flag {
@@ -342,64 +379,114 @@
     color: var(--beacon-color-ink);
   }
 
-  .pn-locale-menu {
-    position: absolute;
-    inset-block-start: calc(100% + 0.5rem);
-    inset-inline-end: 0;
-    z-index: 60;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.2rem;
-    inline-size: min(29rem, calc(100vw - 1.5rem));
-    max-block-size: min(39rem, calc(100dvh - 5.5rem));
-    overflow-y: auto;
+  /* A popover, so the top layer keeps it clear of cards and sticky bars: a bottom sheet on a
+     phone, hung from its trigger where there is room and anchor positioning exists. */
+  .pn-locale-panel {
+    --pn-entry-offset: 0.75rem;
+    position: fixed;
+    inset: auto 0 0;
+    margin: 0 auto;
+    inline-size: min(34rem, 100%);
+    max-block-size: min(44rem, 100dvh - env(safe-area-inset-top) - 4.5rem);
+    padding: 1.25rem max(1rem, env(safe-area-inset-right)) calc(1rem + env(safe-area-inset-bottom))
+      max(1rem, env(safe-area-inset-left));
+    overflow: auto;
     overscroll-behavior: contain;
-    padding: 0.45rem;
-    border-radius: 1.15rem;
+    scroll-padding-block: 0.75rem;
     border: 1px solid var(--beacon-color-separator);
+    border-radius: var(--radius-card) var(--radius-card) 0 0;
     background: var(--beacon-color-surface);
+    color: var(--beacon-color-ink);
     box-shadow: 0 22px 48px -14px rgba(9, 29, 23, 0.26), 0 4px 12px -4px rgba(9, 29, 23, 0.12);
   }
 
-  [data-theme="dark"] .pn-locale-menu {
+  [data-theme="dark"] .pn-locale-panel {
     box-shadow: 0 26px 56px -14px rgba(0, 0, 0, 0.65), 0 4px 16px -4px rgba(0, 0, 0, 0.45);
   }
 
-  @media (width < 28rem) {
-    .pn-locale-menu {
-      grid-template-columns: minmax(0, 1fr);
-      inline-size: min(17rem, calc(100vw - 1.5rem));
+  @supports (top: anchor(bottom)) and (position-anchor: --pn-locale) {
+    @media (width >= 600px) {
+      .pn-locale-panel {
+        --pn-entry-offset: 0px;
+        --left: max(1rem, env(safe-area-inset-left));
+        --right: max(1rem, env(safe-area-inset-right));
+        --bottom: max(1rem, env(safe-area-inset-bottom));
+        --width: min(34rem, 100% - var(--left) - var(--right));
+        position-anchor: --pn-locale;
+        left: clamp(var(--left), anchor(right) - var(--width), 100% - var(--width) - var(--right));
+        right: auto;
+        top: clamp(max(0.5rem, env(safe-area-inset-top)), anchor(bottom) + 0.5rem, 100% - var(--bottom) - min(12rem, 50dvh));
+        bottom: var(--bottom);
+        inline-size: var(--width);
+        block-size: auto;
+        max-block-size: max-content;
+        margin: 0;
+        padding: 1.25rem 1rem 1rem;
+        border-radius: 1.15rem;
+      }
+
+      .bb-field > .pn-locale-panel {
+        left: clamp(var(--left), anchor(left), 100% - var(--width) - var(--right));
+      }
     }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .pn-locale-panel:popover-open {
+      animation: pn-locale-enter 160ms ease;
+    }
+  }
+
+  @keyframes pn-locale-enter {
+    from { opacity: 0; translate: 0 var(--pn-entry-offset); }
+  }
+
+  .pn-locale-heading {
+    padding: 0 0.5rem 0.5rem;
+    font-size: 1rem;
+    font-weight: 800;
+  }
+
+  .pn-locale-menu {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+    gap: 0.25rem 0.5rem;
   }
 
   .pn-locale-option {
     display: flex;
     align-items: center;
-    gap: 0.55rem;
-    inline-size: 100%;
-    min-block-size: 2.35rem;
-    padding: 0.4rem 0.6rem;
-    border: 0;
-    border-radius: 0.7rem;
+    gap: 0.5rem;
+    min-inline-size: 0;
+    min-block-size: 2.75rem;
+    padding: 0.5rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-small-tile);
     background: transparent;
     color: var(--beacon-color-ink);
-    font-size: 0.875rem;
-    font-weight: 500;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.4;
     text-align: start;
     text-decoration: none;
     cursor: pointer;
     transition: background-color 120ms ease, color 120ms ease;
   }
 
-  .pn-locale-option:hover,
-  .pn-locale-option:focus-visible {
-    background: var(--beacon-color-subtle);
-  }
-
-  .pn-locale-option.is-active {
+  .pn-locale-option[aria-checked="true"] {
+    border-color: currentColor;
     background: var(--beacon-color-brand-soft);
     color: var(--beacon-color-brand-ink);
-    font-weight: 700;
+  }
+
+  .pn-locale-option:is(:hover, :active) {
+    background: var(--beacon-color-subtle);
+    color: var(--beacon-color-brand-ink);
+  }
+
+  .pn-locale-option:focus-visible {
+    outline: var(--beacon-focus-ring-width) solid var(--beacon-color-focus-ring);
+    outline-offset: -3px;
   }
 
   .pn-locale-option-flag {
@@ -410,15 +497,12 @@
   .pn-locale-option-name {
     flex: 1 1 auto;
     min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
 
   .pn-locale-check {
     inline-size: 0.9rem;
     block-size: 0.9rem;
-    color: var(--beacon-color-brand-ink);
     flex: none;
   }
 

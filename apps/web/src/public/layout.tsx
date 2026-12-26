@@ -5,7 +5,7 @@ import { Link, Outlet, useLoaderData, useLocation } from "react-router";
 import { localizedPath, type PublicPath } from "../entry/public-paths";
 import { BrandLockup } from "./brand";
 import { FlagIcon } from "./flags";
-import { LocaleDropdown } from "./LocaleDropdown";
+import { appLanguages, LocaleDropdown } from "./LocaleDropdown";
 import {
   applyPublicTheme,
   publicPageMeta,
@@ -123,9 +123,11 @@ export function PublicLayout() {
 
           <div className="pn-header-actions">
             <LocaleDropdown
-              currentTag={locale.tag}
+              value={locale.tag}
               label={t("web.public.nav.language")}
+              options={appLanguages}
               hrefFor={(tag) => switchLocalePath(location.pathname, tag)}
+              onSelect={saveLocalePreference}
             />
 
             {mounted && (
