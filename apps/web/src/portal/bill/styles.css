@@ -1,0 +1,61 @@
+.bill-pay { gap: 1.5rem; }
+
+.bill-amount {
+  font-size: var(--text-display);
+  line-height: var(--text-display--line-height);
+  font-weight: var(--text-display--font-weight);
+  letter-spacing: -0.02em;
+}
+.bill-pay .bill-amount {
+  font-size: clamp(var(--text-display), 11vw, 3.5rem);
+  line-height: 1.1;
+}
+.bill-due { margin-block-start: 0.5rem; }
+.bill-due > span:first-child { color: var(--beacon-color-night-muted); }
+
+.bill-hold { display: flex; align-items: start; gap: 0.5rem; color: var(--beacon-color-live); }
+.bill-hold .bb-glyph { inline-size: 1.25rem; block-size: 1.25rem; margin-block-start: 0.125rem; }
+
+.bill-how {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  padding-block-start: 1.5rem;
+  border-block-start: 1px solid var(--beacon-color-night-line);
+}
+.bill-reference {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+}
+.bill-copied { color: var(--beacon-color-live); }
+
+.bill-lines > li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.875rem;
+}
+.bill-lines > li:first-child { padding-block-start: 0.25rem; }
+.bill-lines > li + li { border-block-start: 1px solid var(--beacon-color-separator); }
+.bill-lines > li > div { min-inline-size: 0; }
+.bill-lines > li > bdi { white-space: nowrap; font-weight: 600; }
+.bill-lines > [data-total] { font-size: var(--text-section-title); font-weight: 800; }
+.bill-lines > [data-total] > bdi { font-weight: 800; }
+.bill-match {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin-block-start: 0.25rem;
+  color: var(--beacon-color-success-ink);
+  font-size: var(--text-supporting);
+  line-height: var(--text-supporting--line-height);
+  font-weight: 600;
+}
+.bill-match .bb-glyph { inline-size: 1rem; block-size: 1rem; }
+
+.bill-history > li + li { border-block-start: 1px solid var(--beacon-color-separator); }
+.bill-history .bb-stamp { border-block-start: 0; }
+.bill-reason { padding-inline-start: calc(var(--beacon-stamp-glyph-tile-size) + 0.75rem); padding-block-end: 0.75rem; }
