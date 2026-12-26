@@ -30,7 +30,7 @@ export const Conversation = memo(function Conversation({ page, sent, viewerName,
       {blocks.map(block => block.kind === "updates"
         ? <ul key={block.updates[0]!.id} className="chat-updates">{block.updates.map(({ id, at, update }) => <li key={id}>
           <Glyph name={momentGlyph(update.kind)} />
-          <span><strong>{momentLabel(t, update.kind)}</strong> · <TimeOfDay at={at} zone={zone} /></span>
+          <span><strong>{momentLabel(t, update.kind)}</strong>&nbsp;· <TimeOfDay at={at} zone={zone} /></span>
         </li>)}</ul>
         : <article key={block.message.id} className="chat-message" data-own={block.message.author.own || undefined} data-first={block.first || undefined} data-last={block.last || undefined}
           aria-label={block.message.author.name}>

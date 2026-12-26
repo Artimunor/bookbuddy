@@ -169,10 +169,10 @@ function ThreadPage({ id }: { id: string }) {
     {notSent && offline && <StatusBanner tone="attention" announce="assertive" title={t("web.portal.closeout.failed")} detail={t("web.portal.closeout.offline")} />}
   </>;
   return <Frame current="messages" title={contact?.displayName ?? t("web.portal.closeout.jobChat")} back={{ to: "/portal/messages", label: t("web.portal.closeout.messages") }}
-    context={details && jobPath && <>
-      {others.length > 0 && <><bdi>{others.map(member => member.displayName).join(", ")}</bdi> · </>}
-      <Link className="chat-job" to={jobPath}>{jobTitle(t, details.job.title, details.job.reference)} · <bdi>{details.job.reference}</bdi></Link>
-    </>}
+    context={details && jobPath && <span className="chat-context">
+      <Link className="chat-job" to={jobPath}><span className="chat-trade">{jobTitle(t, details.job.title, details.job.reference)}</span><span className="chat-reference"> · <bdi>{details.job.reference}</bdi></span></Link>
+      {others.length > 0 && <span className="chat-others"> · <bdi>{others.map(member => member.displayName).join(", ")}</bdi></span>}
+    </span>}
     aside={details && <Members details={details} hint={details.canSend && !noMessages} t={t} />}>
     {!details && <>
       {delivery}
