@@ -156,7 +156,9 @@ export function JobHome() {
   const showManage = !!manage && !!(manage.cancel || manage.reportProblem || manage.requestAgain || canWithdraw);
   const now = Date.now();
   const lead = job && claimed(job) ? leadVisit(job, now) : null;
-  const visitPage = job ? jobHomeVisitLinks(job).live : null;
+  const reported = !!job?.visit && (job.visit.status !== null && job.visit.status !== "confirmed" || !!job.visit.source);
+  // A visit whose time is over and that nobody reported on has nothing to open, and would read as another one still to come.
+  const visitPage = job && !lead && reported ? jobHomeVisitLinks(job).live : null;
   const calendar = job ? calendarVisit(job, now) : null;
   const addToCalendar = () => {
     if (!job) return;
@@ -177,10 +179,10 @@ export function JobHome() {
   const crewRow = !!job && (!!job.nextVisit || !!job.foremanName);
   const place = job && [job.reference, job.place.alias, job.siteAddress === undefined ? null : job.siteAddress ?? t("shared.job.addressNotRecorded")].filter(Boolean).join(" · ");
   const side = job && <>
-    {(agreed || crewRow || (visitPage && !lead)) && <Section title={t("web.portal.hub.details")}><RowList>
+    {(agreed || crewRow || visitPage) && <Section title={t("web.portal.hub.details")}><RowList>
       {agreed && <Row lead="calendar" title={t("web.portal.work.visit")} detail={<PortalClock at={agreed.window.startsAt} end={agreed.window.endsAt} zone={job.siteZone} />} to={windows} />}
-      {visitPage && !lead && <Row lead="van" title={t("web.portal.hub.todayVisit")} to={visitPage}
-        detail={job.visit?.status ? visitLabels(t)[job.visit.status] : t("web.portal.schedule.noMoments")} />}
+      {visitPage && <Row lead="van" title={t("web.portal.hub.todayVisit")} to={visitPage}
+        detail={job.visit?.status ? visitLabels(t)[job.visit.status] : t("web.portal.schedule.quiet")} />}
       {calendar && !bookedLead && <Row lead="calendar" title={t("web.portal.hub.addToCalendar")} onClick={addToCalendar} />}
       {crewRow && <Row lead="crew" title={t("web.portal.work.crew")} detail={job.foremanName ?? t("web.portal.work.noCrew")} />}
     </RowList></Section>}
