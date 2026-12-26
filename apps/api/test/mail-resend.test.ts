@@ -60,7 +60,7 @@ test("Resend transport classifies every provider status and transport failure", 
   const cases: Array<{
     name: string;
     respond: () => Promise<Response>;
-    expected: { state: "delivered"; providerRef?: string } | { state: "failed" | "retryable" | "unknown" };
+    expected: { state: "delivered"; providerRef?: string } | { state: "failed" | "retryable" | "unknown"; canPass?: true };
   }> = [
     {
       name: "200 with id",
@@ -80,12 +80,12 @@ test("Resend transport classifies every provider status and transport failure", 
     {
       name: "429 daily_quota_exceeded",
       respond: async () => new Response(JSON.stringify({ name: "daily_quota_exceeded" }), { status: 429 }),
-      expected: { state: "failed" },
+      expected: { state: "failed", canPass: true },
     },
     {
       name: "429 monthly_quota_exceeded",
       respond: async () => new Response(JSON.stringify({ name: "monthly_quota_exceeded" }), { status: 429 }),
-      expected: { state: "failed" },
+      expected: { state: "failed", canPass: true },
     },
     {
       name: "429 rate_limit_exceeded",
@@ -110,12 +110,12 @@ test("Resend transport classifies every provider status and transport failure", 
     {
       name: "401 invalid key",
       respond: async () => new Response(JSON.stringify({ name: "invalid_api_key" }), { status: 401 }),
-      expected: { state: "failed" },
+      expected: { state: "failed", canPass: true },
     },
     {
       name: "403 unverified domain",
       respond: async () => new Response(JSON.stringify({ name: "validation_error" }), { status: 403 }),
-      expected: { state: "failed" },
+      expected: { state: "failed", canPass: true },
     },
     {
       name: "422 unprocessable",
@@ -180,8 +180,7 @@ test("Resend transport never logs or surfaces the API key, recipient, or mail bo
     { status: 403 },
   ));
   const refusalResult = await createMailDelivery(resendEnv, echoing403Fetch)!.send(sampleMessage, "effect-403");
-  expect(refusalResult).toEqual({ state: "failed" });
-  expect(Object.keys(refusalResult)).toEqual(["state"]);
+  expect(refusalResult).toEqual({ state: "failed", canPass: true });
 
   for (const spy of spies) expect(spy).not.toHaveBeenCalled();
 });

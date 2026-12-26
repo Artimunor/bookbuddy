@@ -38,15 +38,17 @@ interface ClaimDefinition {
 }
 
 export interface EffectHandler extends ClaimDefinition {
-  // For mail that nobody will ask for again: a refusal is retried too, and so is an unknown outcome
-  // where the transport refuses duplicates. Other mail settles on either.
-  readonly mustArrive?: true;
+  // For mail that nobody will ask for again: the gaps between tries, the last one repeating until the effect
+  // expires. It is also tried again after a refusal that can pass, and after an unknown outcome where the
+  // transport refuses duplicates. Other mail settles on either.
+  readonly retryGaps?: readonly number[];
   prepareMail(key: CryptoKey, job: ClaimedEffect, env: AuthBindings): Promise<MailMessage | null>;
 }
 
 const mailHandlers: readonly EffectHandler[] = [otpEmailEffect, invitationMailEffect, commercialMailEffect, supportMailEffect];
 const mailKinds = mailHandlers.map(({ kind }) => `'${kind}'`).join(", ");
-const mustArriveKinds = mailHandlers.filter((h) => h.mustArrive).map(({ kind }) => `'${kind}'`).join(", ");
+const persistentMail = mailHandlers.filter((h) => h.retryGaps);
+const persistentKinds = persistentMail.map(({ kind }) => `'${kind}'`).join(", ");
 const storedMailKinds = mailHandlers.filter((h) => !h.claimResource).map(({ kind }) => `'${kind}'`).join(", ");
 const mailByKind = new Map(mailHandlers.map((handler) => [handler.kind, handler]));
 const mailEligible = `CASE e.kind ${mailHandlers.map((h) => `WHEN '${h.kind}' THEN (${h.eligible})`).join(" ")} ELSE 0 END`;
@@ -63,10 +65,12 @@ const maxMailClaim = 16;
 // exchange and 96 hints, plus 4 scheduled receipt calls. Mail and Expo sends
 // share the remaining 17 slots.
 const mailAndPushSlots = maxMailClaim + 1;
-const maxMailAttempts = 3;
-const mailRetryDelayMs = 60_000;
-const mailTriesLeft = `(SELECT count(*) FROM effect_claims prior WHERE prior.effect_id = e.id AND prior.result_code = 'retryable')
-  < ${maxMailAttempts - 1}`;
+const mailRetryGaps = [60_000, 60_000];
+const mailRetries = "(SELECT count(*) FROM effect_claims prior WHERE prior.effect_id = e.id AND prior.result_code = 'retryable')";
+// NULL once the tries are used up, which makes the due time NULL too.
+const nextMailTry = `(SELECT at FROM clock) + CASE e.kind ${persistentMail.map(({ kind, retryGaps }) =>
+  `WHEN '${kind}' THEN '${JSON.stringify(retryGaps)}' ->> min(${mailRetries}, ${retryGaps!.length - 1})`).join(" ")}
+  ELSE '${JSON.stringify(mailRetryGaps)}' ->> ${mailRetries} END`;
 const leaseMs = 60_000;
 const effectClock = "WITH clock(at) AS (VALUES (?))";
 const claimClock = `${effectClock}, case_steward_config(account_id) AS (VALUES (?))`;
@@ -83,7 +87,7 @@ export async function runEffectBatch(env: Bindings, keys: readonly string[] | nu
   const steward = env.CASE_STEWARD_ACCOUNT_ID ?? null;
   const mail = createMailDelivery(env);
   // An attempt that was cut off may have reached the provider.
-  const repeatableKinds = mail?.refusesDuplicates ? mustArriveKinds : "NULL";
+  const repeatableKinds = mail?.refusesDuplicates ? persistentKinds : "NULL";
   // Claim + input in one transactional batch. Bound each sweep; pending work
   // left by a missed wake stays in the ledger for the next scheduled pass.
   const claimResults = await db.batch([
@@ -91,8 +95,9 @@ export async function runEffectBatch(env: Bindings, keys: readonly string[] | nu
       .map(({ sql, params }) => db.prepare(sql).bind(...params ?? [])) : []),
     db.prepare(`${claimClock}, expired AS MATERIALIZED (
         SELECT e.id, c.push_through,
+          CASE WHEN e.kind IN (${repeatableKinds}) AND c.started_at IS NOT NULL THEN ${nextMailTry} END AS retry_at,
           CASE WHEN e.kind IN (${mailKinds}) AND c.started_at IS NULL THEN 'pending'
-            WHEN e.kind IN (${repeatableKinds}) AND e.expires_at > (SELECT at FROM clock) AND ${mailTriesLeft} THEN 'pending'
+            WHEN e.kind IN (${repeatableKinds}) AND e.expires_at > ${nextMailTry} THEN 'pending'
             WHEN e.kind = '${pushNotificationEffect.kind}' AND c.push_through IS NOT NULL AND e.expires_at > (SELECT at FROM clock)
               AND ${remainingPush("c.push_through")} THEN 'pending'
             ELSE 'unknown' END AS next_state
@@ -100,6 +105,7 @@ export async function runEffectBatch(env: Bindings, keys: readonly string[] | nu
         WHERE e.state = 'claimed' AND ${target} AND c.result_code IS NULL AND c.lease_until <= (SELECT at FROM clock)
         ORDER BY e.due_at, e.id LIMIT ${maxClaim})
       UPDATE effect_outbox SET state = expired.next_state, push_cursor = coalesce(expired.push_through, push_cursor),
+        due_at = coalesce(expired.retry_at, due_at),
         resource_ref = CASE WHEN expired.next_state = 'pending' THEN resource_ref ELSE ${scrub} END
       FROM expired WHERE effect_outbox.id = expired.id`).bind(now, steward, ...keyArgs),
     db.prepare(`UPDATE effect_claims SET result_code = CASE
@@ -175,7 +181,6 @@ export async function runEffectBatch(env: Bindings, keys: readonly string[] | nu
   }
   const results = JSON.stringify(outcomes);
   const settledAt = Math.max(now, Date.now());
-  const retryAt = settledAt + mailRetryDelayMs;
   const outcomeRows = `SELECT value ->> 'id' AS id, value ->> 'state' AS state,
     value ->> 'attempt' AS attempt, value ->> 'providerRef' AS provider_ref, value ->> 'acceptedAt' AS accepted_at,
     value ->> 'dedupeKey' AS dedupe_key, value ->> 'storedRef' AS stored_ref FROM json_each(?)`;
@@ -195,6 +200,7 @@ export async function runEffectBatch(env: Bindings, keys: readonly string[] | nu
     ...documented?.statements ?? [],
     db.prepare(`${claimClock}, outcomes AS (${outcomeRows}), matching AS MATERIALIZED (
         SELECT e.id, e.kind, e.dedupe_key, e.expires_at, o.state AS outcome, c.push_through, c.result_code AS prior_result,
+          CASE WHEN o.state = 'retryable' THEN ${nextMailTry} END AS retry_at,
           CASE WHEN c.result_code = 'unknown' THEN coalesce(o.stored_ref, e.resource_ref) ELSE e.resource_ref END AS resource_ref
         FROM outcomes o JOIN effect_claims c ON c.effect_id = o.id AND c.claim_id = ?
           AND (o.attempt IS NULL OR c.attempt = o.attempt)
@@ -202,20 +208,20 @@ export async function runEffectBatch(env: Bindings, keys: readonly string[] | nu
         WHERE (c.result_code IS NULL AND e.state = 'claimed')
           OR (e.state = 'unknown' AND ${exactNoSend} AND (${sameStoredRef}))
       ), settled AS MATERIALIZED (
-        SELECT e.id, e.push_through, e.outcome, e.prior_result, e.resource_ref AS preserved_ref, CASE
+        SELECT e.id, e.push_through, e.outcome, e.prior_result, e.retry_at, e.resource_ref AS preserved_ref, CASE
           WHEN e.outcome = 'released' THEN 'pending'
           WHEN e.outcome = 'not_sent' THEN CASE
             WHEN e.expires_at > (SELECT at FROM clock) AND (${mailEligible}) THEN 'pending' ELSE 'skipped' END
-          WHEN e.outcome = 'retryable' THEN CASE WHEN e.expires_at > ? AND ${mailTriesLeft} THEN 'pending' ELSE 'failed' END
+          WHEN e.outcome = 'retryable' THEN CASE WHEN e.expires_at > e.retry_at THEN 'pending' ELSE 'failed' END
           WHEN e.kind = '${pushNotificationEffect.kind}' THEN CASE
             WHEN e.expires_at > (SELECT at FROM clock) AND ${remainingPush("e.push_through")} THEN 'pending'
             ELSE ${terminalPushState("e.outcome")} END
           ELSE e.outcome END AS next_state FROM matching e)
       UPDATE effect_outbox SET state = settled.next_state, push_cursor = coalesce(settled.push_through, push_cursor),
-        due_at = CASE WHEN settled.outcome = 'retryable' AND settled.next_state = 'pending' THEN ? ELSE due_at END,
+        due_at = CASE WHEN settled.next_state = 'pending' THEN coalesce(settled.retry_at, due_at) ELSE due_at END,
         resource_ref = CASE WHEN settled.next_state = 'pending' THEN settled.preserved_ref
           WHEN settled.prior_result = 'unknown' THEN resource_ref ELSE ${scrub} END
-      FROM settled WHERE effect_outbox.id = settled.id`).bind(settledAt, steward, results, claim, retryAt, retryAt),
+      FROM settled WHERE effect_outbox.id = settled.id`).bind(settledAt, steward, results, claim),
     // Late acceptance fills the attempt receipt only, even without a message
     // ID. A no-send proof may instead close the attempt as released.
     db.prepare(`WITH outcomes AS (${outcomeRows}) UPDATE effect_claims AS c SET
@@ -282,8 +288,12 @@ async function dispatchMail(env: Bindings, mail: MailDelivery | null, jobs: read
     } catch {
       result = { state: "unknown" };
     }
-    if (result.state === "delivered") outcomes.push({ id, attempt, ...result, acceptedAt: Date.now() });
-    else outcomes.push({ id, attempt, state: handler.mustArrive && (result.state === "failed" || mail.refusesDuplicates) ? "retryable" : result.state });
+    if (result.state === "delivered") {
+      outcomes.push({ id, attempt, ...result, acceptedAt: Date.now() });
+      continue;
+    }
+    const again = handler.retryGaps && (result.state === "unknown" ? mail.refusesDuplicates : result.state === "failed" && result.canPass);
+    outcomes.push({ id, attempt, state: again ? "retryable" : result.state });
   }
   return outcomes;
 }

@@ -42,7 +42,7 @@ export function createResendDelivery(apiKey: string, from: string, transport: Ma
       if (response.status === 429) {
         try {
           const body = await response.json() as { name?: unknown };
-          if (body?.name === "daily_quota_exceeded" || body?.name === "monthly_quota_exceeded") return { state: "failed" };
+          if (body?.name === "daily_quota_exceeded" || body?.name === "monthly_quota_exceeded") return { state: "failed", canPass: true };
         } catch {
           // Unreadable 429 defaults to rate-limit retry.
         }
@@ -52,6 +52,8 @@ export function createResendDelivery(apiKey: string, from: string, transport: Ma
       void response.body?.cancel().catch(() => {});
 
       if (response.status === 409) return { state: "unknown" };
+      // The key or the sending domain, not the message.
+      if (response.status === 401 || response.status === 403) return { state: "failed", canPass: true };
       if (response.status >= 400 && response.status < 500) return { state: "failed" };
       return { state: "unknown" };
     },

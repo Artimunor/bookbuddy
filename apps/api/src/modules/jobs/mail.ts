@@ -13,9 +13,14 @@ const topics: Record<SupportCase["kind"], string> = {
   sign_in: "Sign-in", access: "Access", eligibility: "Eligibility", property: "Property", other: "Other",
 };
 
+const minute = 60_000, hour = 60 * minute;
+
 export const supportMailEffect: EffectHandler = {
   kind: supportMailKind,
-  mustArrive: true,
+  // Resend forgets an idempotency key after 24 hours. Gaps well below that let a later try find out that an
+  // unanswered one was accepted. If all of them stay unanswered for longer, a second copy is possible, and
+  // preferred to losing the message: both carry the same reference.
+  retryGaps: [minute, 5 * minute, 15 * minute, hour, 3 * hour, 6 * hour],
   eligible: "1",
   claimResource: `SELECT json_object('id', c.id, 'kind', c.kind, 'message', c.message, 'receivedAt', c.received_at,
     'reportedReference', c.reported_reference, 'sealedReplyEmail', c.reply_email_ciphertext,
