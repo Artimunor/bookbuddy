@@ -20,7 +20,7 @@ import { trips } from "../system/trip/runtime";
 import { acceptOnce, readUnlockedSession, sessionFence, sessionView, watchBackgroundLock } from "./lifecycle";
 import type { AcceptBootstrap, EndedSession, SessionStatus, SessionView } from "./lifecycle";
 import { contextSummarySchema, offlineWindow, projectOfflineBootstrap } from "./offline-bootstrap";
-import { beginSignOut, parseStoredSession, sendRevocation, settleSignOut } from "./sign-out";
+import { beginSignOut, parseStoredSession, replacedSessions, revokeReplaced, sendRevocation, settleSignOut } from "./sign-out";
 import type { ActiveSession, Disposition, SignOutProgress } from "./sign-out";
 import { sessionStorage } from "./storage";
 
@@ -61,6 +61,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // The saved record may predate the protected store that has since been locked.
   const relocked = useRef(false);
   const confirmed = useRef(false);
+  // Read, but of no use: kept so that a new sign-in can end it on the server.
+  const unusable = useRef<ActiveSession | null>(null);
+  const retiring = useRef(false);
   const ending = useRef<SignOutProgress | null>(null);
   const endingFlight = useRef<Promise<void> | null>(null);
   const leaving = useRef<Promise<void> | null>(null);
@@ -153,6 +156,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     else adopt(null, noSession, "loading");
   }, [adopt, end, fence, forgetExpired, repository]);
 
+  const retireReplaced = useCallback(() => {
+    const api = liveClient.current;
+    if (retiring.current || !confirmed.current || !current.current?.replaced || !api || !inForeground() || getConnection().offline) return;
+    retiring.current = true;
+    void revokeReplaced(() => current.current, {
+      revoke: (revocation) => sendRevocation(api, revocation), save: (record) => sessionStorage.save(JSON.stringify(record)), schedule,
+    }).catch(() => undefined).finally(() => { retiring.current = false; });
+  }, [getConnection, schedule]);
+
   const applyBootstrap = useCallback(async (bootstrap: SessionBootstrap, generation: number, live: () => boolean, credential?: string): Promise<boolean> => {
     if (!live()) return false;
     if (ending.current || epoch.current !== generation) throw new Error("The local session is locked");
@@ -176,8 +188,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!live()) return false;
     if (ending.current || epoch.current !== generation) throw new Error("The local session is locked");
     const session = { accountId: account.id, sessionId, setup, expiresAt, activeContext };
+    const left = previous ? null : unusable.current;
+    const replaced = left ? replacedSessions(left) : previous?.replaced;
     const record: ActiveSession = { state: "active", requiresUnlock: db.persistentAuthoring, credential: token, proof,
-      session: { ...session, activeContext: activeContext && contextSummarySchema.parse(activeContext) } };
+      session: { ...session, activeContext: activeContext && contextSummarySchema.parse(activeContext) }, ...(replaced?.length && { replaced }) };
     const sameRole = sameSession && previous.session.activeContext?.contextId === activeContext?.contextId;
     // A trip belongs to the role that started it; under another one the server refuses its positions.
     if (sameSession && !sameRole) void trips.stop();
@@ -187,13 +201,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (ending.current) return false;
     if (epoch.current !== generation) throw new Error("The local session is locked");
     if (!sameRole) fence.advance();
+    unusable.current = null;
+    if (left) void disablePushForSignedOutAccount(left.session.accountId).catch(() => undefined);
     current.current = record;
     locked.current = null;
     relocked.current = false;
     confirmed.current = true;
     adopt(record, sessionView(session, { ...fields, account, activeContext, sessionId, setup, expiresAt }, offlineBootstrap));
+    retireReplaced();
     return true;
-  }, [adopt, cookieSession, fence, repository]);
+  }, [adopt, cookieSession, fence, repository, retireReplaced]);
 
   const expectBootstrap = useCallback((signal?: AbortSignal): AcceptBootstrap => {
     const live = fence.expect(signal);
@@ -291,21 +308,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const resume = useCallback(() => {
     if (ending.current) void advanceEnding();
     else if (current.current && !confirmed.current) void refreshSession();
-  }, [advanceEnding, refreshSession]);
+    else retireReplaced();
+  }, [advanceEnding, refreshSession, retireReplaced]);
 
   /** Reads and opens a saved sign-in. `load` runs in turn with every other use of the store. */
   const restore = useCallback((load: () => Promise<ActiveSession | null>, valid: () => boolean) => {
     void schedule(async () => {
       if (!valid()) return;
-      let accountId: EndedSession["accountId"] | undefined;
+      let stored: ActiveSession | null = null;
       try {
-        const stored = await load();
-        accountId = stored?.session.accountId;
+        stored = await load();
         if (stored && valid()) await restoreStored(stored, valid);
       } catch {
         if (!valid()) return;
         current.current = null;
-        adopt(null, noSession, "storage_error", accountId ? { accountId, left: false } : null);
+        unusable.current = stored;
+        adopt(null, noSession, "storage_error", stored && { accountId: stored.session.accountId, left: false });
       }
     }).then(() => { if (mounted.current) resume(); });
   }, [adopt, restoreStored, resume, schedule]);
@@ -313,6 +331,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const restoreSaved = useCallback(() => {
     const generation = epoch.current;
     const valid = () => mounted.current && !ending.current && epoch.current === generation && shown.current.status === "loading";
+    unusable.current = null;
     adopt(null, noSession, "loading");
     restore(async () => {
       const raw = await sessionStorage.read();

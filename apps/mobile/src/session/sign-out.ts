@@ -14,12 +14,15 @@ export interface DeviceSession extends Pick<SessionBootstrap, "sessionId" | "exp
   accountId: SessionBootstrap["account"]["id"];
   activeContext: SessionContextSummary | null;
 }
+export type ReplacedSession = { sessionId: string; proof: string };
 export interface ActiveSession {
   state: "active";
   requiresUnlock: boolean;
   credential: string | null;
   proof: string | null;
   session: DeviceSession;
+  /** Sign-ins this phone could not use any more when this one took their place, until the server has ended them. */
+  replaced?: ReplacedSession[];
 }
 export type Disposition = "keep" | "discard";
 export type Revocation = { mode: "native"; sessionId: string; proof: string }
@@ -31,9 +34,16 @@ export interface EndingSession {
   persistent: boolean;
   localPending: boolean;
   revocation: Revocation | null;
+  replaced?: ReplacedSession[];
 }
 /** `left` when the person chose it, rather than the phone losing its passcode. */
 export interface SignOutProgress { intent: EndingSession; persisted: boolean; left: boolean }
+
+const replacedSchema = sessionRevokeRoute.input.shape.body.array().optional();
+function parseReplaced(value: object): { replaced?: ReplacedSession[] } {
+  const replaced = replacedSchema.parse("replaced" in value ? value.replaced : undefined);
+  return replaced?.length ? { replaced } : {};
+}
 
 export function parseStoredSession(raw: string, cookieSession: boolean): ActiveSession | EndingSession {
   const value: unknown = JSON.parse(raw);
@@ -44,7 +54,7 @@ export function parseStoredSession(raw: string, cookieSession: boolean): ActiveS
       if (typeof requiresUnlock === "boolean" && (cookieSession ? credential === null && proof === null
         : typeof credential === "string" && authTokenPattern.test(credential) && sessionRevocationProofSchema.safeParse(proof).success)) {
         return { state: "active", requiresUnlock, credential: credential as string | null,
-          proof: proof as string | null, session: sessionHeader.parse(value.session) };
+          proof: proof as string | null, session: sessionHeader.parse(value.session), ...parseReplaced(value) };
       }
     }
     if (value.state === "ending" && "accountId" in value && "disposition" in value && "persistent" in value
@@ -52,7 +62,7 @@ export function parseStoredSession(raw: string, cookieSession: boolean): ActiveS
         && typeof value.localPending === "boolean" && (value.disposition === "keep" || value.disposition === "discard")) {
       const revocation = value.revocation;
       const local: Omit<EndingSession, "revocation"> = { state: "ending", accountId: accountIdSchema.parse(value.accountId), disposition: value.disposition,
-        persistent: value.persistent, localPending: value.localPending };
+        persistent: value.persistent, localPending: value.localPending, ...parseReplaced(value) };
       if (revocation === null) return { ...local, revocation: null };
       if (revocation && typeof revocation === "object" && "mode" in revocation && "sessionId" in revocation) {
         if (!cookieSession && revocation.mode === "native" && "proof" in revocation) {
@@ -74,8 +84,36 @@ export function beginSignOut(record: ActiveSession, local: { disposition: Dispos
   const revocation: Revocation = record.proof ? { mode: "native", sessionId, proof: record.proof }
     : { mode: "cookie", sessionId, contextId: activeContext?.contextId ?? null };
   const intent: EndingSession = { state: "ending", accountId, localPending: local !== null, disposition: local?.disposition ?? "keep",
-    persistent: local?.persistent ?? record.requiresUnlock, revocation };
+    persistent: local?.persistent ?? record.requiresUnlock, revocation, ...(record.replaced && { replaced: record.replaced }) };
   return { intent, persisted: false, left: local !== null };
+}
+
+function without(sessions: ReplacedSession[] | undefined, { sessionId }: ReplacedSession) {
+  const left = sessions?.filter((session) => session.sessionId !== sessionId);
+  return left?.length ? left : undefined;
+}
+
+/** What the record that takes the place of an unusable one has to keep. A cookie session has no proof to end it with. */
+export function replacedSessions({ proof, session: { sessionId }, replaced = [] }: ActiveSession): ReplacedSession[] {
+  return proof ? [{ sessionId, proof }, ...replaced] : replaced;
+}
+
+/** `latest` is read again after each answer: the record may have been saved anew, or signed out, meanwhile. */
+export async function revokeReplaced(latest: () => ActiveSession | null, { revoke, save, schedule }: {
+  revoke: (revocation: Revocation) => Promise<boolean>; save: (record: ActiveSession) => Promise<void>;
+  schedule: (work: () => Promise<void>) => Promise<void>;
+}): Promise<void> {
+  for (const session of latest()?.replaced ?? []) {
+    if (!await revoke({ mode: "native", ...session })) continue;
+    await schedule(async () => {
+      const record = latest();
+      if (!record?.replaced) return;
+      const replaced = without(record.replaced, session);
+      await save({ ...record, replaced });
+      // The same object: a running check recognises its record by identity.
+      record.replaced = replaced;
+    });
+  }
 }
 
 interface Settlement {
@@ -104,8 +142,11 @@ export async function settleSignOut(progress: SignOutProgress, { save, remove, f
   }
   const revocation = progress.intent.revocation;
   if (revocation && revoke && await revoke(revocation)) await persist({ ...progress.intent, revocation: null });
+  for (const session of revoke ? progress.intent.replaced ?? [] : []) {
+    if (await revoke!({ mode: "native", ...session })) await persist({ ...progress.intent, replaced: without(progress.intent.replaced, session) });
+  }
   if (localFailed) throw new Error("Local sign-out cleanup could not be completed");
-  if (progress.intent.revocation) return false;
+  if (progress.intent.revocation || progress.intent.replaced) return false;
   await remove();
   return true;
 }
