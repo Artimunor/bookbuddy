@@ -38,8 +38,8 @@ export function Windows() {
     status={!booked ? undefined : booked.crewAvailability === "no_crew_available" ? { label: t("web.portal.schedule.noCrew"), tone: "critical" }
       : proposed ? undefined : { label: t("web.portal.work.eventVisitBooked"), tone: "success", glyph: "calendar" }}
     asideFirst={!!booked && proposed}
-    aside={facts && ((booked && proposed) || facts.length > 0) && <section className="bb-card decision-panel decision-facts" aria-label={t("web.portal.hub.details")}>
-      <FactList items={[...(booked && proposed ? [{ label: t("web.portal.schedule.current"), value: <PortalClock at={booked.startsAt} end={booked.endsAt} zone={data!.siteZone} /> }] : []), ...facts]} />
+    aside={facts && ((booked && proposed) || facts.length > 0) && <section className="bb-card decision-panel" aria-label={t("web.portal.hub.details")}>
+      <FactList stacked items={[...(booked && proposed ? [{ label: t("web.portal.schedule.current"), value: <PortalClock at={booked.startsAt} end={booked.endsAt} zone={data!.siteZone} /> }] : []), ...facts]} />
     </section>}
     actions={proposed ? { primary: { label: action, disabled: !selected?.confirmationMode || busy, onClick: () => setDialog(true) } } : undefined}>
     {failed && <ErrorState title={t("web.portal.work.failed")} retryLabel={t("web.portal.work.retry")} onRetry={() => void refresh()} />}

@@ -58,7 +58,7 @@ function MessagesPage() {
       ? <EmptyState title={t("web.portal.closeout.noMatch")} glyph="message" />
       : <EmptyState title={t("web.portal.closeout.emptyMessages")} detail={t("web.portal.closeout.emptyMessagesDetail")} glyph="message"
         action={<ActionLink variant="secondary" to="/portal/bookings">{t("web.portal.work.bookings")}</ActionLink>} />)}
-    {shown && shown.length > 0 && <ul className="inbox">{shown.map(thread => <InboxRow key={thread.id} thread={thread} t={t} locale={locale}
+    {shown && shown.length > 0 && <ul className="bb-rows">{shown.map(thread => <InboxRow key={thread.id} thread={thread} t={t} locale={locale}
       time={thread.latest ? times.text(thread.latest.receivedAt, thread.job.siteZone, { show: "short" }) : ""} />)}</ul>}
     {threads && error && <ErrorState title={t("web.portal.closeout.unavailable")} retryLabel={t("web.portal.closeout.retry")} onRetry={() => void more()} />}
     {cursor && !error && <Button variant="secondary" disabled={loading} onClick={() => void more()}>{t("web.portal.closeout.more")}</Button>}
@@ -216,7 +216,7 @@ function Members({ details: { members }, hint, t }: { details: JobThreadDetails;
         {members.map((member, index) => <Row key={index} lead={{ initials: initials(member.displayName), tone: member.isViewer ? "a" : "b" }} title={member.displayName} detail={roleLabel(member.role, t)} />)}
       </RowList>
     </Section>
-    {hint && <p className="chat-note"><Glyph name="message" />{t("web.portal.closeout.writeHint")}</p>}
+    {hint && <p className="bb-note"><Glyph name="message" />{t("web.portal.closeout.writeHint")}</p>}
   </div>;
 }
 

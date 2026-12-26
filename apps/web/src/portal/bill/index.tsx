@@ -74,7 +74,7 @@ function BillPage({ id }: { id: string }) {
             <bdi className="tabular-nums">{money(locale, bill.totalMinor, bill.currency)}</bdi></li>
         </ul>
       </Section>
-      {bill.history.length > 0 && <Section title={t("web.portal.closeout.paymentRecord")}><ol className="bill-history">{bill.history.map(stamp => {
+      {bill.history.length > 0 && <Section title={t("web.portal.closeout.paymentRecord")}><ol className="bb-rows bill-history">{bill.history.map(stamp => {
         const title = stamp.kind === "matched" ? t("web.portal.closeout.markedPaid") : stamp.kind === "no_funds_received" ? t("web.portal.closeout.noFunds") : stamp.kind === "refund_recorded" ? t("web.portal.closeout.refund") : t("web.portal.closeout.transfer");
         return <li key={stamp.id}>
           <Stamp kind="decision" glyph={stamp.kind === "matched" ? "check" : stamp.kind === "refund_recorded" ? "replace" : stamp.kind === "no_funds_received" ? "alert" : "clock"}

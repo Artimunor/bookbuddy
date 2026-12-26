@@ -56,6 +56,5 @@
 }
 .bill-match .bb-glyph { inline-size: 1rem; block-size: 1rem; }
 
-.bill-history > li + li { border-block-start: 1px solid var(--beacon-color-separator); }
 .bill-history .bb-stamp { border-block-start: 0; }
 .bill-reason { padding-inline-start: calc(var(--beacon-stamp-glyph-tile-size) + 0.75rem); padding-block-end: 0.75rem; }

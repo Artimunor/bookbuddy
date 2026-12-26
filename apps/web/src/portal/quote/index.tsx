@@ -104,11 +104,11 @@ function QuoteView({ id, version }: { id: string; version: string }) {
           <p className="decision-amount"><bdi>{amount}</bdi></p>
         </div>
         {quote.decision && <p>{t("web.portal.work.decision", { decision: quote.decision.decision === "approve" ? t("web.portal.work.approved") : t("web.portal.work.declined"), name: quote.decision.actorDisplayName, date: times.text(quote.decision.at, quote.job.siteZone) })}</p>}
-        <div className="decision-facts"><FactList items={[
+        <FactList stacked items={[
           ...(quote.decision ? [] : [{ label: t("web.portal.work.validUntil"), value: <PortalClock at={quote.expiresAt} zone={quote.job.siteZone} /> }]),
           ...(quote.viewerIsNamedApprover ? [] : [{ label: t("web.portal.ps.namedApprover"), value: quote.job.namedApproverDisplayName }]),
           { label: t("web.portal.work.version", { version: quote.no }), value: <span className="font-normal">{t("web.portal.work.sent", { name: quote.publisherDisplayName, date: times.text(quote.issuedAt, quote.job.siteZone) })}</span> },
-        ]} /></div>
+        ]} />
       </section>
       {quote.replacedBy && <ActionLink variant={quote.actions.approve ? "secondary" : "primary"} to={`/portal/jobs/${encodeURIComponent(id)}/quote/${encodeURIComponent(quote.replacedBy.id)}`}>{t("web.portal.work.viewCurrent")}</ActionLink>}
       {quote.state === "approved" && quote.hasProposedWindows && <RowList><Row lead="calendar" to={`/portal/jobs/${encodeURIComponent(id)}/windows`} title={t("web.portal.schedule.windows")} /></RowList>}

@@ -234,10 +234,10 @@ function PlaceDetailPage({ id }: { id: string }) {
     status={place && !editing ? locationStatus(t, place) : undefined}
     context={place && !editing ? [relationshipLabel(t, place), place.viewerIsNamedApprover && t("web.portal.ps.namedApprover")].filter(Boolean).join(" · ") : undefined}
     asideFirst={!pinning}
-    aside={place && !editing && facts && (facts.length > 0 || canEdit || canMove) && <div className="place-facts"><Card title={t("web.portal.ps.placeDetails")} footer={(canEdit || canMove) && <>
+    aside={place && !editing && facts && (facts.length > 0 || canEdit || canMove) && <Card title={t("web.portal.ps.placeDetails")} footer={(canEdit || canMove) && <>
       {canEdit && <Button variant="secondary" disabled={busy || checking} onClick={() => { setAsked(false); setEditing(true); }}>{t("web.portal.ps.edit")}</Button>}
       {canMove && <Button variant="text" disabled={busy || checking} onClick={() => setLocating(true)}>{t("web.portal.map.changePin")}</Button>}
-    </>}>{facts.length > 0 && <FactList items={facts} />}</Card></div>}
+    </>}>{facts.length > 0 && <FactList stacked items={facts} />}</Card>}
     actions={editing ? { primary: { label: t("web.portal.ps.save"), type: "submit", form: "place-form", pending: busy, disabled: checking },
       ...(place && !busy && !checking ? { secondary: { label: t("web.portal.work.close"), onClick: () => setEditing(false) } } : {}) } : undefined}>
     {command.state === "failed" && <StatusBanner tone="critical" announce="assertive" title={!refusal ? t("web.portal.auth.notSaved")

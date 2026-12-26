@@ -20,7 +20,7 @@ export function Help() {
   const { hash, search } = useLocation();
   const navigate = useNavigate();
   const role = roleFromHash(hash) ?? bootstrap?.activeContext?.role ?? "customer";
-  const page = { width: "wide" as const, title: t("web.portal.help.title"), header: <header className="help-hero">
+  const page = { width: "wide" as const, title: t("web.portal.help.title"), header: <header className="bb-night help-hero">
       <div>
         <h1>{t("web.portal.help.title")}</h1>
         <p className="help-lead">{t("web.portal.help.guide.intro")}</p>

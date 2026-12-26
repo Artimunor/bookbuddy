@@ -66,10 +66,10 @@ function ChangeView({ id, version }: { id: string; version: string }) {
           { label: t("web.portal.work.newTotal"), value: amount, strong: true },
         ]} />
         {change.decision && <p>{t("web.portal.work.decision",{decision:change.decision.decision === "approve" ? t("web.portal.work.approved") : t("web.portal.work.declined"),name:change.decision.actorDisplayName,date:times.text(change.decision.at,change.job.siteZone)})}</p>}
-        {(!change.decision || !change.viewerIsNamedApprover) && <div className="decision-facts"><FactList items={[
+        {(!change.decision || !change.viewerIsNamedApprover) && <FactList stacked items={[
           ...(change.decision ? [] : [{ label: t("web.portal.work.validUntil"), value: <PortalClock at={change.expiresAt} zone={change.job.siteZone} /> }]),
           ...(change.viewerIsNamedApprover ? [] : [{ label: t("web.portal.ps.namedApprover"), value: change.job.namedApproverDisplayName }]),
-        ]} /></div>}
+        ]} />}
         <p className="decision-line"><bdi>{change.job.providerDisplayName}</bdi> · {t("web.portal.work.sent",{name:change.publisherDisplayName,date:times.text(change.issuedAt,change.job.siteZone)})}</p>
       </section>
       {change.replacedBy && <ActionLink variant={open ? "secondary" : "primary"} to={`/portal/jobs/${encodeURIComponent(id)}/change/${encodeURIComponent(change.replacedBy.id)}`}>{t("web.portal.work.viewCurrentChange")}</ActionLink>}

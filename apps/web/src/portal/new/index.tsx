@@ -231,9 +231,9 @@ function RequestSent({ receipt }: { receipt: Receipt }) {
     </header>}>
     <section aria-labelledby="request-next" className="request-next">
       <h2 id="request-next" className="text-page-title">{t("web.portal.ps.nextTitle")}</h2>
-      <ol className="request-steps" data-explained>
+      <ol className="bb-steps">
         {next.map((step, index) => <li key={step.title} data-state={index ? "next" : "current"}>
-          <span className="request-step-mark" aria-hidden="true">{index + 1}</span>
+          <span className="bb-steps-mark" aria-hidden="true">{index + 1}</span>
           <div className="request-step-copy"><h3 className="text-label">{step.title}</h3><p>{step.text}</p></div>
         </li>)}
       </ol>

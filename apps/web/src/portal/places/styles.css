@@ -13,10 +13,6 @@
 /* Only a keyboard needs these instructions, so they appear with its focus ring. */
 .bb-map-picker .bb-map-stage:not(:focus-visible) + .bb-map-keys { display: none; }
 
-/* Addresses and notes are sentences, so they read from the start instead of against the far edge. */
-.place-facts .bb-facts > div { display: grid; }
-.place-facts .bb-facts dt { font-size: var(--text-supporting); }
-.place-facts .bb-facts dd { margin-inline-start: 0; text-align: start; }
 
 .place-invite-actions { display: flex; flex-wrap: wrap; margin-inline: -0.5rem; }
 .place-invite-actions .bb-button { min-block-size: 2.75rem; padding: 0.375rem 0.5rem; font-size: var(--text-supporting); }

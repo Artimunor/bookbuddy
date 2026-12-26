@@ -58,7 +58,7 @@ function Frame({ step, title, documentTitle = title, children }: { step: 1 | 2 |
             {children}
           </section>
 
-          <aside className="auth-aside" data-step={step}>
+          <aside className="bb-night auth-aside" data-step={step}>
             <p className="auth-aside-title">{t("web.portal.auth.asideTitle")}</p>
             <ol className="auth-steps">
               {steps.map((label, index) => (
@@ -154,11 +154,11 @@ function EmailAuthForm({ mode }: { mode: "sign-in" | "register" }) {
     <Frame step={1} title={isRegister ? t("web.portal.auth.registerHeading") : t("web.portal.auth.signInHeading")}
       documentTitle={isRegister ? t("web.portal.auth.tabRegister") : t("web.portal.auth.tabSignIn")}>
       <p>{t("web.portal.auth.signInLead")}</p>
-      <nav className="auth-mode-tabs" aria-label={t("web.portal.auth.modeLabel")}>
-        <Link to={`/portal/sign-in${query}`} className="auth-mode-tab" aria-current={!isRegister ? "page" : undefined}>
+      <nav className="bb-segments" aria-label={t("web.portal.auth.modeLabel")}>
+        <Link to={`/portal/sign-in${query}`} className="bb-segment-label" aria-current={!isRegister ? "page" : undefined}>
           {t("web.portal.auth.tabSignIn")}
         </Link>
-        <Link to={`/portal/register${query}`} className="auth-mode-tab" aria-current={isRegister ? "page" : undefined}>
+        <Link to={`/portal/register${query}`} className="bb-segment-label" aria-current={isRegister ? "page" : undefined}>
           {t("web.portal.auth.tabRegister")}
         </Link>
       </nav>
@@ -296,7 +296,7 @@ export function Verify() {
         : locked || current.attempt.state === "locked" ? resend(busy || offline || locked)
           : expired ? resend(!resendable)
             : <Button type="submit" disabled={busy || offline || code.length !== 6}>{t("web.portal.auth.verify")}</Button>}
-      {!locked && <div className="auth-resend">
+      {!locked && <div className="bb-resend">
         <p>{left > 0 ? t("web.portal.auth.resendIn", { seconds: Math.ceil(left / 1000) }) : t("web.portal.auth.spam")}</p>
         {left <= 0 && !expired && current.attempt.state !== "locked" && <Button variant="text" disabled={!resendable} onClick={() => void run("resend")}>{t("web.portal.auth.resend")}</Button>}
       </div>}

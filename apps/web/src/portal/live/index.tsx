@@ -86,8 +86,8 @@ function VisitUpdates({ visit: { moments, page, siteZone }, loading, load }: { v
     <div aria-live="polite">
       {groupByDay(moments.map(moment => ({ at: moment.recordedAt, moment })), siteDay(times, siteZone)).map(({ day, at, items }) => <section key={day} aria-label={day} className="live-day">
         <h3 className="text-supporting text-muted">{dayLabel(times, at, siteZone)}</h3>
-        <ol className="live-events">{items.map(({ moment: item }) => <li key={item.id}>
-          <span className="live-event-icon"><Glyph name={momentGlyph(item.kind)} /></span>
+        <ol className="bb-rows live-events">{items.map(({ moment: item }) => <li key={item.id}>
+          <span className="bb-stamp-icon"><Glyph name={momentGlyph(item.kind)} /></span>
           <div className="live-event-copy">
             <p className="live-event-title">{momentLabel(t, item.kind)}</p>
             <p className="live-event-meta">{"sharedByName" in item && <bdi>{item.sharedByName}</bdi>}<span className="live-event-time"><TimeOfDay at={item.recordedAt} zone={siteZone} /></span></p>

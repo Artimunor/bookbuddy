@@ -37,11 +37,15 @@ export function Section({ title, action, children }: SectionProps) {
   );
 }
 
-export type FactListProps = { items: readonly { label: string; value: ReactNode; strong?: boolean }[] };
+export type FactListProps = {
+  items: readonly { label: string; value: ReactNode; strong?: boolean }[];
+  /** Every value under its label, for sentences and for dates with both clocks in a narrow column. */
+  stacked?: boolean;
+};
 
-export function FactList({ items }: FactListProps) {
+export function FactList({ items, stacked }: FactListProps) {
   return (
-    <dl className="bb-facts">
+    <dl className="bb-facts" data-stacked={stacked || undefined}>
       {items.map(({ label, value, strong }) => <div key={label} data-strong={strong || undefined}><dt>{label}</dt><dd>{value}</dd></div>)}
     </dl>
   );

@@ -169,7 +169,7 @@ export function Confirm({ controller, state, history, offline, email, t, locale 
   const usable = sent !== null && !expired && !locked;
   return <div className="history">
     <Card title={t("shared.history.goesTitle")}>
-      <ul className="history-goes">
+      <ul className="bb-rows history-goes">
         {chosen.map((group) => <li key={group}><p className="text-label">{groups[group].label} · {number.format(history.groups[group].length)}</p>
           <p className="text-supporting text-muted">{groups[group].detail}</p>
           <Names history={history} group={group} locale={locale} /></li>)}
@@ -180,7 +180,7 @@ export function Confirm({ controller, state, history, offline, email, t, locale 
           <CodeField label={t("web.portal.auth.code")} value={code} disabled={!usable || unconfirmed || busy !== null}
             onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
             error={wrong !== null ? t("web.portal.auth.wrong", { count: wrong }) : sent && expired ? t("web.portal.auth.expired") : undefined} />
-          {!unconfirmed && <div className="history-resend">
+          {!unconfirmed && <div className="bb-resend">
             <p className="text-supporting text-muted">{resendIn > 0 ? t("web.portal.auth.resendIn", { seconds: Math.ceil(resendIn / 1000) }) : t("web.portal.auth.spam")}</p>
             {resendIn <= 0 && <Button variant="text" pending={busy === "code"} disabled={offline || limited}
               onClick={() => { setCode(""); void controller.resend(); }}>{t("web.portal.auth.resend")}</Button>}
@@ -209,7 +209,7 @@ function Done({ controller, state: { deleted }, t }: StepProps) {
   const groups = groupCopy(t);
   return <div className="history-done">
     <StatusBanner tone="success" announce="polite" title={t("shared.history.doneTitle")} detail={t("shared.history.doneBody")} />
-    <ul className="history-goes">{deleted.map((group) => <li key={group} className="text-label">{groups[group].label}</li>)}</ul>
+    <ul className="bb-rows history-goes">{deleted.map((group) => <li key={group} className="text-label">{groups[group].label}</li>)}</ul>
     {deleted.includes("uploads") && <p>{t("shared.history.uploadsLater")}</p>}
     <p className="text-supporting text-muted">{t("shared.history.otherDevices")}</p>
     <div><Button onClick={controller.back}>{t("shared.action.close")}</Button></div>

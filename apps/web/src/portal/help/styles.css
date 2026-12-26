@@ -24,17 +24,7 @@
   gap: clamp(2rem, 5vw, 3.5rem);
 }
 
-.help-hero {
-  --beacon-color-focus-ring: var(--beacon-color-live);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1.5rem;
-  padding: clamp(1.25rem, 4vw, 2.5rem);
-  border: 1px solid var(--beacon-color-night-line);
-  border-radius: var(--radius-capsule);
-  background: var(--beacon-color-night);
-  color: var(--beacon-color-on-night);
-}
+.help-hero { gap: 1.5rem; padding: clamp(1.25rem, 4vw, 2.5rem); }
 
 .help-hero h1 {
   font-size: clamp(1.75rem, 4.5vw, var(--text-display));
@@ -123,45 +113,7 @@
   line-height: 1.75rem;
 }
 
-.help-note {
-  display: flex;
-  align-items: start;
-  gap: 0.75rem;
-  padding: 1rem;
-  border-radius: var(--radius-input);
-  background: var(--beacon-color-brand-soft);
-  color: var(--beacon-color-brand-ink);
-}
-.help-note .bb-glyph { inline-size: 1.25rem; block-size: 1.25rem; }
-
-.help-steps > li {
-  position: relative;
-  display: grid;
-  grid-template-columns: 2.5rem minmax(0, 40rem);
-  gap: 1rem;
-  padding-block-end: 1.75rem;
-}
-.help-steps > li:last-child { padding-block-end: 0; }
-.help-steps > li:not(:last-child)::before {
-  content: "";
-  position: absolute;
-  inset-block: 2.5rem 0;
-  inset-inline-start: calc(1.25rem - 1px);
-  inline-size: 2px;
-  background: var(--beacon-color-separator);
-}
 .help-steps h3 { padding-block-start: 0.4375rem; }
-
-.help-step-number {
-  display: grid;
-  place-items: center;
-  inline-size: 2.5rem;
-  block-size: 2.5rem;
-  border-radius: var(--radius-pill);
-  background: var(--beacon-color-brand);
-  color: var(--beacon-color-on-brand);
-  font-weight: 800;
-}
 
 .help-support {
   padding-block-start: clamp(2rem, 5vw, 3.5rem);

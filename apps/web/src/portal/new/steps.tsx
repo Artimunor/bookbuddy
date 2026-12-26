@@ -15,7 +15,7 @@ export function RequestSteps({ current, answers = {}, locked }: { current: Reque
     {steps.map((step, index) => {
       const answer = step !== "review" && answers[step];
       return <li key={step} data-state={index < at ? "done" : index === at ? "current" : "next"} aria-current={index === at ? "step" : undefined}>
-        <span className="request-step-mark" aria-hidden="true">{index < at ? <Glyph name="check" /> : index + 1}</span>
+        <span className="bb-steps-mark" aria-hidden="true">{index < at ? <Glyph name="check" /> : index + 1}</span>
         <div className="request-step-copy">
           {index < at && !locked ? <Link className="text-label" to={`/portal/new/${step}`}>{labels[step]}</Link> : <p className="text-label">{labels[step]}</p>}
           {index < at && answer && <p className="request-step-answer" dir="auto">{answer}</p>}

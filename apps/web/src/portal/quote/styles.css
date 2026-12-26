@@ -18,12 +18,9 @@
 .decision-panel .bb-facts [data-strong] > dd { font-size: var(--text-page-title); line-height: 1.2; letter-spacing: -0.01em; }
 .decision-line { color: var(--beacon-color-muted); font-size: var(--text-supporting); line-height: var(--text-supporting--line-height); }
 
-/* A date with both clocks never fits beside its label in the side column. */
-.decision-facts .bb-facts > div { display: grid; gap: 0.125rem; }
-.decision-facts .bb-facts dt { font-size: var(--text-supporting); line-height: var(--text-supporting--line-height); }
-.decision-facts .bb-facts dd { margin: 0; text-align: start; font-weight: 600; }
-.decision-facts .bb-clock-note { font-weight: 400; }
-.decision-panel > * + .bb-facts, .decision-panel > * + .decision-facts { padding-block-start: 1rem; border-block-start: 1px solid var(--beacon-color-separator); }
+.decision-panel [data-stacked] dd { font-weight: 600; }
+.decision-panel [data-stacked] .bb-clock-note { font-weight: 400; }
+.decision-panel > * + .bb-facts { padding-block-start: 1rem; border-block-start: 1px solid var(--beacon-color-separator); }
 
 .decision-check { display: flex; align-items: start; gap: 0.5rem; }
 .decision-check .bb-glyph { inline-size: 1.25rem; block-size: 1.25rem; margin-block-start: 0.125rem; color: var(--beacon-color-brand-ink); }

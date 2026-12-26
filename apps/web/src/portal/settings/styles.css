@@ -38,17 +38,11 @@
   border-block-start: 1px solid var(--beacon-color-separator);
 }
 .history-hide .bb-switch-row { align-items: start; }
-.history-goes { display: grid; }
 .history-goes > li { padding-block: 0.75rem; }
-.history-goes > li + li { border-block-start: 1px solid var(--beacon-color-separator); }
 .history-code { display: grid; gap: 0.25rem; inline-size: 100%; max-inline-size: 22rem; }
-.history-code .bb-input[data-code] { min-block-size: 4rem; font-size: 1.75rem; font-weight: 800; text-indent: 0.22em; }
-.history-resend { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; min-block-size: 2.75rem; }
-.history-resend .bb-button { margin-inline: -0.875rem; font-size: var(--text-supporting); }
+.history-code .bb-input[data-code] { min-block-size: 4rem; font-size: 1.75rem; font-weight: 800; }
 .history-done { display: grid; justify-items: start; gap: 1rem; max-inline-size: 40rem; }
 @media (width >= 60rem) {
   .history { grid-template-columns: minmax(0, 1fr) 20rem; gap: 2.5rem; }
 }
 
-/* Three short words fit one row on the narrowest phone in every language once the tabs give up some padding. */
-.settings-group .bb-segment-label { padding-inline: 0.5rem; }

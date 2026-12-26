@@ -4,24 +4,11 @@
 .request-place-more > .bb-button--text:first-child { margin-inline-start: -0.875rem; }
 
 /* On a phone three bars show how far along the request is; the page title already names the step. */
-.request-steps:not([data-explained]) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.375rem; }
-.request-steps:not([data-explained]) > li { block-size: 0.375rem; border-radius: var(--radius-pill); background: var(--beacon-color-separator); }
-.request-steps:not([data-explained]) > li:not([data-state="next"]) { background: var(--beacon-color-brand); }
-.request-steps:not([data-explained]) > li > * { display: none; }
+.request-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.375rem; }
+.request-steps > li { block-size: 0.375rem; border-radius: var(--radius-pill); background: var(--beacon-color-separator); }
+.request-steps > li:not([data-state="next"]) { background: var(--beacon-color-brand); }
+.request-steps > li > * { display: none; }
 
-.request-step-mark {
-  display: grid;
-  place-items: center;
-  inline-size: 2.5rem;
-  block-size: 2.5rem;
-  border: 2px solid var(--beacon-color-brand);
-  border-radius: var(--radius-pill);
-  background: var(--beacon-color-brand);
-  color: var(--beacon-color-on-brand);
-  font-weight: 800;
-}
-.request-steps > [data-state="next"] > .request-step-mark { border-color: var(--beacon-color-outline); background: var(--beacon-color-surface); color: var(--beacon-color-muted); }
-.request-step-mark .bb-glyph { inline-size: 1.25rem; block-size: 1.25rem; }
 .request-step-copy { display: grid; align-content: start; gap: 0.25rem; min-inline-size: 0; padding-block-start: 0.5625rem; }
 /* The link is as tall as a finger without pushing the steps apart. */
 .request-step-copy > a { display: inline-flex; align-items: center; min-block-size: 2.75rem; margin-block: -0.6875rem; color: var(--beacon-color-brand-ink); }
@@ -36,28 +23,11 @@
   line-height: var(--text-supporting--line-height);
 }
 
-.request-steps[data-explained] > li {
-  position: relative;
-  display: grid;
-  grid-template-columns: 2.5rem minmax(0, 40rem);
-  gap: 1rem;
-  padding-block-end: 1.75rem;
-}
-.request-steps[data-explained] > li:last-child { padding-block-end: 0; }
-.request-steps[data-explained] > li:not(:last-child)::before {
-  content: "";
-  position: absolute;
-  inset-block: 2.5rem 0;
-  inset-inline-start: calc(1.25rem - 1px);
-  inline-size: 2px;
-  background: var(--beacon-color-separator);
-}
-
 /* The width at which Page sets the side column, and so the steps, beside the form. */
 @media (width >= 60rem) {
-  .request-steps:not([data-explained]) { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .request-steps:not([data-explained]) > li,
-  .request-steps:not([data-explained]) > li:not([data-state="next"]) {
+  .request-steps { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .request-steps > li,
+  .request-steps > li:not([data-state="next"]) {
     position: relative;
     display: grid;
     grid-template-columns: 2.5rem minmax(0, 1fr);
@@ -67,8 +37,8 @@
     border-radius: 0;
     background: none;
   }
-  .request-steps:not([data-explained]) > li:last-child { padding-block-end: 0.5rem; }
-  .request-steps:not([data-explained]) > li:not(:last-child)::before {
+  .request-steps > li:last-child { padding-block-end: 0.5rem; }
+  .request-steps > li:not(:last-child)::before {
     content: "";
     position: absolute;
     inset-block: 2.5rem 0;
@@ -76,8 +46,8 @@
     inline-size: 2px;
     background: var(--beacon-color-separator);
   }
-  .request-steps:not([data-explained]) > [data-state="done"]::before { background: var(--beacon-color-brand); }
-  .request-steps:not([data-explained]) > li > * { display: grid; }
+  .request-steps > [data-state="done"]::before { background: var(--beacon-color-brand); }
+  .request-steps > li > * { display: grid; }
 }
 
 .request-part {

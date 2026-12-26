@@ -516,8 +516,21 @@
   .bb-input[data-code] {
     font-variant-numeric: tabular-nums;
     letter-spacing: 0.22em;
+    /* The space after the last digit would push the code off centre. */
+    text-indent: 0.22em;
     text-align: center;
   }
+  .bb-resend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 1rem;
+    min-block-size: 2.75rem;
+    color: var(--beacon-color-muted);
+    font-size: var(--text-supporting);
+  }
+  .bb-resend .bb-button { margin-inline: -0.875rem; font-size: var(--text-supporting); }
   .bb-switch-target {
     min-inline-size: var(--beacon-ios-min-target-size);
     min-block-size: var(--beacon-android-min-target-size);
@@ -552,8 +565,11 @@
     text-align: center;
     transition: background-color 140ms ease, color 140ms ease;
   }
-  .bb-segment:hover input:not(:checked, :disabled) + span { color: var(--beacon-color-ink); }
-  .bb-segment input:checked + span { border-color: var(--beacon-color-outline); background: var(--beacon-color-surface); color: var(--beacon-color-ink); }
+  /* Three words fit one row on the narrowest phone once they give up some padding. */
+  .bb-segments:has(> :nth-child(3)) .bb-segment-label { padding-inline: 0.5rem; }
+  a.bb-segment-label { flex: 1 1 auto; text-decoration: none; }
+  .bb-segment:hover input:not(:checked, :disabled) + span, a.bb-segment-label:is(:hover, :active) { color: var(--beacon-color-ink); }
+  .bb-segment input:checked + span, .bb-segment-label[aria-current] { border-color: var(--beacon-color-outline); background: var(--beacon-color-surface); color: var(--beacon-color-ink); }
   .bb-segment:has(input:disabled) { cursor: not-allowed; }
   .bb-segment input:disabled + span { color: var(--beacon-color-muted); }
 
@@ -972,6 +988,40 @@
     .bb-page-aside { position: sticky; inset-block-start: 1.5rem; }
   }
 
+  .bb-steps > li {
+    position: relative;
+    display: grid;
+    grid-template-columns: 2.5rem minmax(0, 40rem);
+    gap: 1rem;
+    padding-block-end: var(--bb-steps-gap, 1.75rem);
+  }
+  .bb-steps > li:last-child { padding-block-end: 0; }
+  .bb-steps > li:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    inset-block: 2.5rem 0;
+    inset-inline-start: calc(1.25rem - 1px);
+    inline-size: 2px;
+    background: var(--beacon-color-separator);
+  }
+  .bb-steps-mark {
+    display: grid;
+    place-items: center;
+    inline-size: 2.5rem;
+    block-size: 2.5rem;
+    border: 2px solid var(--beacon-color-brand);
+    border-radius: var(--radius-pill);
+    background: var(--beacon-color-brand);
+    color: var(--beacon-color-on-brand);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+  [data-state="next"] > .bb-steps-mark { border-color: var(--beacon-color-outline); background: var(--beacon-color-surface); color: var(--beacon-color-muted); }
+  .bb-steps-mark .bb-glyph { inline-size: 1.25rem; block-size: 1.25rem; }
+
+  .bb-note { display: flex; align-items: start; gap: 0.75rem; padding: 1rem; border-radius: var(--radius-input); background: var(--beacon-color-brand-soft); color: var(--beacon-color-brand-ink); }
+  .bb-note .bb-glyph { inline-size: 1.25rem; block-size: 1.25rem; }
+
   .bb-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; min-inline-size: 0; }
   .bb-section-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1rem; }
 
@@ -983,6 +1033,8 @@
   .bb-facts dd { min-inline-size: 0; font-variant-numeric: tabular-nums; }
   .bb-facts [data-strong] > dt { color: inherit; font-weight: 700; }
   .bb-facts [data-strong] > dd { font-size: var(--text-section-title); font-weight: 800; }
+  .bb-facts[data-stacked] > div { display: grid; }
+  .bb-facts[data-stacked] dt { font-size: var(--text-supporting); line-height: var(--text-supporting--line-height); }
 
   .bb-rows > li + li { border-block-start: 1px solid var(--beacon-color-separator); }
   .bb-row {

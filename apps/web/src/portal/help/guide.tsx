@@ -127,7 +127,7 @@ export function RoleGuide({ t, role }: { t: T; role: ContextRole }) {
     <div className="help-aside">
       <h2 id={id} className="text-page-title">{name}</h2>
       <p className="help-summary">{summary}</p>
-      <div className="help-note text-supporting">
+      <div className="bb-note text-supporting">
         <Glyph name="info" />
         <div className="space-y-2">
           <p>{where}</p>
@@ -136,9 +136,9 @@ export function RoleGuide({ t, role }: { t: T; role: ContextRole }) {
       </div>
     </div>
     {/* Safari stops announcing a list once its markers are removed, so the role is explicit. */}
-    <ol role="list" className="help-steps">
+    <ol role="list" className="bb-steps help-steps">
       {steps(t).map(({ title, body }, index) => <li key={title}>
-        <span className="help-step-number tabular-nums" aria-hidden="true">{index + 1}</span>
+        <span className="bb-steps-mark" aria-hidden="true">{index + 1}</span>
         <div className="space-y-1">
           <h3 className="text-section-title">{title}</h3>
           <p>{body}</p>

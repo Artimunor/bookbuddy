@@ -31,8 +31,8 @@ export function Withdrawal() {
   const legal=ready?.terms.providerLegalSnapshot; const named=legal?.includes(ready!.job.providerDisplayName);
   return <Frame title={t("web.portal.schedule.withdrawal")} back={{ to: `/portal/jobs/${encodeURIComponent(id)}/cancel`, label: t("web.portal.schedule.manage") }}
     context={data && `${jobTitle(t,data.job.title,data.job.reference)} · ${data.job.reference}`}
-    aside={ready && <section className="bb-card decision-panel decision-facts" aria-label={t("web.portal.hub.details")}>
-      <FactList items={[
+    aside={ready && <section className="bb-card decision-panel" aria-label={t("web.portal.hub.details")}>
+      <FactList stacked items={[
         { label: t("web.portal.work.provider"), value: <>{!named && <span className="block">{ready.job.providerDisplayName}</span>}<span className="bb-passage block" lang={ready.terms.contractLocale} dir="auto">{legal}</span></> },
         { label: t("web.portal.ps.namedApprover"), value: ready.job.namedApproverDisplayName },
         { label: t("web.portal.work.quote"), value: <>{t("web.portal.work.version",{version:ready.no})} · <bdi>{money(locale,ready.totalMinor,ready.currency)}</bdi></> },
