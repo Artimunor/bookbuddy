@@ -3,6 +3,7 @@ import type { Bindings } from "../src/bindings";
 import { localMailDelivery } from "../src/config";
 import { runEffectBatch } from "../src/effects";
 import { TestD1 } from "../test/d1";
+import { MemoryR2 } from "../test/r2";
 import { fixtureBindings, hostname, localRequest, port } from "./config";
 import { openBunDatabase } from "./db";
 import { createFixtureMail } from "./mail";
@@ -12,6 +13,7 @@ const [path, ...extra] = Bun.argv.slice(2);
 if (!path || extra.length) throw new Error("Usage: bun apps/api/dev/server.ts <bun-demo-database.sqlite>");
 const config = await fixtureBindings();
 const DB = new TestD1(await openBunDatabase(path));
+const files = new MemoryR2();
 
 function unavailable(feature: string): never {
   throw new Error(`${feature} is unavailable in the Bun demo API`);
@@ -37,6 +39,7 @@ const server = Bun.serve({
       ...config,
       [localMailDelivery]: fixtureMail,
       DB,
+      EVIDENCE: files.binding,
       MARKET_GEO: marketGeoAssets,
       LIVE: live,
       EFFECTS: {
