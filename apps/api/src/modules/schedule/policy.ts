@@ -138,8 +138,8 @@ export function capacity(j: string, visitId: string, starts: string, ends: strin
   const other = `other.id <> ${visitId} AND other.state = 'booked'`;
   const overlap = (alias: string) => `${alias}.starts_at < ${ends} AND ${alias}.ends_at > ${starts}`;
   return `(NOT ${exists(`SELECT 1 FROM jobs same_place JOIN visits other ON other.job_id = same_place.id
-    JOIN visit_windows w ON w.visit_id = other.id AND w.state = 'confirmed'
-    WHERE same_place.place_id = ${j}.place_id AND ${other} AND ${overlap("w")}`)}
+    JOIN visit_windows taken ON taken.visit_id = other.id AND taken.state = 'confirmed'
+    WHERE same_place.place_id = ${j}.place_id AND ${other} AND ${overlap("taken")}`)}
     AND ${scalar(`SELECT count(DISTINCT free.id) FROM (${freeWorkers(j, visitId, starts, ends)}) free`)} > ${scalar(`
       SELECT count(*) FROM jobs same_business JOIN visits other ON other.job_id = same_business.id
       JOIN shifts sh ON sh.visit_id = other.id AND sh.state IN ('planned', 'active') JOIN shift_slots slot ON slot.shift_id = sh.id

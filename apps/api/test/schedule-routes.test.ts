@@ -63,10 +63,10 @@ async function fixture() {
       .bind(`hours-${date}`, `2026-11-${date}`, Date.UTC(2026, 10, date, 7), Date.UTC(2026, 10, date, 20))),
     db.prepare(`INSERT INTO terms_versions VALUES ('terms', 'business', 1, 'Provider legal snapshot', 'Terms', 'en', 'Consent', 'hash')`),
   ]);
-  async function job(id: string) {
-    const place = `${id}-place`;
+  async function job(id: string, sharedPlace?: string) {
+    const place = sharedPlace ?? `${id}-place`;
     await db.batch([
-      db.prepare(`INSERT INTO places (id, owner_id, alias, normalized_address, state)
+      ...(sharedPlace ? [] : [db.prepare(`INSERT INTO places (id, owner_id, alias, normalized_address, state)
         VALUES (?, 'customer', 'Private alias', 'Private address', 'pending_location')`).bind(place),
       ...["customer", "delegate", "viewer"].map((actor) => db.prepare(`INSERT INTO place_people (place_id, account_id, verified_from, history_from)
         VALUES (?, ?, 1, 1)`).bind(place, actor)),
@@ -74,7 +74,7 @@ async function fixture() {
         pin = '{"latitude":0,"longitude":0}' WHERE id = ?`).bind(place),
       ...([["approve", "customer"], ["book", "delegate"], ["view", "viewer"]] as const).map(([grant, actor]) => db.prepare(`INSERT INTO place_grants
         (id, place_id, account_id, capability, issuer_id, valid_from) VALUES (?, ?, ?, ?, 'customer', 1)`)
-        .bind(`${place}-${grant}`, place, actor, grant)),
+        .bind(`${place}-${grant}`, place, actor, grant))]),
       db.prepare(`INSERT INTO jobs (id, reference, business_id, place_id, requester_id, accountable_foreman_membership_id, trade, origin, state)
         VALUES (?, ?, 'business', ?, 'customer', 'foreman-member', 'carpentry', 'provider', 'open')`).bind(id, `BB-${id.toUpperCase()}`, place),
       db.prepare(`INSERT INTO requests (job_id, original_text, arrival_arrangement, submitted_at) VALUES (?, 'Repair door', 'requester', 2)`).bind(id),
@@ -190,6 +190,46 @@ test("proposals make no holds; competing jobs consume the one available slot onc
     await f.db.prepare("UPDATE account_preferences SET two_clock = 0 WHERE account_id = 'customer'").run();
     expect((await f.call("foreman", `/businesses/business/schedule?jobId=${loser}`)).body).toMatchObject({ data: { customerZone: null } });
     expect((await f.call("customer", "/jobs/alpha/windows")).body).toMatchObject({ data: { customerZone: null } });
+  } finally { f.db.close(); clock.mockRestore(); }
+});
+
+test("a place takes a second visit at any other time, back to back too, and moving a visit is not blocked by its own booking", async () => {
+  const clock = spyOn(Date, "now").mockReturnValue(at);
+  const f = await fixture();
+  try {
+    // Somebody is free for each visit, so only the place can refuse one.
+    await f.db.batch([
+      f.db.prepare("INSERT INTO member_skills VALUES ('second-member', 'carpentry')"),
+      f.db.prepare(`INSERT INTO eligibility_checks (id, business_id, membership_id, trade, work_language, scope, state, checked_by, checked_at, valid_until)
+        VALUES ('second-carpentry', 'business', 'second-member', 'carpentry', 'es', 'internal', 'approved', 'provider', 1, ?)`).bind(at + 168 * hour),
+      ...[23, 24, 25, 26].map((date) => f.db.prepare(`INSERT INTO availability_intervals
+        (id, membership_id, week_day_or_date, starts_at, ends_at, kind, source, open_to_cover, recorded_by, recorded_at)
+        VALUES (?, 'second-member', ?, ?, ?, 'available', 'worker', 1, 'second', 1)`)
+        .bind(`second-${date}`, `2026-11-${date}`, Date.UTC(2026, 10, date, 7), Date.UTC(2026, 10, date, 20))),
+    ]);
+    await f.job("alpha");
+    for (const id of ["beta", "gamma", "delta", "late"]) await f.job(id, "alpha-place");
+    const starts = at + 26 * hour;
+    // Proposed while the place was still free, confirmed once it is not.
+    expect((await f.call("foreman", "/jobs/late/windows", { body: write("late-propose", 0, booking("late", starts + hour / 2)) })).status).toBe(200);
+    await book(f, "alpha", starts);
+    await book(f, "beta", starts + 24 * hour);
+    await book(f, "gamma", starts + hour);
+
+    const unavailable = { status: 409, body: { error: { code: "CONFLICT", current: { kind: "window_unavailable" } } } };
+    for (const [id, moment] of [["before", starts - 1], ["same", starts], ["inside", starts + 2 * hour - 1]] as const) {
+      expect(await f.call("foreman", "/jobs/delta/windows", { body: write(id, 0, booking("delta", moment)) })).toMatchObject(unavailable);
+    }
+    expect(await f.call("customer", "/windows/late-window/confirm", { body: write("late-confirm", 1, { approvedQuoteVersionId: "late-version" }) }))
+      .toMatchObject(unavailable);
+    await book(f, "delta", starts - hour);
+
+    // The new time of beta overlaps its own old one.
+    const move = { ...booking("beta", starts + 24.5 * hour), purpose: { kind: "direct_alternative", replacesWindowId: "beta-window" },
+      windows: [windowAt("beta-moved", starts + 24.5 * hour)] };
+    expect((await f.call("foreman", "/jobs/beta/windows", { body: write("beta-move", 2, move) })).status).toBe(200);
+    expect((await f.call("customer", "/windows/beta-moved/confirm", { body: write("beta-agree", 3, { approvedQuoteVersionId: "beta-version" }) })).body)
+      .toMatchObject({ data: { visit: { state: "booked", bookedWindow: { id: "beta-moved" } } } });
   } finally { f.db.close(); clock.mockRestore(); }
 });
 
