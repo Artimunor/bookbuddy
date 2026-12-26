@@ -1,0 +1,32 @@
+.invite { gap: 1.5rem; }
+.invite-from {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--beacon-color-night-muted);
+}
+.invite-to {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+.invite-to > h1 {
+  font-size: clamp(2rem, 7vw, var(--text-display));
+  line-height: 1.1;
+  font-weight: var(--text-display--font-weight);
+  letter-spacing: -0.02em;
+}
+.invite-effect { font-size: 1.125rem; line-height: 1.75rem; text-wrap: pretty; }
+.invite-expiry {
+  display: flex;
+  align-items: start;
+  gap: 0.5rem;
+  padding-block-start: 1rem;
+  border-block-start: 1px solid var(--beacon-color-night-line);
+  color: var(--beacon-color-night-muted);
+  font-size: var(--text-supporting);
+  line-height: var(--text-supporting--line-height);
+}
+.invite-expiry .bb-glyph { inline-size: 1.25rem; block-size: 1.25rem; }
+.invite-to .bb-badge { border-color: var(--beacon-color-live); background: none; color: var(--beacon-color-live); }

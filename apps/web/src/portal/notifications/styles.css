@@ -1,0 +1,62 @@
+.link-state {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 1.25rem;
+  inline-size: 100%;
+  max-inline-size: 30rem;
+  margin-inline: auto;
+  padding-block: clamp(2rem, 10vh, 6rem) 2rem;
+  text-align: center;
+}
+.link-state .bb-empty-icon { inline-size: 4rem; block-size: 4rem; }
+.link-state .bb-empty-icon .bb-glyph { inline-size: 1.75rem; block-size: 1.75rem; }
+.link-state[data-tone="problem"] .bb-empty-icon { background: var(--beacon-color-attention-soft); color: var(--beacon-color-attention-ink); }
+.link-state[data-tone="success"] .bb-empty-icon { background: var(--beacon-color-brand); color: var(--beacon-color-on-brand); }
+.link-state-detail { margin-block-start: 0.75rem; text-wrap: pretty; }
+.link-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--beacon-control-gap);
+}
+.link-state-actions > p { flex-basis: 100%; }
+.link-state-account { color: var(--beacon-color-muted); font-size: var(--text-supporting); line-height: var(--text-supporting--line-height); }
+
+.notices-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  min-block-size: 3rem;
+}
+.notices-header > .bb-button { margin-inline: -0.875rem; }
+
+.notices { display: grid; gap: 1.5rem; }
+.notices .bb-section-header > h2 { font-size: var(--text-label); line-height: var(--text-label--line-height); }
+.notices .bb-section { gap: 0.25rem; }
+/* The date stays in view at the edge while a long day scrolls past it. */
+.notices .bb-section-header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  padding-block: 0.5rem;
+  background: var(--beacon-color-canvas);
+}
+.notices .bb-row-lead { background: var(--beacon-color-subtle); color: var(--beacon-color-muted); }
+.notices .bb-row[data-unread] .bb-row-lead { background: var(--beacon-color-brand); color: var(--beacon-color-on-brand); }
+.notices .bb-row:not([data-unread]) .bb-row-title { font-weight: 500; }
+.notices .bb-row-copy { flex-basis: 6rem; }
+
+@media (width >= 60rem) {
+  .notices { gap: 0; }
+  .notices .bb-section {
+    grid-template-columns: 16rem minmax(0, 1fr);
+    gap: 2.5rem;
+    padding-block: 1.25rem;
+    border-block-start: 1px solid var(--beacon-color-separator);
+  }
+  .notices .bb-section-header { inset-block-start: 1rem; align-self: start; padding-block: 1rem; background: none; }
+  .notices + .bb-button { margin-inline-start: 18.5rem; }
+}
