@@ -57,6 +57,7 @@ function DockAction({ action: { label, variant, ...action }, describedBy }: { ac
     : <Button {...action} variant={variant} aria-describedby={describedBy}>{label}</Button>;
 }
 
+/** `stacked` sets the buttons in a column on a wide screen, the primary one on top. */
 export function Dock({ note, primary, secondary, stacked }: DockProps & { stacked?: boolean }) {
   const noteId = useId();
   const main = <DockAction key="primary" action={primary} describedBy={note ? noteId : undefined} />;

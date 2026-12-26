@@ -10,7 +10,8 @@
 .market-results { container-type: inline-size; gap: 1.25rem; }
 .market-search { gap: 0.75rem; }
 .market-filters { gap: 1rem; }
-.market-search:not([data-open]) > .market-filters,
+/* A field in use stays when a turned tablet folds the filters around it. */
+.market-search:not([data-open]) > .market-filters:where(:not(:focus-within)),
 .market-search:not([data-open], [data-dirty]) > .market-apply { display: none; }
 .market-search[data-open] {
   padding: 1rem;

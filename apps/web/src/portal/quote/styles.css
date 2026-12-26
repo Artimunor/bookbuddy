@@ -76,7 +76,7 @@
 .decision-receipt { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 
 /* Side facts that follow the content on a phone stay with it instead of dropping to the foot of the screen. */
-.bb-page-body:has(> .bb-page-aside .decision-panel) > .bb-page-main { flex: none; }
+.bb-page-body:has(> .bb-page-side .decision-panel) > .bb-page-main { flex: none; }
 
 @media (width >= 44rem) {
   .decision-times .bb-clock-value { display: inline-block; margin-inline-end: 0.5rem; }

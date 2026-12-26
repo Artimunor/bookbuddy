@@ -1,18 +1,8 @@
-import { useSyncExternalStore, type ReactNode, type Ref } from "react";
+import type { ReactNode, Ref } from "react";
 import { Link, type To } from "react-router";
 import { Badge, type BadgeProps } from "./cards";
 import { Dock, type DockProps } from "./controls";
 import { Glyph } from "./glyph";
-
-const wideScreen = "(width >= 60rem)";
-function watchWideScreen(changed: () => void) {
-  const query = window.matchMedia(wideScreen);
-  query.addEventListener("change", changed);
-  return () => query.removeEventListener("change", changed);
-}
-function useWideScreen() {
-  return useSyncExternalStore(watchWideScreen, () => window.matchMedia(wideScreen).matches, () => false);
-}
 
 export type PageProps = {
   title: string;
@@ -32,14 +22,13 @@ export type PageProps = {
   children: ReactNode;
 };
 
+/**
+ * The width decides placement in CSS only. Moving or remounting an element takes away its focus, its scroll
+ * offset and an open dialog's modal state, so the markup is the same at every width.
+ */
 export function Page({ title, back, context, status, headingRef, header, width = "wide", aside, asideFirst, actions, children }: PageProps) {
-  const wide = useWideScreen();
-  // The action is rendered once, where it is shown, so tab order always matches what is on screen.
-  const place = !actions ? null : !wide ? "end" : aside ? "aside" : header || width === "form" ? "end" : "header";
-  const main = <div key="main" className="bb-page-main">{children}</div>;
-  const side = aside && <aside key="aside" className="bb-page-aside">{aside}{place === "aside" && <Dock {...actions!} stacked />}</aside>;
   return (
-    <div className="bb-page" data-width={width}>
+    <div className="bb-page" data-width={width} data-top-action={actions && !aside && !header && width === "wide" ? true : undefined}>
       {header ?? <header className="bb-page-header">
         {back && <Link to={back.to} className="bb-page-back"><Glyph name="back" /><bdi>{back.label}</bdi></Link>}
         <div className="bb-page-heading">
@@ -49,10 +38,15 @@ export function Page({ title, back, context, status, headingRef, header, width =
           </div>
           {context && <div className="bb-page-context">{context}</div>}
         </div>
-        {place === "header" && <Dock {...actions!} />}
       </header>}
-      <div className="bb-page-body" data-aside={aside ? true : undefined}>{asideFirst && !wide ? [side, main] : [main, side]}</div>
-      {place === "end" && <Dock {...actions!} />}
+      <div className="bb-page-body" data-aside={!aside ? undefined : asideFirst ? "first" : "last"}>
+        <div className="bb-page-main">{children}</div>
+        {aside && <div className="bb-page-side">
+          <aside className="bb-page-aside">{aside}</aside>
+          {actions && <Dock {...actions} stacked />}
+        </div>}
+      </div>
+      {actions && !aside && <Dock {...actions} />}
     </div>
   );
 }

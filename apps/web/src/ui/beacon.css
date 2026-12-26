@@ -1,4 +1,17 @@
 @layer components {
+  /* A coloured surface may redefine these for what it holds. An overlay opened from inside one has its own surface, so it takes the theme's values back. */
+  :root {
+    --bb-theme-muted: var(--beacon-color-muted);
+    --bb-theme-separator: var(--beacon-color-separator);
+    --bb-theme-focus-ring: var(--beacon-color-focus-ring);
+  }
+  .bb-overlay {
+    --bb-supporting: initial;
+    --beacon-color-muted: var(--bb-theme-muted);
+    --beacon-color-separator: var(--bb-theme-separator);
+    --beacon-color-focus-ring: var(--bb-theme-focus-ring);
+  }
+
   :where(.bb-portal, .bb-overlay) {
     font-family: var(--font-system);
     color: var(--beacon-color-ink);
@@ -130,6 +143,7 @@
     padding-block-end: max(var(--beacon-dock-inset), env(safe-area-inset-bottom));
     background: var(--beacon-color-dock-fill);
   }
+  .bb-dock[data-stacked] > .bb-dock-bar { flex-direction: row-reverse; reading-flow: flex-visual; }
   .bb-dock-bar > .bb-button { flex: 1 1 0; min-inline-size: 0; padding-inline: 0.875rem; hyphens: auto; }
   .bb-card-footer {
     display: flex;
@@ -147,7 +161,7 @@
     .bb-dock-bar { position: static; flex-wrap: wrap; padding: 0; border: 0; background: none; }
     .bb-dock-bar > .bb-button { flex: 0 1 auto; padding-inline: 1.5rem; }
     .bb-dock[data-stacked] { justify-items: stretch; }
-    .bb-dock[data-stacked] .bb-dock-bar { flex-direction: column; }
+    .bb-dock[data-stacked] > .bb-dock-bar { flex-direction: column; }
   }
 
   .bb-field { display: grid; gap: 0.375rem; }
@@ -957,7 +971,7 @@
   .bb-page[data-width="form"] { max-inline-size: 40rem; margin-inline: auto; }
   .bb-page[data-width="wide"] > .bb-page-body > .bb-page-main > .bb-field { max-inline-size: 32rem; }
   @media (width >= 44rem) { .bb-page-main > .bb-button { align-self: start; } }
-  .bb-page-main > .bb-dock > :first-child { margin-block-start: auto; }
+  :is(.bb-page-main, .bb-page-side) > .bb-dock > :first-child { margin-block-start: auto; }
   .bb-page-header { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.25rem 2rem; }
   .bb-page-back {
     display: inline-flex;
@@ -976,16 +990,23 @@
   .bb-page-title { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
   .bb-page-title > h1 { min-inline-size: 0; }
   .bb-page-context { color: var(--beacon-color-muted); font-size: var(--text-supporting); line-height: var(--text-supporting--line-height); }
+  /* Without a box of its own on a phone, so the bar can stick to the foot of the whole page. */
+  .bb-page-side { display: contents; }
   .bb-page-aside { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; min-inline-size: 0; }
+  /* Where the browser supports it, reading-flow makes tab and reading order follow the columns as shown. */
+  @media (width < 60rem) {
+    .bb-page-body[data-aside="first"] { reading-flow: flex-visual; }
+    .bb-page-body[data-aside="first"] .bb-page-aside { order: -1; }
+  }
   @media (width >= 60rem) {
-    .bb-page-header:has(.bb-dock) { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
-    .bb-page-header .bb-page-back { grid-column: 1 / -1; }
-    .bb-page-header .bb-dock { justify-items: end; max-inline-size: 28rem; }
-    .bb-page-header .bb-dock-bar { justify-content: end; }
-    .bb-page-header .bb-dock-note { text-align: end; }
+    .bb-page[data-top-action] { display: grid; grid-template: auto 1fr / minmax(0, 1fr) auto; column-gap: 2rem; reading-flow: grid-rows; }
+    .bb-page[data-top-action] > .bb-page-body { grid-area: 2 / 1 / auto / -1; }
+    .bb-page[data-top-action] > .bb-dock { grid-area: 1 / 2; align-self: end; justify-items: end; max-inline-size: 28rem; }
+    .bb-page[data-top-action] > .bb-dock > .bb-dock-bar { justify-content: end; }
+    .bb-page[data-top-action] > .bb-dock > .bb-dock-note { text-align: end; }
     .bb-page[data-width="form"] > .bb-page-body { flex: none; }
     .bb-page-body[data-aside] { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; align-items: start; gap: 2.5rem; }
-    .bb-page-aside { position: sticky; inset-block-start: 1.5rem; }
+    .bb-page-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; min-inline-size: 0; position: sticky; inset-block-start: 1.5rem; }
   }
 
   .bb-steps > li {

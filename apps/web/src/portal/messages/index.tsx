@@ -134,6 +134,19 @@ function ThreadPage({ id }: { id: string }) {
   const loaded = page !== null;
   // A conversation opens at its newest message. Going back to one is left to the scroll memory, which acts after this.
   useLayoutEffect(() => { if (loaded) window.scrollTo(0, document.documentElement.scrollHeight); }, [loaded, sent.length]);
+  // Turning a tablet makes the conversation longer or shorter; whoever was at its end stays there.
+  useEffect(() => {
+    if (!loaded) return;
+    const page = document.documentElement;
+    let end = page.scrollHeight - window.innerHeight;
+    const observer = new ResizeObserver(() => {
+      const next = page.scrollHeight - window.innerHeight;
+      if (next > end && window.scrollY >= end - 1) window.scrollTo(0, next);
+      end = next;
+    });
+    observer.observe(page);
+    return () => observer.disconnect();
+  }, [loaded]);
   function send(event: FormEvent) {
     event.preventDefault();
     if (!draft.trim() || !details?.canSend || busy) return;
