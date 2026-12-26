@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { calendarVisit, leadVisit, manageActions, nextAction, records, type WholeJob } from "./hub";
+import { calendarVisit, leadVisit, manageActions, nextAction, records, visitTimesPath, type WholeJob } from "./hub";
 
 const base = {
   jobId: "job-1", reference: "BB-1", title: "plumbing", siteZone: "Europe/Madrid", providerName: "Acme", state: "open",
@@ -82,6 +82,16 @@ test("the next action follows the server's step and needs its record where the l
   expect(nextAction(withJob({ ...full, journey: { step: "booked", cancelled: true, complete: false }, nextStep: { kind: "sign_off", recordId: null, at: null, waitingOn: null } }))).toBeNull();
   expect(nextAction(withJob({ cases: [{ caseId: "case-2", reference: "BB-C2", state: "awaiting_plan" }], nextStep: { kind: "open_case", recordId: null, at: null, waitingOn: null } }))?.to)
     .toBe("/portal/jobs/job-1/cases/case-2");
+});
+
+test("the visit times page, and with it contract withdrawal, stays reachable from the approval until after the job", () => {
+  const path = "/portal/jobs/job-1/windows";
+  const nextVisit = { visitId: "visit-1", window: { startsAt: 1, endsAt: 2 } };
+  expect(visitTimesPath(withJob({ nextVisit }))).toBe(path);
+  expect(visitTimesPath(withJob({ quote: full.quote }))).toBe(path);
+  expect(visitTimesPath(withJob({ ...full, state: "closed" }))).toBe(path);
+  expect(visitTimesPath(withJob({ quote: { ...full.quote, state: "issued" } }))).toBeNull();
+  expect(visitTimesPath(base)).toBeNull();
 });
 
 test("the calendar offers only a future visit on an open job", () => {

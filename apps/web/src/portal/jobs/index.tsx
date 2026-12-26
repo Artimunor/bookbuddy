@@ -11,7 +11,7 @@ import { takeCheckedOpening } from "../notifications/handoff";
 import { usePendingOperation } from "../session/pending-operation";
 import { PendingReceiptNotice } from "../session/pending-receipt";
 import { visitCalendar } from "./calendar";
-import { calendarVisit, leadVisit, manageActions, nextAction, records, type NextActionId, type RecordRow, type WholeJob } from "./hub";
+import { calendarVisit, leadVisit, manageActions, nextAction, records, visitTimesPath, type NextActionId, type RecordRow, type WholeJob } from "./hub";
 import "./styles.css";
 
 function nextActionLabel(t: T, id: NextActionId) {
@@ -179,13 +179,15 @@ export function JobHome() {
   const decision = action && kind && isDecision(kind) ? kind : null;
   // The state card already gives the booked time and its two actions, so the side column does not repeat them.
   const bookedLead = !!job?.nextVisit && !lead && !decision && !job.journey.cancelled;
-  const windows = `/portal/jobs/${encodeURIComponent(id)}/windows`;
+  const windows = job ? visitTimesPath(job) : null;
   const agreed = bookedLead ? null : job?.nextVisit;
   const crewRow = !!job && (!!job.nextVisit || !!job.foremanName);
   const place = job && [job.reference, job.place.alias, job.siteAddress === undefined ? null : job.siteAddress ?? t("shared.job.addressNotRecorded")].filter(Boolean).join(" · ");
   const side = job && <>
-    {(agreed || crewRow || visitPage) && <Section title={t("web.portal.hub.details")}><RowList>
-      {agreed && <Row lead="calendar" title={t("web.portal.work.visit")} detail={<PortalClock at={agreed.window.startsAt} end={agreed.window.endsAt} zone={job.siteZone} />} to={windows} />}
+    {(windows && !bookedLead || crewRow || visitPage) && <Section title={t("web.portal.hub.details")}><RowList>
+      {windows && !bookedLead && (agreed
+        ? <Row lead="calendar" title={t("web.portal.work.visit")} detail={<PortalClock at={agreed.window.startsAt} end={agreed.window.endsAt} zone={job.siteZone} />} to={windows} />
+        : <Row lead="calendar" title={t("web.portal.hub.visitDetails")} to={windows} />)}
       {visitPage && <Row lead="van" title={t("web.portal.hub.todayVisit")} to={visitPage}
         detail={job.visit?.status ? visitLabels(t)[job.visit.status] : t("web.portal.schedule.quiet")} />}
       {calendar && !bookedLead && <Row lead="calendar" title={t("web.portal.hub.addToCalendar")} onClick={addToCalendar} />}
@@ -215,7 +217,7 @@ export function JobHome() {
       {!decision && !lead && <JobState job={job} t={t}>
         {(action || bookedLead) && <div className="job-state-actions">
           {action && <ActionLink to={action.to}>{nextActionLabel(t, action.id)}</ActionLink>}
-          {bookedLead && <ActionLink variant="secondary" to={windows}>{t("web.portal.hub.visitDetails")}</ActionLink>}
+          {bookedLead && windows && <ActionLink variant="secondary" to={windows}>{t("web.portal.hub.visitDetails")}</ActionLink>}
           {bookedLead && calendar && <Button variant="secondary" onClick={addToCalendar}>{t("web.portal.hub.addToCalendar")}</Button>}
         </div>}
       </JobState>}
