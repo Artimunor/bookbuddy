@@ -57,12 +57,15 @@ export type LiveCapsuleProps = {
   state: { kind: "live" | "quiet" | "paused" | "finished"; label: string };
   time?: string;
   clocks?: Clock;
+  /** Says which time `clocks` is when the state alone does not. A linked card reads only `ariaLabel`, so put it there too. */
+  clocksLabel?: string;
   provenance: string;
   stageLine: Omit<JobLineProps, "surface" | "quiet">;
   size?: "hero" | "card" | "pill";
 };
 
-export function LiveCapsule({ to, ariaLabel, source, sourceGlyph = "van", reference, state, time, clocks, provenance, stageLine, size = "hero" }: LiveCapsuleProps) {
+export function LiveCapsule({ to, ariaLabel, source, sourceGlyph = "van", reference, state, time, clocks, clocksLabel, provenance, stageLine, size = "hero" }: LiveCapsuleProps) {
+  const clock = clocks && <TwoClock {...clocks} size={size === "hero" ? "display" : "label"} />;
   const content = (
       <div className="bb-live-content" aria-hidden={to !== undefined || undefined}>
         {size !== "pill" && <div className="bb-live-line text-supporting text-live-capsule-supporting-text">
@@ -81,7 +84,7 @@ export function LiveCapsule({ to, ariaLabel, source, sourceGlyph = "van", refere
             {to !== undefined && <Glyph name="chevron" />}
           </span>
         </div>
-        {clocks && <TwoClock {...clocks} size={size === "hero" ? "display" : "label"} />}
+        {clock && clocksLabel ? <div><p className="text-supporting text-live-capsule-supporting-text">{clocksLabel}</p>{clock}</div> : clock}
         {size !== "pill" && <>
           <JobLine {...stageLine} surface="capsule" quiet={state.kind !== "live"} />
           {provenance && <p className="text-supporting text-live-capsule-supporting-text">{provenance}</p>}
