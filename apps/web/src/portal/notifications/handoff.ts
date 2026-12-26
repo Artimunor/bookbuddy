@@ -1,4 +1,4 @@
-import type { LinkOpening } from "@plannearby/api-contract";
+import type { InvitationOpening, LinkOpening } from "@plannearby/api-contract";
 import { liveVisitPath } from "../live/navigation";
 
 const handoffs = new Map<string, { opening: LinkOpening; sessionId: string; contextId: string | null }>();
@@ -6,6 +6,16 @@ const handoffs = new Map<string, { opening: LinkOpening; sessionId: string; cont
 export function customerJobPath({ audience, job }: Extract<LinkOpening, { kind: "job" }>["record"]): string | null {
   if (audience !== "customer") return null;
   return job.view === "today" ? liveVisitPath(job.jobId, job.visit.visitId) : `/portal/jobs/${encodeURIComponent(job.jobId)}`;
+}
+
+/** `link_expired` is any kind of link past its date; `expired` is known to be an invitation. */
+export type LinkProblem = Extract<InvitationOpening, { status: "unavailable" }>["reason"] | "link_expired";
+
+/** Every other reason stays the same generic answer an unknown link gets, so the page never confirms that a link exists. */
+export function linkProblem(opening: LinkOpening): LinkProblem | null {
+  if (opening.kind === "invitation") return opening.invitation.status === "unavailable" ? opening.invitation.reason : null;
+  if (opening.kind !== "unavailable") return null;
+  return opening.reason === "expired" ? "link_expired" : opening.reason === "wrong_account" ? "wrong_account" : "unavailable";
 }
 
 export function requiresNativeApp(opening: LinkOpening, customerContext: boolean) {

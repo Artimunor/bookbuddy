@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { linkOpeningSchema } from "@plannearby/api-contract";
-import { customerJobPath, requiresNativeApp } from "./handoff";
+import { customerJobPath, linkProblem, requiresNativeApp } from "./handoff";
 
 const shift = {
   id: "shift-1", visitId: "visit-1", job: { id: "job-1", reference: "BB-1001", title: "Door repair" },
@@ -27,4 +27,12 @@ test("a visit notice opens that visit's live page", () => {
   } } });
   if (opening.kind !== "job") throw new Error("Expected a job");
   expect(customerJobPath(opening.record)).toBe("/portal/jobs/job-1/live?visit=visit-1");
+});
+
+test.each([
+  ["wrong_account", "wrong_account"], ["expired", "link_expired"],
+  ["unavailable", "unavailable"], ["removed", "unavailable"], ["pending", "unavailable"],
+] as const)("a link closed as %s is explained as %s", (reason, problem) => {
+  const opening = linkOpeningSchema.parse({ kind: "unavailable", status: "unavailable", reason, supportReference: null });
+  expect(linkProblem(opening)).toBe(problem);
 });

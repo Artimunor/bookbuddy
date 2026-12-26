@@ -1,7 +1,7 @@
-import type { InvitationOpening } from "@plannearby/api-contract";
 import type { ReactNode } from "react";
 import { ActionLink, Glyph, type GlyphName } from "../../ui";
 import { SignOutControl, usePortal, type T } from "../now/common";
+import type { LinkProblem } from "./handoff";
 import "./styles.css";
 
 type LinkStateProps = { glyph: GlyphName; tone?: "success" | "problem"; title: string; detail?: ReactNode; children?: ReactNode };
@@ -18,11 +18,10 @@ export function LinkState({ glyph, tone, title, detail, children }: LinkStatePro
   </header>;
 }
 
-export type LinkProblem = Extract<InvitationOpening, { status: "unavailable" }>["reason"];
-
 export function linkProblemTitle(t: T, reason: LinkProblem) {
   switch (reason) {
     case "expired": return t("web.portal.ps.invitationExpired");
+    case "link_expired": return t("web.portal.ps.linkExpired");
     case "wrong_account": return t("web.portal.ps.invitationWrongAccount");
     case "unavailable": case "removed": return t("web.portal.ps.linkUnavailable");
   }
@@ -30,12 +29,13 @@ export function linkProblemTitle(t: T, reason: LinkProblem) {
 
 export function LinkProblemState({ reason }: { reason: LinkProblem }) {
   const { t, account } = usePortal();
-  return <LinkState glyph={reason === "expired" ? "clock" : "alert"} tone="problem" title={linkProblemTitle(t, reason)}
+  const expired = reason === "expired" || reason === "link_expired";
+  return <LinkState glyph={expired ? "clock" : "alert"} tone="problem" title={linkProblemTitle(t, reason)}
     detail={reason === "wrong_account" ? undefined : t("web.portal.help.newLinkDetail")}>
     <StartPage />
     {reason === "wrong_account" && <SignOutControl />}
     {/* The server does not tell a link for someone else from an unknown one, so the account in use is worth a look. */}
-    {reason !== "expired" && account && <p className="link-state-account">{t("web.portal.auth.alreadySignedInAs", { identity: account.email })}</p>}
+    {!expired && account && <p className="link-state-account">{t("web.portal.auth.alreadySignedInAs", { identity: account.email })}</p>}
   </LinkState>;
 }
 

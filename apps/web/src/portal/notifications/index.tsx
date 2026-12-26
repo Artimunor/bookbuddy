@@ -9,8 +9,8 @@ import { Frame, jobTitle, usePortal, useTimes } from "../now/common";
 import { usePortalAuth } from "../session";
 import { useUnreadFeed } from "../session/unread";
 import { byDay } from "./days";
-import { customerJobPath, requiresNativeApp, storeCheckedOpening } from "./handoff";
-import { LinkProblemState, linkProblemTitle, LinkState, StartPage, type LinkProblem } from "./link-state";
+import { customerJobPath, linkProblem, requiresNativeApp, storeCheckedOpening, type LinkProblem } from "./handoff";
+import { LinkProblemState, linkProblemTitle, LinkState, StartPage } from "./link-state";
 import "./styles.css";
 
 // By family, so a kind a newer server adds still gets a fitting icon.
@@ -87,8 +87,8 @@ export function LinkResolver() {
   const [generation,setGeneration] = useState(0);
   const pendingSwitch = useRef<{operationId:string; contextId:string} | null>(null);
   useEffect(()=>{ const c = new AbortController(); setStatus("loading"); void createAccessClient(api).openLink(opaque,{signal:c.signal}).then(r=>{
-    if(c.signal.aborted) return; if(!r.ok) {setStatus("failed"); return;} if(r.data.kind === "unavailable") {setStatus("unavailable"); return;}
-    if(r.data.kind === "invitation" && r.data.invitation.status === "unavailable") { setStatus(r.data.invitation.reason); return; }
+    if(c.signal.aborted) return; if(!r.ok) {setStatus("failed"); return;}
+    const problem = linkProblem(r.data); if(problem) {setStatus(problem); return;}
     if(r.data.kind === "switch_context") { const available = r.data.choices.filter(choice=>choice.scope.role === "customer"); if(available.length) { setChoices(available); setStatus("choose"); return; } }
     const opening = r.data; let destination: string | null = null;
     if(opening.kind === "place") destination = `/portal/places/${encodeURIComponent(opening.place.id)}`;
