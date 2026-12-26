@@ -178,6 +178,7 @@
   "web.portal.closeout.unavailableTranslation": "Traduzzjoni mhux disponibbli",
   "web.portal.closeout.unread": "{count} ġodda",
   "web.portal.closeout.waiting": "Qed nistennew ir-reviżjoni tiegħek",
+  "web.portal.closeout.withOthers": "{name} u {count, plural, one {# ieħor} two {# oħrajn} few {# oħrajn} many {# ieħor} other {# ieħor}}",
   "web.portal.closeout.writeHere": "Ikteb bil-lingwa tiegħek",
   "web.portal.closeout.writeHint": "Ikteb bil-lingwa tiegħek. L-oriġinali tiegħek jibqa’ mehmuż.",
   "web.portal.closeout.yourComment": "Il-kumment tiegħek",

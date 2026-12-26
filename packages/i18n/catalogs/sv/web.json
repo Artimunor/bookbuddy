@@ -178,6 +178,7 @@
   "web.portal.closeout.unavailableTranslation": "Översättning otillgänglig",
   "web.portal.closeout.unread": "{count} nya",
   "web.portal.closeout.waiting": "Väntar på din granskning",
+  "web.portal.closeout.withOthers": "{name} och {count, plural, one {# annan} other {# andra}}",
   "web.portal.closeout.writeHere": "Skriv på ditt språk",
   "web.portal.closeout.writeHint": "Skriv på ditt språk. Ditt original bifogas alltid.",
   "web.portal.closeout.yourComment": "Din kommentar",

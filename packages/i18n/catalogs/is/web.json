@@ -178,6 +178,7 @@
   "web.portal.closeout.unavailableTranslation": "Þýðing ekki tiltæk",
   "web.portal.closeout.unread": "{count} ný",
   "web.portal.closeout.waiting": "Bíður yfirferðar þinnar",
+  "web.portal.closeout.withOthers": "{name} og {count, plural, one {# annar} other {# aðrir}}",
   "web.portal.closeout.writeHere": "Skrifaðu á þínu tungumáli",
   "web.portal.closeout.writeHint": "Skrifaðu á þínu tungumáli. Frumtextinn fylgir alltaf með.",
   "web.portal.closeout.yourComment": "Athugasemdin þín",

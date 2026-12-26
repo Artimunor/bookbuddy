@@ -178,6 +178,7 @@
   "web.portal.closeout.unavailableTranslation": "Käännös ei ole saatavilla",
   "web.portal.closeout.unread": "{count} uutta",
   "web.portal.closeout.waiting": "Odottaa tarkistustasi",
+  "web.portal.closeout.withOthers": "{name} ja {count, plural, one {# muu} other {# muuta}}",
   "web.portal.closeout.writeHere": "Kirjoita omalla kielelläsi",
   "web.portal.closeout.writeHint": "Kirjoita omalla kielelläsi. Alkuperäinen tekstisi pysyy liitettynä.",
   "web.portal.closeout.yourComment": "Kommenttisi",

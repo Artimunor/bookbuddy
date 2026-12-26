@@ -178,6 +178,7 @@
   "web.portal.closeout.unavailableTranslation": "Aistriúchán gan a bheith ar fáil",
   "web.portal.closeout.unread": "{count} nua",
   "web.portal.closeout.waiting": "Ag fanacht le d’athbhreithniú",
+  "web.portal.closeout.withOthers": "{name} agus {count, plural, one {# duine eile} two {# dhuine eile} few {# dhuine eile} many {# nduine eile} other {# duine eile}}",
   "web.portal.closeout.writeHere": "Scríobh i do theanga",
   "web.portal.closeout.writeHint": "Scríobh i do theanga féin. Fanann do bhunleagan ceangailte.",
   "web.portal.closeout.yourComment": "Do thrácht",

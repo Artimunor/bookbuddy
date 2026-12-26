@@ -178,6 +178,7 @@
   "web.portal.closeout.unavailableTranslation": "Tłumaczenie niedostępne",
   "web.portal.closeout.unread": "Nowe: {count}",
   "web.portal.closeout.waiting": "Oczekuje na Twój przegląd",
+  "web.portal.closeout.withOthers": "{name} i {count, plural, one {# inna osoba} few {# inne osoby} many {# innych osób} other {# innej osoby}}",
   "web.portal.closeout.writeHere": "Napisz w swoim języku",
   "web.portal.closeout.writeHint": "Pisz w swoim języku. Twój oryginał pozostaje załączony.",
   "web.portal.closeout.yourComment": "Twój komentarz",

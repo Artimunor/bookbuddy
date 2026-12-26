@@ -178,6 +178,7 @@
   "web.portal.closeout.unavailableTranslation": "Preklad nie je k dispozícii",
   "web.portal.closeout.unread": "Nové: {count}",
   "web.portal.closeout.waiting": "Čaká na vašu kontrolu",
+  "web.portal.closeout.withOthers": "{name} a {count, plural, one {# ďalší} few {# ďalší} many {# ďalšieho} other {# ďalších}}",
   "web.portal.closeout.writeHere": "Píšte vo svojom jazyku",
   "web.portal.closeout.writeHint": "Píšte vo svojom jazyku. Váš originál zostane priložený.",
   "web.portal.closeout.yourComment": "Váš komentár",

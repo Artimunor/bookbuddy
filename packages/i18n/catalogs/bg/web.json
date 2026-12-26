@@ -178,6 +178,7 @@
   "web.portal.closeout.unavailableTranslation": "Преводът не е наличен",
   "web.portal.closeout.unread": "{count} нови",
   "web.portal.closeout.waiting": "Очаква вашия преглед",
+  "web.portal.closeout.withOthers": "{name} и още {count, plural, one {# човек} other {# души}}",
   "web.portal.closeout.writeHere": "Пишете на своя език",
   "web.portal.closeout.writeHint": "Пишете на вашия език. Оригиналът остава прикачен.",
   "web.portal.closeout.yourComment": "Вашият коментар",

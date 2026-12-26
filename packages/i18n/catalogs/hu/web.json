@@ -178,6 +178,7 @@
   "web.portal.closeout.unavailableTranslation": "A fordítás nem érhető el",
   "web.portal.closeout.unread": "{count} új",
   "web.portal.closeout.waiting": "Áttekintésedre vár",
+  "web.portal.closeout.withOthers": "{name} és még {count, plural, one {# fő} other {# fő}}",
   "web.portal.closeout.writeHere": "Írj a saját nyelveden",
   "web.portal.closeout.writeHint": "Írj a saját nyelveden. Az eredeti szöveged csatolva marad.",
   "web.portal.closeout.yourComment": "A megjegyzésed",

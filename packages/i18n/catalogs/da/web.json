@@ -178,6 +178,7 @@
   "web.portal.closeout.unavailableTranslation": "Oversættelse ikke tilgængelig",
   "web.portal.closeout.unread": "{count} nye",
   "web.portal.closeout.waiting": "Afventer din gennemgang",
+  "web.portal.closeout.withOthers": "{name} og {count, plural, one {# anden} other {# andre}}",
   "web.portal.closeout.writeHere": "Skriv på dit sprog",
   "web.portal.closeout.writeHint": "Skriv på dit sprog. Din original forbliver vedhæftet.",
   "web.portal.closeout.yourComment": "Din kommentar",

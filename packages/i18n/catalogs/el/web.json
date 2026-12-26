@@ -178,6 +178,7 @@
   "web.portal.closeout.unavailableTranslation": "Η μετάφραση δεν είναι διαθέσιμη",
   "web.portal.closeout.unread": "{count} νέα",
   "web.portal.closeout.waiting": "Αναμονή για την εξέτασή σας",
+  "web.portal.closeout.withOthers": "{name} και {count, plural, one {# άλλο άτομο} other {# άλλα άτομα}}",
   "web.portal.closeout.writeHere": "Γράψτε στη γλώσσα σας",
   "web.portal.closeout.writeHint": "Γράψτε στη γλώσσα σας. Το πρωτότυπο παραμένει συνημμένο.",
   "web.portal.closeout.yourComment": "Το σχόλιό σας",

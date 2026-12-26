@@ -178,6 +178,7 @@
   "web.portal.closeout.unavailableTranslation": "Traducere indisponibilă",
   "web.portal.closeout.unread": "{count} noi",
   "web.portal.closeout.waiting": "Se așteaptă verificarea ta",
+  "web.portal.closeout.withOthers": "{name} și încă {count, plural, one {# persoană} few {# persoane} other {# de persoane}}",
   "web.portal.closeout.writeHere": "Scrie în limba ta",
   "web.portal.closeout.writeHint": "Scrie în limba ta. Originalul rămâne atașat.",
   "web.portal.closeout.yourComment": "Comentariul tău",

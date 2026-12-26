@@ -2746,6 +2746,7 @@
   "web.portal.closeout.unavailableTranslation": "Translation state",
   "web.portal.closeout.unread": "Unread messages",
   "web.portal.closeout.waiting": "Completion status",
+  "web.portal.closeout.withOthers": "Conversation page heading on a phone. {name} is the main contact, {count} the other people who read along, 1 or more. Keep it short.",
   "web.portal.closeout.writeHere": "Placeholder inside the message box. About 28 characters at most.",
   "web.portal.closeout.writeHint": "Chat composer guidance",
   "web.portal.closeout.yourComment": "Label above the comment the customer sent with the rating.",

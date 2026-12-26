@@ -178,6 +178,7 @@
   "web.portal.closeout.unavailableTranslation": "Tulkojums nav pieejams",
   "web.portal.closeout.unread": "Jauni: {count}",
   "web.portal.closeout.waiting": "Gaida jūsu pārskatīšanu",
+  "web.portal.closeout.withOthers": "{name} un vēl {count, plural, zero {# cilvēku} one {# cilvēks} other {# cilvēki}}",
   "web.portal.closeout.writeHere": "Rakstiet savā valodā",
   "web.portal.closeout.writeHint": "Rakstiet savā valodā. Jūsu oriģināls paliek pievienots.",
   "web.portal.closeout.yourComment": "Jūsu komentārs",

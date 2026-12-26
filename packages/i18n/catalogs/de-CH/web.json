@@ -178,6 +178,7 @@
   "web.portal.closeout.unavailableTranslation": "Übersetzung nicht verfügbar",
   "web.portal.closeout.unread": "{count} neu",
   "web.portal.closeout.waiting": "Wartet auf Ihre Prüfung",
+  "web.portal.closeout.withOthers": "{name} und {count, plural, one {# weitere Person} other {# weitere}}",
   "web.portal.closeout.writeHere": "In Ihrer Sprache schreiben",
   "web.portal.closeout.writeHint": "Schreiben Sie in Ihrer Sprache. Ihr Original bleibt angehängt.",
   "web.portal.closeout.yourComment": "Ihr Kommentar",

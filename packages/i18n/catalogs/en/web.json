@@ -178,6 +178,7 @@
   "web.portal.closeout.unavailableTranslation": "Translation unavailable",
   "web.portal.closeout.unread": "{count} new",
   "web.portal.closeout.waiting": "Waiting for your review",
+  "web.portal.closeout.withOthers": "{name} and {count, plural, one {# other} other {# others}}",
   "web.portal.closeout.writeHere": "Write in your language",
   "web.portal.closeout.writeHint": "Write in your language. Your original stays attached.",
   "web.portal.closeout.yourComment": "Your comment",

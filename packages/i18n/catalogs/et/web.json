@@ -178,6 +178,7 @@
   "web.portal.closeout.unavailableTranslation": "Tõlge pole saadaval",
   "web.portal.closeout.unread": "{count} uut",
   "web.portal.closeout.waiting": "Ootab sinu ülevaatust",
+  "web.portal.closeout.withOthers": "{name} ja veel {count, plural, one {# inimene} other {# inimest}}",
   "web.portal.closeout.writeHere": "Kirjuta oma keeles",
   "web.portal.closeout.writeHint": "Kirjuta oma keeles. Sinu originaal jääb lisatuks.",
   "web.portal.closeout.yourComment": "Sinu kommentaar",

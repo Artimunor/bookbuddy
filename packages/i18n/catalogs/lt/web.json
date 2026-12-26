@@ -178,6 +178,7 @@
   "web.portal.closeout.unavailableTranslation": "Vertimas nepasiekiamas",
   "web.portal.closeout.unread": "{count} naujų",
   "web.portal.closeout.waiting": "Laukiama jūsų peržiūros",
+  "web.portal.closeout.withOthers": "{name} ir dar {count, plural, one {# žmogus} few {# žmonės} many {# žmogaus} other {# žmonių}}",
   "web.portal.closeout.writeHere": "Rašykite savo kalba",
   "web.portal.closeout.writeHint": "Rašykite savo kalba. Originalas liks pridėtas.",
   "web.portal.closeout.yourComment": "Jūsų komentaras",

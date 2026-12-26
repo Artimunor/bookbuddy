@@ -178,6 +178,7 @@
   "web.portal.closeout.unavailableTranslation": "Vertaling niet beschikbaar",
   "web.portal.closeout.unread": "{count} nieuw",
   "web.portal.closeout.waiting": "Wacht op jouw beoordeling",
+  "web.portal.closeout.withOthers": "{name} en {count, plural, one {# andere} other {# anderen}}",
   "web.portal.closeout.writeHere": "Schrijf in je eigen taal",
   "web.portal.closeout.writeHint": "Schrijf in je eigen taal. Je origineel blijft bijgevoegd.",
   "web.portal.closeout.yourComment": "Jouw opmerking",

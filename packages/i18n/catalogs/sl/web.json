@@ -178,6 +178,7 @@
   "web.portal.closeout.unavailableTranslation": "Prevod ni na voljo",
   "web.portal.closeout.unread": "Novo: {count}",
   "web.portal.closeout.waiting": "Čaka na vaš pregled",
+  "web.portal.closeout.withOthers": "{name} in še {count, plural, one {# oseba} two {# osebi} few {# osebe} other {# oseb}}",
   "web.portal.closeout.writeHere": "Pišite v svojem jeziku",
   "web.portal.closeout.writeHint": "Pišite v svojem jeziku. Vaš izvirnik ostane priložen.",
   "web.portal.closeout.yourComment": "Vaš komentar",
