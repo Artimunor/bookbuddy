@@ -97,10 +97,12 @@
   :is(.bb-button--secondary, .bb-button--text, .bb-button--destructive):active:not(:disabled, [aria-disabled="true"]) { background: var(--beacon-color-separator); }
   .bb-button.bb-ask { inline-size: 100%; min-block-size: 4rem; justify-content: space-between; text-align: start; }
   .bb-button:is(:disabled, [aria-disabled="true"]:not([aria-busy="true"])) {
-    border-color: var(--beacon-color-outline);
+    border-color: var(--beacon-color-separator);
     background: var(--beacon-color-subtle);
+    box-shadow: none;
     color: var(--beacon-color-muted);
     cursor: not-allowed;
+    filter: none;
   }
   .bb-button[aria-busy="true"] { cursor: progress; }
 
