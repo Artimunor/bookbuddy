@@ -923,7 +923,7 @@ test("signed-in support caps new cases per account in a rolling day but replays 
 });
 
 type SentMail = { from: string; to: string[]; reply_to?: string; subject: string; text: string };
-async function supportMail(reply = () => Response.json({ id: "mail-id" })) {
+async function supportMail(reply: () => Response | Promise<Response> = () => Response.json({ id: "mail-id" })) {
   const clock = spyOn(Date, "now").mockReturnValue(tuesday);
   const f = await fixture();
   const sent: { key: string; body: SentMail }[] = [];
@@ -1194,5 +1194,40 @@ test("refused support sends count against the day's budget and tries that never 
     expect(f.sent).toHaveLength(20);
     await f.sweepFor(dayMinutes);
     expect(f.sent).toHaveLength(40);
+  } finally { f.close(); }
+});
+
+test.each([["before the next try", false], ["while the next try is under way", true]] as const)(
+  "a delivery confirmed after its lease ends the support message %s", async (_name, retrying) => {
+  const replies = [Promise.withResolvers<Response>(), Promise.withResolvers<Response>()];
+  const started = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
+  let sends = 0;
+  const f = await supportMail(() => {
+    const send = sends++;
+    started[send]?.resolve();
+    return replies[send]?.promise ?? Response.json({ id: "duplicate" });
+  });
+  try {
+    await f.submit(null, { message: "Cannot sign in" });
+    const slow = f.run();
+    await started[0]!.promise;
+    f.later();
+    await f.run();
+    expect(await f.outcome()).toEqual({ state: "pending", attempts: ["retryable"] });
+    let retry: Promise<void> | undefined;
+    if (retrying) {
+      f.later();
+      retry = f.run();
+      await started[1]!.promise;
+    }
+    replies[0]!.resolve(Response.json({ id: "first-mail" }));
+    await slow;
+    replies[1]!.resolve(unanswered());
+    await retry;
+    await f.sweepFor(3 * dayMinutes);
+    expect(sends).toBe(retrying ? 2 : 1);
+    expect(await f.outcome()).toEqual({ state: "delivered", attempts: retrying ? ["delivered", "failed"] : ["delivered"] });
+    expect(await f.db.prepare("SELECT provider_ref, accepted_at IS NOT NULL AS accepted FROM effect_claims WHERE attempt = 1").first())
+      .toEqual({ provider_ref: "first-mail", accepted: 1 });
   } finally { f.close(); }
 });

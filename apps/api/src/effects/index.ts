@@ -217,6 +217,10 @@ export async function runEffectBatch(env: Bindings, keys: readonly string[] | nu
   const exactNoSend = `${sweptMailAttempt} AND o.state = 'not_sent' AND o.dedupe_key = e.dedupe_key
     AND c.accepted_at IS NULL AND c.provider_ref IS NULL AND NOT EXISTS (
       SELECT 1 FROM effect_claims newer WHERE newer.effect_id = c.effect_id AND newer.attempt > c.attempt)`;
+  // A sweep has already planned another try for this attempt. Its confirmation ends the effect, which also
+  // takes the right to start from a newer attempt.
+  const lateDelivery = `o.state = 'delivered' AND o.attempt = c.attempt AND e.kind IN (${persistentKinds})
+    AND c.result_code IN ('retryable', 'unknown')`;
   // For OTPs and invitations, the candidate must scrub back to the identity
   // still in the outbox. Other mail keeps its durable pointer, not its projection.
   const sameStoredRef = `CASE WHEN e.kind IN (${storedMailKinds}) THEN e.resource_ref = (
@@ -234,7 +238,7 @@ export async function runEffectBatch(env: Bindings, keys: readonly string[] | nu
           AND (o.attempt IS NULL OR c.attempt = o.attempt)
         JOIN effect_outbox e ON e.id = o.id
         WHERE (c.result_code IS NULL AND e.state = 'claimed')
-          OR (e.state = 'unknown' AND ${exactNoSend} AND (${sameStoredRef}))
+          OR (e.state = 'unknown' AND ${exactNoSend} AND (${sameStoredRef})) OR (${lateDelivery})
       ), settled AS MATERIALIZED (
         SELECT e.id, e.push_through, e.outcome, e.prior_result, e.retry_at, e.resource_ref AS preserved_ref, CASE
           WHEN e.outcome = 'released' THEN 'pending'
@@ -250,17 +254,18 @@ export async function runEffectBatch(env: Bindings, keys: readonly string[] | nu
         resource_ref = CASE WHEN settled.next_state = 'pending' THEN settled.preserved_ref
           WHEN settled.prior_result = 'unknown' THEN resource_ref ELSE ${scrub} END
       FROM settled WHERE effect_outbox.id = settled.id`).bind(settledAt, steward, results, claim),
-    // Late acceptance fills the attempt receipt only, even without a message
-    // ID. A no-send proof may instead close the attempt as released.
+    // For other mail late acceptance fills the attempt receipt only, even without
+    // a message ID. A no-send proof may instead close the attempt as released.
     db.prepare(`WITH outcomes AS (${outcomeRows}) UPDATE effect_claims AS c SET
-        result_code = CASE WHEN c.result_code = 'unknown' AND o.accepted_at IS NOT NULL THEN c.result_code
+        result_code = CASE WHEN ${lateDelivery} THEN 'delivered'
+          WHEN c.result_code = 'unknown' AND o.accepted_at IS NOT NULL THEN c.result_code
           WHEN o.state = 'not_sent' THEN 'released'
           WHEN o.state = 'retryable' AND e.state <> 'pending' THEN 'failed' ELSE o.state END,
         provider_ref = coalesce(c.provider_ref, o.provider_ref),
         accepted_at = coalesce(c.accepted_at, o.accepted_at)
       FROM outcomes o JOIN effect_outbox e ON e.id = o.id
       WHERE c.effect_id = e.id AND c.claim_id = ? AND (o.attempt IS NULL OR c.attempt = o.attempt)
-        AND (c.result_code IS NULL
+        AND (c.result_code IS NULL OR (${lateDelivery})
           OR (e.state IN ('pending', 'skipped') AND ${exactNoSend})
           OR (e.state = 'unknown' AND ${sweptMailAttempt} AND o.state = 'delivered' AND o.accepted_at IS NOT NULL
             AND (c.accepted_at IS NULL OR (c.provider_ref IS NULL AND o.provider_ref IS NOT NULL))))`).bind(results, claim),
