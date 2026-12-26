@@ -247,7 +247,7 @@ test("quote review, publication and exact approval respect live roles, privacy a
     expect(await f.db.prepare("SELECT kind FROM sync_changes WHERE kind IN ('quote', 'change')").first()).toBeNull();
     const deliveredCopy = await f.db.prepare(`SELECT ${commercialMailEffect.claimResource} AS resource_ref
       FROM effect_outbox e WHERE e.kind = ?`).bind(commercialMailEffect.kind).first<{ resource_ref: string }>();
-    const mail = await commercialMailEffect.prepareMail((await loadDeliveryKey(secret))!, { id: "mail", kind: commercialMailEffect.kind, ...deliveredCopy! });
+    const mail = await commercialMailEffect.prepareMail((await loadDeliveryKey(secret))!, { id: "mail", kind: commercialMailEffect.kind, ...deliveredCopy! }, {});
     expect(mail).toMatchObject({ to: "customer@example.test", text: expect.stringContaining("Exact original terms") });
   } finally { clock.mockRestore(); f.db.close(); }
 });
@@ -383,7 +383,7 @@ test("early start and withdrawal require the exact reviewed contract and keep du
     const copy = await f.db.prepare(`SELECT ${commercialMailEffect.claimResource} AS resource_ref
       FROM effect_outbox e WHERE e.resource_ref = ?`).bind(`notice:${receipt.data.id}`).first<{ resource_ref: string }>();
     const message = await commercialMailEffect.prepareMail((await loadDeliveryKey(secret))!,
-      { id: "mail", kind: commercialMailEffect.kind, ...copy! });
+      { id: "mail", kind: commercialMailEffect.kind, ...copy! }, {});
     expect(message?.text).toContain(withdrawalStatement.noticeText);
   } finally { clock.mockRestore(); f.db.close(); }
 });

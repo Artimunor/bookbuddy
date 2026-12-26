@@ -22,6 +22,7 @@ import {
   liveProviderHandoff, reofferAllowed, staffedOffsets,
 } from "./handoff-policy";
 import { claimSeat, claimedNotice, offeredNotice, withdrawOpenRequest } from "./open-requests";
+import { supportMailKind } from "./mail";
 
 export interface JobCommandResult {
   operation: OperationResult;
@@ -451,8 +452,8 @@ const anonymousSupportWindow = 60 * minute;
 const accountSupportLimit = 10;
 
 function supportEffect(id: string, now: number): CommandStatement {
-  return { sql: `SELECT ? AS id, 'support_intake' AS kind, ? AS dedupe_key, ? AS resource_ref, ? AS due_at, ? AS expires_at`,
-    params: [crypto.randomUUID(), `support_intake:${id}`, id, now, now + week] };
+  return { sql: `SELECT ? AS id, '${supportMailKind}' AS kind, ? AS dedupe_key, ? AS resource_ref, ? AS due_at, ? AS expires_at`,
+    params: [crypto.randomUUID(), `${supportMailKind}:${id}`, id, now, now + week] };
 }
 
 export async function planSupport(ctx: RequestScope, access: SessionAccess | AnonymousSupport, input: SupportInput, encryptionKey?: string) {

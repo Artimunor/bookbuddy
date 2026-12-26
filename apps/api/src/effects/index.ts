@@ -3,9 +3,11 @@ import { caseSweepStatements, completionSweepStatements } from "../modules/after
 import { loadDeliveryKey } from "../modules/auth/crypto";
 import { otpEmailEffect } from "../modules/auth/mail-effect";
 import { commercialMailEffect } from "../modules/commercial/mail";
+import { supportMailEffect } from "../modules/jobs/mail";
 import type { Bindings } from "../bindings";
+import type { AuthBindings } from "../config";
 import { createMailDelivery } from "../providers/mail";
-import type { MailMessage, MailResult } from "../providers/mail";
+import type { MailDelivery, MailMessage, MailResult } from "../providers/mail";
 import type { ExpoFetch } from "../providers/expo-push";
 import { createGoogleTranslation } from "../providers/translate";
 import type { TranslationFetch } from "../providers/translate";
@@ -36,11 +38,15 @@ interface ClaimDefinition {
 }
 
 export interface EffectHandler extends ClaimDefinition {
-  prepareMail(key: CryptoKey, job: ClaimedEffect): Promise<MailMessage | null>;
+  // For mail that nobody will ask for again: a refusal is retried too, and so is an unknown outcome
+  // where the transport refuses duplicates. Other mail settles on either.
+  readonly mustArrive?: true;
+  prepareMail(key: CryptoKey, job: ClaimedEffect, env: AuthBindings): Promise<MailMessage | null>;
 }
 
-const mailHandlers: readonly EffectHandler[] = [otpEmailEffect, invitationMailEffect, commercialMailEffect];
+const mailHandlers: readonly EffectHandler[] = [otpEmailEffect, invitationMailEffect, commercialMailEffect, supportMailEffect];
 const mailKinds = mailHandlers.map(({ kind }) => `'${kind}'`).join(", ");
+const mustArriveKinds = mailHandlers.filter((h) => h.mustArrive).map(({ kind }) => `'${kind}'`).join(", ");
 const storedMailKinds = mailHandlers.filter((h) => !h.claimResource).map(({ kind }) => `'${kind}'`).join(", ");
 const mailByKind = new Map(mailHandlers.map((handler) => [handler.kind, handler]));
 const mailEligible = `CASE e.kind ${mailHandlers.map((h) => `WHEN '${h.kind}' THEN (${h.eligible})`).join(" ")} ELSE 0 END`;
@@ -59,6 +65,8 @@ const maxMailClaim = 16;
 const mailAndPushSlots = maxMailClaim + 1;
 const maxMailAttempts = 3;
 const mailRetryDelayMs = 60_000;
+const mailTriesLeft = `(SELECT count(*) FROM effect_claims prior WHERE prior.effect_id = e.id AND prior.result_code = 'retryable')
+  < ${maxMailAttempts - 1}`;
 const leaseMs = 60_000;
 const effectClock = "WITH clock(at) AS (VALUES (?))";
 const claimClock = `${effectClock}, case_steward_config(account_id) AS (VALUES (?))`;
@@ -73,6 +81,9 @@ export async function runEffectBatch(env: Bindings, keys: readonly string[] | nu
     : "e.id IN (SELECT value FROM json_each(?)) AND e.kind IN (" + knownKinds + ")";
   const keyArgs = keys === null ? [] : [JSON.stringify(keys)];
   const steward = env.CASE_STEWARD_ACCOUNT_ID ?? null;
+  const mail = createMailDelivery(env);
+  // An attempt that was cut off may have reached the provider.
+  const repeatableKinds = mail?.refusesDuplicates ? mustArriveKinds : "NULL";
   // Claim + input in one transactional batch. Bound each sweep; pending work
   // left by a missed wake stays in the ledger for the next scheduled pass.
   const claimResults = await db.batch([
@@ -81,6 +92,7 @@ export async function runEffectBatch(env: Bindings, keys: readonly string[] | nu
     db.prepare(`${claimClock}, expired AS MATERIALIZED (
         SELECT e.id, c.push_through,
           CASE WHEN e.kind IN (${mailKinds}) AND c.started_at IS NULL THEN 'pending'
+            WHEN e.kind IN (${repeatableKinds}) AND e.expires_at > (SELECT at FROM clock) AND ${mailTriesLeft} THEN 'pending'
             WHEN e.kind = '${pushNotificationEffect.kind}' AND c.push_through IS NOT NULL AND e.expires_at > (SELECT at FROM clock)
               AND ${remainingPush("c.push_through")} THEN 'pending'
             ELSE 'unknown' END AS next_state
@@ -91,7 +103,8 @@ export async function runEffectBatch(env: Bindings, keys: readonly string[] | nu
         resource_ref = CASE WHEN expired.next_state = 'pending' THEN resource_ref ELSE ${scrub} END
       FROM expired WHERE effect_outbox.id = expired.id`).bind(now, steward, ...keyArgs),
     db.prepare(`UPDATE effect_claims SET result_code = CASE
-        WHEN e.kind IN (${mailKinds}) AND started_at IS NULL THEN 'released' ELSE 'unknown' END
+        WHEN e.kind IN (${mailKinds}) AND started_at IS NULL THEN 'released'
+        WHEN e.kind IN (${repeatableKinds}) AND e.state = 'pending' THEN 'retryable' ELSE 'unknown' END
       FROM effect_outbox e WHERE effect_claims.effect_id = e.id AND e.state IN ('pending', 'unknown')
         AND ${target} AND result_code IS NULL AND lease_until <= ?`).bind(...keyArgs, now),
     db.prepare(`${claimClock}, skipped AS MATERIALIZED (
@@ -144,18 +157,18 @@ export async function runEffectBatch(env: Bindings, keys: readonly string[] | nu
   // Documents take over the chat lane's connections, even after chat failed.
   const documents = Promise.allSettled([chat]).then(() => dispatchDocuments(env, documentJobs, claim, google));
   const [mailResult, pushResult, translationResult, documentResult] = await Promise.allSettled([
-    dispatchMail(env, mailJobs, claim, steward),
+    dispatchMail(env, mail, mailJobs, claim, steward),
     dispatchPush(env, pushJobs, claim, now, expoFetch),
     chat,
     documents,
   ]);
   // A provider lane that threw unexpectedly leaves its open claims for the
   // expiry sweep. It must not discard the results from another lane.
-  const mail = mailResult.status === "fulfilled" ? mailResult.value : [];
+  const mailed = mailResult.status === "fulfilled" ? mailResult.value : [];
   const push = pushResult.status === "fulfilled" ? pushResult.value : undefined;
   const translation = translationResult.status === "fulfilled" ? translationResult.value : undefined;
   const documented = documentResult.status === "fulfilled" ? documentResult.value : undefined;
-  const outcomes = [...mail, ...push?.outcomes ?? [], ...translation?.outcomes ?? [], ...documented?.outcomes ?? []];
+  const outcomes = [...mailed, ...push?.outcomes ?? [], ...translation?.outcomes ?? [], ...documented?.outcomes ?? []];
   if (outcomes.length === 0) {
     if (recovered.length) await publishTranslationHints(env, recovered);
     return;
@@ -193,9 +206,7 @@ export async function runEffectBatch(env: Bindings, keys: readonly string[] | nu
           WHEN e.outcome = 'released' THEN 'pending'
           WHEN e.outcome = 'not_sent' THEN CASE
             WHEN e.expires_at > (SELECT at FROM clock) AND (${mailEligible}) THEN 'pending' ELSE 'skipped' END
-          WHEN e.outcome = 'retryable' THEN CASE WHEN e.expires_at > ? AND (
-            SELECT count(*) FROM effect_claims prior WHERE prior.effect_id = e.id AND prior.result_code = 'retryable'
-          ) < ${maxMailAttempts - 1} THEN 'pending' ELSE 'failed' END
+          WHEN e.outcome = 'retryable' THEN CASE WHEN e.expires_at > ? AND ${mailTriesLeft} THEN 'pending' ELSE 'failed' END
           WHEN e.kind = '${pushNotificationEffect.kind}' THEN CASE
             WHEN e.expires_at > (SELECT at FROM clock) AND ${remainingPush("e.push_through")} THEN 'pending'
             ELSE ${terminalPushState("e.outcome")} END
@@ -224,9 +235,9 @@ export async function runEffectBatch(env: Bindings, keys: readonly string[] | nu
   if (recovered.length || translated.length) await publishTranslationHints(env, [...recovered, ...translated]);
 }
 
-async function dispatchMail(env: Bindings, jobs: readonly ClaimedRow[], claim: string, steward: string | null): Promise<MailOutcome[]> {
+async function dispatchMail(env: Bindings, mail: MailDelivery | null, jobs: readonly ClaimedRow[], claim: string,
+  steward: string | null): Promise<MailOutcome[]> {
   if (!jobs.length) return [];
-  const mail = createMailDelivery(env);
   const key = mail && await loadDeliveryKey(env.EFFECTS_ENCRYPTION_KEY);
   const outcomes: MailOutcome[] = [];
   let canStart = true;
@@ -244,7 +255,7 @@ async function dispatchMail(env: Bindings, jobs: readonly ClaimedRow[], claim: s
     const handler = mailByKind.get(job.kind)!;
     let message: MailMessage | null;
     try {
-      message = await handler.prepareMail(key, job);
+      message = await handler.prepareMail(key, job, env);
     } catch {
       message = null;
     }
@@ -265,12 +276,14 @@ async function dispatchMail(env: Bindings, jobs: readonly ClaimedRow[], claim: s
         storedRef: handler.claimResource ? undefined : job.resource_ref });
       continue;
     }
+    let result: MailResult;
     try {
-      const result = await mail.send(message, id);
-      outcomes.push(result.state === "delivered" ? { id, attempt, ...result, acceptedAt: Date.now() } : { id, attempt, ...result });
+      result = await mail.send(message, id);
     } catch {
-      outcomes.push({ id, attempt, state: "unknown" });
+      result = { state: "unknown" };
     }
+    if (result.state === "delivered") outcomes.push({ id, attempt, ...result, acceptedAt: Date.now() });
+    else outcomes.push({ id, attempt, state: handler.mustArrive && (result.state === "failed" || mail.refusesDuplicates) ? "retryable" : result.state });
   }
   return outcomes;
 }

@@ -83,7 +83,7 @@ async function fixture() {
     const effect = (await db.prepare("SELECT id, kind, resource_ref FROM effect_outbox WHERE id = ?").bind(wakes.at(-1)?.[0]).first<{
       id: string; kind: string; resource_ref: string;
     }>())!;
-    const message = await invitationMailEffect.prepareMail((await loadDeliveryKey(delivery))!, effect);
+    const message = await invitationMailEffect.prepareMail((await loadDeliveryKey(delivery))!, effect, env);
     return new URL(message!.text.split(" ").at(-1)!).pathname.split("/").at(-1)!;
   }
   return { db, env, owner, outside, account, request, verify, create, activate, issue, epoch, lastMailToken, wakes };

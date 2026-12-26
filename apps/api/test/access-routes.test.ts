@@ -82,7 +82,7 @@ async function fixture() {
       id: string; kind: string; resource_ref: string;
     }>())!;
     expect(effect.resource_ref).not.toContain("https://");
-    const message = await invitationMailEffect.prepareMail((await loadDeliveryKey(deliverySecret))!, effect);
+    const message = await invitationMailEffect.prepareMail((await loadDeliveryKey(deliverySecret))!, effect, env);
     return new URL(message!.text.split(" ").at(-1)!).pathname.split("/").at(-1)!;
   }
   return { db, admin, outsider, account, request, issue, mailToken, wakes, key };

@@ -48,7 +48,7 @@ async function fixture() {
     const job = await db.prepare("SELECT id, kind, resource_ref FROM effect_outbox WHERE id = ?").bind(id)
       .first<{ id: string; kind: string; resource_ref: string }>();
     const key = await loadDeliveryKey(env.EFFECTS_ENCRYPTION_KEY);
-    const message = await otpEmailEffect.prepareMail(key!, job!);
+    const message = await otpEmailEffect.prepareMail(key!, job!, env);
     const captured = /\b\d{6}\b/.exec(message?.text ?? "")?.[0];
     expect(captured).toMatch(/^\d{6}$/);
     return captured!;

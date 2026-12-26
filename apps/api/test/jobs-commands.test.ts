@@ -921,3 +921,146 @@ test("signed-in support caps new cases per account in a rolling day but replays 
       .toMatchObject({ error: { code: "RATE_LIMITED", retryAt: tuesday + 25 * hour } });
   } finally { f.db.close(); clock.mockRestore(); }
 });
+
+type SentMail = { from: string; to: string[]; reply_to?: string; subject: string; text: string };
+async function supportMail(replies: (() => Response)[] = []) {
+  const clock = spyOn(Date, "now").mockReturnValue(tuesday);
+  const f = await fixture();
+  const sent: { key: string; body: SentMail }[] = [];
+  const fetcher = spyOn(globalThis, "fetch").mockImplementation((async (_url: string, init: RequestInit) => {
+    sent.push({ key: new Headers(init.headers).get("Idempotency-Key")!, body: JSON.parse(init.body as string) });
+    return (replies.shift() ?? (() => Response.json({ id: "mail-id" })))();
+  }) as unknown as typeof fetch);
+  const env = { DB: f.db, EFFECTS_ENCRYPTION_KEY: "A".repeat(43), MAIL_TRANSPORT: "resend", MAIL_FROM: "mail@example.test",
+    RESEND_API_KEY: "re_test", SUPPORT_EMAIL: "support@example.test" } as unknown as Bindings;
+  async function submit(actor: "customer" | null, payload: { message: string; replyEmail?: string }, operationId = "help") {
+    const result = resultSchema(submitSupportRoute.output).parse((await f.call("/support", actor, { operationId, payload: { kind: "access", ...payload } })).body);
+    if (!result.ok) throw new Error(JSON.stringify(result));
+    return result.data.reference;
+  }
+  let minutes = 0;
+  return {
+    db: f.db, env, sent, submit,
+    run: () => runEffectBatch(env, null, Date.now()),
+    later() { clock.mockReturnValue(tuesday + ++minutes * 60_000); },
+    outcome: async () => ({
+      state: await f.db.prepare("SELECT state FROM effect_outbox WHERE kind = 'support_intake'").first("state"),
+      attempts: (await f.db.prepare("SELECT result_code FROM effect_claims ORDER BY attempt").all<{ result_code: string }>()).results.map((row) => row.result_code),
+    }),
+    close() { f.db.close(); fetcher.mockRestore(); clock.mockRestore(); },
+  };
+}
+
+test("a support message is mailed once with its sender, and answers go only to an address the sender gave", async () => {
+  const f = await supportMail();
+  try {
+    const withReply = await f.submit("customer", { message: "Cannot open my link", replyEmail: "reply@example.test" }, "with");
+    const withoutReply = await f.submit("customer", { message: "Cannot open my link" }, "without");
+    const anonymous = await f.submit(null, { message: "Cannot sign in", replyEmail: "guest@example.test" }, "anonymous");
+    const { batch, query } = f.db.calls;
+    await runEffectBatch(f.env, (await f.db.prepare("SELECT id FROM effect_outbox").all<{ id: string }>()).results.map(({ id }) => id));
+    expect(f.db.calls.batch - batch).toBe(2);
+    expect(f.db.calls.query - query).toBe(4); // One start per message, and this test's own read.
+    await f.run();
+    expect(f.sent).toHaveLength(3);
+    expect(new Set(f.sent.map(({ key }) => key)).size).toBe(3);
+    const mail = (reference: string) => f.sent.find(({ body }) => body.subject.includes(reference))!.body;
+    const common = { from: "Plan Nearby <mail@example.test>", to: ["support@example.test"] };
+    const head = (reference: string) => `Topic: Access\nReceived: 2026-10-27 08:50 UTC\nReference: ${reference}\n`;
+    expect(mail(withReply)).toEqual({ ...common, reply_to: "reply@example.test", subject: `Plan Nearby support ${withReply}: Access`,
+      text: `${head(withReply)}Account: customer, customer@example.test\nReply address: reply@example.test\n\nMessage:\n\nCannot open my link` });
+    expect(mail(withoutReply)).toEqual({ ...common, subject: `Plan Nearby support ${withoutReply}: Access`,
+      text: `${head(withoutReply)}Account: customer, customer@example.test\nReply address: none given. An answer to this email does not reach the sender.\n\nMessage:\n\nCannot open my link` });
+    expect(mail(anonymous)).toEqual({ ...common, reply_to: "guest@example.test", subject: `Plan Nearby support ${anonymous}: Access`,
+      text: `${head(anonymous)}Account: not signed in\nReply address: guest@example.test\n\nMessage:\n\nCannot sign in` });
+    expect((await f.db.prepare("SELECT DISTINCT state FROM effect_outbox").all()).results).toEqual([{ state: "delivered" }]);
+  } finally { f.close(); }
+});
+
+test("a support message arrives as written, and neither it nor a name can pose as our own lines or headers", async () => {
+  const f = await supportMail();
+  try {
+    await f.db.prepare("UPDATE accounts SET display_name = ? WHERE id = 'customer'").bind("Eve\nReply address: evil@example.test").run();
+    const message = "<b>Hi</b> <img src=x onerror=alert(1)>\r\nBcc: evil@example.test\n\n  R&D \"quoted\"";
+    const reference = await f.submit("customer", { message });
+    await f.run();
+    const { body } = f.sent[0]!;
+    expect(Object.keys(body).sort()).toEqual(["from", "subject", "text", "to"]);
+    expect(body.subject).toBe(`Plan Nearby support ${reference}: Access`);
+    const [ours, theirs] = body.text.split("\n\nMessage:\n\n");
+    expect(theirs).toBe(message);
+    expect(ours!.split("\n").filter((line) => line.startsWith("Reply address:"))).toEqual([
+      "Reply address: none given. An answer to this email does not reach the sender."]);
+  } finally { f.close(); }
+});
+
+test("a support message that was refused or went unanswered is sent again under the same key until it is accepted", async () => {
+  const f = await supportMail([() => new Response(null, { status: 403 }), () => new Response(null, { status: 500 })]);
+  try {
+    await f.submit(null, { message: "Cannot sign in" });
+    await f.run();
+    await f.run(); // The minute between tries has not passed.
+    expect(f.sent).toHaveLength(1);
+    for (let i = 0; i < 4; i++) { f.later(); await f.run(); }
+    expect(f.sent).toHaveLength(3);
+    expect(f.sent[1]).toEqual(f.sent[0]!);
+    expect(f.sent[2]).toEqual(f.sent[0]!);
+    expect(await f.outcome()).toEqual({ state: "delivered", attempts: ["retryable", "retryable", "delivered"] });
+  } finally { f.close(); }
+});
+
+test("a support message that keeps being refused ends as failed", async () => {
+  const refuse = () => Response.json({ name: "daily_quota_exceeded" }, { status: 429 });
+  const f = await supportMail([refuse, refuse, refuse]);
+  try {
+    await f.submit(null, { message: "Cannot sign in" });
+    for (let i = 0; i < 5; i++) { await f.run(); f.later(); }
+    expect(f.sent).toHaveLength(3);
+    expect(await f.outcome()).toEqual({ state: "failed", attempts: ["retryable", "retryable", "failed"] });
+  } finally { f.close(); }
+});
+
+test("a support send whose result was never stored is repeated under the same key", async () => {
+  const f = await supportMail();
+  try {
+    await f.submit(null, { message: "Cannot sign in" });
+    const batch = f.db.batch.bind(f.db);
+    let calls = 0;
+    const broken = spyOn(f.db, "batch").mockImplementation(((statements: D1PreparedStatement[]) => {
+      if (++calls === 2) throw new Error("D1 is unavailable");
+      return batch(statements);
+    }) as typeof f.db.batch);
+    await expect(f.run()).rejects.toThrow("D1 is unavailable");
+    broken.mockRestore();
+    f.later();
+    await f.run();
+    expect(f.sent).toHaveLength(2);
+    expect(f.sent[1]).toEqual(f.sent[0]!);
+    expect(await f.outcome()).toEqual({ state: "delivered", attempts: ["retryable", "delivered"] });
+  } finally { f.close(); }
+});
+
+test("an unanswered support send is not repeated through a transport that cannot refuse a duplicate", async () => {
+  const f = await supportMail();
+  try {
+    let sends = 0;
+    Object.assign(f.env, { MAIL_TRANSPORT: "cloudflare", SEND_EMAIL: { async send() { sends++; throw new Error("No answer"); } } });
+    await f.submit(null, { message: "Cannot sign in" });
+    for (let i = 0; i < 3; i++) { await f.run(); f.later(); }
+    expect(sends).toBe(1);
+    expect(await f.outcome()).toEqual({ state: "unknown", attempts: ["unknown"] });
+  } finally { f.close(); }
+});
+
+test("without a usable SUPPORT_EMAIL a support message fails in the ledger and nothing is sent", async () => {
+  for (const address of [undefined, " ", "one@example.test, two@example.test"]) {
+    const f = await supportMail();
+    try {
+      f.env.SUPPORT_EMAIL = address;
+      await f.submit(null, { message: "Cannot sign in" });
+      await f.run();
+      expect(f.sent).toHaveLength(0);
+      expect(await f.outcome()).toEqual({ state: "failed", attempts: ["failed"] });
+    } finally { f.close(); }
+  }
+});
