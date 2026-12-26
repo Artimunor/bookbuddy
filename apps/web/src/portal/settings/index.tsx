@@ -2,9 +2,10 @@ import type { AccountSettingsPatch } from "@plannearby/api-contract";
 import type { LocaleTag } from "@plannearby/i18n/locales";
 import { Link } from "react-router";
 import { saveLocalePreference } from "../../public/locale";
-import { appLanguages, LocaleDropdown, type LanguageOption } from "../../public/LocaleDropdown";
+import { appLanguages, LocaleDropdown } from "../../public/LocaleDropdown";
 import { Button, Card, Glyph, SegmentedControl, SwitchRow } from "../../ui";
 import { Frame, SignOutControl, usePortal } from "../now/common";
+import { readingLanguageOptions } from "../reading-languages";
 import { usePortalAuth } from "../session";
 import { usePendingOperation } from "../session/pending-operation";
 import { PendingReceiptNotice } from "../session/pending-receipt";
@@ -20,10 +21,7 @@ export function Settings() {
     if (!bootstrap || disabled) return;
     command.start({ operationId: crypto.randomUUID(), expectedRevision: bootstrap.preferences.revision, payload });
   }
-  const names = new Intl.DisplayNames([locale], { type: "language" });
   const readingLanguage = preferences.readingLocale ?? "";
-  const readingLanguages: LanguageOption[] = [{ value: "", name: t("web.portal.auth.original") },
-    ...["en","es","de","ro","ar","pt-PT"].map(tag => ({ value: tag, name: names.of(tag) ?? tag, flag: appLanguages.find(language => language.value === tag)?.flag }))];
   return <Frame current="settings" title={t("web.portal.ps.languageDisplay")}><h1 className="text-page-title">{t("web.portal.ps.languageDisplay")}</h1>
     <Card><LocaleDropdown<LocaleTag> field label={t("web.portal.ps.appLanguage")} value={locale} options={appLanguages} disabled={disabled} onSelect={next => {
       if (next !== locale) {
@@ -31,7 +29,7 @@ export function Settings() {
         void save({ uiLocale: next });
       }
     }} /></Card>
-    <Card><LocaleDropdown field label={t("web.portal.auth.reading")} hint={t("web.portal.auth.originalHint")} value={readingLanguage} options={readingLanguages} disabled={disabled} onSelect={next => {
+    <Card><LocaleDropdown field label={t("web.portal.auth.reading")} hint={t("web.portal.auth.originalHint")} value={readingLanguage} options={readingLanguageOptions(locale, t("web.portal.auth.original"))} disabled={disabled} onSelect={next => {
       if (next !== readingLanguage) void save({ readingLocale: next || null });
     }} /></Card>
     <Card>

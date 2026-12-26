@@ -6,10 +6,11 @@ import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { localizedPath } from "../../entry/public-paths";
 import { BrandLockup } from "../../public/brand";
 import { appLanguages, LocaleDropdown } from "../../public/LocaleDropdown";
-import { ActionLink, Button, Card, CodeField, Dock, ErrorState, LoadingState, Select, SwitchRow, TextField, TwoClock } from "../../ui";
+import { ActionLink, Button, Card, CodeField, Dock, ErrorState, LoadingState, SwitchRow, TextField, TwoClock } from "../../ui";
 import { useClock } from "../clock";
 import { useOffline } from "../offline";
 import { usePortalAuth, useSession } from "../session";
+import { readingLanguageOptions, readingLanguages } from "../reading-languages";
 import { usePendingOperation } from "../session/pending-operation";
 import { PendingReceiptNotice } from "../session/pending-receipt";
 import { formatPortalClock, formatViewerTime } from "../time";
@@ -333,7 +334,6 @@ export function Verify() {
   </form></Frame>;
 }
 
-const readingLanguages = ["en", "es", "de", "ro", "ar", "pt-PT"] as const;
 export function Setup() {
   const { bootstrap, status, locale, acceptBootstrap, reload } = useSession();
   const { t } = createWebTranslator(locale);
@@ -373,12 +373,10 @@ function SetupForm({ session, next, accept, locale }: { session: SessionBootstra
       payload: { displayName: name.trim(), readingLocale: reading || null, twoClock, displayZone: twoClock ? viewerZone ?? null : null } });
   }
   const example = formatPortalClock(Date.UTC(2026, 10, 24, 8), "Europe/Madrid", locale, twoClock ? viewerZone : undefined, Date.UTC(2026, 10, 24, 9));
-  const names = new Intl.DisplayNames([locale], { type: "language" });
   return <Frame step={3}><h1>{t("web.portal.auth.setupTitle")}</h1><form onSubmit={save}>
     <TextField label={t("web.portal.auth.name")} hint={t("web.portal.auth.nameHint")} value={name} maxLength={100} readOnly={checking || busy} onChange={(event) => setName(event.target.value)} />
-    <Select label={t("web.portal.auth.reading")} hint={t("web.portal.auth.originalHint")} value={reading} disabled={checking || busy} onChange={(event) => setReading(event.target.value)}>
-      <option value="">{t("web.portal.auth.original")}</option>{readingLanguages.map((tag) => <option key={tag} value={tag}>{names.of(tag)}</option>)}
-    </Select>
+    <LocaleDropdown field label={t("web.portal.auth.reading")} hint={t("web.portal.auth.originalHint")} value={reading}
+      options={readingLanguageOptions(locale, t("web.portal.auth.original"))} disabled={checking || busy} onSelect={setReading} />
     <Card><div className="space-y-3">
       <SwitchRow label={t("web.portal.auth.twoClock")} description={t("web.portal.auth.twoClockHint")} checked={twoClock} disabled={checking || busy} onCheckedChange={setTwoClock} />
       {example && <TwoClock {...example} />}
