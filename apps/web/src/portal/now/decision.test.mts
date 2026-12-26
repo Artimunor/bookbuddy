@@ -1,10 +1,14 @@
-import { expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, setSystemTime, test } from "bun:test";
 import { createWebTranslator } from "@plannearby/i18n/web";
 import { createTimes } from "../time";
 import { decisionDeadline, decisionPath, decisionStatus } from "./decision";
 
 const { t } = createWebTranslator("en");
 const at = Date.parse("2026-11-26T08:00:00Z");
+
+// A date shows its year only outside the current one, so the expected texts need a fixed today.
+beforeAll(() => { setSystemTime(new Date("2026-11-25T12:00:00Z")); });
+afterAll(() => { setSystemTime(); });
 
 test("a bill is announced without a demand or a due date, because its collection may be on hold", () => {
   expect(decisionStatus(t, "see_bill").label).toBe("Bill issued");
