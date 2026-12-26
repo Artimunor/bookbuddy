@@ -29,13 +29,13 @@ function Start({ t, newcomer }: { t: T; newcomer: boolean }) {
         <div><ActionLink to="/portal/new/describe">{t("web.portal.ps.describe")}</ActionLink></div>
       </section>
       {newcomer && <Section title={t("web.portal.work.howItWorks")}>
-        <ol className="now-steps">
+        <ol className="bb-steps now-steps">
           {[
             [t("web.portal.help.guide.customer.requestTitle"), t("web.portal.work.startRequest")],
             [t("web.portal.help.guide.customer.quoteTitle"), t("web.portal.work.startQuote")],
             [t("web.portal.help.guide.customer.timeTitle"), t("web.portal.work.startVisit")],
           ].map(([title, body], index) => <li key={title}>
-            <span className="now-steps-number" aria-hidden="true">{index + 1}</span>
+            <span className="bb-steps-mark" aria-hidden="true">{index + 1}</span>
             <div><h3 className="text-label">{title}</h3><p>{body}</p></div>
           </li>)}
         </ol>
@@ -132,7 +132,7 @@ export function Now() {
     </Section>}
     {later.length > 0 && <Section title={t("web.portal.work.upcoming")}>
       {nextVisit && <article className="bb-card now-next">
-        <p className="decision-subject"><bdi>{jobAndPlace(t, nextVisit)}</bdi><bdi className="tabular-nums">{nextVisit.reference}</bdi></p>
+        <p className="decision-card-subject"><bdi>{jobAndPlace(t, nextVisit)}</bdi><bdi className="tabular-nums">{nextVisit.reference}</bdi></p>
         <h3><TwoClock {...times.clock(nextVisit.nextVisit.window.startsAt, nextVisit.siteZone, { end: nextVisit.nextVisit.window.endsAt })} size="display" /></h3>
         {nextVisit.providerName && <p>{nextVisit.providerName}</p>}
         <div><ActionLink variant="secondary" to={`/portal/jobs/${encodeURIComponent(nextVisit.jobId)}`}>{t("web.portal.hub.visitDetails")}</ActionLink></div>

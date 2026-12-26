@@ -78,17 +78,17 @@ export function Decision({ t, kind, to, subject, reference, amount, detail, feat
   const status = decisionStatus(t, kind);
   const Heading = level === 2 ? "h2" : "h3";
   return (
-    <article className={featured ? "bb-night decision" : "bb-card decision"} data-featured={featured || undefined}>
-      <p className="decision-subject"><bdi>{subject}</bdi>{reference && <bdi className="tabular-nums">{reference}</bdi>}</p>
-      <div className="decision-body">
-        <div className="decision-copy">
-          <div className="decision-lead">
+    <article className={featured ? "bb-night decision-card" : "bb-card decision-card"} data-featured={featured || undefined}>
+      <p className="decision-card-subject"><bdi>{subject}</bdi>{reference && <bdi className="tabular-nums">{reference}</bdi>}</p>
+      <div className="decision-card-body">
+        <div className="decision-card-copy">
+          <div className="decision-card-lead">
             {featured
               ? <Heading className="text-page-title">{status.label}</Heading>
-              : <Heading className="decision-heading"><span className="decision-icon"><Glyph name={status.glyph ?? "decision"} /></span>{status.label}</Heading>}
-            {amount && <p className="decision-amount"><bdi>{amount}</bdi></p>}
+              : <Heading className="decision-card-heading"><span className="decision-card-icon"><Glyph name={status.glyph ?? "decision"} /></span>{status.label}</Heading>}
+            {amount && <p className="decision-card-amount"><bdi>{amount}</bdi></p>}
           </div>
-          {detail && <p className="decision-detail">{detail}</p>}
+          {detail && <p className="decision-card-detail">{detail}</p>}
         </div>
         <ActionLink to={to} variant={featured ? "live" : "primary"}>{decisionAction(t, kind)}</ActionLink>
       </div>
