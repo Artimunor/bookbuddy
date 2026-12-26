@@ -11,19 +11,27 @@ import { FailedScreen } from "./ReadFailure";
 import { keepTarget } from "./return-target";
 import { useRootBack, useRootStack } from "./root-stack";
 
+/** Groups of steps in another page's task. Once closed, such a group would come back at its first step, not at the one left. */
+const steps: readonly string[] = ["(sheets)", "(modals)"];
+
 /**
  * Stands around every page of the root stack and mounts it only for a session that may see it. The page and its cover
  * keep their places in the tree, so that unlocking or checking the session again never remounts a page.
  */
-export function SessionGate({ root, children }: { root: string; children: ReactNode }) {
+export function SessionGate({ root, routeKey, children }: { root: string; routeKey: string; children: ReactNode }) {
   const { status, session, bootstrap } = useSession();
   const gate = gateFor(root, { status, session, contexts: bootstrap?.contexts });
   const open = gate.state === "open";
   const covered = gate.state === "covered";
+  const mounted = open || covered;
   const opened = useRef(false);
-  useEffect(() => { if (open) opened.current = true; }, [open]);
+  const { leave } = useRootStack();
+  useEffect(() => {
+    if (mounted) opened.current = true;
+    else if (opened.current && steps.includes(root) && gate.state !== "signed_out") leave(routeKey);
+  }, [mounted, root, routeKey, gate.state, leave]);
   return <>
-    {open || covered ? <OverlaysHeld value={covered}>
+    {mounted ? <OverlaysHeld value={covered}>
       <View style={styles.fill} aria-hidden={covered} accessibilityElementsHidden={covered}
         importantForAccessibility={covered ? "no-hide-descendants" : "auto"}>{children}</View>
     </OverlaysHeld> : null}

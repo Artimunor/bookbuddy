@@ -26,6 +26,14 @@ export function useRootStack() {
         // A code being typed there survives a link that is opened meanwhile.
         if (popToFirst() !== "(signed-out)") router.replace("/welcome");
       },
+      /** Takes one page out, wherever it stands; the start of the app follows when it was the only one. */
+      leave(source: string) {
+        const state = root.getState();
+        if (!state) return;
+        const first = state.routes[0]?.key === source;
+        root.dispatch(first ? { type: "REPLACE", payload: { name: "index" }, source, target: state.key }
+          : { type: "POP", payload: { count: 1 }, source, target: state.key });
+      },
       /** With the section's own start below a page inside it, as when a link opens the app. */
       restart(href: Href) {
         popToFirst();

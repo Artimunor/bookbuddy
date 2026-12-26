@@ -52,7 +52,7 @@ export default function RootLayout() {
             <TripHost>
               <MediaTransferProvider>
                 <Stack screenOptions={{ headerShown: false }}
-                  screenLayout={({ route, children }) => <SessionGate root={route.name}>{children}</SessionGate>}>
+                  screenLayout={({ route, children }) => <SessionGate root={route.name} routeKey={route.key}>{children}</SessionGate>}>
                   <Stack.Screen name="(sheets)" options={{ presentation: "formSheet" }} />
                   <Stack.Screen name="(modals)" options={{ presentation: "fullScreenModal" }} />
                 </Stack>
