@@ -504,7 +504,6 @@
   "web.portal.schedule.keep": "Le créneau convenu reste réservé jusqu’à la confirmation d’un nouveau.",
   "web.portal.schedule.live": "Visite en direct",
   "web.portal.schedule.manage": "Annuler ou replanifier",
-  "web.portal.schedule.manageNone": "Cette visite ne peut être ni replanifiée ni annulée ici.",
   "web.portal.schedule.manageRights": "Seules les personnes autorisées à réserver pour ce lieu peuvent replanifier ou annuler cette visite, et seulement avant le début des travaux.",
   "web.portal.schedule.manageStarted": "Cette visite a déjà commencé : elle ne peut plus être replanifiée ni annulée.",
   "web.portal.schedule.manageUnbooked": "Il n’y a aucune visite réservée à replanifier ou à annuler.",

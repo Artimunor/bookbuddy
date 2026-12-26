@@ -504,7 +504,6 @@
   "web.portal.schedule.keep": "Samþykktur tímarammi helst bókaður þar til nýr er staðfestur.",
   "web.portal.schedule.live": "Heimsókn í gangi",
   "web.portal.schedule.manage": "Afbóka eða breyta tíma",
-  "web.portal.schedule.manageNone": "Ekki er hægt að færa eða afbóka þessa heimsókn hér.",
   "web.portal.schedule.manageRights": "Aðeins þau sem mega bóka fyrir þennan stað geta fært eða afbókað heimsóknina, og aðeins þar til vinna hefst.",
   "web.portal.schedule.manageStarted": "Þessi heimsókn er þegar hafin og því er ekki hægt að færa hana eða afbóka.",
   "web.portal.schedule.manageUnbooked": "Engin bókuð heimsókn er til að færa eða afbóka.",

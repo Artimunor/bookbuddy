@@ -504,7 +504,6 @@
   "web.portal.schedule.keep": "Dohodnuté časové okno zůstává rezervované, dokud nebude potvrzeno nové.",
   "web.portal.schedule.live": "Probíhající návštěva",
   "web.portal.schedule.manage": "Zrušit nebo přeplánovat",
-  "web.portal.schedule.manageNone": "Tuto návštěvu zde nelze přeplánovat ani zrušit.",
   "web.portal.schedule.manageRights": "Přeplánovat nebo zrušit tuto návštěvu mohou jen lidé, kteří smějí pro toto místo rezervovat, a to jen do zahájení práce.",
   "web.portal.schedule.manageStarted": "Tato návštěva už začala, proto ji nelze přeplánovat ani zrušit.",
   "web.portal.schedule.manageUnbooked": "Není rezervovaná žádná návštěva, kterou by šlo přeplánovat nebo zrušit.",

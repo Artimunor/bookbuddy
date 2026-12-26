@@ -504,7 +504,6 @@
   "web.portal.schedule.keep": "Uzgodniony przedział pozostaje zarezerwowany do czasu potwierdzenia nowego.",
   "web.portal.schedule.live": "Wizyta na żywo",
   "web.portal.schedule.manage": "Anuluj lub przełóż",
-  "web.portal.schedule.manageNone": "Tej wizyty nie można tutaj przełożyć ani anulować.",
   "web.portal.schedule.manageRights": "Przełożyć lub anulować tę wizytę mogą tylko osoby uprawnione do rezerwacji dla tego miejsca, i to tylko do rozpoczęcia prac.",
   "web.portal.schedule.manageStarted": "Ta wizyta już się rozpoczęła, więc nie można jej przełożyć ani anulować.",
   "web.portal.schedule.manageUnbooked": "Nie ma zarezerwowanej wizyty, którą można przełożyć lub anulować.",

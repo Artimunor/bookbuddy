@@ -504,7 +504,6 @@
   "web.portal.schedule.keep": "Suderintas vizito laikas lieka rezervuotas, kol nepatvirtinamas naujas.",
   "web.portal.schedule.live": "Vykstantis vizitas",
   "web.portal.schedule.manage": "Atšaukti arba pakeisti laiką",
-  "web.portal.schedule.manageNone": "Šio vizito čia negalima perkelti ar atšaukti.",
   "web.portal.schedule.manageRights": "Šį vizitą perkelti ar atšaukti gali tik tie, kas gali užsakyti darbus šiame objekte, ir tik iki darbų pradžios.",
   "web.portal.schedule.manageStarted": "Šis vizitas jau prasidėjo, todėl jo negalima perkelti ar atšaukti.",
   "web.portal.schedule.manageUnbooked": "Nėra užsakyto vizito, kurį būtų galima perkelti ar atšaukti.",

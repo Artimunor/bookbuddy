@@ -504,7 +504,6 @@
   "web.portal.schedule.keep": "Az elfogadott idősáv lefoglalva marad, amíg új idősávot meg nem erősítesz.",
   "web.portal.schedule.live": "Élő kiszállás",
   "web.portal.schedule.manage": "Lemondás vagy átütemezés",
-  "web.portal.schedule.manageNone": "Ezt a látogatást itt nem lehet átütemezni vagy lemondani.",
   "web.portal.schedule.manageRights": "Ezt a látogatást csak azok ütemezhetik át vagy mondhatják le, akik foglalhatnak erre a helyszínre, és csak a munka megkezdéséig.",
   "web.portal.schedule.manageStarted": "Ez a látogatás már elkezdődött, ezért nem lehet átütemezni vagy lemondani.",
   "web.portal.schedule.manageUnbooked": "Nincs átütemezhető vagy lemondható lefoglalt látogatás.",

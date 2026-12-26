@@ -3072,7 +3072,6 @@
   "web.portal.schedule.keep": "Rescheduling consequence.",
   "web.portal.schedule.live": "Title of customer live visit.",
   "web.portal.schedule.manage": "Booking management heading.",
-  "web.portal.schedule.manageNone": "Notice on the Cancel or reschedule page when neither is possible: the visit has started or is over, or the reader may only view it. Must not imply it was possible before.",
   "web.portal.schedule.manageRights": "Notice on the Cancel or reschedule page when the reader may only view, or work began early.",
   "web.portal.schedule.manageStarted": "Notice on the Cancel or reschedule page once the visit has started, also shown after the visit.",
   "web.portal.schedule.manageUnbooked": "Notice on the Cancel or reschedule page when no visit is booked.",

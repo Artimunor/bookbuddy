@@ -504,7 +504,6 @@
   "web.portal.schedule.keep": "O intervalo acordado mantém-se reservado até ser confirmado outro.",
   "web.portal.schedule.live": "Visita em direto",
   "web.portal.schedule.manage": "Cancelar ou reagendar",
-  "web.portal.schedule.manageNone": "Esta visita não pode ser reagendada nem cancelada aqui.",
   "web.portal.schedule.manageRights": "Só quem pode marcar para este local pode reagendar ou cancelar esta visita, e apenas até o trabalho começar.",
   "web.portal.schedule.manageStarted": "Esta visita já começou, por isso não pode ser reagendada nem cancelada.",
   "web.portal.schedule.manageUnbooked": "Não há nenhuma visita marcada para reagendar ou cancelar.",

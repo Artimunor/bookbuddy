@@ -504,7 +504,6 @@
   "web.portal.schedule.keep": "Det aftalte tidsrum forbliver booket, indtil et nyt bekræftes.",
   "web.portal.schedule.live": "Livebesøg",
   "web.portal.schedule.manage": "Annuller eller flyt",
-  "web.portal.schedule.manageNone": "Dette besøg kan ikke flyttes eller annulleres her.",
   "web.portal.schedule.manageRights": "Kun personer, der kan booke for dette sted, kan flytte eller annullere besøget, og kun indtil arbejdet begynder.",
   "web.portal.schedule.manageStarted": "Besøget er allerede begyndt, så det kan ikke flyttes eller annulleres.",
   "web.portal.schedule.manageUnbooked": "Der er intet booket besøg at flytte eller annullere.",

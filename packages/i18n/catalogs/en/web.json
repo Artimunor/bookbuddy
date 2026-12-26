@@ -504,7 +504,6 @@
   "web.portal.schedule.keep": "The agreed window stays booked until a new one is confirmed.",
   "web.portal.schedule.live": "Live visit",
   "web.portal.schedule.manage": "Cancel or reschedule",
-  "web.portal.schedule.manageNone": "This visit can’t be moved or cancelled here.",
   "web.portal.schedule.manageRights": "Only people who can book for this place can move or cancel this visit, and only until work begins.",
   "web.portal.schedule.manageStarted": "This visit has already started, so it can’t be moved or cancelled.",
   "web.portal.schedule.manageUnbooked": "There is no booked visit to move or cancel.",

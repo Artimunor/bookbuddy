@@ -504,7 +504,6 @@
   "web.portal.schedule.keep": "Intervalul stabilit rămâne programat până la confirmarea unuia nou.",
   "web.portal.schedule.live": "Vizită în desfășurare",
   "web.portal.schedule.manage": "Anulează sau reprogramează",
-  "web.portal.schedule.manageNone": "Această vizită nu poate fi reprogramată sau anulată de aici.",
   "web.portal.schedule.manageRights": "Doar persoanele care pot face programări pentru această locație pot reprograma sau anula vizita, și doar până la începerea lucrării.",
   "web.portal.schedule.manageStarted": "Această vizită a început deja, așa că nu poate fi reprogramată sau anulată.",
   "web.portal.schedule.manageUnbooked": "Nu există nicio vizită programată de reprogramat sau anulat.",

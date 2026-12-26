@@ -504,7 +504,6 @@
   "web.portal.schedule.keep": "Il-perjodu miftiehem jibqa’ bbukkjat sakemm jiġi kkonfermat wieħed ġdid.",
   "web.portal.schedule.live": "Żjara diretta",
   "web.portal.schedule.manage": "Ikkanċella jew skeda mill-ġdid",
-  "web.portal.schedule.manageNone": "Din iż-żjara ma tistax tiġi skedata mill-ġdid jew ikkanċellata minn hawn.",
   "web.portal.schedule.manageRights": "Persuni li jistgħu jibbukkjaw għal dan il-post biss jistgħu jiskedaw mill-ġdid jew jikkanċellaw din iż-żjara, u biss sakemm jibda x-xogħol.",
   "web.portal.schedule.manageStarted": "Din iż-żjara diġà bdiet, għalhekk ma tistax tiġi skedata mill-ġdid jew ikkanċellata.",
   "web.portal.schedule.manageUnbooked": "M’hemm l-ebda żjara bbukkjata x’tiskeda mill-ġdid jew tikkanċella.",

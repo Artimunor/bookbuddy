@@ -504,7 +504,6 @@
   "web.portal.schedule.keep": "Sovittu aikaikkuna pysyy varattuna, kunnes uusi vahvistetaan.",
   "web.portal.schedule.live": "Käynnissä oleva käynti",
   "web.portal.schedule.manage": "Peruuta tai siirrä aikaa",
-  "web.portal.schedule.manageNone": "Tätä käyntiä ei voi siirtää eikä peruuttaa täällä.",
   "web.portal.schedule.manageRights": "Käynnin voivat siirtää tai peruuttaa vain ne, jotka voivat tehdä varauksia tähän kohteeseen, ja vain ennen työn alkamista.",
   "web.portal.schedule.manageStarted": "Tämä käynti on jo alkanut, joten sitä ei voi siirtää eikä peruuttaa.",
   "web.portal.schedule.manageUnbooked": "Siirrettävää tai peruutettavaa varattua käyntiä ei ole.",

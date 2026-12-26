@@ -504,7 +504,6 @@
   "web.portal.schedule.keep": "Det överenskomna tidsfönstret förblir bokat tills ett nytt har bekräftats.",
   "web.portal.schedule.live": "Pågående besök",
   "web.portal.schedule.manage": "Avboka eller boka om",
-  "web.portal.schedule.manageNone": "Det här besöket kan inte bokas om eller avbokas här.",
   "web.portal.schedule.manageRights": "Bara den som får boka för den här platsen kan boka om eller avboka besöket, och bara fram till att arbetet börjar.",
   "web.portal.schedule.manageStarted": "Besöket har redan börjat och kan därför inte bokas om eller avbokas.",
   "web.portal.schedule.manageUnbooked": "Det finns inget bokat besök att boka om eller avboka.",

@@ -504,7 +504,6 @@
   "web.portal.schedule.keep": "Det avtalte tidsvinduet forblir bestilt til et nytt er bekreftet.",
   "web.portal.schedule.live": "Pågående besøk",
   "web.portal.schedule.manage": "Avbestill eller endre tid",
-  "web.portal.schedule.manageNone": "Dette besøket kan ikke flyttes eller avbestilles her.",
   "web.portal.schedule.manageRights": "Bare de som kan bestille for dette stedet, kan flytte eller avbestille besøket, og bare frem til arbeidet starter.",
   "web.portal.schedule.manageStarted": "Dette besøket har allerede startet, så det kan ikke flyttes eller avbestilles.",
   "web.portal.schedule.manageUnbooked": "Det finnes ikke noe bestilt besøk å flytte eller avbestille.",

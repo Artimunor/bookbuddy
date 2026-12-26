@@ -504,7 +504,6 @@
   "web.portal.schedule.keep": "Fanann an tréimhse chomhaontaithe áirithe go dtí go ndeimhnítear ceann nua.",
   "web.portal.schedule.live": "Cuairt bheo",
   "web.portal.schedule.manage": "Cealaigh nó athsceideal",
-  "web.portal.schedule.manageNone": "Ní féidir an chuairt seo a athsceidealú ná a chealú anseo.",
   "web.portal.schedule.manageRights": "Ní féidir ach leo siúd a bhfuil cead acu áirithintí a dhéanamh don áit seo an chuairt seo a athsceidealú nó a chealú, agus gan ach go dtí go dtosaíonn an obair.",
   "web.portal.schedule.manageStarted": "Tá tús curtha leis an gcuairt seo cheana, mar sin ní féidir í a athsceidealú ná a chealú.",
   "web.portal.schedule.manageUnbooked": "Níl aon chuairt in áirithe le hathsceidealú ná le cealú.",

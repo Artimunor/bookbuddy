@@ -504,7 +504,6 @@
   "web.portal.schedule.keep": "Saskaņotais laika intervāls paliek rezervēts, līdz tiek apstiprināts jauns.",
   "web.portal.schedule.live": "Tiešraides vizīte",
   "web.portal.schedule.manage": "Atcelt vai pārcelt",
-  "web.portal.schedule.manageNone": "Šo vizīti šeit nevar pārcelt vai atcelt.",
   "web.portal.schedule.manageRights": "Šo vizīti var pārcelt vai atcelt tikai tie, kas drīkst rezervēt šim objektam, un tikai līdz darba sākumam.",
   "web.portal.schedule.manageStarted": "Šī vizīte jau ir sākusies, tāpēc to nevar pārcelt vai atcelt.",
   "web.portal.schedule.manageUnbooked": "Nav rezervētas vizītes, ko pārcelt vai atcelt.",

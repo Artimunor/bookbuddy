@@ -504,7 +504,6 @@
   "web.portal.schedule.keep": "Dogovorjeni termin ostane rezerviran, dokler ni potrjen nov.",
   "web.portal.schedule.live": "Obisk v živo",
   "web.portal.schedule.manage": "Prekliči ali prestavi",
-  "web.portal.schedule.manageNone": "Tega obiska tukaj ni mogoče prestaviti ali preklicati.",
   "web.portal.schedule.manageRights": "Obisk lahko prestavijo ali prekličejo samo osebe, ki smejo rezervirati za to lokacijo, in le do začetka dela.",
   "web.portal.schedule.manageStarted": "Ta obisk se je že začel, zato ga ni mogoče prestaviti ali preklicati.",
   "web.portal.schedule.manageUnbooked": "Ni rezerviranega obiska, ki bi ga bilo mogoče prestaviti ali preklicati.",
