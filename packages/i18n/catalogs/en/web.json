@@ -172,7 +172,7 @@
   "web.portal.closeout.reference": "Reference: {reference}",
   "web.portal.closeout.refund": "Refund recorded",
   "web.portal.closeout.replaced": "Replaced · {number}",
-  "web.portal.closeout.reportAudience": "Your report goes to the local service. The provider receives only the information authorised for this case.",
+  "web.portal.closeout.reportAudience": "Your report goes to the local service. The provider receives only the information authorised for this report.",
   "web.portal.closeout.reported": "Report received",
   "web.portal.closeout.retry": "Try again",
   "web.portal.closeout.review": "Review and sign off",

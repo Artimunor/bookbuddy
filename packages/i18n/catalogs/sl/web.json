@@ -172,7 +172,7 @@
   "web.portal.closeout.reference": "Referenca: {reference}",
   "web.portal.closeout.refund": "Vračilo zabeleženo",
   "web.portal.closeout.replaced": "Zamenjano · {number}",
-  "web.portal.closeout.reportAudience": "Vaše poročilo prejme lokalna služba. Izvajalec prejme samo podatke, odobrene za to zadevo.",
+  "web.portal.closeout.reportAudience": "Vašo prijavo prejme lokalna služba. Izvajalec prejme samo podatke, odobrene za to prijavo.",
   "web.portal.closeout.reported": "Prijava prejeta",
   "web.portal.closeout.retry": "Poskusi znova",
   "web.portal.closeout.review": "Preglej in potrdi dela",

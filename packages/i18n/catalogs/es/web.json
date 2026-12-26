@@ -172,7 +172,7 @@
   "web.portal.closeout.reference": "Referencia: {reference}",
   "web.portal.closeout.refund": "Reembolso registrado",
   "web.portal.closeout.replaced": "Sustituido · {number}",
-  "web.portal.closeout.reportAudience": "Tu informe se envía al servicio local. El proveedor solo recibe la información autorizada para este caso.",
+  "web.portal.closeout.reportAudience": "Tu informe se envía al servicio local. El proveedor solo recibe la información autorizada para este informe.",
   "web.portal.closeout.reported": "Informe recibido",
   "web.portal.closeout.retry": "Volver a intentarlo",
   "web.portal.closeout.review": "Revisar y dar el visto bueno",

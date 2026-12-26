@@ -172,7 +172,7 @@
   "web.portal.closeout.reference": "Hivatkozás: {reference}",
   "web.portal.closeout.refund": "Visszatérítés rögzítve",
   "web.portal.closeout.replaced": "Kicserélve · {number}",
-  "web.portal.closeout.reportAudience": "A bejelentésed a helyi ügyfélszolgálathoz kerül. A szolgáltató csak az ehhez az ügyhöz engedélyezett információkat kapja meg.",
+  "web.portal.closeout.reportAudience": "A bejelentésed a helyi ügyfélszolgálathoz kerül. A szolgáltató csak az ehhez a bejelentéshez engedélyezett információkat kapja meg.",
   "web.portal.closeout.reported": "Bejelentés beérkezett",
   "web.portal.closeout.retry": "Próbáld újra",
   "web.portal.closeout.review": "Áttekintés és jóváhagyás",

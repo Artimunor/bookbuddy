@@ -172,7 +172,7 @@
   "web.portal.closeout.reference": "Referenční číslo: {reference}",
   "web.portal.closeout.refund": "Vrácení platby zaznamenáno",
   "web.portal.closeout.replaced": "Nahrazeno · {number}",
-  "web.portal.closeout.reportAudience": "Vaše hlášení obdrží místní podpora. Poskytovatel dostane pouze informace schválené pro tento případ.",
+  "web.portal.closeout.reportAudience": "Vaše hlášení obdrží místní podpora. Poskytovatel dostane pouze informace schválené pro toto hlášení.",
   "web.portal.closeout.reported": "Hlášení přijato",
   "web.portal.closeout.retry": "Zkusit znovu",
   "web.portal.closeout.review": "Zkontrolovat a schválit",

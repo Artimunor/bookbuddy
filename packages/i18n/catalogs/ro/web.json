@@ -172,7 +172,7 @@
   "web.portal.closeout.reference": "Referință: {reference}",
   "web.portal.closeout.refund": "Rambursare înregistrată",
   "web.portal.closeout.replaced": "Înlocuit · {number}",
-  "web.portal.closeout.reportAudience": "Sesizarea ta ajunge la serviciul local. Prestatorul primește doar informațiile autorizate pentru acest caz.",
+  "web.portal.closeout.reportAudience": "Sesizarea ta ajunge la serviciul local. Prestatorul primește doar informațiile autorizate pentru această sesizare.",
   "web.portal.closeout.reported": "Sesizare primită",
   "web.portal.closeout.retry": "Încearcă din nou",
   "web.portal.closeout.review": "Verifică și confirmă recepția",

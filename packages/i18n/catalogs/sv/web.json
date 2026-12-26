@@ -172,7 +172,7 @@
   "web.portal.closeout.reference": "Referens: {reference}",
   "web.portal.closeout.refund": "Återbetalning registrerad",
   "web.portal.closeout.replaced": "Ersatt · {number}",
-  "web.portal.closeout.reportAudience": "Din rapport skickas till den lokala tjänsten. Leverantören får endast den information som godkänts för det här ärendet.",
+  "web.portal.closeout.reportAudience": "Din rapport skickas till den lokala tjänsten. Leverantören får endast den information som godkänts för den här rapporten.",
   "web.portal.closeout.reported": "Rapport mottagen",
   "web.portal.closeout.retry": "Försök igen",
   "web.portal.closeout.review": "Granska och godkänn",

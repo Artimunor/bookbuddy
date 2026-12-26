@@ -172,7 +172,7 @@
   "web.portal.closeout.reference": "Atsauce: {reference}",
   "web.portal.closeout.refund": "Reģistrēta atmaksa",
   "web.portal.closeout.replaced": "Aizstāts · {number}",
-  "web.portal.closeout.reportAudience": "Jūsu ziņojums tiek nosūtīts vietējam dienestam. Pakalpojuma sniedzējs saņem tikai šim gadījumam apstiprināto informāciju.",
+  "web.portal.closeout.reportAudience": "Jūsu ziņojums tiek nosūtīts vietējam dienestam. Pakalpojuma sniedzējs saņem tikai šim ziņojumam apstiprināto informāciju.",
   "web.portal.closeout.reported": "Ziņojums saņemts",
   "web.portal.closeout.retry": "Mēģināt vēlreiz",
   "web.portal.closeout.review": "Pārskatīt un apstiprināt",

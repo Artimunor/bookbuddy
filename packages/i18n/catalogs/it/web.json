@@ -172,7 +172,7 @@
   "web.portal.closeout.reference": "Riferimento: {reference}",
   "web.portal.closeout.refund": "Rimborso registrato",
   "web.portal.closeout.replaced": "Sostituito · {number}",
-  "web.portal.closeout.reportAudience": "La tua segnalazione viene inviata al servizio locale. Il fornitore riceve solo le informazioni autorizzate per questa pratica.",
+  "web.portal.closeout.reportAudience": "La tua segnalazione viene inviata al servizio locale. Il fornitore riceve solo le informazioni autorizzate per questa segnalazione.",
   "web.portal.closeout.reported": "Segnalazione ricevuta",
   "web.portal.closeout.retry": "Riprova",
   "web.portal.closeout.review": "Esamina e approva",

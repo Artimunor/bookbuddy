@@ -172,7 +172,7 @@
   "web.portal.closeout.reference": "Tilvísun: {reference}",
   "web.portal.closeout.refund": "Endurgreiðsla skráð",
   "web.portal.closeout.replaced": "Skipt út · {number}",
-  "web.portal.closeout.reportAudience": "Tilkynningin þín fer til staðbundinnar þjónustu. Þjónustuaðilinn fær aðeins þær upplýsingar sem heimilaðar eru fyrir þetta mál.",
+  "web.portal.closeout.reportAudience": "Tilkynningin þín fer til staðbundinnar þjónustu. Þjónustuaðilinn fær aðeins þær upplýsingar sem heimilaðar eru fyrir þessa tilkynningu.",
   "web.portal.closeout.reported": "Tilkynning móttekin",
   "web.portal.closeout.retry": "Reyna aftur",
   "web.portal.closeout.review": "Yfirfara og staðfesta verklok",

@@ -172,7 +172,7 @@
   "web.portal.closeout.reference": "Référence : {reference}",
   "web.portal.closeout.refund": "Remboursement enregistré",
   "web.portal.closeout.replaced": "Remplacé · {number}",
-  "web.portal.closeout.reportAudience": "Votre signalement est transmis au service local. Le prestataire ne reçoit que les informations autorisées pour ce dossier.",
+  "web.portal.closeout.reportAudience": "Votre signalement est transmis au service local. Le prestataire ne reçoit que les informations autorisées pour ce signalement.",
   "web.portal.closeout.reported": "Signalement reçu",
   "web.portal.closeout.retry": "Réessayer",
   "web.portal.closeout.review": "Vérifier et valider",

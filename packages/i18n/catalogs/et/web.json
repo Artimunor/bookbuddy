@@ -172,7 +172,7 @@
   "web.portal.closeout.reference": "Viide: {reference}",
   "web.portal.closeout.refund": "Tagasimakse registreeritud",
   "web.portal.closeout.replaced": "Asendatud · {number}",
-  "web.portal.closeout.reportAudience": "Sinu teade saadetakse kohalikule teenusele. Teenusepakkuja saab ainult selle juhtumi jaoks lubatud teabe.",
+  "web.portal.closeout.reportAudience": "Sinu teade saadetakse kohalikule teenusele. Teenusepakkuja saab ainult selle teate jaoks lubatud teabe.",
   "web.portal.closeout.reported": "Teade vastu võetud",
   "web.portal.closeout.retry": "Proovi uuesti",
   "web.portal.closeout.review": "Vaata üle ja võta tööd vastu",

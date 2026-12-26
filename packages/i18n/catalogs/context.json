@@ -2740,7 +2740,7 @@
   "web.portal.closeout.reference": "Payment reference",
   "web.portal.closeout.refund": "Payment history",
   "web.portal.closeout.replaced": "Prior invoice",
-  "web.portal.closeout.reportAudience": "Case disclosure",
+  "web.portal.closeout.reportAudience": "Disclosure on the problem report form: who receives the report and what the provider gets.",
   "web.portal.closeout.reported": "Case history event",
   "web.portal.closeout.retry": "Retry action",
   "web.portal.closeout.review": "Completion page heading",

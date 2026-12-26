@@ -172,7 +172,7 @@
   "web.portal.closeout.reference": "Номер: {reference}",
   "web.portal.closeout.refund": "Записано е възстановяване на сума",
   "web.portal.closeout.replaced": "Заменено · {number}",
-  "web.portal.closeout.reportAudience": "Сигналът ви се изпраща до местната услуга. Изпълнителят получава само информацията, разрешена за този случай.",
+  "web.portal.closeout.reportAudience": "Сигналът ви се изпраща до местната услуга. Изпълнителят получава само информацията, разрешена за този сигнал.",
   "web.portal.closeout.reported": "Сигналът е получен",
   "web.portal.closeout.retry": "Опитайте отново",
   "web.portal.closeout.review": "Преглед и одобрение",

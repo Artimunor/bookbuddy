@@ -172,7 +172,7 @@
   "web.portal.closeout.reference": "Referenz: {reference}",
   "web.portal.closeout.refund": "Erstattung erfasst",
   "web.portal.closeout.replaced": "Ersetzt · {number}",
-  "web.portal.closeout.reportAudience": "Ihre Meldung geht an den lokalen Service. Der Anbieter erhält nur die für diesen Fall freigegebenen Informationen.",
+  "web.portal.closeout.reportAudience": "Ihre Meldung geht an den lokalen Service. Der Anbieter erhält nur die für diese Meldung freigegebenen Informationen.",
   "web.portal.closeout.reported": "Meldung eingegangen",
   "web.portal.closeout.retry": "Erneut versuchen",
   "web.portal.closeout.review": "Prüfen und abnehmen",

@@ -172,7 +172,7 @@
   "web.portal.closeout.reference": "Numer referencyjny: {reference}",
   "web.portal.closeout.refund": "Zarejestrowano zwrot",
   "web.portal.closeout.replaced": "Zastąpiono · {number}",
-  "web.portal.closeout.reportAudience": "Twoje zgłoszenie trafia do lokalnej obsługi. Usługodawca otrzymuje tylko informacje autoryzowane dla tej sprawy.",
+  "web.portal.closeout.reportAudience": "Twoje zgłoszenie trafia do lokalnej obsługi. Usługodawca otrzymuje tylko informacje autoryzowane dla tego zgłoszenia.",
   "web.portal.closeout.reported": "Zgłoszenie odebrane",
   "web.portal.closeout.retry": "Spróbuj ponownie",
   "web.portal.closeout.review": "Sprawdź i zatwierdź",

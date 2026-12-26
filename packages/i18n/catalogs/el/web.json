@@ -172,7 +172,7 @@
   "web.portal.closeout.reference": "Αναφορά: {reference}",
   "web.portal.closeout.refund": "Καταχωρίστηκε επιστροφή χρημάτων",
   "web.portal.closeout.replaced": "Αντικαταστάθηκε · {number}",
-  "web.portal.closeout.reportAudience": "Η αναφορά σας αποστέλλεται στην τοπική υπηρεσία. Ο πάροχος λαμβάνει μόνο τις πληροφορίες που έχουν εγκριθεί για αυτή την υπόθεση.",
+  "web.portal.closeout.reportAudience": "Η αναφορά σας αποστέλλεται στην τοπική υπηρεσία. Ο πάροχος λαμβάνει μόνο τις πληροφορίες που έχουν εγκριθεί για αυτή την αναφορά.",
   "web.portal.closeout.reported": "Η αναφορά ελήφθη",
   "web.portal.closeout.retry": "Δοκιμάστε ξανά",
   "web.portal.closeout.review": "Εξέταση και έγκριση",

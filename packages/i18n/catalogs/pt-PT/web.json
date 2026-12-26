@@ -172,7 +172,7 @@
   "web.portal.closeout.reference": "Referência: {reference}",
   "web.portal.closeout.refund": "Reembolso registado",
   "web.portal.closeout.replaced": "Substituída · {number}",
-  "web.portal.closeout.reportAudience": "A sua comunicação é enviada ao serviço local. O prestador recebe apenas a informação autorizada para este caso.",
+  "web.portal.closeout.reportAudience": "A sua comunicação é enviada ao serviço local. O prestador recebe apenas a informação autorizada para esta comunicação.",
   "web.portal.closeout.reported": "Comunicação recebida",
   "web.portal.closeout.retry": "Tentar novamente",
   "web.portal.closeout.review": "Rever e dar aprovação",

@@ -172,7 +172,7 @@
   "web.portal.closeout.reference": "Viite: {reference}",
   "web.portal.closeout.refund": "Hyvitys kirjattu",
   "web.portal.closeout.replaced": "Korvattu · {number}",
-  "web.portal.closeout.reportAudience": "Ilmoituksesi lähetetään paikalliselle palvelulle. Palveluntarjoaja saa vain tähän tapaukseen valtuutetut tiedot.",
+  "web.portal.closeout.reportAudience": "Ilmoituksesi lähetetään paikalliselle palvelulle. Palveluntarjoaja saa vain tähän ilmoitukseen valtuutetut tiedot.",
   "web.portal.closeout.reported": "Ilmoitus vastaanotettu",
   "web.portal.closeout.retry": "Yritä uudelleen",
   "web.portal.closeout.review": "Tarkista ja hyväksy",

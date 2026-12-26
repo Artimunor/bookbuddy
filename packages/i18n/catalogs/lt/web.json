@@ -172,7 +172,7 @@
   "web.portal.closeout.reference": "Nuorodos numeris: {reference}",
   "web.portal.closeout.refund": "Užfiksuotas lėšų grąžinimas",
   "web.portal.closeout.replaced": "Pakeista · {number}",
-  "web.portal.closeout.reportAudience": "Jūsų pranešimas siunčiamas vietinei tarnybai. Paslaugų teikėjas gauna tik šiam atvejui leistiną informaciją.",
+  "web.portal.closeout.reportAudience": "Jūsų pranešimas siunčiamas vietinei tarnybai. Paslaugų teikėjas gauna tik šiam pranešimui leistiną informaciją.",
   "web.portal.closeout.reported": "Pranešimas gautas",
   "web.portal.closeout.retry": "Bandyti dar kartą",
   "web.portal.closeout.review": "Peržiūrėti ir patvirtinti",

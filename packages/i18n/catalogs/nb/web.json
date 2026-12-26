@@ -172,7 +172,7 @@
   "web.portal.closeout.reference": "Referanse: {reference}",
   "web.portal.closeout.refund": "Refusjon registrert",
   "web.portal.closeout.replaced": "Erstattet · {number}",
-  "web.portal.closeout.reportAudience": "Rapporten din går til den lokale tjenesten. Leverandøren mottar bare opplysningene som er godkjent for denne saken.",
+  "web.portal.closeout.reportAudience": "Rapporten din går til den lokale tjenesten. Leverandøren mottar bare opplysningene som er godkjent for denne rapporten.",
   "web.portal.closeout.reported": "Rapport mottatt",
   "web.portal.closeout.retry": "Prøv på nytt",
   "web.portal.closeout.review": "Gå gjennom og godkjenn",

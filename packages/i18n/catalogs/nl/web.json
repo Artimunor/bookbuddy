@@ -172,7 +172,7 @@
   "web.portal.closeout.reference": "Referentie: {reference}",
   "web.portal.closeout.refund": "Terugbetaling geregistreerd",
   "web.portal.closeout.replaced": "Vervangen · {number}",
-  "web.portal.closeout.reportAudience": "Je melding gaat naar de lokale service. De dienstverlener ontvangt alleen de informatie die voor dit dossier is vrijgegeven.",
+  "web.portal.closeout.reportAudience": "Je melding gaat naar de lokale service. De dienstverlener ontvangt alleen de informatie die voor deze melding is vrijgegeven.",
   "web.portal.closeout.reported": "Melding ontvangen",
   "web.portal.closeout.retry": "Opnieuw proberen",
   "web.portal.closeout.review": "Controleren en aftekenen",
