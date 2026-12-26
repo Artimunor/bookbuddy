@@ -950,7 +950,7 @@
   "mobile.help.expired.title": "Platnost tohoto odkazu vypršela",
   "mobile.help.form.email": "E-mail pro odpověď (volitelné)",
   "mobile.help.form.explainer": "Odešleme pouze údaje zobrazené zde. Žádný chat, fotky ani podrobnosti zakázky se automaticky nepřikládají.",
-  "mobile.help.form.identity": "K tomuto požadavku je přiložen váš přihlášený účet.",
+  "mobile.help.form.identity": "K tomuto požadavku je přiložena e-mailová adresa vašeho účtu.",
   "mobile.help.form.invalid": "Zadejte zprávu a platný e-mail, pokud ho uvádíte.",
   "mobile.help.form.kind": "Téma: přístup",
   "mobile.help.form.message": "Vaše zpráva",

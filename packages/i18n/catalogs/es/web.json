@@ -283,7 +283,7 @@
   "web.portal.help.newLink": "Solicitar un enlace nuevo",
   "web.portal.help.newLinkDetail": "Si un enlace ya no se abre, pide uno nuevo a la persona que te lo envió.",
   "web.portal.help.privacy": "Solo se envía lo que escribes aquí. No se incluyen los chats, las fotos ni los datos de los trabajos.",
-  "web.portal.help.privacyAccount": "Se envía lo que escribes aquí y la cuenta con la que has iniciado sesión. No se incluyen los chats, las fotos ni los datos de los trabajos.",
+  "web.portal.help.privacyAccount": "Se envía lo que escribes aquí y el correo electrónico de tu cuenta. No se incluyen los chats, las fotos ni los datos de los trabajos.",
   "web.portal.help.reference": "Referencia de soporte",
   "web.portal.help.send": "Enviar a Plan Nearby",
   "web.portal.help.sendAgain": "Enviar de nuevo",

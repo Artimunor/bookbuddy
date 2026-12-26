@@ -950,7 +950,7 @@
   "mobile.help.expired.title": "Deze link is verlopen",
   "mobile.help.form.email": "Antwoordadres (optioneel)",
   "mobile.help.form.explainer": "We sturen alleen de informatie die hier wordt getoond. Er worden geen chats, foto’s of klusgegevens automatisch bijgevoegd.",
-  "mobile.help.form.identity": "Je ingelogde account wordt meegestuurd met dit verzoek.",
+  "mobile.help.form.identity": "Het e-mailadres van je account wordt meegestuurd met dit verzoek.",
   "mobile.help.form.invalid": "Voer een bericht in en een geldig e-mailadres als je dat opgeeft.",
   "mobile.help.form.kind": "Onderwerp: toegang",
   "mobile.help.form.message": "Jouw bericht",

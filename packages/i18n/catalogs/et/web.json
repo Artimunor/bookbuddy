@@ -283,7 +283,7 @@
   "web.portal.help.newLink": "Küsi uut linki",
   "web.portal.help.newLinkDetail": "Kui link enam ei avane, küsi selle saatjalt uus link.",
   "web.portal.help.privacy": "Saadetakse ainult see, mille siia kirjutad. Vestlusi, fotosid ega töö üksikasju kaasa ei panda.",
-  "web.portal.help.privacyAccount": "Saadetakse see, mille siia kirjutad, ja konto, millega oled sisse logitud. Vestlusi, fotosid ega töö üksikasju kaasa ei panda.",
+  "web.portal.help.privacyAccount": "Saadetakse see, mille siia kirjutad, ja sinu konto e-posti aadress. Vestlusi, fotosid ega töö üksikasju kaasa ei panda.",
   "web.portal.help.reference": "Toe viitenumber",
   "web.portal.help.send": "Saada teenusele Plan Nearby",
   "web.portal.help.sendAgain": "Saada uuesti",

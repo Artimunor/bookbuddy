@@ -950,7 +950,7 @@
   "mobile.help.expired.title": "Questo link è scaduto",
   "mobile.help.form.email": "E-mail di risposta (facoltativa)",
   "mobile.help.form.explainer": "Invieremo solo le informazioni mostrate qui. Nessuna chat, foto o dettaglio del lavoro viene allegato automaticamente.",
-  "mobile.help.form.identity": "Il tuo account connesso è incluso in questa richiesta.",
+  "mobile.help.form.identity": "L’indirizzo e-mail del tuo account è incluso in questa richiesta.",
   "mobile.help.form.invalid": "Inserisci un messaggio e, se la fornisci, un’e-mail valida.",
   "mobile.help.form.kind": "Argomento: accesso",
   "mobile.help.form.message": "Il tuo messaggio",

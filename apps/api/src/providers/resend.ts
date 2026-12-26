@@ -39,6 +39,17 @@ export function createResendDelivery(apiKey: string, from: string, transport: Ma
         return { state: "delivered" };
       }
 
+      if (response.status === 409) {
+        try {
+          const body = await response.json() as { name?: unknown };
+          // A mail under this key was already accepted. Its wording or an address changed before this try.
+          if (body?.name === "invalid_idempotent_request") return { state: "delivered" };
+        } catch {
+          // Another try under the same key can still find out.
+        }
+        return { state: "unknown" };
+      }
+
       if (response.status === 429) {
         try {
           const body = await response.json() as { name?: unknown };
@@ -51,7 +62,6 @@ export function createResendDelivery(apiKey: string, from: string, transport: Ma
 
       void response.body?.cancel().catch(() => {});
 
-      if (response.status === 409) return { state: "unknown" };
       // The key or the sending domain, not the message.
       if (response.status === 401 || response.status === 403) return { state: "failed", canPass: true };
       if (response.status >= 400 && response.status < 500) return { state: "failed" };

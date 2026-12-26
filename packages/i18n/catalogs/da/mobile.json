@@ -950,7 +950,7 @@
   "mobile.help.expired.title": "Dette link er udløbet",
   "mobile.help.form.email": "Svar-e-mail (valgfri)",
   "mobile.help.form.explainer": "Vi sender kun de oplysninger, der vises her. Ingen chat, billeder eller opgavedetaljer vedhæftes automatisk.",
-  "mobile.help.form.identity": "Din loggede konto medsendes med denne anmodning.",
+  "mobile.help.form.identity": "E-mailadressen på din konto medsendes med denne anmodning.",
   "mobile.help.form.invalid": "Indtast en besked og en gyldig e-mail, hvis du oplyser én.",
   "mobile.help.form.kind": "Emne: adgang",
   "mobile.help.form.message": "Din besked",

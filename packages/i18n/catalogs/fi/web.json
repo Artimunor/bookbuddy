@@ -283,7 +283,7 @@
   "web.portal.help.newLink": "Pyydä uusi linkki",
   "web.portal.help.newLinkDetail": "Jos linkki ei enää aukea, pyydä uusi linkki sen lähettäjältä.",
   "web.portal.help.privacy": "Vain tähän kirjoittamasi tiedot lähetetään. Keskustelut, kuvat ja töiden tiedot eivät tule mukaan.",
-  "web.portal.help.privacyAccount": "Tähän kirjoittamasi tiedot lähetetään yhdessä sen tilin tietojen kanssa, jolla olet kirjautunut. Keskustelut, kuvat ja töiden tiedot eivät tule mukaan.",
+  "web.portal.help.privacyAccount": "Tähän kirjoittamasi tiedot lähetetään yhdessä tilisi sähköpostiosoitteen kanssa. Keskustelut, kuvat ja töiden tiedot eivät tule mukaan.",
   "web.portal.help.reference": "Tukiviite",
   "web.portal.help.send": "Lähetä Plan Nearby -tukeen",
   "web.portal.help.sendAgain": "Lähetä uudelleen",

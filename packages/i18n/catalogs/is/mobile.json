@@ -950,7 +950,7 @@
   "mobile.help.expired.title": "Þessi tengill er útrunninn",
   "mobile.help.form.email": "Svarnetfang (valfrjálst)",
   "mobile.help.form.explainer": "Við sendum aðeins þær upplýsingar sem birtast hér. Ekkert spjall, myndir eða verkupplýsingar fylgja sjálfkrafa með.",
-  "mobile.help.form.identity": "Innskráður aðgangur þinn fylgir þessari beiðni.",
+  "mobile.help.form.identity": "Netfang aðgangsins þíns fylgir þessari beiðni.",
   "mobile.help.form.invalid": "Sláðu inn skilaboð og gilt netfang ef þú gefur það upp.",
   "mobile.help.form.kind": "Efni: aðgangur",
   "mobile.help.form.message": "Skilaboðin þín",

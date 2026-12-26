@@ -950,7 +950,7 @@
   "mobile.help.expired.title": "Ten link wygasł",
   "mobile.help.form.email": "E-mail do odpowiedzi (opcjonalnie)",
   "mobile.help.form.explainer": "Wyślemy tylko informacje widoczne tutaj. Żaden czat, zdjęcie ani szczegóły zlecenia nie są dołączane automatycznie.",
-  "mobile.help.form.identity": "Twoje zalogowane konto jest dołączone do tego zgłoszenia.",
+  "mobile.help.form.identity": "Adres e-mail Twojego konta jest dołączony do tego zgłoszenia.",
   "mobile.help.form.invalid": "Wpisz wiadomość oraz prawidłowy adres e-mail, jeśli go podajesz.",
   "mobile.help.form.kind": "Temat: dostęp",
   "mobile.help.form.message": "Twoja wiadomość",

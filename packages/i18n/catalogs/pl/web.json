@@ -283,7 +283,7 @@
   "web.portal.help.newLink": "Poproś o nowy link",
   "web.portal.help.newLinkDetail": "Jeśli link przestał się otwierać, poproś osobę, która go wysłała, o nowy.",
   "web.portal.help.privacy": "Wysyłamy tylko to, co tu napiszesz. Czaty, zdjęcia i szczegóły zleceń nie są dołączane.",
-  "web.portal.help.privacyAccount": "Wysyłamy to, co tu napiszesz, razem z informacją o koncie używanym do logowania. Czaty, zdjęcia i szczegóły zleceń nie są dołączane.",
+  "web.portal.help.privacyAccount": "Wysyłamy to, co tu napiszesz, razem z adresem e-mail Twojego konta. Czaty, zdjęcia i szczegóły zleceń nie są dołączane.",
   "web.portal.help.reference": "Numer referencyjny zgłoszenia",
   "web.portal.help.send": "Wyślij do Plan Nearby",
   "web.portal.help.sendAgain": "Wyślij ponownie",

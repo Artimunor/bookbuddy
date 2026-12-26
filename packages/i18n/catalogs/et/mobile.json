@@ -950,7 +950,7 @@
   "mobile.help.expired.title": "See link on aegunud",
   "mobile.help.form.email": "Vastuse e-posti aadress (valikuline)",
   "mobile.help.form.explainer": "Saadame ainult siin näidatud teabe. Vestlusi, fotosid ega töö üksikasju ei lisata automaatselt.",
-  "mobile.help.form.identity": "Selle taotlusega lisatakse sinu sisselogitud konto.",
+  "mobile.help.form.identity": "Selle taotlusega lisatakse sinu konto e-posti aadress.",
   "mobile.help.form.invalid": "Sisesta sõnum ja kehtiv e-posti aadress, kui selle esitad.",
   "mobile.help.form.kind": "Teema: juurdepääs",
   "mobile.help.form.message": "Sinu sõnum",

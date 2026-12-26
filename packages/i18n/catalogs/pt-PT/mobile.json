@@ -950,7 +950,7 @@
   "mobile.help.expired.title": "Esta ligação expirou",
   "mobile.help.form.email": "Email para resposta (opcional)",
   "mobile.help.form.explainer": "Enviaremos apenas as informações aqui apresentadas. Nenhuma conversa, fotografia ou detalhe do trabalho é anexado automaticamente.",
-  "mobile.help.form.identity": "A sua conta autenticada é incluída neste pedido.",
+  "mobile.help.form.identity": "O endereço de email da sua conta é incluído neste pedido.",
   "mobile.help.form.invalid": "Escreva uma mensagem e, caso indique um email, confirme que é válido.",
   "mobile.help.form.kind": "Assunto: acesso",
   "mobile.help.form.message": "A sua mensagem",

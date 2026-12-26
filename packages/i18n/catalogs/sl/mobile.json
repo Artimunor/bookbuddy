@@ -950,7 +950,7 @@
   "mobile.help.expired.title": "Ta povezava je potekla",
   "mobile.help.form.email": "E-pošta za odgovor (neobvezno)",
   "mobile.help.form.explainer": "Poslali bomo samo tukaj prikazane podatke. Klepeti, fotografije ali podrobnosti dela se ne priložijo samodejno.",
-  "mobile.help.form.identity": "Vaš prijavljeni račun je vključen v to zahtevo.",
+  "mobile.help.form.identity": "E-poštni naslov vašega računa je vključen v to zahtevo.",
   "mobile.help.form.invalid": "Vnesite sporočilo in veljaven e-poštni naslov, če ga navedete.",
   "mobile.help.form.kind": "Tema: dostop",
   "mobile.help.form.message": "Vaše sporočilo",

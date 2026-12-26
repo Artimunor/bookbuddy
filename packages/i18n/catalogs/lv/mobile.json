@@ -950,7 +950,7 @@
   "mobile.help.expired.title": "Šīs saites derīgums ir beidzies",
   "mobile.help.form.email": "Atbildes e-pasts (neobligāti)",
   "mobile.help.form.explainer": "Nosūtīsim tikai šeit redzamo informāciju. Sarunas, fotoattēli vai darba detaļas netiek pievienotas automātiski.",
-  "mobile.help.form.identity": "Šajā pieprasījumā ir iekļauts jūsu pierakstītais konts.",
+  "mobile.help.form.identity": "Šajā pieprasījumā ir iekļauta jūsu konta e-pasta adrese.",
   "mobile.help.form.invalid": "Ievadiet ziņu un derīgu e-pasta adresi, ja to norādāt.",
   "mobile.help.form.kind": "Tēma: piekļuve",
   "mobile.help.form.message": "Jūsu ziņa",

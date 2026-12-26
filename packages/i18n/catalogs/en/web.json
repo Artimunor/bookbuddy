@@ -283,7 +283,7 @@
   "web.portal.help.newLink": "Ask for a new link",
   "web.portal.help.newLinkDetail": "If a link no longer opens, ask the person who sent it for a new one.",
   "web.portal.help.privacy": "This sends only what you write here. Chats, photos and job details are not included.",
-  "web.portal.help.privacyAccount": "This sends what you write here and the account you are signed in with. Chats, photos and job details are not included.",
+  "web.portal.help.privacyAccount": "This sends what you write here and your account’s email address. Chats, photos and job details are not included.",
   "web.portal.help.reference": "Support reference",
   "web.portal.help.send": "Send to Plan Nearby",
   "web.portal.help.sendAgain": "Send again",

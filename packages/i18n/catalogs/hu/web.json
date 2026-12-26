@@ -283,7 +283,7 @@
   "web.portal.help.newLink": "Új hivatkozás kérése",
   "web.portal.help.newLinkDetail": "Ha egy hivatkozás már nem nyílik meg, kérj újat attól, aki küldte.",
   "web.portal.help.privacy": "Csak azt küldjük el, amit ide írsz. A csevegések, a fotók és a munka adatai nem kerülnek bele.",
-  "web.portal.help.privacyAccount": "Azt küldjük el, amit ide írsz, és azt a fiókot, amellyel be vagy jelentkezve. A csevegések, a fotók és a munka adatai nem kerülnek bele.",
+  "web.portal.help.privacyAccount": "Azt küldjük el, amit ide írsz, és a fiókod e-mail-címét. A csevegések, a fotók és a munka adatai nem kerülnek bele.",
   "web.portal.help.reference": "Ügyfélszolgálati hivatkozás",
   "web.portal.help.send": "Küldés a Plan Nearby részére",
   "web.portal.help.sendAgain": "Újraküldés",

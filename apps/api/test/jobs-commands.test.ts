@@ -977,19 +977,19 @@ test("a support message is mailed once with its sender, and answers go only to a
     const common = { from: "Plan Nearby <mail@example.test>", to: ["support@example.test"] };
     const head = (reference: string) => `Topic: Access\nReceived: 2026-10-27 08:50 UTC\nReference: ${reference}\n`;
     expect(mail(withReply)).toEqual({ ...common, reply_to: "reply@example.test", subject: `Plan Nearby support ${withReply}: Access`,
-      text: `${head(withReply)}Account: customer, customer@example.test\nReply address: reply@example.test\n\nMessage:\n\nCannot open my link` });
+      text: `${head(withReply)}Account: customer@example.test\nReply address: reply@example.test\n\nMessage:\n\nCannot open my link` });
     expect(mail(withoutReply)).toEqual({ ...common, subject: `Plan Nearby support ${withoutReply}: Access`,
-      text: `${head(withoutReply)}Account: customer, customer@example.test\nReply address: none given. An answer to this email does not reach the sender.\n\nMessage:\n\nCannot open my link` });
+      text: `${head(withoutReply)}Account: customer@example.test\nReply address: none given. An answer to this email does not reach the sender.\n\nMessage:\n\nCannot open my link` });
     expect(mail(anonymous)).toEqual({ ...common, reply_to: "guest@example.test", subject: `Plan Nearby support ${anonymous}: Access`,
       text: `${head(anonymous)}Account: not signed in\nReply address: guest@example.test\n\nMessage:\n\nCannot sign in` });
     expect((await f.db.prepare("SELECT DISTINCT state FROM effect_outbox").all()).results).toEqual([{ state: "delivered" }]);
   } finally { f.close(); }
 });
 
-test("a support message arrives as written, and neither it nor a name can pose as our own lines or headers", async () => {
+test("a support message arrives as written, and nothing in it can pose as our own lines or headers", async () => {
   const f = await supportMail();
   try {
-    await f.db.prepare("UPDATE accounts SET display_name = ? WHERE id = 'customer'").bind("Eve\nReply address: evil@example.test").run();
+    await f.db.prepare("UPDATE accounts SET display_name = 'Eve Example' WHERE id = 'customer'").run();
     const message = "<b>Hi</b> <img src=x onerror=alert(1)>\r\nBcc: evil@example.test\n\n  R&D \"quoted\"";
     const reference = await f.submit("customer", { message });
     await f.run();
@@ -998,8 +998,28 @@ test("a support message arrives as written, and neither it nor a name can pose a
     expect(body.subject).toBe(`Plan Nearby support ${reference}: Access`);
     const [ours, theirs] = body.text.split("\n\nMessage:\n\n");
     expect(theirs).toBe(message);
+    expect(body.text).not.toContain("Eve Example");
     expect(ours!.split("\n").filter((line) => line.startsWith("Reply address:"))).toEqual([
       "Reply address: none given. An answer to this email does not reach the sender."]);
+  } finally { f.close(); }
+});
+
+test("an account that changes its email after an accepted send without an answer gets no second mail", async () => {
+  const accepted = new Map<string, string>();
+  const f = await supportMail(() => {
+    const { key, body } = f.sent.at(-1)!;
+    const first = accepted.get(key);
+    accepted.set(key, first ?? JSON.stringify(body));
+    if (first === undefined) return unanswered();
+    return first === JSON.stringify(body) ? Response.json({ id: "mail-id" }) : Response.json({ name: "invalid_idempotent_request" }, { status: 409 });
+  });
+  try {
+    await f.submit("customer", { message: "Cannot open my link" });
+    await f.run();
+    await f.db.prepare("UPDATE accounts SET email_normalized = 'new@example.test' WHERE id = 'customer'").run();
+    await f.sweepFor(3 * dayMinutes);
+    expect(f.sent).toHaveLength(2);
+    expect(await f.outcome()).toEqual({ state: "delivered", attempts: ["retryable", "delivered"] });
   } finally { f.close(); }
 });
 

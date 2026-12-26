@@ -950,7 +950,7 @@
   "mobile.help.expired.title": "Ova je poveznica istekla",
   "mobile.help.form.email": "Adresa e-pošte za odgovor (neobavezno)",
   "mobile.help.form.explainer": "Poslat ćemo samo informacije prikazane ovdje. Razgovori, fotografije ni pojedinosti o poslu ne prilažu se automatski.",
-  "mobile.help.form.identity": "Vaš prijavljeni račun uključen je u ovaj zahtjev.",
+  "mobile.help.form.identity": "Adresa e-pošte vašeg računa uključena je u ovaj zahtjev.",
   "mobile.help.form.invalid": "Unesite poruku i valjanu adresu e-pošte ako je navedete.",
   "mobile.help.form.kind": "Tema: pristup",
   "mobile.help.form.message": "Vaša poruka",

@@ -103,6 +103,11 @@ test("Resend transport classifies every provider status and transport failure", 
       expected: { state: "unknown" },
     },
     {
+      name: "409 key already used by an accepted mail",
+      respond: async () => new Response(JSON.stringify({ name: "invalid_idempotent_request" }), { status: 409 }),
+      expected: { state: "delivered" },
+    },
+    {
       name: "400 validation error",
       respond: async () => new Response(JSON.stringify({ name: "validation_error" }), { status: 400 }),
       expected: { state: "failed" },

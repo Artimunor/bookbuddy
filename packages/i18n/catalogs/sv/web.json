@@ -283,7 +283,7 @@
   "web.portal.help.newLink": "Be om en ny länk",
   "web.portal.help.newLinkDetail": "Om en länk inte längre går att öppna ber du personen som skickade den om en ny.",
   "web.portal.help.privacy": "Bara det du skriver här skickas. Chattar, foton och uppgifter om arbeten följer inte med.",
-  "web.portal.help.privacyAccount": "Det du skriver här skickas tillsammans med uppgift om vilket konto du är inloggad med. Chattar, foton och uppgifter om arbeten följer inte med.",
+  "web.portal.help.privacyAccount": "Det du skriver här skickas tillsammans med e-postadressen för ditt konto. Chattar, foton och uppgifter om arbeten följer inte med.",
   "web.portal.help.reference": "Supportreferens",
   "web.portal.help.send": "Skicka till Plan Nearby",
   "web.portal.help.sendAgain": "Skicka igen",

@@ -950,7 +950,7 @@
   "mobile.help.expired.title": "Den här länken har gått ut",
   "mobile.help.form.email": "E-postadress för svar (valfritt)",
   "mobile.help.form.explainer": "Vi skickar bara den information som visas här. Ingen chatt, inget foto och inga arbetsdetaljer bifogas automatiskt.",
-  "mobile.help.form.identity": "Ditt inloggade konto inkluderas i den här förfrågan.",
+  "mobile.help.form.identity": "E-postadressen för ditt konto inkluderas i den här förfrågan.",
   "mobile.help.form.invalid": "Skriv ett meddelande och en giltig e-postadress om du anger en.",
   "mobile.help.form.kind": "Ämne: åtkomst",
   "mobile.help.form.message": "Ditt meddelande",

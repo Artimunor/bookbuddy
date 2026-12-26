@@ -283,7 +283,7 @@
   "web.portal.help.newLink": "Neuen Link anfordern",
   "web.portal.help.newLinkDetail": "Wenn sich ein Link nicht mehr öffnen lässt, bitten Sie die Person, die ihn gesendet hat, um einen neuen.",
   "web.portal.help.privacy": "Gesendet wird nur, was Sie hier schreiben. Chats, Fotos und Auftragsdetails sind nicht enthalten.",
-  "web.portal.help.privacyAccount": "Gesendet wird, was Sie hier schreiben, zusammen mit dem Konto, mit dem Sie angemeldet sind. Chats, Fotos und Auftragsdetails sind nicht enthalten.",
+  "web.portal.help.privacyAccount": "Gesendet wird, was Sie hier schreiben, zusammen mit der E-Mail-Adresse Ihres Kontos. Chats, Fotos und Auftragsdetails sind nicht enthalten.",
   "web.portal.help.reference": "Support-Referenz",
   "web.portal.help.send": "An Plan Nearby senden",
   "web.portal.help.sendAgain": "Erneut senden",

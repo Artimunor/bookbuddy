@@ -950,7 +950,7 @@
   "mobile.help.expired.title": "Dieser Link ist abgelaufen",
   "mobile.help.form.email": "Antwort-E-Mail (optional)",
   "mobile.help.form.explainer": "Wir senden nur die hier gezeigten Angaben. Chats, Fotos oder Auftragsdetails werden nicht automatisch angehängt.",
-  "mobile.help.form.identity": "Dein angemeldetes Konto wird bei dieser Anfrage mitgesendet.",
+  "mobile.help.form.identity": "Die E-Mail-Adresse deines Kontos wird bei dieser Anfrage mitgesendet.",
   "mobile.help.form.invalid": "Gib eine Nachricht und eine gültige E-Mail-Adresse ein, falls du eine angibst.",
   "mobile.help.form.kind": "Thema: Zugriff",
   "mobile.help.form.message": "Deine Nachricht",

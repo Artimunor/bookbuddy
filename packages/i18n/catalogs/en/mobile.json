@@ -950,7 +950,7 @@
   "mobile.help.expired.title": "This link has expired",
   "mobile.help.form.email": "Reply email (optional)",
   "mobile.help.form.explainer": "We’ll send only the information shown here. No chat, photo or job details are attached automatically.",
-  "mobile.help.form.identity": "Your signed-in account is included with this request.",
+  "mobile.help.form.identity": "Your account’s email address is included with this request.",
   "mobile.help.form.invalid": "Enter a message and a valid email if you provide one.",
   "mobile.help.form.kind": "Topic: access",
   "mobile.help.form.message": "Your message",

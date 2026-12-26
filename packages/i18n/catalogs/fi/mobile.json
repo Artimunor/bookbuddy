@@ -950,7 +950,7 @@
   "mobile.help.expired.title": "Tämä linkki on vanhentunut",
   "mobile.help.form.email": "Vastaussähköposti (valinnainen)",
   "mobile.help.form.explainer": "Lähetämme vain tässä näkyvät tiedot. Keskusteluja, kuvia tai työn tietoja ei liitetä automaattisesti.",
-  "mobile.help.form.identity": "Kirjautunut tilisi sisällytetään tähän pyyntöön.",
+  "mobile.help.form.identity": "Tilisi sähköpostiosoite sisällytetään tähän pyyntöön.",
   "mobile.help.form.invalid": "Kirjoita viesti ja kelvollinen sähköpostiosoite, jos annat sellaisen.",
   "mobile.help.form.kind": "Aihe: käyttöoikeudet",
   "mobile.help.form.message": "Viestisi",

@@ -950,7 +950,7 @@
   "mobile.help.expired.title": "Ez a hivatkozás lejárt",
   "mobile.help.form.email": "Válaszcím (nem kötelező)",
   "mobile.help.form.explainer": "Csak az itt látható adatokat küldjük el. Semmilyen csevegés, fotó vagy munkaadat nem csatolódik automatikusan.",
-  "mobile.help.form.identity": "A bejelentkezett fiókod szerepel ebben a kérésben.",
+  "mobile.help.form.identity": "A fiókod e-mail-címe szerepel ebben a kérésben.",
   "mobile.help.form.invalid": "Adj meg egy üzenetet, és ha e-mail-címet is írsz, az legyen érvényes.",
   "mobile.help.form.kind": "Téma: hozzáférés",
   "mobile.help.form.message": "Üzeneted",

@@ -950,7 +950,7 @@
   "mobile.help.expired.title": "Este enlace ha caducado",
   "mobile.help.form.email": "Correo de respuesta (opcional)",
   "mobile.help.form.explainer": "Solo enviaremos la información mostrada aquí. No se adjuntan automáticamente chats, fotos ni detalles de trabajos.",
-  "mobile.help.form.identity": "Tu cuenta con sesión iniciada se incluye con esta solicitud.",
+  "mobile.help.form.identity": "El correo electrónico de tu cuenta se incluye con esta solicitud.",
   "mobile.help.form.invalid": "Introduce un mensaje y un correo válido si proporcionas uno.",
   "mobile.help.form.kind": "Tema: acceso",
   "mobile.help.form.message": "Tu mensaje",

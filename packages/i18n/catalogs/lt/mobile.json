@@ -950,7 +950,7 @@
   "mobile.help.expired.title": "Ši nuoroda nebegalioja",
   "mobile.help.form.email": "El. paštas atsakymui (nebūtina)",
   "mobile.help.form.explainer": "Išsiųsime tik čia rodomą informaciją. Pokalbių, nuotraukų ar darbų duomenys automatiškai nepridedami.",
-  "mobile.help.form.identity": "Su šia užklausa įtraukiama jūsų prisijungta paskyra.",
+  "mobile.help.form.identity": "Su šia užklausa įtraukiamas jūsų paskyros el. pašto adresas.",
   "mobile.help.form.invalid": "Įveskite žinutę ir galiojantį el. paštą, jei jį nurodote.",
   "mobile.help.form.kind": "Tema: prieiga",
   "mobile.help.form.message": "Jūsų žinutė",

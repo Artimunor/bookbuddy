@@ -950,7 +950,7 @@
   "mobile.help.expired.title": "Acest link a expirat",
   "mobile.help.form.email": "E-mail de răspuns (opțional)",
   "mobile.help.form.explainer": "Vom trimite doar informațiile afișate aici. Nicio conversație, fotografie sau detaliu de lucrare nu se atașează automat.",
-  "mobile.help.form.identity": "Contul cu care ești conectat este inclus în această solicitare.",
+  "mobile.help.form.identity": "Adresa de e-mail a contului tău este inclusă în această solicitare.",
   "mobile.help.form.invalid": "Introdu un mesaj și o adresă de e-mail validă, dacă o furnizezi.",
   "mobile.help.form.kind": "Subiect: acces",
   "mobile.help.form.message": "Mesajul tău",
