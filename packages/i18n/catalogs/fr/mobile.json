@@ -1933,6 +1933,8 @@
   "mobile.savedLocations.title": "Positions enregistrées",
   "mobile.savedLocations.unavailable": "Positions enregistrées indisponibles",
   "mobile.screen.loading": "Chargement…",
+  "mobile.session.locked": "Plan Nearby est verrouillé. Déverrouillez-le pour continuer.",
+  "mobile.session.unreadable": "La connexion enregistrée sur ce téléphone n’a pas pu être lue. Rien n’a été supprimé. Veuillez réessayer.",
   "mobile.sessionCard.compactOpen": "Ouvrir",
   "mobile.sessionCard.doorsOpen": "Ouverture des portes",
   "mobile.sessionCard.ended": "Séance terminée · carte en direct fermée",

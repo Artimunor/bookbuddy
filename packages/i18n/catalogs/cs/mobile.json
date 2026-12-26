@@ -1933,6 +1933,8 @@
   "mobile.savedLocations.title": "Uložené polohy",
   "mobile.savedLocations.unavailable": "Uložené polohy nejsou dostupné",
   "mobile.screen.loading": "Načítání…",
+  "mobile.session.locked": "Aplikace Plan Nearby je uzamčená. Chcete-li pokračovat, odemkněte ji.",
+  "mobile.session.unreadable": "Přihlášení uložené v tomto telefonu se nepodařilo přečíst. Nic nebylo odstraněno. Zkuste to prosím znovu.",
   "mobile.sessionCard.compactOpen": "Otevřeno",
   "mobile.sessionCard.doorsOpen": "Vstup otevřen",
   "mobile.sessionCard.ended": "Lekce skončila · živá karta uzavřena",

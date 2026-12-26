@@ -1933,6 +1933,8 @@
   "mobile.savedLocations.title": "Mentett helyzetek",
   "mobile.savedLocations.unavailable": "A mentett helyzetek nem érhetők el",
   "mobile.screen.loading": "Betöltés…",
+  "mobile.session.locked": "A Plan Nearby zárolva van. A folytatáshoz oldd fel.",
+  "mobile.session.unreadable": "A telefonon mentett bejelentkezést nem sikerült beolvasni. Semmi sem lett eltávolítva. Próbáld újra.",
   "mobile.sessionCard.compactOpen": "Megnyitás",
   "mobile.sessionCard.doorsOpen": "Kapunyitás",
   "mobile.sessionCard.ended": "Az alkalom véget ért · élő kártya lezárva",

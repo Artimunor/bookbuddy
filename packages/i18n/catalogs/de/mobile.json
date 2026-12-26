@@ -1933,6 +1933,8 @@
   "mobile.savedLocations.title": "Gespeicherte Standorte",
   "mobile.savedLocations.unavailable": "Gespeicherte Standorte nicht verfügbar",
   "mobile.screen.loading": "Wird geladen…",
+  "mobile.session.locked": "Plan Nearby ist gesperrt. Zum Fortfahren bitte entsperren.",
+  "mobile.session.unreadable": "Die auf diesem Telefon gespeicherte Anmeldung konnte nicht gelesen werden. Es wurde nichts entfernt. Bitte erneut versuchen.",
   "mobile.sessionCard.compactOpen": "Offen",
   "mobile.sessionCard.doorsOpen": "Einlass",
   "mobile.sessionCard.ended": "Einheit beendet · Live-Karte geschlossen",

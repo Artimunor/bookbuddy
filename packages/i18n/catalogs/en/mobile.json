@@ -1933,6 +1933,8 @@
   "mobile.savedLocations.title": "Saved locations",
   "mobile.savedLocations.unavailable": "Saved locations unavailable",
   "mobile.screen.loading": "Loading…",
+  "mobile.session.locked": "Plan Nearby is locked. Unlock it to continue.",
+  "mobile.session.unreadable": "The sign-in saved on this phone couldn’t be read. Nothing was removed. Please try again.",
   "mobile.sessionCard.compactOpen": "Open",
   "mobile.sessionCard.doorsOpen": "Doors open",
   "mobile.sessionCard.ended": "Session ended · live card closed",

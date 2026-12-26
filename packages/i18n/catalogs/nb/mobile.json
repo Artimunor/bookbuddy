@@ -1933,6 +1933,8 @@
   "mobile.savedLocations.title": "Lagrede posisjoner",
   "mobile.savedLocations.unavailable": "Lagrede posisjoner er ikke tilgjengelige",
   "mobile.screen.loading": "Laster…",
+  "mobile.session.locked": "Plan Nearby er låst. Lås opp for å fortsette.",
+  "mobile.session.unreadable": "Innloggingen som er lagret på denne telefonen, kunne ikke leses. Ingenting ble fjernet. Prøv på nytt.",
   "mobile.sessionCard.compactOpen": "Åpne",
   "mobile.sessionCard.doorsOpen": "Dørene åpner",
   "mobile.sessionCard.ended": "Økten er avsluttet · direktekort lukket",

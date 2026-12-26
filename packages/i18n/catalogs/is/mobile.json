@@ -1933,6 +1933,8 @@
   "mobile.savedLocations.title": "Vistaðar staðsetningar",
   "mobile.savedLocations.unavailable": "Vistaðar staðsetningar ekki tiltækar",
   "mobile.screen.loading": "Hleður…",
+  "mobile.session.locked": "Plan Nearby er læst. Aflæstu til að halda áfram.",
+  "mobile.session.unreadable": "Ekki tókst að lesa innskráninguna sem er vistuð í þessum síma. Ekkert var fjarlægt. Vinsamlegast reyndu aftur.",
   "mobile.sessionCard.compactOpen": "Opið",
   "mobile.sessionCard.doorsOpen": "Dyr opnast",
   "mobile.sessionCard.ended": "Tíma lokið · rauntímakorti lokað",

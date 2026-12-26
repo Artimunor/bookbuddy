@@ -1933,6 +1933,8 @@
   "mobile.savedLocations.title": "Saglabātās atrašanās vietas",
   "mobile.savedLocations.unavailable": "Saglabātās atrašanās vietas nav pieejamas",
   "mobile.screen.loading": "Notiek ielāde…",
+  "mobile.session.locked": "Plan Nearby ir bloķēts. Atbloķējiet to, lai turpinātu.",
+  "mobile.session.unreadable": "Šajā tālrunī saglabāto pierakstīšanos neizdevās nolasīt. Nekas netika noņemts. Lūdzu, mēģiniet vēlreiz.",
   "mobile.sessionCard.compactOpen": "Atvērts",
   "mobile.sessionCard.doorsOpen": "Durvis atvērtas",
   "mobile.sessionCard.ended": "Nodarbība beigusies · tiešraides kartīte aizvērta",

@@ -1933,6 +1933,8 @@
   "mobile.savedLocations.title": "Lokazzjonijiet issejvjati",
   "mobile.savedLocations.unavailable": "Il-lokazzjonijiet issejvjati mhumiex disponibbli",
   "mobile.screen.loading": "Qed jitgħabba…",
+  "mobile.session.locked": "Plan Nearby huwa msakkar. Iftħu biex tkompli.",
+  "mobile.session.unreadable": "Id-dħul issejvjat fuq dan it-telefown ma setax jinqara. Ma tneħħa xejn. Jekk jogħġbok erġa’ pprova.",
   "mobile.sessionCard.compactOpen": "Miftuħ",
   "mobile.sessionCard.doorsOpen": "Il-bibien jinfetħu",
   "mobile.sessionCard.ended": "Is-sessjoni ntemmet · il-kard diretta ngħalqet",

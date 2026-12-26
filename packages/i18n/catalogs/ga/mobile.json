@@ -1933,6 +1933,8 @@
   "mobile.savedLocations.title": "Suíomhanna sábháilte",
   "mobile.savedLocations.unavailable": "Níl na suíomhanna sábháilte ar fáil",
   "mobile.screen.loading": "Á luchtú…",
+  "mobile.session.locked": "Tá Plan Nearby faoi ghlas. Díghlasáil é chun leanúint ar aghaidh.",
+  "mobile.session.unreadable": "Níorbh fhéidir an síniú isteach atá sábháilte ar an nguthán seo a léamh. Níor baineadh aon rud. Bain triail eile as, le do thoil.",
   "mobile.sessionCard.compactOpen": "Oscailte",
   "mobile.sessionCard.doorsOpen": "Doirse ar oscailt",
   "mobile.sessionCard.ended": "Seisiún críochnaithe · cárta beo dúnta",

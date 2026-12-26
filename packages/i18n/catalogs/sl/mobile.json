@@ -1933,6 +1933,8 @@
   "mobile.savedLocations.title": "Shranjene lokacije",
   "mobile.savedLocations.unavailable": "Shranjene lokacije niso na voljo",
   "mobile.screen.loading": "Nalaganje…",
+  "mobile.session.locked": "Plan Nearby je zaklenjen. Za nadaljevanje ga odklenite.",
+  "mobile.session.unreadable": "Prijave, shranjene v tem telefonu, ni bilo mogoče prebrati. Nič ni bilo odstranjeno. Poskusite znova.",
   "mobile.sessionCard.compactOpen": "Odprto",
   "mobile.sessionCard.doorsOpen": "Vrata odprta",
   "mobile.sessionCard.ended": "Srečanje končano · kartica v živo zaprta",

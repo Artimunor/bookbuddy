@@ -1933,6 +1933,8 @@
   "mobile.savedLocations.title": "Locații salvate",
   "mobile.savedLocations.unavailable": "Locațiile salvate nu sunt disponibile",
   "mobile.screen.loading": "Se încarcă…",
+  "mobile.session.locked": "Plan Nearby este blocat. Deblochează-l pentru a continua.",
+  "mobile.session.unreadable": "Conectarea salvată pe acest telefon nu a putut fi citită. Nu s-a eliminat nimic. Te rugăm să încerci din nou.",
   "mobile.sessionCard.compactOpen": "Deschide",
   "mobile.sessionCard.doorsOpen": "Acces deschis",
   "mobile.sessionCard.ended": "Sesiune încheiată · card live închis",

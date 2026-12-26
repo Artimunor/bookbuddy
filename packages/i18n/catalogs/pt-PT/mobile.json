@@ -1933,6 +1933,8 @@
   "mobile.savedLocations.title": "Localizações guardadas",
   "mobile.savedLocations.unavailable": "Localizações guardadas indisponíveis",
   "mobile.screen.loading": "A carregar…",
+  "mobile.session.locked": "O Plan Nearby está bloqueado. Desbloqueie-o para continuar.",
+  "mobile.session.unreadable": "Não foi possível ler a sessão guardada neste telemóvel. Nada foi removido. Tente novamente.",
   "mobile.sessionCard.compactOpen": "Abrir",
   "mobile.sessionCard.doorsOpen": "Portas abertas",
   "mobile.sessionCard.ended": "Sessão concluída · cartão em direto encerrado",

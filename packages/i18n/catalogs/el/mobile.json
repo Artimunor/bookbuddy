@@ -1933,6 +1933,8 @@
   "mobile.savedLocations.title": "Αποθηκευμένες τοποθεσίες",
   "mobile.savedLocations.unavailable": "Οι αποθηκευμένες τοποθεσίες δεν είναι διαθέσιμες",
   "mobile.screen.loading": "Φόρτωση…",
+  "mobile.session.locked": "Το Plan Nearby είναι κλειδωμένο. Ξεκλειδώστε το για να συνεχίσετε.",
+  "mobile.session.unreadable": "Δεν ήταν δυνατή η ανάγνωση της σύνδεσης που είναι αποθηκευμένη σε αυτό το τηλέφωνο. Δεν αφαιρέθηκε τίποτα. Δοκιμάστε ξανά.",
   "mobile.sessionCard.compactOpen": "Ανοιχτή",
   "mobile.sessionCard.doorsOpen": "Οι πόρτες ανοίγουν",
   "mobile.sessionCard.ended": "Η συνεδρία έληξε · η ζωντανή κάρτα έκλεισε",

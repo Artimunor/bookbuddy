@@ -1933,6 +1933,8 @@
   "mobile.savedLocations.title": "Opgeslagen locaties",
   "mobile.savedLocations.unavailable": "Opgeslagen locaties niet beschikbaar",
   "mobile.screen.loading": "Laden…",
+  "mobile.session.locked": "Plan Nearby is vergrendeld. Ontgrendel de app om door te gaan.",
+  "mobile.session.unreadable": "De sessie die op deze telefoon is opgeslagen, kon niet worden gelezen. Er is niets verwijderd. Probeer het opnieuw.",
   "mobile.sessionCard.compactOpen": "Open",
   "mobile.sessionCard.doorsOpen": "Deuren open",
   "mobile.sessionCard.ended": "Sessie beëindigd · live kaart gesloten",

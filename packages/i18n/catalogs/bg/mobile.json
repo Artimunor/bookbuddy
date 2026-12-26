@@ -1933,6 +1933,8 @@
   "mobile.savedLocations.title": "Запазени местоположения",
   "mobile.savedLocations.unavailable": "Запазените местоположения не са достъпни",
   "mobile.screen.loading": "Зареждане…",
+  "mobile.session.locked": "Plan Nearby е заключено. Отключете го, за да продължите.",
+  "mobile.session.unreadable": "Запазеният на този телефон вход не можа да бъде прочетен. Нищо не е премахнато. Моля, опитайте отново.",
   "mobile.sessionCard.compactOpen": "Отворена",
   "mobile.sessionCard.doorsOpen": "Вратите са отворени",
   "mobile.sessionCard.ended": "Сесията приключи · картата на живо е затворена",

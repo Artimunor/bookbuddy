@@ -1933,6 +1933,8 @@
   "mobile.savedLocations.title": "Išsaugotos vietos",
   "mobile.savedLocations.unavailable": "Išsaugotos vietos nepasiekiamos",
   "mobile.screen.loading": "Kraunama…",
+  "mobile.session.locked": "„Plan Nearby“ užrakinta. Atrakinkite, kad galėtumėte tęsti.",
+  "mobile.session.unreadable": "Nepavyko nuskaityti šiame telefone išsaugoto prisijungimo. Niekas nebuvo pašalinta. Bandykite dar kartą.",
   "mobile.sessionCard.compactOpen": "Atidaryti",
   "mobile.sessionCard.doorsOpen": "Durys atidarytos",
   "mobile.sessionCard.ended": "Užsiėmimas baigėsi · tiesioginė kortelė uždaryta",

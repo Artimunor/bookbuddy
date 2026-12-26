@@ -1933,6 +1933,8 @@
   "mobile.savedLocations.title": "Gemte placeringer",
   "mobile.savedLocations.unavailable": "Gemte placeringer er ikke tilgængelige",
   "mobile.screen.loading": "Indlæser…",
+  "mobile.session.locked": "Plan Nearby er låst. Lås op for at fortsætte.",
+  "mobile.session.unreadable": "Det login, der er gemt på denne telefon, kunne ikke læses. Intet blev fjernet. Prøv igen.",
   "mobile.sessionCard.compactOpen": "Åben",
   "mobile.sessionCard.doorsOpen": "Dørene åbner",
   "mobile.sessionCard.ended": "Session afsluttet · livekort lukket",

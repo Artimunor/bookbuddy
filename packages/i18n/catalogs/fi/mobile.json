@@ -1933,6 +1933,8 @@
   "mobile.savedLocations.title": "Tallennetut sijainnit",
   "mobile.savedLocations.unavailable": "Tallennetut sijainnit eivät ole saatavilla",
   "mobile.screen.loading": "Ladataan…",
+  "mobile.session.locked": "Plan Nearby on lukittu. Jatka avaamalla lukitus.",
+  "mobile.session.unreadable": "Tähän puhelimeen tallennettua kirjautumista ei voitu lukea. Mitään ei poistettu. Yritä uudelleen.",
   "mobile.sessionCard.compactOpen": "Avoinna",
   "mobile.sessionCard.doorsOpen": "Ovet avautuvat",
   "mobile.sessionCard.ended": "Sessio päättyi · reaaliaikainen kortti suljettu",

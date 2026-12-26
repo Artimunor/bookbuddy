@@ -1933,6 +1933,8 @@
   "mobile.savedLocations.title": "Salvestatud asukohad",
   "mobile.savedLocations.unavailable": "Salvestatud asukohad pole saadaval",
   "mobile.screen.loading": "Laadimine…",
+  "mobile.session.locked": "Plan Nearby on lukus. Jätkamiseks ava see.",
+  "mobile.session.unreadable": "Sellesse telefoni salvestatud sisselogimist ei õnnestunud lugeda. Midagi ei eemaldatud. Palun proovi uuesti.",
   "mobile.sessionCard.compactOpen": "Ava",
   "mobile.sessionCard.doorsOpen": "Uksed avatud",
   "mobile.sessionCard.ended": "Seanss lõppes · reaalajas kaart suletud",
