@@ -459,6 +459,26 @@ test("an upload that ends long after its URL expired stores nothing", () => with
   expect(f.r2.objects.size).toBe(1);
 }));
 
+test("a full sweep goes on to one more batch and takes a person's own deletion before any older abandoned upload", () => withFixture(async (f) => {
+  const later = now + 2 * expiry;
+  await f.db.batch([
+    f.db.prepare("INSERT INTO media_stages VALUES ('old', 'owner-context', 'request', 'place', ?, ?)").bind(now, now + expiry),
+    f.db.prepare(`WITH RECURSIVE n(i) AS (VALUES (1) UNION ALL SELECT i + 1 FROM n WHERE i < 1200)
+      INSERT INTO attachments (id, stage_id, object_key, mime, bytes, retention_class, state, delete_after)
+      SELECT 'old-' || i, 'old', 'fixture/' || i, 'image/jpeg', 1, 'unlinked', 'uploading', iif(i = 1200, ?, NULL) FROM n`).bind(later - 3_600_000),
+  ]);
+  const sweep = async () => {
+    const batches = f.db.calls.batch, deletions = f.r2.deletions.length;
+    await sweepMediaRetention(f.env, later);
+    return { batches: f.db.calls.batch - batches, deleted: f.r2.deletions.slice(deletions).map((keys) => keys.length) };
+  };
+  expect(await sweep()).toEqual({ batches: 4, deleted: [500, 500] });
+  expect(f.r2.deletions[0]).toContain("fixture/1200");
+  expect(await sweep()).toEqual({ batches: 2, deleted: [200] });
+  expect(await sweep()).toEqual({ batches: 1, deleted: [] });
+  expect(new Set(f.r2.deletions.flat()).size).toBe(1_200);
+}));
+
 test("without a bucket binding, every media route and the sweep answer without spending a D1 call", () => withFixture(async (f) => {
   delete f.env.EVIDENCE;
   const settle = { stageId: "draft", files: [settling("absent")] };
