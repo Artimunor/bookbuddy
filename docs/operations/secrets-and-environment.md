@@ -22,6 +22,8 @@ bunx --no-install wrangler secret put RESEND_API_KEY --env production
 
 Free-tier limits are 100 emails per UTC day, 3,000 per month, and 10 requests per second per team; Resend retains message content for 30 days. Provider refusals are visible on Resend's Logs page.
 
+`SUPPORT_EMAIL` is the one address that receives support messages. They count against the same limits as sign-in codes.
+
 ## Cloudflare Email Sending
 
 1. Email Sending needs a domain onboarded to the account. On the Free plan it reaches only verified destination addresses, enough for a closed tester list; sign-in and invitations for arbitrary recipients need **Workers Paid**. With Free, add each tester as a verified destination.
@@ -37,6 +39,7 @@ bunx --no-install wrangler secret put OTP_HMAC_KEY --env production
 bunx --no-install wrangler secret put EFFECTS_ENCRYPTION_KEY --env production
 bunx --no-install wrangler secret put SYNC_CURSOR_HMAC_KEY --env production
 bunx --no-install wrangler secret put RESEND_API_KEY --env production
+bunx --no-install wrangler secret put SUPPORT_EMAIL --env production
 ```
 
 ## R2 evidence storage

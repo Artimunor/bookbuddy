@@ -7,5 +7,6 @@ OTP_MAIL_DEV=true
 OTP_DEV_LOG_CODE=true
 OTP_DEV_TEST_CODE=123456
 CASE_STEWARD_ACCOUNT_ID=seed-case-steward
+SUPPORT_EMAIL=support@example.test
 # Set in the shell when running the seed script; it is not a Worker binding.
 # SEED_EMAIL_DOMAIN=plannearby.test

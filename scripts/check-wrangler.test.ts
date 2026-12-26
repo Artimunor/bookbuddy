@@ -6,7 +6,7 @@ type Config = Record<string, unknown>;
 const resendProfile: Config = {
   env: {
     production: {
-      secrets: { required: ["RESEND_API_KEY"] },
+      secrets: { required: ["RESEND_API_KEY", "SUPPORT_EMAIL"] },
       vars: { MAIL_TRANSPORT: "resend", MAIL_FROM: "no-reply@mail.plannearby.com" },
     },
   },
@@ -16,6 +16,7 @@ const cloudflareProfile: Config = {
   env: {
     production: {
       send_email: [{ name: "SEND_EMAIL" }],
+      secrets: { required: ["SUPPORT_EMAIL"] },
       vars: { MAIL_TRANSPORT: "cloudflare", MAIL_FROM: "no-reply@mail.plannearby.com" },
     },
   },
@@ -70,11 +71,24 @@ test("checkApiMail refuses every misconfigured or mixed mail profile", () => {
       send_email: [{ name: "SEND_EMAIL" }],
     }),
     "resend without required RESEND_API_KEY secret": production(resendProfile, {
-      secrets: { required: [] },
+      secrets: { required: ["SUPPORT_EMAIL"] },
     }),
     "cloudflare with required RESEND_API_KEY secret": production(cloudflareProfile, {
+      secrets: { required: ["RESEND_API_KEY", "SUPPORT_EMAIL"] },
+    }),
+    "resend without required SUPPORT_EMAIL secret": production(resendProfile, {
       secrets: { required: ["RESEND_API_KEY"] },
     }),
+    "cloudflare without required SUPPORT_EMAIL secret": production(cloudflareProfile, {
+      secrets: undefined,
+    }),
+    "SUPPORT_EMAIL in production vars": production(resendProfile, {
+      vars: { MAIL_TRANSPORT: "resend", MAIL_FROM: "no-reply@mail.plannearby.com", SUPPORT_EMAIL: "support@example.test" },
+    }),
+    "SUPPORT_EMAIL in top-level vars": {
+      ...resendProfile,
+      vars: { SUPPORT_EMAIL: "support@example.test" },
+    },
     "RESEND_API_KEY in production vars": production(resendProfile, {
       vars: { MAIL_TRANSPORT: "resend", MAIL_FROM: "no-reply@mail.plannearby.com", RESEND_API_KEY: "re_leak" },
     }),

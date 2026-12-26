@@ -14,6 +14,8 @@ export interface AuthBindings {
   MAIL_TRANSPORT?: string;
   MAIL_FROM?: string;
   RESEND_API_KEY?: string;
+  // Where support messages go. A person's own address, so it is a secret and never a var.
+  SUPPORT_EMAIL?: string;
   [localMailDelivery]?: MailDelivery;
   OTP_MAIL_DEV?: string;
   OTP_DEV_LOG_CODE?: string;

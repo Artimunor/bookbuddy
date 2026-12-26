@@ -44,8 +44,13 @@ export function checkApiMail(config: Record<string, unknown>, path: string, prob
     problems.push(`${path}.env.production.vars.MAIL_TRANSPORT: must be "resend" or "cloudflare"`);
   }
 
-  if (vars?.RESEND_API_KEY !== undefined || topVars?.RESEND_API_KEY !== undefined) {
-    problems.push(`${path}: RESEND_API_KEY must be a Worker secret, never a var`);
+  if (!requiredSecrets.includes("SUPPORT_EMAIL")) {
+    problems.push(`${path}.env.production.secrets.required: missing SUPPORT_EMAIL`);
+  }
+  for (const key of ["RESEND_API_KEY", "SUPPORT_EMAIL"]) {
+    if (vars?.[key] !== undefined || topVars?.[key] !== undefined) {
+      problems.push(`${path}: ${key} must be a Worker secret, never a var`);
+    }
   }
   if (config.send_email !== undefined || topVars?.MAIL_FROM !== undefined || topVars?.MAIL_TRANSPORT !== undefined) {
     problems.push(`${path}: mail must be configured only in env.production, never in local Wrangler`);

@@ -63,7 +63,7 @@
         "bindings": [{ "name": "LIVE", "class_name": "LiveTopic" }]
       },
       "ratelimits": [{ "name": "LIVE_LOCATION_LIMIT", "namespace_id": "1401", "simple": { "limit": 60, "period": 60 } }],
-      "secrets": { "required": ["RESEND_API_KEY"] },
+      "secrets": { "required": ["RESEND_API_KEY", "SUPPORT_EMAIL"] },
       "vars": {
         "PUBLIC_APP_ORIGIN": "https://plannearby.com",
         "MAIL_TRANSPORT": "resend",

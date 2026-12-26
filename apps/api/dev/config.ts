@@ -18,6 +18,7 @@ export async function fixtureBindings() {
     SYNC_CURSOR_HMAC_KEY: vars.SYNC_CURSOR_HMAC_KEY,
     OTP_DEV_LOG_CODE: vars.OTP_DEV_LOG_CODE,
     OTP_DEV_TEST_CODE: vars.OTP_DEV_TEST_CODE,
+    SUPPORT_EMAIL: vars.SUPPORT_EMAIL,
   };
 }
 
