@@ -9,6 +9,7 @@ export function useLocalDraft<T extends { [key: string]: DraftValue }>(key: Draf
   const [value, setValue] = useState(initial);
   const [saved, setSaved] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const touched = useRef(false);
   const queue = useRef<Promise<void>>(Promise.resolve());
   const sequence = useRef(0);
@@ -17,10 +18,10 @@ export function useLocalDraft<T extends { [key: string]: DraftValue }>(key: Draf
   useEffect(() => {
     if (previousScope.current.key !== key || previousScope.current.repo !== repo) {
       previousScope.current = { key, repo }; touched.current = false; sequence.current++;
-      setValue(initial); setSaved(false); setFailed(false);
+      setValue(initial); setSaved(false); setFailed(false); setLoaded(false);
     }
   }, [key, repo, initial]);
-  useEffect(() => { if (!touched.current && storage.draft) { touched.current = true; setValue(storage.draft.value); setSaved(true); } }, [storage.draft]);
+  useEffect(() => { if (!touched.current && storage.draft) { touched.current = true; setValue(storage.draft.value); setSaved(true); } if (storage.loaded) setLoaded(true); }, [storage.draft, storage.loaded]);
   const change = useCallback((next: T) => {
     touched.current = true; setValue(next); setSaved(false); setFailed(false);
     const current = ++sequence.current;
@@ -30,7 +31,8 @@ export function useLocalDraft<T extends { [key: string]: DraftValue }>(key: Draf
     );
   }, [storage.save]);
   const remove = useCallback(async () => { await queue.current.catch(() => {}); await storage.remove(); }, [storage.remove]);
-  return { value: scopeChanged ? initial : value, change, saved: !scopeChanged && saved, failed: !scopeChanged && failed, remove };
+  // `loaded` turns true together with the stored value, never a render before it.
+  return { value: scopeChanged ? initial : value, loaded: !scopeChanged && loaded, change, saved: !scopeChanged && saved, failed: !scopeChanged && failed, remove };
 }
 
 export function minorAmount(text: string, signed = false): number | null {

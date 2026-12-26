@@ -19,6 +19,8 @@ type Proposed = { window: Window; date: string; capacity: Capacity };
 type Props = {
   data: BusinessSchedule | null; now?: number; status: RemoteStatus; windows: Window[];
   capacity: (window: Window) => Capacity; busy: boolean; checking: boolean; failed: boolean;
+  /** A new visit is being proposed although one is agreed. */
+  changing: boolean; onChange: () => void;
   onBack: () => void; onRetry: () => void; onWeek: (delta: number) => void;
   onWindows: (windows: Window[]) => void; onSend: () => void;
 };
@@ -34,12 +36,11 @@ export function ScheduleView(p: Props) {
   const [start, setStart] = useState<number | null>(null);
   const [end, setEnd] = useState<number | null>(null);
   const [invalid, setInvalid] = useState(false);
-  const [changing, setChanging] = useState(false);
   const [editor, setEditor] = useState(false);
   const d = p.data;
   const booked = d?.visit?.bookedWindow;
   const revised = booked?.crewAvailability === "no_crew_available";
-  const agreed = !!booked && !revised && !changing;
+  const agreed = !!booked && !revised && !p.changing;
   const clock = useClock();
   const now = p.now ?? clock;
   const zone = d?.siteZone ?? "UTC";
@@ -54,7 +55,7 @@ export function ScheduleView(p: Props) {
   const proposed = p.windows.map(window => ({ window, date: siteDate(window.startsAt, zone), capacity: p.capacity(window) }));
   const shown = useRef<string>(undefined);
   // While another week loads, the old one stays on screen with the day it had.
-  const selected = days.find(day => day.date === date) ?? (p.status === "loading" ? days.find(day => day.date === shown.current) : undefined) ?? days.find(day => day.date === proposed[0]?.date) ?? days.find(day => day.date === today) ?? days[0];
+  const selected = days.find(day => day.date === date) ?? (p.status === "loading" ? days.find(day => day.date === shown.current) : undefined) ?? days.find(day => day.date === proposed[0]?.date) ?? days.find(day => proposed.some(item => item.date === day.date)) ?? days.find(day => day.date === today) ?? days[0];
   shown.current = selected?.date;
   const shortDay = new Intl.DateTimeFormat(locale, { timeZone: "UTC", weekday: "short" });
   const numberDay = new Intl.DateTimeFormat(locale, { timeZone: "UTC", day: "numeric" });
@@ -106,13 +107,13 @@ export function ScheduleView(p: Props) {
       {revised ? <StatusBanner state="not-sent" label={t("mobile.crewSchedule.revised")} /> : !booked && d.approvedQuote && !offered.length && <View style={{ padding: space.grid[3], backgroundColor: color.successSoft, borderRadius: radius.pill }}>
         <Copy variant="supporting" style={{ color: color.successInk }}>{t("mobile.crewSchedule.quoteApproved", { version: d.approvedQuote.number })}</Copy>
       </View>}
-      {changing && <StatusBanner state="last-confirmed" label={t("mobile.crewSchedule.bookingRemains")} />}
+      {p.changing && <StatusBanner state="last-confirmed" label={t("mobile.crewSchedule.bookingRemains")} />}
       {booked && <Card dense>
         <Copy variant="label">{revised ? t("mobile.crewSchedule.oldWindow") : t("mobile.crewSchedule.booked")}</Copy>
         {showWindow(booked)}
         {revised && <Copy variant="supporting" style={{ color: color.criticalInk }}>{t("mobile.crewSchedule.cannotGoAhead")}</Copy>}
         {agreed && d.bookedByName && <Copy variant="supporting" style={{ color: color.muted }}>{t("mobile.crewSchedule.bookedBy", { name: d.bookedByName })}</Copy>}
-        {agreed && <Button variant="quiet" label={t("mobile.crewSchedule.change")} onPress={() => setChanging(true)} />}
+        {agreed && <Button variant="quiet" label={t("mobile.crewSchedule.change")} onPress={p.onChange} />}
       </Card>}
       {!!offered.length && <Card dense><Copy variant="label">{t("mobile.crewSchedule.waitingCustomer")}</Copy>
         {offered.map(window => <View key={window.id}>{showWindow(window)}</View>)}
@@ -156,7 +157,7 @@ export function ScheduleView(p: Props) {
                   {!!timing.customerTime && <Copy variant="supporting" style={{ color: color.muted }}>{t("mobile.crewSchedule.customerClock", { time: timing.customerTime })}</Copy>}
                 </>}
                 <Copy variant="supporting" style={{ color: capacity?.free === 0 ? color.criticalInk : capacity ? color.successInk : color.muted }}>
-                  {capacity ? t("mobile.crewSchedule.freeCount", capacity) : t("mobile.crewSchedule.capacityUnknown")}
+                  {capacity ? t("mobile.crewSchedule.freeCount", capacity) : p.status === "loading" ? t("mobile.crewSchedule.loading") : t("mobile.crewSchedule.capacityUnknown")}
                 </Copy>
                 {capacity?.free === 0 && <Copy variant="supporting" style={{ color: color.criticalInk }}>{t("mobile.crewSchedule.conflictWindow")}</Copy>}
               </View>

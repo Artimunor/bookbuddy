@@ -37,7 +37,8 @@ function Example({ state }: { state: typeof states[number] }) {
     })) },
   });
   const [windows, setWindows] = useState(() => revised ? [wednesday] : state === "conflict" ? [collision] : state === "agreed" ? [] : [tuesday, afternoon, wednesday]);
-  return <ScheduleView data={data} now={revised ? start - 18 * 60_000 : now} status="ready" windows={windows}
+  const [changing, setChanging] = useState(false);
+  return <ScheduleView changing={changing} onChange={() => setChanging(true)} data={data} now={revised ? start - 18 * 60_000 : now} status="ready" windows={windows}
     capacity={window => ({ free: window.id === collision.id ? 0 : window.id === afternoon.id ? 2 : 3, total: 3 })}
     busy={false} checking={false} failed={false} onBack={noop} onRetry={noop} onWeek={noop} onWindows={setWindows} onSend={noop} />;
 }
