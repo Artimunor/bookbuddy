@@ -7,7 +7,9 @@ import { jobTitle, Frame, momentGlyph, momentLabel, usePortal, useTimes } from "
 import { useSession } from "../session";
 import { useLiveHints } from "../session/live";
 import { AttachmentThumb } from "../media";
+import { useArrivalExpired } from "./arrival";
 import { liveMapCopy } from "./copy";
+import { manageVisitPath } from "./navigation";
 import { useLiveVisitRead } from "./read";
 import { VisitCrew, VisitStatus } from "./status";
 import { dayLabel, groupByDay, siteDay, TimeOfDay } from "./timeline";
@@ -38,10 +40,13 @@ function LiveVisit({ id, visitId }: { id: string; visitId: string | null }) {
   });
   const status = visit?.live.status;
   const open = !!visit && withinVisitTrip(visit.window, live.now);
+  const started = useArrivalExpired(visit?.window.startsAt);
+  const manage = visit && manageVisitPath(id, visit, started ? Math.max(live.now, visit.window.startsAt) : live.now);
   const jobPath = `/portal/jobs/${encodeURIComponent(id)}`;
   const message = visit?.jobThreadId ? `/portal/messages/${encodeURIComponent(visit.jobThreadId)}` : null;
   const completion = status === "finished" ? `${jobPath}/completion` : null;
   const windows = status === "no_crew_available" && visit ? `${jobPath}/windows?visit=${encodeURIComponent(visit.visitId)}` : null;
+  const messageRow = !!message && !!(completion || windows);
   const map = visit && (live.map || locationShare.sharing || (open && (status === "on_the_way" || status === "confirmed"))) && (
     <LiveArrivalMap
       map={live.map}
@@ -69,10 +74,10 @@ function LiveVisit({ id, visitId }: { id: string; visitId: string | null }) {
       {map}
       <VisitCrew visit={visit} t={t} />
       <VisitUpdates visit={visit} loading={loading} load={read.load} />
-      <RowList>
-        {(completion || windows) && message && <Row lead="message" to={message} title={t("web.portal.work.messages")} />}
-        <Row lead="calendar" to={`${jobPath}/cancel`} title={t("web.portal.schedule.manage")} />
-      </RowList>
+      {(messageRow || manage) && <RowList>
+        {messageRow && <Row lead="message" to={message} title={t("web.portal.work.messages")} />}
+        {manage && <Row lead="calendar" to={manage} title={t("web.portal.schedule.manage")} />}
+      </RowList>}
     </div>}
   </Frame>;
 }

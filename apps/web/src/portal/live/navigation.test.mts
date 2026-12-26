@@ -5,7 +5,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { createPortalApi } from "../session/api";
-import { jobHomeVisitLinks, liveVisitPath, splitUpcomingVisits } from "./navigation";
+import { jobHomeVisitLinks, liveVisitPath, manageVisitPath, splitUpcomingVisits } from "./navigation";
 import { readCustomerLiveVisit } from "./read";
 import { createTimes } from "../time";
 import { VisitSummaryCard } from "./summary";
@@ -136,4 +136,15 @@ test("Job Home quiets the arrival band at the deadline without claiming an arriv
     expect(expired).not.toContain("00:40");
     expect(expired).not.toContain("Step 3 of 5: On site");
   } finally { clock.mockRestore(); }
+});
+
+test("a visit is moved or cancelled by its own id, and only while the server would accept it", () => {
+  const { visitId, window } = customerLiveVisitSchema.parse(afternoonVisit);
+  const path = (status: Parameters<typeof manageVisitPath>[1]["live"]["status"], now: number) => manageVisitPath("job/1", { visitId, window, live: { status } }, now);
+  const before = window.startsAt - 1;
+  for (const status of [null, "confirmed", "on_the_way", "on_site", "cover_arranging", "no_crew_available"] as const) {
+    expect(path(status, before)).toBe(`/portal/jobs/job%2F1/cancel?visit=${encodeURIComponent(visitId)}`);
+    expect(path(status, window.startsAt)).toBeNull();
+  }
+  for (const status of ["working", "paused", "finished"] as const) expect(path(status, before)).toBeNull();
 });

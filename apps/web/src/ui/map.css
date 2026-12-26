@@ -48,8 +48,9 @@
     box-shadow: 0 4px 12px rgba(15, 94, 69, 0.38);
   }
   .bb-map-dest-dot .bb-glyph { inline-size: 1rem; block-size: 1rem; }
+  /* A translate is physical, so the labels it centres take a physical offset, in either direction. */
   .bb-map-dest-label {
-    position: absolute; inset-inline-start: 50%; transform: translateX(-50%); inset-block-start: calc(100% + 0.25rem);
+    position: absolute; left: 50%; transform: translateX(-50%); inset-block-start: calc(100% + 0.25rem);
     padding: 0.125rem 0.5rem; border-radius: var(--radius-pill); background: var(--beacon-color-surface);
     color: var(--beacon-color-brand-ink); border: 1px solid var(--beacon-color-brand);
     font-size: 0.7rem; font-weight: 700; white-space: nowrap; box-shadow: 0 2px 6px rgba(9, 29, 23, 0.14);
@@ -71,7 +72,7 @@
   .bb-map-traveler[data-role="customer"] .bb-map-traveler-badge { background: #C8402C; color: #FFFFFF; border: 2px solid #FFFFFF; }
   .bb-map-traveler[data-role="worker"] .bb-map-traveler-badge { background: #0E6B7D; color: #FFFFFF; border: 2px solid #FFFFFF; }
   .bb-map-traveler-tag {
-    position: absolute; inset-inline-start: 50%; transform: translateX(-50%); inset-block-start: calc(100% + 0.25rem);
+    position: absolute; left: 50%; transform: translateX(-50%); inset-block-start: calc(100% + 0.25rem);
     padding: 0.125rem 0.5rem; border-radius: var(--radius-pill); font-size: 0.7rem; font-weight: 700;
     white-space: nowrap; box-shadow: 0 2px 8px rgba(9, 29, 23, 0.18);
   }

@@ -1,4 +1,4 @@
-import type { HomeProjection, JobDetail } from "@plannearby/api-contract";
+import type { CustomerLiveVisit, HomeProjection, JobDetail } from "@plannearby/api-contract";
 
 type CustomerHome = Extract<HomeProjection, { audience: "customer" }>;
 type WholeJob = Extract<Extract<JobDetail, { audience: "customer" }>["job"], { view: "whole" }>;
@@ -7,6 +7,12 @@ type Window = NonNullable<Upcoming["nextVisit"]>["window"];
 
 export function liveVisitPath(jobId: string, visitId: string) {
   return `/portal/jobs/${encodeURIComponent(jobId)}/live?visit=${encodeURIComponent(visitId)}`;
+}
+
+/** Where this very visit is moved or cancelled, or null once the server would refuse both: after its booked start, or once work has begun. */
+export function manageVisitPath(jobId: string, { visitId, window, live: { status } }: Pick<CustomerLiveVisit, "visitId" | "window"> & { live: Pick<CustomerLiveVisit["live"], "status"> }, now: number) {
+  if (now >= window.startsAt || status === "working" || status === "paused" || status === "finished") return null;
+  return `/portal/jobs/${encodeURIComponent(jobId)}/cancel?visit=${encodeURIComponent(visitId)}`;
 }
 
 export function jobHomeVisitLinks({ jobId, journey, visit, todayVisitId, nextStep }: Pick<WholeJob, "jobId" | "journey" | "visit" | "todayVisitId" | "nextStep">) {
