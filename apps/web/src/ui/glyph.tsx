@@ -20,6 +20,8 @@ const paths = {
   bell: "M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9ZM10 21h4",
   star: "m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z",
   settings: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm0-5v2m0 14v2m6.4-15.4L17 7m-10 10-1.4 1.4M21 12h-2M5 12H3m15.4 6.4L17 17M7 7 5.6 5.6",
+  mic: "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Zm-7 8a7 7 0 0 0 14 0m-7 7v3",
+  copy: "M9 9h12v12H9ZM5 15H3V3h12v2",
 } as const;
 
 export type GlyphName = keyof typeof paths;
