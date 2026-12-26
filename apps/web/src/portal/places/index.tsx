@@ -4,7 +4,7 @@ import { looksLikeAccessCode } from "@plannearby/domain";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { ActionLink, Button, Card, Dialog, EmptyState, ErrorState, FactList, LoadingState, Picker, Row, RowList, Section, StatusBanner, TextField, type BadgeProps } from "../../ui";
-import { Frame, jobTitle, stageLabel, usePortal, useTimes, type T } from "../now/common";
+import { Frame, jobStatus, jobTitle, stageLabel, usePortal, useTimes, type T } from "../now/common";
 import { storeCheckedOpening, takeCheckedOpening } from "../notifications/handoff";
 import { usePendingOperation } from "../session/pending-operation";
 import { PendingReceiptNotice } from "../session/pending-receipt";
@@ -31,10 +31,20 @@ function personDetail(t: T, { isOwner, isNamedApprover, capabilities }: PlaceDet
   const only = !isOwner && !isNamedApprover && !more.length && capabilities.includes("view") && t("web.portal.ps.personView");
   return [isOwner && t("web.portal.ps.owner"), isNamedApprover && t("web.portal.ps.namedApprover"), ...more, only].filter(Boolean).join(" · ");
 }
-function bookingStatus(t: T, { state, journeyStep }: PlaceDetails["bookings"][number]): BadgeProps {
+function bookingStatus(t: T, { state, journeyStep, journey, nextStep = null, live = false }: PlaceDetails["bookings"][number]): BadgeProps {
+  if (journey) return jobStatus(t, { journey, nextStep, live });
   if (state === "cancelled") return { label: t("web.portal.work.cancelled"), glyph: "cancel" };
   return journeyStep === "signed_off" || journeyStep === "paid" ? { label: stageLabel(t, journeyStep), tone: "success" }
     : { label: stageLabel(t, journeyStep), glyph: journeyStep === "booked" || journeyStep === "visit" ? "calendar" : "clock" };
+}
+const approverId = (place: PlaceDetails) => place.people.find(person => person.isNamedApprover)?.accountId;
+/** The answer to a change leaves out where each booking stands, so that is kept from the page read. A new approver moves the next step, so then it is not. */
+function afterChange(before: PlaceDetails | null, place: PlaceDetails): PlaceDetails {
+  if (!before || approverId(before) !== approverId(place)) return place;
+  return { ...place, bookings: place.bookings.map(booking => {
+    const known = booking.journey ? undefined : before.bookings.find(item => item.jobId === booking.jobId);
+    return known ? { ...booking, journey: known.journey, nextStep: known.nextStep, live: known.live } : booking;
+  }) };
 }
 const initials = (name: string) => name.split(/\s+/).map(part => part[0]).join("").slice(0, 2).toUpperCase();
 
@@ -154,7 +164,7 @@ function PlaceDetailPage({ id }: { id: string }) {
   }
   const command = usePendingOperation(`place:${id}`, send, (value, input) => {
     if (value && "people" in value) {
-      setPlace(value);
+      setPlace(current => afterChange(current, value));
       if (input.kind === "person") setPersonId(null);
       if (input.kind === "approver") setSuccessor("");
       if (input.kind === "edit" || input.kind === "create") {
@@ -253,7 +263,7 @@ function PlaceDetailPage({ id }: { id: string }) {
         error={asked && !address.trim() ? t("web.portal.ps.addressRequired") : undefined} />
       <TextField id="place-note" label={t("web.portal.ps.safeNote")} hint={t("web.portal.ps.noCodes")} value={note} maxLength={500} readOnly={busy || checking} onChange={e=>setNote(e.target.value)} error={blocked ? t("web.portal.ps.noCodesError") : undefined}/>
     </form></Card> : place && <>
-      {pinning && <PlacePinStep place={place} onPlace={value => { setPlace(value); setLocating(false); }} onClose={place.state === "pending_location" ? undefined : () => setLocating(false)} />}
+      {pinning && <PlacePinStep place={place} onPlace={value => { setPlace(current => afterChange(current, value)); setLocating(false); }} onClose={place.state === "pending_location" ? undefined : () => setLocating(false)} />}
       {(place.bookings.length > 0 || place.state === "active") && <Section title={t("web.portal.ps.bookingsHere")}>
         {place.bookings.length ? <RowList>{place.bookings.map(b => <Row key={b.jobId} lead="decision" to={`/portal/jobs/${encodeURIComponent(b.jobId)}`}
           title={jobTitle(t, b.title, b.reference)} detail={b.reference} status={bookingStatus(t, b)} />)}</RowList>
