@@ -55,7 +55,7 @@ const ratingPromptMs = (AFTERCARE_TARGETS.ratingCalendarDays - 1) * 24 * 60 * 60
 const casesShown = 20;
 type Segment = "active" | "past" | "incoming" | "needs_you";
 type View = "whole" | "today" | "intake";
-type ReadMode = "home" | "list" | View | "overview";
+type ReadMode = "home" | "list" | "place" | View | "overview";
 interface Position { rank: number; time: number; id: string }
 
 export function jobPosition(cursor: string | undefined): Position | null {
@@ -262,7 +262,7 @@ const todayVisits = (linked: boolean, whole: boolean) => {
 function jobPacket(mode: ReadMode, linked = false): string {
   const detail = mode === "whole" || mode === "today";
   const foremanCards = mode === "home" || mode === "list" || mode === "whole";
-  const customerSteps = foremanCards || mode === "today";
+  const customerSteps = foremanCards || mode === "today" || mode === "place";
   return `json_object(${headingSql("j", placeZone)}, ${journeySql("j", at)},
     'position', ${position("j")}, 'revision', j.revision, 'place', json_object('placeId', p.id, 'alias', j.site_alias),
     'providerName', b.public_name, 'customerName', CASE WHEN s.role = 'foreman' THEN ${displayName("customer")} END,
@@ -444,9 +444,9 @@ const readScope = `reader AS MATERIALIZED (
 
 function read(access: SessionAccess, mode: ReadMode, options: {
   placeId?: string; id?: string; businessId?: string; segment?: Segment; position?: Position;
-  link?: { job: string; visit: string; scope: string };
+  link?: { job: string; visit: string; scope: string }; beside?: string;
 } = {}): CommandStatement {
-  const { placeId = null, id = null, businessId = null, segment = "active", position: cursor = { rank: -1, time: 0, id: "" }, link } = options;
+  const { placeId = null, id = null, businessId = null, segment = "active", position: cursor = { rank: -1, time: 0, id: "" }, link, beside } = options;
   const detail = mode === "whole" || mode === "today" || mode === "intake";
   const history = mode === "home" || mode === "whole";
   const customerSteps = mode !== "intake" && mode !== "overview";
@@ -459,7 +459,7 @@ function read(access: SessionAccess, mode: ReadMode, options: {
     ? "(1, o.submitted_at, o.id) > (SELECT rank, time, cursor_id FROM input)" : "0";
   const matching = segment === "past" ? "state <> 'open'" : segment === "needs_you" ? "needs_you" : "state = 'open'";
   const ordered = "rank, time, id";
-  const selected = detail ? "SELECT * FROM sorted_jobs" : mode === "list" ? `SELECT * FROM sorted_jobs j
+  const selected = detail || mode === "place" ? "SELECT * FROM sorted_jobs" : mode === "list" ? `SELECT * FROM sorted_jobs j
     WHERE ${segment === "incoming" ? "0" : matching} AND ${after("j")} ORDER BY ${ordered} LIMIT ${pageSize + 1}`
     : `SELECT * FROM (SELECT j.*, row_number() OVER (PARTITION BY started ORDER BY visit_starts, id) AS visit_no
         ${mode === "home" ? `, row_number() OVER (PARTITION BY due ORDER BY decision_at NULLS LAST, id) AS due_no,
@@ -483,7 +483,7 @@ function read(access: SessionAccess, mode: ReadMode, options: {
         j.accountable_foreman_membership_id, j.trade, j.origin, j.state, j.revision, j.closed_at,
         j.site_alias, j.site_address
       FROM (${scopedJobIds("reader", "job_places", at, jobFilter)}) k JOIN jobs j ON j.id = k.resource_id
-      ${mode === "home" || mode === "list" ? `CROSS JOIN reader s WHERE NOT ${hiddenPastJob("s", at)}` : ""}
+      ${mode === "home" || mode === "list" || mode === "place" ? `CROSS JOIN reader s WHERE NOT ${hiddenPastJob("s", at)}` : ""}
       UNION ALL
       SELECT j.id, j.reference, NULL, j.place_id, j.requester_id, j.request_operation_id, NULL, j.trade, 'plannearby', 'open', 0, NULL,
         p.alias, NULL
@@ -582,13 +582,15 @@ function read(access: SessionAccess, mode: ReadMode, options: {
         count(*) FILTER (WHERE needs_you) AS needing, count(*) FILTER (WHERE state = 'open' AND write_quote) AS quoting,
         count(*) FILTER (WHERE state = 'open' AND offered_live) AS offered, min(CASE WHEN state = 'open' AND offered_live THEN reply_at END) AS next_reply_at,
         count(*) FILTER (WHERE state = 'open' AND accountable_foreman_membership_id IS NULL) AS unassigned
-      FROM sorted_jobs) totals${link ? " WHERE EXISTS (SELECT 1 FROM visible_jobs)" : ""}) AS value FROM acting_session`,
+      FROM sorted_jobs) totals${link ? " WHERE EXISTS (SELECT 1 FROM visible_jobs)" : ""}) AS value${beside ? `, ${beside}` : ""} FROM acting_session`,
   ...(link ? [] : [placeId, id, businessId, cursor.rank, cursor.time, cursor.id]));
 }
 
 export const readHome = (access: SessionAccess, placeId?: string) => read(access, "home", { placeId });
 export const readJobs = (access: SessionAccess, segment: Segment, position: Position, placeId?: string) =>
   read(access, "list", { segment, position, placeId });
+/** Every booking at a place its reader may open. `beside` is SQL for one more column of the row, over this statement's CTEs. */
+export const readPlaceJobs = (access: SessionAccess, placeId: string, beside: string) => read(access, "place", { placeId, beside });
 export const readJob = (access: SessionAccess, now: number, id: string, view: View, position: Position) =>
   read(view === "whole" ? withHandoffClock(access, now) : access, view, { id, position });
 
@@ -884,6 +886,11 @@ export function projectHome(rows: ReadRows, now: number) {
     case "worker": return { audience, ...unread, businessName, siteZone, assignment: null, offers: rows.offers, openToCoverUntil: null };
   }
 }
+
+export const projectPlaceJobs = (rows: ReadRows, now: number) => new Map(rows.jobs.map((job) => {
+  const { journey, nextStep, live } = customerCard(job, now);
+  return [job.jobId, { journey, nextStep, live }] as const;
+}));
 
 export function projectJobs(rows: ReadRows, segment: Segment, now: number) {
   const { audience, siteZone, businessName, jobs, incoming, counts } = rows;

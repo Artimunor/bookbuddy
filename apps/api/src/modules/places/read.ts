@@ -3,7 +3,9 @@ import { decodeManagedInvitations, managedInvitationJoins, managedInvitationProj
 import type { SealedInvitation } from "../access/invitations";
 import { at, displayName, inviteKind, liveTerm, scopedStatement } from "../access/policy";
 import type { SessionAccess } from "../auth/session";
-import { hiddenPastJob } from "../jobs/projections";
+import { hiddenPastJob, journey, journeySql } from "../jobs/projections";
+import type { JourneyRow } from "../jobs/projections";
+import { decodeJobRows, projectPlaceJobs, readPlaceJobs } from "../jobs/read";
 import type { SyncProjectionReader } from "../sync/registry";
 import {
   activePlace, bookedPlace, currentPerson, openPlaceCommitments, placeCapability, placeManager, placeOwner, placeReadable, verifiedOwner,
@@ -107,13 +109,7 @@ const invitations = `SELECT json_group_array(json(value)) FROM (SELECT ${managed
 
 // Installed apps require a title, so a job without a trade is named by its reference.
 const bookings = `SELECT json_group_array(json(value)) FROM (SELECT json_object(
-      'jobId', j.id, 'reference', j.reference, 'title', coalesce(nullif(j.trade, ''), j.reference), 'state', j.state,
-      'journeyStep', CASE WHEN (${liveJob}) OR EXISTS (SELECT 1 FROM visits v WHERE v.job_id = j.id AND v.state = 'finished') THEN 'visit'
-        WHEN EXISTS (SELECT 1 FROM visits v JOIN visit_windows w ON w.visit_id = v.id
-          WHERE v.job_id = j.id AND v.state = 'booked' AND w.state = 'confirmed') THEN 'booked'
-        WHEN EXISTS (SELECT 1 FROM quote_versions q WHERE q.job_id = j.id
-          AND (q.state = 'approved' OR (q.state = 'issued' AND q.expires_at > ${at}))) THEN 'quoted' ELSE 'requested' END
-    ) AS value ${visibleJobs} AND NOT ${hiddenPastJob("scope", at)} ORDER BY (j.state = 'open') DESC, req.submitted_at DESC NULLS LAST, j.id)`;
+      'jobId', j.id, 'reference', j.reference, 'title', coalesce(nullif(j.trade, ''), j.reference), ${journeySql("j", at)}) AS value ${visibleJobs} AND NOT ${hiddenPastJob("scope", at)} ORDER BY (j.state = 'open') DESC, req.submitted_at DESC NULLS LAST, j.id)`;
 
 export function placeDetailsAt(place: string) {
   return `SELECT json_patch(json_object(${summary},
@@ -133,13 +129,18 @@ export function placeDetailsAt(place: string) {
 }
 
 export function readPlace(access: SessionAccess, id: string) {
-  return scopedStatement(access, `SELECT scope.context_id, (${placeDetailsAt("?")}) AS value
-    FROM acting_session s LEFT JOIN live_scope scope ON s.account_id = scope.account_id`, id);
+  return readPlaceJobs(access, id, `(SELECT (${placeDetailsAt("(SELECT place_id FROM input)")}) FROM live_scope scope) AS place`);
 }
 
-export async function decodePlace(value: string, key: string | undefined) {
-  const data = JSON.parse(value) as { pendingInvitations: SealedInvitation[] | null };
-  return placeDetailsSchema.parse({ ...data, pendingInvitations: data.pendingInvitations === null ? null
+/** The row of `readPlace`. Whoever may open the place may read its jobs, so `place` is never set without `value`. */
+export type PlaceRow = { place: null } | { place: string; value: string };
+export const decodePlaceRow = ({ place, value }: Extract<PlaceRow, { place: string }>, key: string | undefined, now: number) =>
+  decodePlace(place, key, projectPlaceJobs(decodeJobRows(value), now));
+
+export async function decodePlace(value: string, key: string | undefined, steps?: ReturnType<typeof projectPlaceJobs>) {
+  const data = JSON.parse(value) as { pendingInvitations: SealedInvitation[] | null; bookings: (JourneyRow & { jobId: string })[] };
+  const bookings = data.bookings.map((booking) => ({ ...booking, journeyStep: journey(booking).step, ...steps?.get(booking.jobId) }));
+  return placeDetailsSchema.parse({ ...data, bookings, pendingInvitations: data.pendingInvitations === null ? null
     : await decodeManagedInvitations(data.pendingInvitations, key) });
 }
 

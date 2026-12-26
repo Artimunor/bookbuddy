@@ -19,7 +19,8 @@ import type { SessionAccess } from "../auth/session";
 import { boundedBody, scheduleOperationSignals, transportFailure, transportSuccess } from "../sync/http";
 import { archivePlace, changePlaceApprover, createPlace, issuePlaceInvitation, patchPlace, patchPlacePerson, setPlacePin } from "./commands";
 import type { PlaceCommandResult } from "./commands";
-import { decodePlace, decodePlaceCursor, decodePlaces, readPlace, readPlaces } from "./read";
+import { decodePlace, decodePlaceCursor, decodePlaceRow, decodePlaces, readPlace, readPlaces } from "./read";
+import type { PlaceRow } from "./read";
 
 export const placesRoutes = new Hono<ApiEnv>();
 
@@ -52,11 +53,11 @@ placesRoutes.get(getPlaceRoute.path, async (c) => {
   const { ctx, access } = authorized;
   const row = await commitCommand(ctx, prepareCommand(ctx, {
     statements: [readPlace(access, input.data.params.p)],
-    decode: ([result]) => result?.results[0] as { value: string | null } | undefined,
+    decode: ([result]) => result?.results[0] as PlaceRow | undefined,
   }));
   if (!row) return transportFailure(c, "UNAUTHENTICATED");
-  return row.value ? transportSuccess(c, await decodePlace(row.value, c.env.EFFECTS_ENCRYPTION_KEY), ctx.now)
-    : transportFailure(c, "NOT_FOUND");
+  return row.place === null ? transportFailure(c, "NOT_FOUND")
+    : transportSuccess(c, await decodePlaceRow(row, c.env.EFFECTS_ENCRYPTION_KEY, ctx.now), ctx.now);
 });
 
 type CommandRoute<Input> = {

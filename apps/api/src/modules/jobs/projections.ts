@@ -78,12 +78,13 @@ export const headingSql = (job: string, zone: string) => `
 // A job runs on its business's clock; an unclaimed request has none.
 export const placeZone = "area.site_zone";
 
+// An assessment comes before the work, so neither its booking nor its end is a step of the journey.
 export function journeySql(job: string, now: string): string {
   return `'state', ${job}.state,
     'quoted', EXISTS (SELECT 1 FROM quote_versions q WHERE q.job_id = ${job}.id AND q.issued_at <= ${now}),
     'booked', EXISTS (SELECT 1 FROM visits v JOIN visit_windows w ON w.visit_id = v.id
-      WHERE v.job_id = ${job}.id AND w.confirmed_at <= ${now}),
-    'reached', EXISTS (SELECT 1 FROM visits v WHERE v.job_id = ${job}.id AND v.state = 'finished'),
+      WHERE v.job_id = ${job}.id AND v.kind = 'work' AND w.confirmed_at <= ${now}),
+    'reached', EXISTS (SELECT 1 FROM visits v WHERE v.job_id = ${job}.id AND v.kind = 'work' AND v.state = 'finished'),
     'signedOff', EXISTS (SELECT 1 FROM sign_offs s WHERE s.job_id = ${job}.id AND s.at <= ${now}),
     'paymentMatched', EXISTS (SELECT 1 FROM bills b JOIN paid_records r ON r.bill_id = b.id AND r.kind = 'matched'
       WHERE b.job_id = ${job}.id AND b.state = 'issued' AND r.at <= ${now}

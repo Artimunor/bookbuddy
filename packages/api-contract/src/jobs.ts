@@ -1,9 +1,8 @@
 import {
   ARRIVAL_ARRANGEMENTS, ASSIGNMENT_STATES, CHANGE_VERSION_STATES, CURRENCIES, CUSTOMER_UPDATE_KINDS,
-  COMPLETION_STATES, HANDOFF_POLICIES, HANDOFF_STATES, JOB_STATES, JOURNEY_STEPS, PROBLEM_CASE_STATES, QUOTE_VERSION_STATES, VISIT_STEPS,
+  COMPLETION_STATES, HANDOFF_POLICIES, HANDOFF_STATES, JOB_STATES, PROBLEM_CASE_STATES, QUOTE_VERSION_STATES, VISIT_STEPS,
   looksLikeAccessCode, projectJourney,
 } from "@plannearby/domain";
-import type { JourneyProjection } from "@plannearby/domain";
 import { z } from "zod";
 import { businessOverviewSchema, membershipIdSchema } from "./access";
 import {
@@ -11,17 +10,13 @@ import {
   localeTagSchema, operationIdSchema, paginationInputSchema, paginationSchema, revisionSchema, timestampSchema,
 } from "./common";
 import { customerLiveVisitSchema } from "./field";
+import { customerNextStepSchema, jobJourneySchema, nextStepFields } from "./job-status";
 import { placeIdSchema, placePinSchema } from "./places";
 import { defineRoute } from "./route";
 
 export const jobIdSchema = idSchemaFor<"job">();
 export const jobHandoffIdSchema = idSchemaFor<"handoff">();
 export const jobViewSchema = z.enum(["whole", "today", "intake"]);
-
-// Serialize the domain projection of confirmed facts, never a mutable stage or an inferred milestone.
-export const jobJourneySchema = z.strictObject({
-  step: z.enum(JOURNEY_STEPS), cancelled: z.boolean(), complete: z.boolean(),
-}) satisfies z.ZodType<JourneyProjection>;
 
 const displayText = z.string().min(1);
 const siteZone = displayText;
@@ -56,14 +51,6 @@ const jobHeading = z.object({ jobId: jobIdSchema, reference, title: displayText.
 const jobCard = jobHeading.extend({
   journey: jobJourneySchema, state: jobState, place, nextVisit: booking.nullable(), finalAt: timestampSchema.nullable(),
 });
-const nextStepFields = { recordId: idSchema.nullable(), at: timestampSchema.nullable(), waitingOn: displayText.nullable() };
-const customerNextStep = z.object({
-  ...nextStepFields,
-  kind: z.enum([
-    "wait_for_provider", "wait_for_quote", "review_quote", "read_quote", "wait_for_approver", "wait_for_windows", "pick_window",
-    "review_revised_visit", "visit", "review_change", "review_completion", "sign_off", "see_bill", "open_case", "rate_job",
-  ]),
-});
 const foremanNextStep = z.object({
   ...nextStepFields,
   kind: z.enum([
@@ -85,7 +72,7 @@ const foremanMoment = customerMoment.extend({
 const historyPage = z.object({ items: z.array(customerMoment), page: paginationSchema });
 // Before a business claims the request there is no provider and no site zone.
 const customerCard = jobCard.extend({
-  siteZone: siteZone.nullable(), providerName: displayText.nullable(), nextStep: customerNextStep.nullable(), live: z.boolean(),
+  siteZone: siteZone.nullable(), providerName: displayText.nullable(), nextStep: customerNextStepSchema.nullable(), live: z.boolean(),
 });
 const customerLive = jobHeading.extend({
   journey: jobJourneySchema, providerName: displayText, crewName: displayText.nullable(), visit,
@@ -287,7 +274,7 @@ export const jobDetailSchema = z.discriminatedUnion("audience", [
       siteAddress,
       history: historyPage,
     }),
-    customerLive.extend({ view: z.literal("today"), nextStep: customerNextStep.nullable(), crewNames: z.array(displayText) }),
+    customerLive.extend({ view: z.literal("today"), nextStep: customerNextStepSchema.nullable(), crewNames: z.array(displayText) }),
   ]) }),
   z.object({ audience: z.literal("foreman"), job: z.discriminatedUnion("view", [
     foremanIntake,

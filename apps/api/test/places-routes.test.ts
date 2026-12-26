@@ -494,6 +494,10 @@ test("a place names its bookings as Bookings does, for the same readers, and by 
     expect(await titles(f.owner)).toEqual({ ...recent, before: "locksmith" });
     expect(await titles(viewer)).toEqual(recent);
     for (const user of [f.owner, viewer]) expect(await listed(user)).toEqual(await titles(user));
+    const { bookings, revision } = data(getPlaceRoute.output, await f.request(`/places/${place.id}`, f.owner));
+    const renamed = data(getPlaceRoute.output, await f.request(`/places/${place.id}`, f.owner,
+      { op: "rename", revision, method: "PATCH", payload: { alias: "Renamed" } }));
+    expect(renamed.bookings).toEqual(bookings.map(({ journey: _journey, nextStep: _nextStep, live: _live, ...booking }) => booking));
   } finally { f.db.close(); clock.mockRestore(); }
 });
 

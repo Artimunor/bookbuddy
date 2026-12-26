@@ -1,6 +1,6 @@
 import { expect, spyOn, test } from "bun:test";
 import type { HomeProjection } from "@plannearby/api-contract";
-import { getBusinessOverviewRoute, getHandoffRoute, getHomeRoute, getJobRequestRoute, getJobRoute, getJobsRoute, getVisitLiveRoute, notificationsRoute, operationIdHeader, resultSchema, syncRoute } from "@plannearby/api-contract";
+import { getBusinessOverviewRoute, getHandoffRoute, getHomeRoute, getJobRequestRoute, getJobRoute, getJobsRoute, getPlaceRoute, getVisitLiveRoute, notificationsRoute, operationIdHeader, resultSchema, syncRoute } from "@plannearby/api-contract";
 import { createApp } from "../src/app";
 import type { Bindings } from "../src/bindings";
 import { randomToken } from "../src/modules/auth/crypto";
@@ -71,7 +71,7 @@ async function fixture() {
         VALUES ('offer','unassigned','business','recipient-member','admin','standard',?,?,'offered')`).bind(old + 3, expiry),
       db.prepare(`INSERT INTO job_grants(job_id,context_id,capability,valid_from,valid_until)
         VALUES ('unassigned','recipient-staff','intake',?,?)`).bind(old + 3, expiry),
-      db.prepare(`INSERT INTO visits(id,job_id,kind,state) VALUES ('visit','mine','assessment','booked')`),
+      db.prepare(`INSERT INTO visits(id,job_id,kind,state) VALUES ('visit','mine','work','booked')`),
       db.prepare(`INSERT INTO visit_windows(id,visit_id,starts_at,ends_at,expires_at,provider_authorized,proposed_at,proposed_by,
         confirmed_at,confirmed_by,state) VALUES ('window','visit',?,?,?,1,?,'foreman',?,'owner','confirmed')`).bind(
         now + 5 * minute, now + 45 * minute, now + minute, old + minute, old + 2 * minute,
@@ -112,12 +112,12 @@ async function fixture() {
   return { db, request };
 }
 
-test("Now stays clear of D1's cursor limit, with and without a chosen place", async () => {
+test("Now, with and without a chosen place, and a place page stay clear of D1's cursor limit", async () => {
   const date = spyOn(Date, "now").mockReturnValue(now);
   const f = await fixture();
   try {
     const prepare = spyOn(f.db, "prepare");
-    for (const path of ["/home", "/home?placeId=place"]) expect((await f.request(path, "owner")).status).toBe(200);
+    for (const path of ["/home", "/home?placeId=place", "/places/place"]) expect((await f.request(path, "owner")).status).toBe(200);
     const statements = prepare.mock.calls.map(([sql]) => sql);
     prepare.mockRestore();
     expect(statements.length).toBeGreaterThan(0);
@@ -216,7 +216,7 @@ const bookAt = (db: TestD1, { place, owner, job, reference, submittedAt = old, s
   db.prepare("INSERT INTO place_grants(id,place_id,account_id,capability,issuer_id,valid_from) VALUES (?,?,?,'approve',?,1)").bind(`${place}-approve`, place, owner, owner),
   db.prepare("INSERT INTO jobs(id,reference,business_id,place_id,requester_id,origin,state) VALUES (?,?,'business',?,?,'plannearby','open')").bind(job, reference, place, owner),
   db.prepare("INSERT INTO requests(job_id,original_text,original_language,arrival_arrangement,submitted_at) VALUES (?,'Repair','en','requester',?)").bind(job, submittedAt),
-  db.prepare("INSERT INTO visits(id,job_id,kind,state) VALUES (?,?,'assessment','booked')").bind(`${job}-visit`, job),
+  db.prepare("INSERT INTO visits(id,job_id,kind,state) VALUES (?,?,'work','booked')").bind(`${job}-visit`, job),
   db.prepare(`INSERT INTO visit_windows(id,visit_id,starts_at,ends_at,expires_at,provider_authorized,proposed_at,proposed_by,
     confirmed_at,confirmed_by,state) VALUES (?,?,?,?,?,1,?,'foreman',?,?,'confirmed')`)
     .bind(`${job}-window`, `${job}-visit`, startsAt, endsAt, startsAt, old + minute, old + 2 * minute, owner),
@@ -1083,6 +1083,59 @@ test("sign-off, payment and closing move the next step; only the signer is asked
     expect(await hub(f, "viewer")).toMatchObject({ rating: null, nextStep: null });
     await f.db.prepare("UPDATE ratings SET state = 'withdrawn' WHERE id = 'rated'").run();
     expect(await hub(f, "owner")).toMatchObject({ rating: null, nextStep: null });
+  } finally { f.db.close(); date.mockRestore(); }
+});
+
+test("an assessment is no step of the journey, and a place page tells of each booking what Bookings tells the same reader", async () => {
+  const date = spyOn(Date, "now").mockReturnValue(now);
+  const f = await fixture();
+  try {
+    const visit = (id: string, kind: string, startsAt: number) => f.db.batch([
+      f.db.prepare("INSERT INTO visits(id,job_id,kind,state) VALUES (?,'unassigned',?,'booked')").bind(id, kind),
+      f.db.prepare(`INSERT INTO visit_windows(id,visit_id,starts_at,ends_at,expires_at,provider_authorized,proposed_at,proposed_by,
+        confirmed_at,confirmed_by,state) VALUES (?,?,?,?,?,1,?,'foreman',?,'owner','confirmed')`)
+        .bind(`${id}-window`, id, startsAt, startsAt + 10 * minute, startsAt, old + 3, old + 4),
+    ]);
+    const finish = (id: string) => f.db.prepare("UPDATE visits SET state = 'finished' WHERE id = ?").bind(id).run();
+    const segmentOf = async (user: User, segment: string) => {
+      const page = resultSchema(getJobsRoute.output).parse((await f.request(`/jobs?placeId=place&segment=${segment}`, user)).body);
+      if (!page.ok || page.data.audience !== "customer") throw new Error("Expected the customer's bookings");
+      return page.data.items.map(({ jobId, journey, nextStep, live }) => [jobId, { journeyStep: journey.step, journey, nextStep, live }] as const);
+    };
+    const listed = async (user: User) => Object.fromEntries([...await segmentOf(user, "active"), ...await segmentOf(user, "past")]);
+    const atPlace = async (user: User) => {
+      const page = resultSchema(getPlaceRoute.output).parse((await f.request("/places/place", user)).body);
+      if (!page.ok) throw new Error(page.error.code);
+      return Object.fromEntries(page.data.bookings.map(({ jobId, journeyStep, journey, nextStep, live }) => [jobId, { journeyStep, journey, nextStep, live }]));
+    };
+    const reads = async (step: string, nextStep: string) => {
+      for (const user of ["owner", "admin"] as const) {
+        expect(await f.request("/jobs/unassigned", user)).toMatchObject({ body: { data: { job: { journey: { step } } } } });
+      }
+      const [mine, viewed] = [await atPlace("owner"), await atPlace("viewer")];
+      expect(mine["unassigned"]).toMatchObject({ journeyStep: step, nextStep: { kind: nextStep } });
+      expect(Object.keys(viewed)).toEqual(["unassigned"]);
+      expect(mine).toEqual(await listed("owner"));
+      expect(viewed).toEqual(await listed("viewer"));
+      return mine;
+    };
+    await visit("assessment", "assessment", now + 10 * minute);
+    await reads("quoted", "review_quote");
+    await finish("assessment");
+    await reads("quoted", "review_quote");
+    await f.db.batch([
+      f.db.prepare(`INSERT INTO approvals(id,quote_version_id,account_id,grant_id,terms_hash,decision,at)
+        VALUES ('approval','issued','owner','owner-approve','hash','approve',?)`).bind(old + 7),
+      f.db.prepare("UPDATE quote_versions SET state='approved' WHERE id='issued'"),
+    ]);
+    await reads("quoted", "wait_for_windows");
+    await visit("work", "work", now + 15 * minute);
+    await reads("booked", "visit");
+    date.mockReturnValue(now + 20 * minute);
+    expect(await reads("booked", "visit")).toMatchObject({ mine: { live: true }, unassigned: { live: true } });
+    await finish("work");
+    await f.db.prepare("UPDATE jobs SET state = 'cancelled' WHERE id = 'mine'").run();
+    expect(await reads("visit", "wait_for_windows")).toMatchObject({ mine: { journey: { cancelled: true }, nextStep: null, live: false } });
   } finally { f.db.close(); date.mockRestore(); }
 });
 

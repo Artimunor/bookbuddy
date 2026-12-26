@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   accountIdSchema, commandInputSchema, cursorSchema, idSchemaFor, paginationSchema, revisionSchema, timestampSchema,
 } from "./common";
+import { customerNextStepSchema, jobJourneySchema } from "./job-status";
 import { defineRoute } from "./route";
 
 export const placeIdSchema = idSchemaFor<"place">();
@@ -51,6 +52,10 @@ const placeBooking = z.object({
   title: z.string().min(1),
   journeyStep: z.enum(JOURNEY_STEPS),
   state: z.enum(JOB_STATES),
+  // As in Bookings. All three are absent from an API that predates them and from the response to a change of the place.
+  journey: jobJourneySchema.optional(),
+  nextStep: customerNextStepSchema.nullable().optional(),
+  live: z.boolean().optional(),
 });
 
 export const invitationManagementSchema = z.object({
