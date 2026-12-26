@@ -72,10 +72,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return api ? sync(api, request, { signal }) : Promise.resolve({ ok: false, error: { code: "REQUEST_SETUP_FAILED", delivery: "not_sent" } });
   }));
 
-  const repository = useCallback(async (requiresUnlock = false): Promise<RepositoryOpening<MobileRepository>> => {
+  const repository = useCallback(async (requiresUnlock = false, replaceUnreadable = false): Promise<RepositoryOpening<MobileRepository>> => {
     if (repo.current && (!requiresUnlock || repo.current.persistentAuthoring)) return { status: "open", repository: repo.current };
     const prompt = createMobileTranslator(promptLocale.current).t("mobile.you.unlockOfflineWork");
-    const opened = await openMobileRepository(prompt, requiresUnlock);
+    const opened = await openMobileRepository(prompt, requiresUnlock, replaceUnreadable);
     if (opened.status === "open") repo.current = opened.repository;
     return opened;
   }, []);
@@ -160,7 +160,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const valid = cookieSession ? credential === undefined : token !== null && authTokenPattern.test(token)
       && sessionRevocationProofSchema.safeParse(proof).success;
     if (!valid || expiresAt <= Date.now()) throw new Error("A valid session for this transport is required");
-    const opened = await repository(sameSession && previous.requiresUnlock);
+    // A store that can never be read again must not keep a new sign-in out.
+    const opened = await repository(sameSession && previous.requiresUnlock, !previous && credential !== undefined);
     if (opened.status !== "open" || ending.current || epoch.current !== generation) throw new Error("The local session is locked");
     const db = opened.repository;
     const offlineBootstrap = projectOfflineBootstrap(bootstrap, Date.now());

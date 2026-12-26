@@ -22,3 +22,19 @@ test("the first persistent open sweeps orphaned ephemeral files without sweeping
   expect([...ephemeral]).toEqual(["current-memory-capture"]);
   expect(sweeps).toBe(1);
 });
+
+test("only an unlocked open that asks for it may replace an unreadable store", async () => {
+  const replacing: boolean[] = [];
+  let unlocks = false;
+  const access = createRepositoryAccess({
+    eligible: async () => true, existing: () => true, authenticate: async () => unlocks, sweepEphemeral: () => {},
+    persistent: async (replaceUnreadable) => { replacing.push(replaceUnreadable); return "persistent"; }, memory: () => "memory",
+  });
+  expect(await access.open("Unlock", false, true)).toEqual({ status: "denied" });
+  expect(replacing).toEqual([]);
+  unlocks = true;
+  await access.open("Unlock");
+  await access.openForSignOut(true);
+  await access.open("Unlock", false, true);
+  expect(replacing).toEqual([false, false, true]);
+});

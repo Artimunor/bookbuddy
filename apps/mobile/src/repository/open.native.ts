@@ -2,7 +2,7 @@ import { uuid } from "expo";
 import { Directory, File, Paths } from "expo-file-system";
 import { authenticateAsync, getEnrolledLevelAsync, SecurityLevel } from "expo-local-authentication";
 import { AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY, getItemAsync, setItemAsync } from "expo-secure-store";
-import { openDatabaseAsync } from "expo-sqlite";
+import { deleteDatabaseAsync, openDatabaseAsync } from "expo-sqlite";
 import { Platform } from "react-native";
 import { clearEphemeralStagedFiles, eraseStagedFile, listStagedFiles } from "../media/files.native";
 import { createMemoryExecutor } from "./memory";
@@ -15,13 +15,20 @@ const keyName = "plannearby.sqlite-key.v1";
 let opening: Promise<MobileRepository> | undefined;
 let memory: MobileRepository | undefined;
 
-async function open() {
+// SQLite's own words for a wrong key or damaged pages. A full disk or a busy file reads differently and may pass.
+const isUnreadable = (error: unknown) => /file is not a database|database disk image is malformed/.test(String(error));
+
+async function open(replaceUnreadable: boolean): Promise<MobileRepository> {
   const directory = new Directory(Paths.document, "PlanNearbyOffline");
+  const path = decodeURIComponent(new URL(directory.uri).pathname);
   if (Platform.OS === "ios" && !new File(directory, ".no-backup").exists) throw new Error("Offline storage is not excluded from backup");
   const keychain = { keychainAccessible: AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY };
   let key = await getItemAsync(keyName, keychain);
   if (key === null) {
-    if (new File(directory, databaseName).exists) throw new Error("Offline storage key is unavailable");
+    if (new File(directory, databaseName).exists) {
+      if (!replaceUnreadable) throw new Error("Offline storage key is unavailable");
+      await deleteDatabaseAsync(databaseName, path);
+    }
     // Use only variable nibbles from three platform-CSPRNG UUIDs (no version or variant bits).
     const randomHex = [uuid.v4(), uuid.v4(), uuid.v4()].map((id) => id.replaceAll("-", ""))
       .map((hex) => hex.slice(0, 12) + hex.slice(13, 16) + hex.slice(17)).join("");
@@ -29,7 +36,7 @@ async function open() {
     await setItemAsync(keyName, key, keychain);
   }
   if (!/^[0-9a-f]{64}$/.test(key)) throw new Error("Invalid offline storage key");
-  const db = await openDatabaseAsync(databaseName, { useNewConnection: true }, decodeURIComponent(new URL(directory.uri).pathname));
+  const db = await openDatabaseAsync(databaseName, { useNewConnection: true }, path);
   try {
     const cipher = await db.getFirstAsync<{ cipher_version: string }>("PRAGMA cipher_version");
     if (!cipher?.cipher_version) throw new Error("Offline storage requires a SQLCipher native build");
@@ -44,12 +51,14 @@ async function open() {
     return repository;
   } catch (error) {
     await db.closeAsync();
-    throw error;
+    if (!replaceUnreadable || !isUnreadable(error)) throw error;
+    await deleteDatabaseAsync(databaseName, path);
+    return open(false);
   }
 }
 
-function openPersistentRepository(): Promise<MobileRepository> {
-  return opening ??= open().catch((error: unknown) => { opening = undefined; throw error; });
+function openPersistentRepository(replaceUnreadable: boolean): Promise<MobileRepository> {
+  return opening ??= open(replaceUnreadable).catch((error: unknown) => { opening = undefined; throw error; });
 }
 
 function openMemoryRepository(): MobileRepository {

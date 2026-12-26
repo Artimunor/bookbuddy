@@ -3,7 +3,8 @@ interface StoreAccess<Repository> {
   existing: () => boolean;
   authenticate: (prompt: string) => Promise<boolean>;
   sweepEphemeral: () => void;
-  persistent: () => Promise<Repository>;
+  /** With `replaceUnreadable`, a store that can never be read again gives way to a new one. */
+  persistent: (replaceUnreadable: boolean) => Promise<Repository>;
   memory: () => Repository;
 }
 
@@ -15,17 +16,17 @@ export function createRepositoryAccess<Repository>(access: StoreAccess<Repositor
   let unlocked = false;
   let generation = 0;
   let swept = false;
-  async function openStore(persistent: boolean) {
+  async function openStore(persistent: boolean, replaceUnreadable = false) {
     // No memory store from this process can own files before the first open.
     if (!swept) {
       access.sweepEphemeral();
       swept = true;
     }
-    return persistent ? access.persistent() : access.memory();
+    return persistent ? access.persistent(replaceUnreadable) : access.memory();
   }
 
   return {
-    async open(prompt: string, requiresUnlock = false): Promise<RepositoryOpening<Repository>> {
+    async open(prompt: string, requiresUnlock = false, replaceUnreadable = false): Promise<RepositoryOpening<Repository>> {
       const attempt = generation;
       let persistent = true;
       if (!unlocked) {
@@ -38,7 +39,7 @@ export function createRepositoryAccess<Repository>(access: StoreAccess<Repositor
         } catch { return { status: "denied" }; }
       }
       if (attempt !== generation) return { status: "denied" };
-      const repository = await openStore(persistent);
+      const repository = await openStore(persistent, replaceUnreadable);
       if (attempt !== generation) return { status: "denied" };
       unlocked = persistent;
       return { status: "open", repository };
@@ -48,6 +49,6 @@ export function createRepositoryAccess<Repository>(access: StoreAccess<Repositor
       unlocked = false;
     },
     // Disposal may open the store without granting any session access to it.
-    openForSignOut: openStore,
+    openForSignOut: (persistent: boolean) => openStore(persistent),
   };
 }
