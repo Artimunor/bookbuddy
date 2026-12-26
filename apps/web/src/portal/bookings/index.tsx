@@ -11,9 +11,9 @@ import "./styles.css";
 type Page = Extract<JobsPage, { audience: "customer" }>;
 type Item = Page["items"][number];
 
-function groupOf({ nextStep, nextVisit }: Item) {
+function groupOf({ nextStep, nextVisit, live }: Item) {
   if (nextStep && (isDecision(nextStep.kind) || nextStep.kind === "open_case")) return "needsYou";
-  return nextVisit ? "upcoming" : "others";
+  return live ? "live" : nextVisit ? "upcoming" : "others";
 }
 
 function BookingRow({ item }: { item: Item }) {
@@ -63,6 +63,7 @@ export function Bookings() {
   const rows = (items: Item[], label?: string) => <RowList label={label}>{items.map((item) => <BookingRow key={item.jobId} item={item} />)}</RowList>;
   const groups = [
     { id: "needsYou", title: t("web.portal.work.needsYou") },
+    { id: "live", title: t("web.portal.work.live") },
     { id: "upcoming", title: t("web.portal.work.upcoming") },
     { id: "others", title: t("web.portal.work.waitingOthers") },
   ].map((group) => ({ ...group, items: page?.items.filter((item) => groupOf(item) === group.id) ?? [] })).filter(({ items }) => items.length);
