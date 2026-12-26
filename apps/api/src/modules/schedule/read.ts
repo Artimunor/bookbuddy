@@ -8,7 +8,7 @@ import { calendarDay, calendarWeek, intersect, localDate, mergeSpans } from "./c
 import type { Span } from "./calendar";
 import {
   approvedQuoteJoin, capacity, confirmationMode, confirmedWindow, currentNoCrewStamp, customer, eligibleWorkers, foreman,
-  jobOpen, namedApprover, noWithdrawal, optedInCustomerZone, provider, scheduleAccess, unstarted, visitManager,
+  jobOpen, namedApprover, noWithdrawal, optedInCustomerZone, proposedByOther, provider, scheduleAccess, unstarted, visitManager,
 } from "./policy";
 
 const bool = (predicate: string) => `json(CASE WHEN ${predicate} THEN 'true' ELSE 'false' END)`;
