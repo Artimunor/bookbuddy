@@ -50,6 +50,7 @@ function Closed({ root, gate, opened }: { root: string; gate: Exclude<Gate, { st
     case "covered":
     case "loading": return <Screen title={t("shared.app.name")} loading>{null}</Screen>;
     case "locked": return <FailedScreen label={t("mobile.session.locked")} onBack={onBack} onRetry={retry} />;
+    case "sign_out_failed": return <FailedScreen label={t("mobile.session.signOutFailed")} onRetry={retry} />;
     case "storage_error": return <Unreadable root={root} onBack={onBack} onRetry={retry} />;
     case "unconfirmed": return <FailedScreen state={offline ? "offline" : "not-sent"} retryDisabled={offline} onBack={onBack} onRetry={retry}
       label={offline ? t("mobile.auth.common.offline") : t("mobile.auth.common.unavailable")} />;

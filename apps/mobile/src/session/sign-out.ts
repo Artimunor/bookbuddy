@@ -2,6 +2,7 @@ import { createAuthClient } from "@plannearby/api-client";
 import type { ApiClient } from "@plannearby/api-client";
 import { accountIdSchema, authTokenPattern, contextIdSchema, idSchema, sessionBootstrapSchema, sessionRevokeRoute, sessionRevocationProofSchema } from "@plannearby/api-contract";
 import type { SessionBootstrap } from "@plannearby/api-contract";
+import { isUnreadableStore } from "../repository/store";
 import { contextSummarySchema } from "./offline-bootstrap";
 import type { SessionContextSummary } from "./offline-bootstrap";
 
@@ -31,7 +32,8 @@ export interface EndingSession {
   localPending: boolean;
   revocation: Revocation | null;
 }
-export interface SignOutProgress { intent: EndingSession; persisted: boolean }
+/** `left` when the person chose it, rather than the phone losing its passcode. */
+export interface SignOutProgress { intent: EndingSession; persisted: boolean; left: boolean }
 
 export function parseStoredSession(raw: string, cookieSession: boolean): ActiveSession | EndingSession {
   const value: unknown = JSON.parse(raw);
@@ -73,7 +75,7 @@ export function beginSignOut(record: ActiveSession, local: { disposition: Dispos
     : { mode: "cookie", sessionId, contextId: activeContext?.contextId ?? null };
   const intent: EndingSession = { state: "ending", accountId, localPending: local !== null, disposition: local?.disposition ?? "keep",
     persistent: local?.persistent ?? record.requiresUnlock, revocation };
-  return { intent, persisted: false };
+  return { intent, persisted: false, left: local !== null };
 }
 
 interface Settlement {
@@ -81,16 +83,22 @@ interface Settlement {
   remove: () => Promise<void>;
   finalizeLocal: (intent: EndingSession) => Promise<void>;
   revoke?: (intent: Revocation) => Promise<boolean>;
+  /** Until this is called the saved sign-in could still open again. */
+  durable?: () => void;
 }
 
 /** The durable marker replaces the bearer before either kind of cleanup is attempted. */
-export async function settleSignOut(progress: SignOutProgress, { save, remove, finalizeLocal, revoke }: Settlement): Promise<boolean> {
+export async function settleSignOut(progress: SignOutProgress, { save, remove, finalizeLocal, revoke, durable }: Settlement): Promise<boolean> {
   const persist = async (intent: EndingSession) => { await save(intent); progress.intent = intent; progress.persisted = true; };
-  if (!progress.persisted) await persist(progress.intent);
+  if (!progress.persisted) {
+    await persist(progress.intent);
+    durable?.();
+  }
   let localFailed = false;
   if (progress.intent.localPending) {
     try {
-      await finalizeLocal(progress.intent);
+      // Nothing in an unreadable store can be shown, sealed or told apart, so it must not hold up the rest.
+      await finalizeLocal(progress.intent).catch((error: unknown) => { if (!isUnreadableStore(error)) throw error; });
       await persist({ ...progress.intent, localPending: false });
     } catch { localFailed = true; }
   }

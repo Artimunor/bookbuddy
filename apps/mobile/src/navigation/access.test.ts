@@ -36,7 +36,7 @@ test("without a session only a settled answer counts as signed out", () => {
   for (const root of ["f", "threads/[threadId]", "you", "index", "l/[opaque]"]) {
     expect(gate(root, null, "ready")).toEqual({ state: "signed_out" });
     expect(gate(root, null, "unlocking")).toEqual({ state: "covered" });
-    for (const status of ["loading", "locked", "unconfirmed", "storage_error"] as const) expect(gate(root, null, status)).toEqual({ state: status });
+    for (const status of ["loading", "locked", "unconfirmed", "storage_error", "sign_out_failed"] as const) expect(gate(root, null, status)).toEqual({ state: status });
   }
   for (const status of ["loading", "unlocking", "locked", "unconfirmed", "storage_error", "ready"] as const) {
     expect(gate("help", null, status)).toEqual({ state: "open" });

@@ -63,7 +63,7 @@ test("enrollment loss replaces the bearer with a proof kept until the server ack
       return Response.json({ ok: true, data: { ended: true }, meta: { requestId: "req-1", serverTime: 1_000 } });
     },
   });
-  const progress = { intent: pending, persisted: true };
+  const progress = { intent: pending, persisted: true, left: false };
   const remote = { ...storage, revoke: (revocation: Revocation) => sendRevocation(api, revocation) };
   expect(await settleSignOut(progress, remote)).toBe(false);
   expect(raw).toBe(marker);

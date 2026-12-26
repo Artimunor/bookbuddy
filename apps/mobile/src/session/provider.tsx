@@ -140,7 +140,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       // This sign-out waits for nobody: a removal that has begun goes on by itself.
       void trips.stop();
       trips.forget();
-      end(accountId);
+      adopt(null, noSession, "loading");
       return;
     }
     const { record, cached } = restored;
@@ -193,6 +193,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const progress = ending.current;
     if (!progress) return Promise.resolve();
     if (endingFlight.current) return endingFlight.current;
+    if (!progress.persisted) adopt(null, noSession, "loading");
     const flight = schedule(async () => {
       const api = liveClient.current;
       const settled = await settleSignOut(progress, {
@@ -207,14 +208,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           if (!inForeground() || getConnection().offline) return false;
           return sendRevocation(api, revocation);
         } : undefined,
+        durable: () => end(progress.intent.accountId, progress.left),
       });
       if (settled) ending.current = null;
-      // The person is signed out here either way; the next return to the app or to the network settles the rest.
-    }).catch(() => undefined)
+    }).catch(() => {
+      // Once saved, the person is signed out; the next return to the app or to the network settles the rest.
+      if (!progress.persisted) adopt(null, noSession, "sign_out_failed");
+    })
       .finally(() => { endingFlight.current = null; });
     endingFlight.current = flight;
     return flight;
-  }, [getConnection, schedule]);
+  }, [adopt, end, getConnection, schedule]);
 
   const refreshSession = useCallback(() => {
     if (restoreFlight.current) return restoreFlight.current;
@@ -298,7 +302,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (stored?.state === "active") return stored;
       if (!valid()) return null;
       if (stored) {
-        ending.current = { intent: stored, persisted: true };
+        ending.current = { intent: stored, persisted: true, left: true };
         lockPushForSignedOutAccount(stored.accountId);
         end(stored.accountId, true);
       } else adopt(null, noSession);
@@ -411,7 +415,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       relocked.current = false;
       lockPushForSignedOutAccount(record.session.accountId);
       trips.forget();
-      end(record.session.accountId, true);
+      current.current = null;
+      confirmed.current = false;
       return advanceEnding();
     };
     if (!trips.unsettled()) return finish();
@@ -419,7 +424,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const limit = new Promise<void>((resolve) => { setTimeout(resolve, tripStopLimit); });
     leaving.current = Promise.race([trips.stop(), limit]).then(finish).finally(() => { leaving.current = null; });
     return leaving.current;
-  }, [advanceEnding, end]);
+  }, [advanceEnding]);
 
   const access = useMemo<SessionAccess>(() => ({ ...state, bootstrap: connection.offline ? null : state.bootstrap,
     acceptBootstrap, retry, inspectPendingWork, persistentWork: repo.current?.persistentAuthoring ?? false, signOut }),

@@ -9,7 +9,7 @@ import type { ActiveSession, DeviceSession, SignOutProgress } from "./sign-out";
  * Only `ready` says who is signed in, or that nobody is. In every other state a saved sign-in may exist that cannot be
  * used now, so none of them may be treated as signed out.
  */
-export type SessionStatus = "loading" | "unlocking" | "locked" | "unconfirmed" | "storage_error" | "ready";
+export type SessionStatus = "loading" | "unlocking" | "locked" | "unconfirmed" | "storage_error" | "sign_out_failed" | "ready";
 
 /** Whose saved sign-in stopped being usable here; `left` when they signed out themselves. */
 export interface EndedSession {
