@@ -21,13 +21,13 @@ const unavailable = "/help?reason=removed" as Href;
 
 /** Discovery is a bootstrap capability, not a read performed from Now. */
 function useManagedSessions() {
-  const { session, bootstrap, status } = useSession();
+  const { session, bootstrap } = useSession();
   const context = session?.activeContext;
   const scope = bootstrap?.capabilities?.sessions;
   const role = context?.role === "provider_admin" || context?.role === "foreman" ? context.role : null;
   return {
     businessId: role && context && "businessId" in context && scope && "businessId" in scope && scope.businessId === context.businessId ? scope.businessId : null,
-    role, loading: status === "loading", actor: bootstrap?.account.displayName ?? bootstrap?.account.email ?? "",
+    role, loading: !session, actor: bootstrap?.account.displayName ?? bootstrap?.account.email ?? "",
     membershipId: context && "membershipId" in context && typeof context.membershipId === "string" ? context.membershipId : "",
   };
 }

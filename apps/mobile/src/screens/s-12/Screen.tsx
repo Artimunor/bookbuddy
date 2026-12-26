@@ -37,7 +37,7 @@ export default function LanguageAndDisplayScreen() {
     appLanguageDisabled={!locale.ready || choiceLocked} settingsDisabled={!bootstrap || offline || choiceLocked}
     status={session ? status : undefined} onRetry={retry} retryDisabled={offline && phase !== "local"}
     onLanguage={(next) => { void display.chooseLocale(next); }} onSetting={(patch) => { void display.save(patch); }}
-    onBack={() => { if (router.canGoBack()) router.back(); else router.replace(session?.activeContext ? "/you" : "/welcome"); }} />;
+    onBack={() => { if (router.canGoBack()) router.back(); else router.replace(session ? "/you" : "/"); }} />;
 }
 
 export function DisplayView({ signedIn, name, settings, viewerZone, status, settingsDisabled, appLanguageDisabled,

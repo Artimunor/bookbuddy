@@ -34,7 +34,7 @@ function MarketView({ access }: { access: MarketAccess }) {
   const router = useRouter();
   function onBack() {
     if (router.canGoBack()) router.back();
-    else router.replace(member ? roleRoots[member.role] : "/welcome");
+    else router.replace(member ? roleRoots[member.role] : "/");
   }
   const t = useT();
   const { locale } = useLocale();

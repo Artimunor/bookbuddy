@@ -19,13 +19,13 @@ export type PoolExample = {
 
 export default function VettedPoolScreen() {
   const { gapId } = useLocalSearchParams<{ gapId: string }>();
-  const { session, status } = useSession();
+  const { session } = useSession();
   const router = useRouter();
   if (process.env.EXPO_PUBLIC_VETTED_POOL_CAPABILITY !== "1" || process.env.EXPO_PUBLIC_VETTED_POOL_LEGAL_CLEARANCE !== "1") {
     return <Redirect href={"/help?reason=removed" as Href} />;
   }
-  if (status === "loading") return null;
-  if (session?.activeContext?.role !== "foreman" || !idSchema.safeParse(gapId).success) return <Redirect href={"/help?reason=removed" as Href} />;
+  if (!session) return null;
+  if (!idSchema.safeParse(gapId).success) return <Redirect href={"/help?reason=removed" as Href} />;
   return <VettedPoolView onBack={() => router.canGoBack() ? router.back() : router.replace("/f/now" as Href)} />;
 }
 

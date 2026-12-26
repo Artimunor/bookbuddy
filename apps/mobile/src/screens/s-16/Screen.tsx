@@ -6,6 +6,7 @@ import { SymbolView } from "expo-symbols";
 import { View } from "react-native";
 import { useApiAccess } from "../../api/provider";
 import { useFormat, useT } from "../../i18n";
+import { roleRoots } from "../../navigation/access";
 import { useSession } from "../../session";
 import { Button, Card, Dock, ListRow, Screen, TextField } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
@@ -13,7 +14,6 @@ import { useBeaconTheme } from "../../ui/theme";
 
 type Reason = "generic" | "expired" | "removed" | "pending";
 type FormState = "editing" | "sending" | "sent" | "invalid" | "unavailable" | "uncertain";
-const roots = { customer: "/c/now", foreman: "/f/now", worker: "/w/now", provider_admin: "/p/now" } as const;
 
 export default function HelpScreen() {
   const params = useLocalSearchParams<{ reason?: string; reference?: string; lastConfirmed?: string }>();
@@ -37,7 +37,7 @@ export default function HelpScreen() {
   const inFlight = useRef(false);
   const safeBack = () => {
     if (reason === "generic" && router.canGoBack()) router.back();
-    else router.replace((role ? roots[role] : "/welcome") as Href);
+    else router.replace(role ? roleRoots[role] : session ? "/you" : "/");
   };
 
   async function send() {
