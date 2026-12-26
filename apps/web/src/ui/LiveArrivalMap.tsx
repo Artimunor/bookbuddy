@@ -50,7 +50,6 @@ export interface WebLiveArrivalMapProps {
   now: number;
   /** The estimates published to this viewer, by marker. The page states them; the map only warns when one looks late. */
   estimates?: Readonly<Record<string, ArrivalEstimate | undefined>>;
-  tileUrlTemplate?: string;
   sharing?: boolean;
   busy?: boolean;
   error?: string | null;
@@ -81,7 +80,6 @@ export function LiveArrivalMap({
   map,
   now,
   estimates,
-  tileUrlTemplate,
   sharing,
   busy = false,
   error = null,
@@ -108,7 +106,7 @@ export function LiveArrivalMap({
 
   const scheme = useMapScheme();
   const isDark = scheme === "dark";
-  const tileTemplate = tileUrlTemplate ?? MAP_TILE_URLS[scheme];
+  const tileTemplate = MAP_TILE_URLS[scheme];
 
   const shown = map ? map.travelers.filter(({ updatedAt }) => livePointStep(updatedAt, now) !== "expired") : [];
   const fit = map ? followMapViewport(fitted, [map.destination, ...shown], size.width, size.height, 54) : fitted;
@@ -141,7 +139,8 @@ export function LiveArrivalMap({
         <Button variant="secondary" disabled={busy} onClick={() => onToggleShare(!isSharing)}>
           <Glyph name={isSharing ? "cancel" : "pin"} />{isSharing ? copy.stop : copy.share}
         </Button>
-        {!error && positioned.some(({ marker, step }) => marker.isViewer && step === "live") && <Badge label={copy.sharing} tone="success" />}
+        {/* After a stop the last read can still hold the reader's own fresh point, so the point alone does not mean they share. */}
+        {isSharing && !error && positioned.some(({ marker, step }) => marker.isViewer && step === "live") && <Badge label={copy.sharing} tone="success" />}
       </div>
       {error && <p className="text-supporting text-critical-ink" role="alert">{error}</p>}
       <p className="text-supporting text-muted">{copy.privacyNote}</p>
