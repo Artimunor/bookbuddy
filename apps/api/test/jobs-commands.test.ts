@@ -264,12 +264,24 @@ test("before a claim a seat sees the request text, files and a rounded position,
   } finally { f.db.close(); clock.mockRestore(); }
 });
 
-test("before a claim the requester and every claim seat read the request's files; after it the claiming business does", async () => {
+test("before a claim the requester and every claim seat read the request's files; after it the claiming business does; another member of the place never", async () => {
   const clock = spyOn(Date, "now").mockReturnValue(friday);
   const f = await fixture();
   try {
     await f.stagePhoto();
     const { jobId } = await f.submit("submit", { attachmentIds: ["photo"] });
+    await f.db.batch([
+      f.db.prepare("INSERT INTO place_people (place_id, account_id, verified_from, history_from) VALUES ('place', 'other', 1, 1)"),
+      f.db.prepare(`INSERT INTO place_grants (id, place_id, account_id, capability, issuer_id, valid_from)
+        VALUES ('other-view', 'place', 'other', 'view', 'customer', 1)`),
+    ]);
+    const listed = async () => {
+      const shared = (await f.call(`/jobs/${jobId}`, "other")).body;
+      expect(shared).toMatchObject({ data: { job: { jobId, attachmentIds: [], requestText: null } } });
+      expect(shared).not.toHaveProperty("data.job.requestMedia");
+      expect((await f.call(`/jobs/${jobId}`, "customer")).body)
+        .toMatchObject({ data: { job: { attachmentIds: ["photo"], requestMedia: [{ attachmentId: "photo", kind: "photo" }] } } });
+    };
     const readers = async () => {
       const states: Record<string, string> = {};
       for (const actor of ["customer", "first", "rival", "second", "admin", "other"] as const) states[actor] = await f.readMedia(actor, jobId);
@@ -278,8 +290,10 @@ test("before a claim the requester and every claim seat read the request's files
     expect(await readers()).toEqual({
       customer: "ready", first: "ready", rival: "ready", second: "unavailable", admin: "unavailable", other: "unavailable",
     });
+    await listed();
     expect((await f.call(`/requests/${jobId}/claim`, "first", command("claim"))).status).toBe(200);
     expect(await readers()).toMatchObject({ customer: "ready", first: "ready", rival: "unavailable", admin: "ready", other: "unavailable" });
+    await listed();
   } finally { f.db.close(); clock.mockRestore(); }
 });
 

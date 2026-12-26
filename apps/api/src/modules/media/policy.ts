@@ -109,6 +109,8 @@ const businessDeadline = (capability: string) => deadline("business_grants",
 const later = (...paths: string[]) => `max(${paths.map((path) => `coalesce(${path}, 0)`).join(", ")})`;
 const customerRead = `CASE WHEN ${customer("scope")} THEN CASE WHEN j.owner_id = scope.account_id THEN ${noMediaDeadline}
   ELSE ${placeDeadline("j.place_id", "scope.account_id", "view")} END END`;
+// A request's text is the requester's own, not the place's, and so are its files.
+const requesterRead = `CASE WHEN j.requester_id = scope.account_id THEN ${customerRead} END`;
 const foremanRead = `CASE WHEN scope.role = 'foreman' AND scope.business_id = j.business_id THEN
   CASE WHEN scope.membership_id = j.accountable_foreman_membership_id THEN ${noMediaDeadline}
     ELSE min(${jobDeadline("backup")}, ${businessDeadline("backup_foreman")}) END END`;
@@ -129,11 +131,11 @@ const linkRow = (authorization: string) =>
   `SELECT l.attachment_id, ${authorization} AS authorized_through FROM media_actor scope CROSS JOIN`;
 
 const readers = {
-  request: (id: string) => `${linkRow(later(customerRead, foremanRead,
+  request: (id: string) => `${linkRow(later(requesterRead, foremanRead,
     `CASE WHEN ${provider("scope")} THEN ${noMediaDeadline} END`, intakeRead))}
     request_attachments l JOIN ${job} j ON j.id = l.job_id WHERE l.job_id = ${id}
     UNION ALL
-    ${linkRow(later(customerRead, `CASE WHEN EXISTS (${openRequestIds("media_actor", "o.id = l.request_id")}) THEN ${noMediaDeadline} END`))}
+    ${linkRow(later(requesterRead, `CASE WHEN EXISTS (${openRequestIds("media_actor", "o.id = l.request_id")}) THEN ${noMediaDeadline} END`))}
     open_request_attachments l JOIN ${openRequest} j ON j.id = l.request_id WHERE l.request_id = ${id}`,
   chat: (id: string) => `${linkRow(chatRead)}
     entry_attachments l JOIN chat_entries e ON e.id = l.entry_id
