@@ -35,7 +35,12 @@ export function isUnreachable(error: Extract<ApiResult<unknown>, { ok: false }>[
   return error.code === "NETWORK_ERROR" || error.code === "UNAVAILABLE" || error.code === "INTERNAL_ERROR" || error.code === "RATE_LIMITED"
     || (error.code === "INVALID_RESPONSE" && error.status >= 500);
 }
-export type RequestOptions = { signal?: NonNullable<RequestInit["signal"]>; expectedCookieIdentity?: ExpectedCookieIdentity };
+export type RequestOptions = {
+  signal?: NonNullable<RequestInit["signal"]>;
+  expectedCookieIdentity?: ExpectedCookieIdentity;
+  /** Sends neither credential nor cookie, for a request that must not say who is signed in. */
+  anonymous?: boolean;
+};
 
 type LiveSocketOptions = {
   /** A browser supplies its origin; native supplies a connector that can set headers. */
@@ -128,7 +133,9 @@ export function createApiClient({ baseUrl, getSession, getExpectedCookieIdentity
     try {
       const locale = localeTagSchema.parse(getLocale());
       headers["Accept-Language"] = locale;
-      if (route.auth !== "public" && route.auth !== "challenge") {
+      if (options?.anonymous) {
+        credentials = "omit";
+      } else if (route.auth !== "public" && route.auth !== "challenge") {
         const identity = options?.expectedCookieIdentity ?? (route.method === "GET" ? null : getExpectedCookieIdentity?.());
         const session = await getSession();
         if (session !== null) {

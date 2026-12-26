@@ -140,3 +140,23 @@ test.each([
   const none = { authorization: null, session: null };
   expect(sent).toEqual([expected, expected, none, none]);
 });
+
+test("an anonymous request leaves out a bound credential, the cookie and the expected identity", async () => {
+  const optional = defineRoute({ ...command, auth: "optional-session" });
+  for (const bearer of ["native-secret", null]) {
+    const calls: RequestInit[] = [];
+    const api = createApiClient({
+      baseUrl: "/api/v1", getSession: () => bearer, getLocale: () => "en",
+      getExpectedCookieIdentity: () => ({ sessionId: "session-1", contextId: "context-1" }),
+      fetch: async (_url, init) => { calls.push(init); return Response.json(success); },
+    });
+    expect(await api.request(optional, commandInput, { anonymous: true })).toEqual(success);
+    const headers = new Headers(calls[0]!.headers);
+    expect(calls[0]!.credentials).toBe("omit");
+    expect(headers.get("Authorization")).toBeNull();
+    expect(headers.get(expectedSessionHeader)).toBeNull();
+    expect(headers.get(operationIdHeader)).toBe("op-1");
+    await api.request(optional, commandInput, { anonymous: false });
+    expect(new Headers(calls[1]!.headers).get(bearer ? "Authorization" : expectedSessionHeader)).toBe(bearer ? `Bearer ${bearer}` : "session-1");
+  }
+});

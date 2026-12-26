@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useRef, useState } from "react";
 import { SymbolView } from "expo-symbols";
 import { View } from "react-native";
-import { useApiClient } from "../../api";
+import { useApiAccess } from "../../api/provider";
 import { useFormat, useT } from "../../i18n";
 import { useSession } from "../../session";
 import { Button, Card, Dock, ListRow, Screen, TextField } from "../../ui/controls";
@@ -19,7 +19,7 @@ export default function HelpScreen() {
   const params = useLocalSearchParams<{ reason?: string; reference?: string; lastConfirmed?: string }>();
   const router = useRouter();
   const { session } = useSession();
-  const client = useApiClient();
+  const { client, requests } = useApiAccess();
   const format = useFormat();
   const requestedReason = params.reason;
   const reason: Reason = requestedReason === "expired" || requestedReason === "removed" ? requestedReason
@@ -45,11 +45,12 @@ export default function HelpScreen() {
     const payload = { kind: "access" as const, message: message.trim(), ...(reference && { reference }), ...(email.trim() && { replyEmail: email.trim() }) };
     const input = { body: { operationId: uuid.v4(), payload } };
     if (!submitSupportRoute.input.safeParse(input).success) { setState("invalid"); return; }
-    if (!client) { setState("unavailable"); return; }
+    if (!client || (session && !requests.active)) { setState("unavailable"); return; }
     inFlight.current = true;
     setState("sending");
     try {
-      const result = await client.request(submitSupportRoute, input);
+      // A stored session is bound before it is confirmed, while this form still speaks to someone signed out.
+      const result = await client.request(submitSupportRoute, input, { anonymous: !session });
       if (result.ok) { setReceipt(result.data.reference); setState("sent"); }
       else if ("delivery" in result.error && result.error.delivery === "unknown") setState("uncertain");
       else setState("unavailable");
