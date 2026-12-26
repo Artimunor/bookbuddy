@@ -19,7 +19,8 @@ export async function captureVoice(
     signal.throwIfAborted();
     const type = recordingType();
     if (!type) throw new Error("Recording unsupported");
-    const recorder = new MediaRecorder(stream, { mimeType: type });
+    // A browser picks its own rate otherwise, and 90 s of it can pass the contract's size limit.
+    const recorder = new MediaRecorder(stream, { mimeType: type, audioBitsPerSecond: 64_000 });
     const chunks: Blob[] = [];
     return await new Promise((resolve, reject) => {
       const started = Date.now();
