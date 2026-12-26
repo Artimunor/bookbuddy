@@ -147,7 +147,7 @@ function Calendar({ label, value, min, today, openingRef, onPick }: {
     <View style={{ gap: space.grid[2] }}>
       <View style={[styles.row, { gap: space.grid[2] }]}>
         <Button variant="navigation" arrow="back" iconOnly label={t("mobile.picker.previousMonth")} disabled={month <= min.slice(0, 7)} onPress={() => go(addMonths(active, -1))} />
-        <Copy variant="label" accessibilityLiveRegion="polite" style={styles.monthTitle}>{title}</Copy>
+        <Copy variant="label" maxFontSizeMultiplier={1.8} accessibilityLiveRegion="polite" style={styles.monthTitle}>{title}</Copy>
         <Button variant="navigation" arrow="next" iconOnly label={t("mobile.picker.nextMonth")} onPress={() => go(addMonths(active, 1))} />
       </View>
       <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.week}>
@@ -202,7 +202,6 @@ function Day({ ref, date, label, selected, today, disabled, tabStop, onPick }: {
       style={(state) => [styles.day, {
         minHeight: dayHeight(field),
         borderRadius: radius.input,
-        borderWidth: 2,
         borderColor: today && !selected ? color.brandInk : "transparent",
         backgroundColor: selected ? (state.pressed ? color.brandPressed : color.brand)
           : disabled ? "transparent" : state.pressed ? color.brandSoft : isHovered(state) ? color.subtle : "transparent",
@@ -332,6 +331,6 @@ const styles = StyleSheet.create({
   week: { flexDirection: "row", alignItems: "center", gap: dayGap },
   monthTitle: { flex: 1, textAlign: "center" },
   weekday: { flex: 1, textAlign: "center" },
-  day: { flex: 1, minWidth: 0, alignItems: "center", justifyContent: "center" },
+  day: { flex: 1, minWidth: 0, borderWidth: 2, borderColor: "transparent", alignItems: "center", justifyContent: "center" },
   time: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
 });

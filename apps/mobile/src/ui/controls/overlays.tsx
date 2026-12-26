@@ -97,9 +97,11 @@ function Overlay({ visible, title, subtitle, closeLabel, onClose, children, retu
     const control = initialRef?.current, content = contentRef.current, scroller = scrollRef.current;
     if (!shows || !control || !content || !scroller) return;
     const row = control.getBoundingClientRect(), all = content.getBoundingClientRect();
-    // iOS scrolls past the end when told to.
-    const furthest = all.height - scroller.getBoundingClientRect().height;
-    scroller.scrollTo({ y: Math.max(0, Math.min(row.top - all.top - 2 * row.height, furthest)), animated: false });
+    const room = scroller.getBoundingClientRect().height;
+    // Two rows of context above, fewer when large text leaves no room for them.
+    const above = Math.max(0, Math.min(2 * row.height, room - row.height));
+    // Clamped, because iOS scrolls past the end when told to.
+    scroller.scrollTo({ y: Math.max(0, Math.min(row.top - all.top - above, all.height - room)), animated: false });
   }, [shows, initialRef]);
 
   // Not in `onShow`: in a browser the sheet below still holds the focus then, and would take it back.
@@ -122,15 +124,17 @@ function Overlay({ visible, title, subtitle, closeLabel, onClose, children, retu
   }
 
   const sheet = kind === "sheet";
+  // Above a list the title does not scroll away, so at the largest text sizes it must leave the list some room.
+  const titleScale = initialRef ? 1.8 : undefined;
   const heading = (
     <View style={{ paddingHorizontal: space.contentInset, paddingTop: space.grid[3], paddingBottom: space.grid[4], gap: space.grid[3] }}>
       {sheet && <View style={[styles.handle, { backgroundColor: color.separator, borderRadius: radius.pill }]} />}
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.grid[2] }}>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <View ref={titleRef} accessible accessibilityRole="header" accessibilityLabel={title} nativeID={titleId}>
-            <Copy variant="sectionTitle">{title}</Copy>
+            <Copy variant="sectionTitle" maxFontSizeMultiplier={titleScale}>{title}</Copy>
           </View>
-          {!!subtitle && <Copy variant="supporting" style={{ color: color.muted }}>{subtitle}</Copy>}
+          {!!subtitle && <Copy variant="supporting" maxFontSizeMultiplier={titleScale} style={{ color: color.muted }}>{subtitle}</Copy>}
         </View>
         {!!closeLabel && <Button label={closeLabel} onPress={onClose} variant="neutral" glyph="close" iconOnly />}
       </View>
