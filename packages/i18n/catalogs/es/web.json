@@ -645,7 +645,6 @@
   "web.portal.work.noCrew": "El equipo se asignará al confirmar",
   "web.portal.work.noPastBookings": "Aquí aparecerán las reservas completadas y canceladas.",
   "web.portal.work.noQuote": "Aún sin presupuesto",
-  "web.portal.work.noVisit": "Aún sin visita confirmada",
   "web.portal.work.notApprover": "Solo el aprobador designado puede decidir sobre este presupuesto.",
   "web.portal.work.notRecorded": "No se registró la decisión. Vuelve a intentarlo.",
   "web.portal.work.nothingWaiting": "No tienes nada pendiente",

@@ -3213,7 +3213,6 @@
   "web.portal.work.noCrew": "No confirmed foreman.",
   "web.portal.work.noPastBookings": "Customer portal Past Bookings empty state.",
   "web.portal.work.noQuote": "Quote row on customer Job Home before a quote exists.",
-  "web.portal.work.noVisit": "No confirmed visit.",
   "web.portal.work.notApprover": "Read-only quote explanation.",
   "web.portal.work.notRecorded": "Definite decision failure.",
   "web.portal.work.nothingWaiting": "Heading on Now when there is no decision to make and no visit.",
