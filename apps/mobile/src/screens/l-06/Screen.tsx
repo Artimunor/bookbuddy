@@ -39,8 +39,7 @@ export function SessionListingsScreen() {
   const format = useFormat();
   const [cursor, setCursor] = useState<string>();
   const remote = useRemote(listBusinessSessionsRoute, { params: { b: access.businessId ?? "" }, query: cursor ? { cursor } : undefined }, { enabled: !!access.businessId });
-  if (access.loading) return null;
-  if (!access.businessId || remote.error?.code === "NOT_FOUND" || remote.error?.code === "UNAUTHENTICATED") return <Redirect href={unavailable} />;
+  if (!access.loading && (!access.businessId || remote.error?.code === "NOT_FOUND" || remote.error?.code === "UNAUTHENTICATED")) return <Redirect href={unavailable} />;
   const root = access.role === "foreman" ? "/f" : "/p";
   const nextPage = remote.data?.page.cursor;
   return <Screen title={t("mobile.sessionSetup.sessions")} navigation={{ kind: "back", label: t("shared.action.back"), onPress: () => router.canGoBack() ? router.back() : router.replace(`${root}/now` as Href) }}>
@@ -109,8 +108,7 @@ function SessionWorkspace({ editor = false }: { editor?: boolean }) {
   const busy = [publish.state, update.state, change.state].some(state => state === "sending" || state === "checking");
   const checking = [publish.state, update.state, change.state].includes("checking");
   const denied = detailRead.error?.code === "NOT_FOUND" || detailRead.error?.code === "UNAUTHENTICATED" || rosterRead.error?.code === "NOT_FOUND" || rosterRead.error?.code === "UNAUTHENTICATED";
-  if (access.loading) return null;
-  if (!enabled || denied || (detailRead.status === "ready" && !detail) || (requestedSlot.success && detail && !currentSlot)) return <Redirect href={unavailable} />;
+  if (!access.loading && (!enabled || denied || (detailRead.status === "ready" && !detail) || (requestedSlot.success && detail && !currentSlot))) return <Redirect href={unavailable} />;
   const root = access.role === "foreman" ? "/f" : "/p";
   const rosterPath = `${root}/sessions/${params.id}/roster`;
   const back = () => router.canGoBack() ? router.back() : router.replace(`${root}/sessions` as Href);

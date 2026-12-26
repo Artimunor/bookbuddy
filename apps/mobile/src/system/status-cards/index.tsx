@@ -1,11 +1,11 @@
 import { getCoverRoute, getSessionBookingRoute, getVisitLiveRoute, type CustomerSessionBooking } from "@plannearby/api-contract";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { AppState, Platform } from "react-native";
 import { useRemote } from "../../api";
 import { useApiAccess } from "../../api/provider";
 import { remoteRequestKey } from "../../api/requests";
 import { useLocale, useT } from "../../i18n";
-import { useAttendanceStatus, useProjection, useRepository } from "../../repository/hooks";
+import { LocalReadError, useAttendanceStatus, useProjection, useRepository } from "../../repository/hooks";
 import { useSession } from "../../session";
 import { cardScope, getStatusCards, reconcileStatusCards, refreshStatusCard, setStatusCardPreferences, setStatusCardScope, startStatusCard, stopStatusCard, subscribeStatusCards, type ActiveCard, type CardPreferences } from "./controller";
 import { coverCardSource, sessionCardSource, shiftCardSource, visitCardSource, type StatusCardSource } from "./model";
@@ -67,9 +67,26 @@ export function StatusCardHost() {
   if (!preferences.statusCardsEnabled || !active || active.stopPending || active.scopeKey !== context?.key) return null;
   switch (active.target.kind) {
     case "customer_visit": return <VisitStatus key={active.id} card={active} />;
-    case "worker_shift": return <ShiftStatus key={active.id} card={active} />;
+    case "worker_shift": return <CardReadBoundary key={active.id}><ShiftStatus card={active} /></CardReadBoundary>;
     case "foreman_cover": return <CoverStatus key={active.id} card={active} />;
-    case "session": return <SessionStatus key={active.id} card={active} />;
+    case "session": return <CardReadBoundary key={active.id}><SessionStatus card={active} /></CardReadBoundary>;
+  }
+}
+
+/** The host sits outside every screen: a card whose data cannot be read stays as it is until the app is opened again. */
+class CardReadBoundary extends Component<{ children: ReactNode }, { error: unknown }> {
+  state: { error: unknown } = { error: null };
+  private subscription?: { remove: () => void };
+  static getDerivedStateFromError(error: unknown) { return { error }; }
+  componentDidMount() {
+    this.subscription = AppState.addEventListener("change", next => { if (next === "active") this.setState({ error: null }); });
+  }
+  componentWillUnmount() { this.subscription?.remove(); }
+  render() {
+    const { error } = this.state;
+    if (error === null) return this.props.children;
+    if (!(error instanceof LocalReadError)) throw error;
+    return null;
   }
 }
 

@@ -6,11 +6,15 @@ import { ApiProvider } from "../api";
 import { useApiAccess } from "../api/provider";
 import { LocaleProvider } from "../i18n";
 import { MediaTransferProvider } from "../media";
+import { ReadFailure } from "../navigation/ReadFailure";
 import { SessionProvider, useSession } from "../session";
 import { DisplaySettingsProvider } from "../screens/s-12/preferences";
 import { pushPath, refreshPush } from "../system/push";
 import { StatusCardHost } from "../system/status-cards";
 import { TripHost } from "../system/trip";
+
+// Reaches the screens of every nested layout and stays inside the providers above them.
+export const unstable_settings = { screenErrorBoundary: ReadFailure };
 
 function PushResponses() {
   const router = useRouter();

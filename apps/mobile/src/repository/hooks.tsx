@@ -42,6 +42,9 @@ export function useTopicRevision(repo: ScopedRepository | null, topic: Repositor
   return useSyncExternalStore(subscribe, snapshot, snapshot);
 }
 
+/** Thrown while rendering, so that no screen takes a failed read of this phone's data for an empty one. */
+export class LocalReadError extends Error {}
+
 function useRead<T>(topic: RepositoryTopic, read: (repo: ScopedRepository) => Promise<T>) {
   const repo = useRepository();
   const revision = useRevision(topic);
@@ -58,7 +61,7 @@ function useRead<T>(topic: RepositoryTopic, read: (repo: ScopedRepository) => Pr
     return () => { live = false; };
   }, [repo, revision, read]);
   if (!repo?.isActive || result?.repo !== repo || result.revision !== revision || result.read !== read) return null;
-  if (!result.ok) throw result.error;
+  if (!result.ok) throw new LocalReadError("This phone's data could not be read", { cause: result.error });
   return result.value;
 }
 
