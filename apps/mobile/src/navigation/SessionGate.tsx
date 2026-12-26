@@ -71,7 +71,7 @@ function SignedOut({ root, opened }: { root: string; opened: RefObject<boolean> 
   useEffect(() => {
     if (!focused) return;
     // Someone who signs out leaves the page they were on; a page opened after that is wanted.
-    keepTarget(place, { accountId: ended?.accountId ?? null, left: opened.current && ended?.left });
+    keepTarget(place, { accountId: ended?.accountId ?? null, linksOnly: opened.current && ended?.left });
     toWelcome();
     // Once per visit: closing the page resets the place of whatever was nested in it.
   }, [focused, toWelcome]);
@@ -99,7 +99,7 @@ function Unreadable({ root, onBack, onRetry }: { root: string; onBack?: () => vo
   return <FailedScreen label={t("mobile.session.unreadable")} onBack={onBack} onRetry={onRetry}>
     {/* On top of this page, so that Back still offers Retry. */}
     <Button variant="quiet" label={t("mobile.auth.email.title")} onPress={() => {
-      keepTarget(place, { accountId: ended?.accountId ?? null });
+      keepTarget(place, { accountId: ended?.accountId ?? null, linksOnly: !ended });
       router.push("/welcome");
     }} />
   </FailedScreen>;
