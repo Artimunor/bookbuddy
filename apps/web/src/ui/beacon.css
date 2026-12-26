@@ -621,6 +621,7 @@
   }
   .bb-overlay-header, .bb-overlay-footer { flex: none; padding: 0.75rem 1.25rem; }
   .bb-overlay-header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+  .bb-overlay-header > :last-child { flex: none; }
   .bb-overlay-body { overflow: auto; min-block-size: 0; padding: 0 1.25rem 1.25rem; }
   .bb-overlay-footer {
     border-block-start: 1px solid var(--beacon-color-separator);
