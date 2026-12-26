@@ -101,23 +101,6 @@ export function CodeField({ length = 6, ...props }: CodeFieldProps) {
     maxLength={length} pattern={`[0-9]{${length}}`} data-code="true" />;
 }
 
-type SelectProps = Omit<ComponentPropsWithoutRef<"select">, "className" | "size"> & { label: string; hint?: string };
-
-export function Select({ label, hint, children, id, "aria-describedby": description, ...select }: SelectProps) {
-  const fieldId = useId();
-  const selectId = id ?? fieldId;
-  const hintId = `${fieldId}-hint`;
-  return <div className="bb-field">
-    <label htmlFor={selectId} className="text-label">{label}</label>
-    <div className="bb-select">
-      <select {...select} id={selectId} className="bb-input"
-        aria-describedby={[description, hint ? hintId : undefined].filter(Boolean).join(" ") || undefined}>{children}</select>
-      <Glyph name="chevron" />
-    </div>
-    {hint && <p id={hintId} className="text-supporting text-muted">{hint}</p>}
-  </div>;
-}
-
 type ChoiceOption<T> = { value: T; label: ReactNode; disabled?: boolean };
 type ChoiceGroupProps<T extends string> = {
   label: string;

@@ -448,18 +448,6 @@
     flex: none;
   }
 
-  .bb-select { position: relative; }
-  .bb-select select { appearance: none; padding-inline-end: 3rem; }
-  .bb-select select:not(:disabled) { background: var(--beacon-color-surface); }
-  .bb-select > .bb-glyph {
-    position: absolute;
-    inset-inline-end: 1rem;
-    inset-block: 0;
-    margin-block: auto;
-    transform: rotate(90deg);
-    color: var(--beacon-color-muted);
-    pointer-events: none;
-  }
   .bb-choices { min-inline-size: 0; gap: var(--beacon-control-gap); }
   .bb-choice { display: block; cursor: pointer; }
   .bb-choice-body {
