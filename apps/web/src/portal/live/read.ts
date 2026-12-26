@@ -9,7 +9,7 @@ type LiveVisitRead = { visit: CustomerLiveVisit; serverTime: number } | { visit:
 export async function readCustomerLiveVisit(
   api: ApiClient, jobId: string, visitId: string, signal: AbortSignal, cursor?: string,
 ): Promise<LiveVisitRead> {
-  const result = await api.request(getVisitLiveRoute, { params: { id: visitId }, ...(cursor ? { query: { cursor } } : {}) }, { signal });
+  const result = await api.request(getVisitLiveRoute, { params: { id: visitId }, query: { ...(cursor ? { cursor } : {}), include: "actions" } }, { signal });
   if (!result.ok) return { visit: null, reason: isUnreachable(result.error) ? "unreachable" : "denied" };
   return "moments" in result.data && result.data.visitId === visitId && result.data.job.id === jobId
     ? { visit: result.data, serverTime: result.meta.serverTime } : { visit: null, reason: "denied" };

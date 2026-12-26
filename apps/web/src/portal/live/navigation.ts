@@ -9,9 +9,13 @@ export function liveVisitPath(jobId: string, visitId: string) {
   return `/portal/jobs/${encodeURIComponent(jobId)}/live?visit=${encodeURIComponent(visitId)}`;
 }
 
-/** Where this very visit is moved or cancelled, or null once the server would refuse both: after its booked start, or once work has begun. */
-export function manageVisitPath(jobId: string, { visitId, live: { status } }: Pick<CustomerLiveVisit, "visitId"> & { live: Pick<CustomerLiveVisit["live"], "status"> }, started: boolean) {
+/**
+ * Where this very visit is moved or cancelled, or null when the server would refuse both: after its booked start, once work
+ * has begun, or for a reader without the right. Job data does not carry `actions`; without them the rest decides.
+ */
+export function manageVisitPath(jobId: string, { visitId, live: { status }, actions }: Pick<CustomerLiveVisit, "visitId" | "actions"> & { live: Pick<CustomerLiveVisit["live"], "status"> }, started: boolean) {
   if (started || status === "working" || status === "paused" || status === "finished") return null;
+  if (actions && !actions.canCancelFeeFree && !actions.canRequestReschedule) return null;
   return `/portal/jobs/${encodeURIComponent(jobId)}/cancel?visit=${encodeURIComponent(visitId)}`;
 }
 

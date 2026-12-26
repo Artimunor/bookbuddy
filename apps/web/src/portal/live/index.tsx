@@ -42,7 +42,7 @@ function LiveVisit({ id, visitId }: { id: string; visitId: string | null }) {
   const open = !!visit && withinVisitTrip(visit.window, live.now);
   // The server decides by its own clock, so the booked start is waited for at the moment the device's clock will show then.
   const started = useArrivalExpired(visit ? visit.window.startsAt - serverAhead : undefined);
-  const manage = visit && manageVisitPath(id, visit, started);
+  const manage = visit?.actions && manageVisitPath(id, visit, started);
   const jobPath = `/portal/jobs/${encodeURIComponent(id)}`;
   const message = visit?.jobThreadId ? `/portal/messages/${encodeURIComponent(visit.jobThreadId)}` : null;
   const completion = status === "finished" ? `${jobPath}/completion` : null;

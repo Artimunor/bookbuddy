@@ -100,7 +100,7 @@ test("a Now card for the afternoon visit never reads or renders the unfinished m
     getLocale: () => "en", isCurrent: () => true, onSessionChanged: () => {},
     fetch: async (url) => {
       requested.push(url);
-      const data = url === "/api/v1/visits/visit-afternoon/live" ? afternoonVisit : morningVisit;
+      const data = url === "/api/v1/visits/visit-afternoon/live?include=actions" ? afternoonVisit : morningVisit;
       return Response.json({ ok: true, data, meta: { serverTime: now, requestId: "live-visit" } });
     },
   });
@@ -108,7 +108,7 @@ test("a Now card for the afternoon visit never reads or renders the unfinished m
   const visitId = href.searchParams.get("visit")!;
   const opened = await readCustomerLiveVisit(api, item.jobId, visitId, signal);
   expect(opened).toMatchObject({ visit: { visitId: "visit-afternoon", window: afternoonVisit.window }, serverTime: now });
-  expect(requested).toEqual(["/api/v1/visits/visit-afternoon/live"]);
+  expect(requested).toEqual(["/api/v1/visits/visit-afternoon/live?include=actions"]);
   expect(await readCustomerLiveVisit(api, item.jobId, visitId, signal, "next-page")).toEqual({ visit: null, reason: "denied" });
   expect(await readCustomerLiveVisit(api, "different-job", visitId, signal)).toEqual({ visit: null, reason: "denied" });
 });
@@ -146,4 +146,10 @@ test("a visit is moved or cancelled by its own id, and only while the server wou
     expect(path(status, true)).toBeNull();
   }
   for (const status of ["working", "paused", "finished"] as const) expect(path(status, false)).toBeNull();
+  const allowed = (canCancelFeeFree: boolean, canRequestReschedule: boolean, started = false) =>
+    manageVisitPath("job/1", { visitId, live: { status: "confirmed" }, actions: { canCancelFeeFree, canRequestReschedule } }, started);
+  expect(allowed(false, false)).toBeNull();
+  expect(allowed(true, false)).toBe(path("confirmed", false));
+  expect(allowed(false, true)).toBe(path("confirmed", false));
+  expect(allowed(true, true, true)).toBeNull();
 });

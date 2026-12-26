@@ -14,7 +14,8 @@ const visit = customerLiveVisitSchema.parse({
   moments: [{ id: "update-1", kind: "crew_confirmed", recordedAt: at, sharedByName: "Private Foreman" }],
   page: { hasMore: true, cursor: "older" },
 });
-const visitPath = "/api/v1/visits/visit-afternoon/live";
+const visitPath = "/api/v1/visits/visit-afternoon/live?include=actions";
+const olderPath = (cursor: string) => visitPath.replace("?", `?cursor=${cursor}&`);
 const meta = { serverTime: at, requestId: "live-read" };
 
 function setup() {
@@ -77,7 +78,7 @@ test.each([403, 404])("foreground hides visit details until the exact visit is r
     oldPage.response.resolve(Response.json({ ok: true, data: visit, meta }));
     await more;
     expect(read.snapshot()).toMatchObject({ visit: null, failed: true });
-    expect(urls).toEqual([visitPath, `${visitPath}?cursor=older`, visitPath]);
+    expect(urls).toEqual([visitPath, olderPath("older"), visitPath]);
   } finally { stop(); }
 });
 
@@ -155,7 +156,7 @@ test("More adopts its live summary and coalesces in-flight hints into one reconc
   read.hint();
   read.hint();
   read.hint();
-  expect(urls).toEqual([visitPath, `${visitPath}?cursor=older`]);
+  expect(urls).toEqual([visitPath, olderPath("older")]);
   const olderMoment = { ...visit.moments[0], id: "update-older", recordedAt: at - 2 };
   const reconciliation = nextRequest();
   request.response.resolve(Response.json({ ok: true, meta, data: {
@@ -180,7 +181,7 @@ test("More adopts its live summary and coalesces in-flight hints into one reconc
     moments: [newMoment, refreshedMoment, displacedMoment, olderMoment],
     page: { hasMore: false, cursor: null },
   });
-  expect(urls).toEqual([visitPath, `${visitPath}?cursor=older`, visitPath]);
+  expect(urls).toEqual([visitPath, olderPath("older"), visitPath]);
 });
 
 test("More fills the gap when 51 new moments arrive over a fully loaded history", async () => {
@@ -219,7 +220,7 @@ test("More fills the gap when 51 new moments arrive over a fully loaded history"
   expect(read.snapshot().visit).toMatchObject({
     moments, page: { hasMore: false, cursor: null },
   });
-  expect(urls).toEqual([visitPath, `${visitPath}?cursor=old-tail`, visitPath, `${visitPath}?cursor=new-gap`, `${visitPath}?cursor=new-tail`]);
+  expect(urls).toEqual([visitPath, olderPath("old-tail"), visitPath, olderPath("new-gap"), olderPath("new-tail")]);
 });
 
 test("an unreachable server keeps the visit and its map, and a refusal removes both", async () => {
