@@ -141,7 +141,7 @@ async function fixture(pairs?: string) {
     VALUES ('request', ?, ?, 'es', ?, 'google', 'nmt', 1)`).bind(request, locale, JSON.stringify({ text })).run();
   const translationWork = async () => (await db.prepare(`SELECT dedupe_key FROM effect_outbox
     WHERE kind = 'document_translation' ORDER BY dedupe_key`).all<{ dedupe_key: string }>()).results.map(({ dedupe_key }) => dedupe_key);
-  return { db, call, job, notices, submit, stagePhoto, readMedia, reads, translate, translationWork };
+  return { db, env, call, job, notices, submit, stagePhoto, readMedia, reads, translate, translationWork };
 }
 
 const command = (operationId: string) => ({ operationId, payload: {} });
@@ -931,15 +931,21 @@ async function supportMail(reply = () => Response.json({ id: "mail-id" })) {
     sent.push({ key: new Headers(init.headers).get("Idempotency-Key")!, body: JSON.parse(init.body as string) });
     return reply();
   }) as unknown as typeof fetch);
-  const env = { DB: f.db, EFFECTS_ENCRYPTION_KEY: "A".repeat(43), MAIL_TRANSPORT: "resend", MAIL_FROM: "mail@example.test",
-    RESEND_API_KEY: "re_test", SUPPORT_EMAIL: "support@example.test" } as unknown as Bindings;
+  const env = Object.assign(f.env, { MAIL_TRANSPORT: "resend", MAIL_FROM: "mail@example.test", RESEND_API_KEY: "re_test",
+    SUPPORT_EMAIL: "support@example.test" });
   async function submit(actor: "customer" | null, payload: { message: string; replyEmail?: string }, operationId = "help") {
     const result = resultSchema(submitSupportRoute.output).parse((await f.call("/support", actor, { operationId, payload: { kind: "access", ...payload } })).body);
     if (!result.ok) throw new Error(JSON.stringify(result));
     return result.data.reference;
   }
+  // Stored directly, because intake limits how many one person sends.
+  const stack = (count: number, at = tuesday) => f.db.batch(Array.from({ length: count }, (_, i) => String(i + 1).padStart(3, "0")).flatMap((n) => [
+    f.db.prepare("INSERT INTO support_cases (id, kind, state, message, received_at) VALUES (?, 'access', 'open', 'Help', ?)").bind(`case-${n}`, at),
+    f.db.prepare(`INSERT INTO effect_outbox (id, kind, dedupe_key, resource_ref, due_at, state, expires_at)
+      VALUES (?, 'support_intake', ?, ?, ?, 'pending', ?)`).bind(crypto.randomUUID(), `support_intake:case-${n}`, `case-${n}`, at, at + 7 * 24 * hour),
+  ]));
   return {
-    db: f.db, env, sent, submit,
+    db: f.db, env, sent, submit, stack, call: f.call,
     run: () => runEffectBatch(env, null, Date.now()),
     later() { clock.mockReturnValue(Date.now() + 60_000); },
     // Runs the minute sweeps until the time is up, without the ones that find nothing due.
@@ -1126,4 +1132,20 @@ test("without a usable SUPPORT_EMAIL a support message fails in the ledger and n
       expect(await f.outcome()).toEqual({ state: "failed", attempts: ["failed"] });
     } finally { f.close(); }
   }
+});
+
+test("sign-in codes are claimed and sent before support messages that waited longer", async () => {
+  const f = await supportMail();
+  try {
+    await f.stack(20);
+    f.later();
+    for (const email of ["first@example.test", "second@example.test"]) {
+      const start = { email, deviceId: "device", transport: "native" } as unknown as Parameters<typeof f.call>[2];
+      expect((await f.call("/auth/email/start", null, start, false)).status).toBe(200);
+    }
+    await f.run();
+    expect(f.sent).toHaveLength(16);
+    expect(f.sent.slice(0, 2).map(({ body }) => body.to[0]).sort()).toEqual(["first@example.test", "second@example.test"]);
+    expect(f.sent.slice(2).every(({ body }) => body.to[0] === "support@example.test")).toBe(true);
+  } finally { f.close(); }
 });

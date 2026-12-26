@@ -49,6 +49,7 @@ const mailHandlers: readonly EffectHandler[] = [otpEmailEffect, invitationMailEf
 const mailKinds = mailHandlers.map(({ kind }) => `'${kind}'`).join(", ");
 const persistentMail = mailHandlers.filter((h) => h.retryGaps);
 const persistentKinds = persistentMail.map(({ kind }) => `'${kind}'`).join(", ");
+const persistentEligible = `CASE e.kind ${persistentMail.map((h) => `WHEN '${h.kind}' THEN (${h.eligible})`).join(" ")} END`;
 const storedMailKinds = mailHandlers.filter((h) => !h.claimResource).map(({ kind }) => `'${kind}'`).join(", ");
 const mailByKind = new Map(mailHandlers.map((handler) => [handler.kind, handler]));
 const mailEligible = `CASE e.kind ${mailHandlers.map((h) => `WHEN '${h.kind}' THEN (${h.eligible})`).join(" ")} ELSE 0 END`;
@@ -120,10 +121,17 @@ export async function runEffectBatch(env: Bindings, keys: readonly string[] | nu
           AND (e.expires_at <= ? OR NOT (${eligible})) ORDER BY e.due_at, e.id LIMIT ${maxClaim})
       UPDATE effect_outbox SET state = skipped.next_state, resource_ref = ${scrub}
       FROM skipped WHERE effect_outbox.id = skipped.id`).bind(now, steward, ...keyArgs, now, now),
-    db.prepare(`${claimClock}, due AS MATERIALIZED (
+    // Persistent mail takes only the places that nothing else needs: a sign-in code cannot wait behind it.
+    db.prepare(`${claimClock}, prompt AS MATERIALIZED (
         SELECT e.id, e.kind, e.due_at, e.expires_at, e.resource_ref, e.push_cursor FROM effect_outbox e
-        WHERE e.state = 'pending' AND ${target} AND e.due_at <= ? AND e.expires_at > ? AND (${eligible})
+        WHERE e.state = 'pending' AND ${target} AND e.kind NOT IN (${persistentKinds}) AND e.due_at <= ? AND e.expires_at > ? AND (${eligible})
         ORDER BY e.due_at, e.id LIMIT ${maxClaim}
+      ), due AS MATERIALIZED (
+        SELECT * FROM prompt UNION ALL SELECT * FROM (
+          SELECT e.id, e.kind, e.due_at, e.expires_at, e.resource_ref, e.push_cursor FROM effect_outbox e
+          WHERE e.state = 'pending' AND ${target} AND e.kind IN (${persistentKinds}) AND e.due_at <= ? AND e.expires_at > ? AND (${persistentEligible})
+          ORDER BY e.due_at, e.rowid LIMIT max(0, min(${maxClaim} - (SELECT count(*) FROM prompt),
+            ${maxMailClaim} - (SELECT count(*) FROM prompt WHERE kind IN (${mailKinds})))))
       ), mail_due AS (
         SELECT id FROM due WHERE kind IN (${mailKinds}) ORDER BY due_at, id LIMIT ${maxMailClaim}
       ), ${pushPrefixes(mailAndPushSlots)}, attempts AS MATERIALIZED (
@@ -136,13 +144,13 @@ export async function runEffectBatch(env: Bindings, keys: readonly string[] | nu
       )
       INSERT INTO effect_claims (effect_id, attempt, claim_id, fence, claimed_at, lease_until, started_at, push_through)
       SELECT id, attempt, ?, attempt, ?, min(expires_at, ?), CASE WHEN through IS NOT NULL THEN (SELECT at FROM clock) END, through FROM attempts`)
-      .bind(now, steward, ...keyArgs, now, now, claim, now, now + leaseMs),
+      .bind(now, steward, ...keyArgs, now, now, ...keyArgs, now, now, claim, now, now + leaseMs),
     db.prepare(`UPDATE effect_outbox SET state = 'claimed'
       WHERE state = 'pending' AND id IN (SELECT effect_id FROM effect_claims WHERE claim_id = ?)`).bind(claim),
     recoverTranslations(db, target, keyArgs, 2 * maxClaim),
     db.prepare(`${effectClock} SELECT e.id, e.kind, c.attempt, c.lease_until, e.dedupe_key, ${claimResource} AS resource_ref
       FROM effect_claims c JOIN effect_outbox e ON e.id = c.effect_id
-      WHERE c.claim_id = ? AND e.state = 'claimed' ORDER BY e.due_at, e.id`).bind(now, claim),
+      WHERE c.claim_id = ? AND e.state = 'claimed' ORDER BY e.kind IN (${persistentKinds}), e.due_at, e.id`).bind(now, claim),
   ]);
   const claimed = claimResults.at(-1)?.results as ClaimedRow[] | undefined;
   const recovered = claimResults.at(-2)?.results as TranslationThread[] ?? [];
