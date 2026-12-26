@@ -10,8 +10,8 @@ export function liveVisitPath(jobId: string, visitId: string) {
 }
 
 /** Where this very visit is moved or cancelled, or null once the server would refuse both: after its booked start, or once work has begun. */
-export function manageVisitPath(jobId: string, { visitId, window, live: { status } }: Pick<CustomerLiveVisit, "visitId" | "window"> & { live: Pick<CustomerLiveVisit["live"], "status"> }, now: number) {
-  if (now >= window.startsAt || status === "working" || status === "paused" || status === "finished") return null;
+export function manageVisitPath(jobId: string, { visitId, live: { status } }: Pick<CustomerLiveVisit, "visitId"> & { live: Pick<CustomerLiveVisit["live"], "status"> }, started: boolean) {
+  if (started || status === "working" || status === "paused" || status === "finished") return null;
   return `/portal/jobs/${encodeURIComponent(jobId)}/cancel?visit=${encodeURIComponent(visitId)}`;
 }
 

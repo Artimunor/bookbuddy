@@ -26,7 +26,7 @@ export function Live() {
 
 function LiveVisit({ id, visitId }: { id: string; visitId: string | null }) {
   const { t, locale, api } = usePortal();
-  const [{ visit, failed, loading, canSubscribe }, read, live] = useLiveVisitRead(api, id, visitId);
+  const [{ visit, failed, loading, canSubscribe, serverAhead = 0 }, read, live] = useLiveVisitRead(api, id, visitId);
   useLiveHints(visitId && canSubscribe ? { kind: "customer-visit", opaqueId: visitId } : null, {
     onHint: read.hint, onPosition: read.live.receive, onUnavailable: read.hint, onScopeClosed: read.reauthorize,
   });
@@ -40,8 +40,9 @@ function LiveVisit({ id, visitId }: { id: string; visitId: string | null }) {
   });
   const status = visit?.live.status;
   const open = !!visit && withinVisitTrip(visit.window, live.now);
-  const started = useArrivalExpired(visit?.window.startsAt);
-  const manage = visit && manageVisitPath(id, visit, started ? Math.max(live.now, visit.window.startsAt) : live.now);
+  // The server decides by its own clock, so the booked start is waited for at the moment the device's clock will show then.
+  const started = useArrivalExpired(visit ? visit.window.startsAt - serverAhead : undefined);
+  const manage = visit && manageVisitPath(id, visit, started);
   const jobPath = `/portal/jobs/${encodeURIComponent(id)}`;
   const message = visit?.jobThreadId ? `/portal/messages/${encodeURIComponent(visit.jobThreadId)}` : null;
   const completion = status === "finished" ? `${jobPath}/completion` : null;

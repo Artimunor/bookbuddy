@@ -20,6 +20,8 @@ type LiveReadState = {
   failed: boolean;
   loading: boolean;
   canSubscribe: boolean;
+  /** How far the server's clock is ahead of the device's, as of the read that brought `visit`. */
+  serverAhead?: number;
 };
 
 const empty: LiveReadState = { visit: null, failed: false, loading: false, canSubscribe: false };
@@ -72,7 +74,7 @@ export function createLiveVisitRead(api: ApiClient, jobId: string, visitId: stri
     if (!cursor) headSize = page?.moments.length ?? 0;
     if (read.visit) live.adopt(read.visit.arrivalMap ?? null, read.serverTime, visitTripRange(read.visit.window));
     else live.clear();
-    publish({ visit, failed: !visit, loading: false, canSubscribe: !!visit });
+    publish({ visit, failed: !visit, loading: false, canSubscribe: !!visit, serverAhead: read.visit ? read.serverTime - Date.now() : undefined });
     if (queued && visit) void load();
   }
 

@@ -273,3 +273,16 @@ test("a position moves the marker without a read, and an unknown marker reads on
   await asked;
   expect(urls).toEqual([visitPath, visitPath]);
 });
+
+test.each([-3_600_000, 0, 3_600_000])("a device clock that is wrong by %s ms still reaches the booked start when the server does", async (wrong) => {
+  const { read, nextRequest } = setup();
+  const serverTime = visit.window.startsAt - 60_000;
+  const now = spyOn(Date, "now").mockReturnValue(serverTime + wrong);
+  try {
+    const request = nextRequest();
+    const loaded = read.load();
+    (await request).response.resolve(Response.json({ ok: true, data: visit, meta: { ...meta, serverTime } }));
+    await loaded;
+    expect(visit.window.startsAt - read.snapshot().serverAhead!).toBe(serverTime + wrong + 60_000);
+  } finally { now.mockRestore(); }
+});

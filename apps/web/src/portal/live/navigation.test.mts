@@ -139,12 +139,11 @@ test("Job Home quiets the arrival band at the deadline without claiming an arriv
 });
 
 test("a visit is moved or cancelled by its own id, and only while the server would accept it", () => {
-  const { visitId, window } = customerLiveVisitSchema.parse(afternoonVisit);
-  const path = (status: Parameters<typeof manageVisitPath>[1]["live"]["status"], now: number) => manageVisitPath("job/1", { visitId, window, live: { status } }, now);
-  const before = window.startsAt - 1;
+  const { visitId } = customerLiveVisitSchema.parse(afternoonVisit);
+  const path = (status: Parameters<typeof manageVisitPath>[1]["live"]["status"], started: boolean) => manageVisitPath("job/1", { visitId, live: { status } }, started);
   for (const status of [null, "confirmed", "on_the_way", "on_site", "cover_arranging", "no_crew_available"] as const) {
-    expect(path(status, before)).toBe(`/portal/jobs/job%2F1/cancel?visit=${encodeURIComponent(visitId)}`);
-    expect(path(status, window.startsAt)).toBeNull();
+    expect(path(status, false)).toBe(`/portal/jobs/job%2F1/cancel?visit=${encodeURIComponent(visitId)}`);
+    expect(path(status, true)).toBeNull();
   }
-  for (const status of ["working", "paused", "finished"] as const) expect(path(status, before)).toBeNull();
+  for (const status of ["working", "paused", "finished"] as const) expect(path(status, false)).toBeNull();
 });
