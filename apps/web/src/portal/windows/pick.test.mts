@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { JobWindows } from "@plannearby/api-contract";
-import { otherVisits, pickVisit, replyDeadlines, visitExit } from "./pick";
+import { bookingStage, otherVisits, pickVisit, replyDeadlines, visitExit } from "./pick";
 
 type Offer = JobWindows["visits"][number]["offeredWindows"][number];
 const offer = (id: string, expiresAt = 1, confirmationMode: Offer["confirmationMode"] = "booking") => ({ id, expiresAt, confirmationMode }) as unknown as Offer;
@@ -58,4 +58,15 @@ test("with one visit under way, the job's other visits that can still be acted o
   expect(others("today")).toEqual(["tomorrow", "proposed"]);
   expect(others("tomorrow")).toEqual(["proposed"]);
   expect(otherVisits(job, null)).toEqual([]);
+});
+
+test("a finished visit and one whose day is over are past, not booked; the same day it is only no longer ahead", () => {
+  const at = (time: string) => Date.parse(`2026-11-${time}:00Z`);
+  const window = { startsAt: at("24T09:00"), endsAt: at("24T10:00") };
+  const stage = (state: string, now: number) => bookingStage({ state, bookedWindow: window } as unknown as JobWindows["visits"][number], "Europe/Madrid", now);
+  expect(stage("booked", at("24T09:59"))).toBe("ahead");
+  expect(stage("booked", at("24T10:00"))).toBe("due");
+  expect(stage("booked", at("24T22:59"))).toBe("due");
+  expect(stage("booked", at("24T23:00"))).toBe("past");
+  expect(stage("finished", at("24T09:30"))).toBe("past");
 });

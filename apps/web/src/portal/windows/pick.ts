@@ -1,5 +1,6 @@
 import type { JobWindows } from "@plannearby/api-contract";
 import { manageOptions } from "../cancel/options";
+import { visitOnSiteDay } from "../live/navigation";
 import { currentVisit } from "./common";
 
 type Visit = JobWindows["visits"][number];
@@ -20,6 +21,16 @@ export function visitExit(visit: Visit | null, withdrawable: boolean): "manage" 
 /** The page shows one visit and the job page links to one, so any other visit with something left to do is only found from here. */
 export function otherVisits(data: JobWindows | null, shown: Visit | null): Visit[] {
   return shown && data ? data.visits.filter((visit) => visit.id !== shown.id && manageOptions(visit).length > 0) : [];
+}
+
+/**
+ * How a booked window stands on the server's clock. Once it is over the crew may still be at work, which this page cannot tell,
+ * so the visit counts as past only when the server calls it finished or the day at the site has gone by.
+ */
+export function bookingStage({ state, bookedWindow }: Pick<Visit, "state" | "bookedWindow">, siteZone: string, now: number): "ahead" | "due" | "past" {
+  if (state === "finished") return "past";
+  if (!bookedWindow || now < bookedWindow.endsAt) return "ahead";
+  return visitOnSiteDay(bookedWindow, siteZone, now) ? "due" : "past";
 }
 
 /** Deadlines only for windows this reader can confirm; `shared` when one line can speak for all of them. */

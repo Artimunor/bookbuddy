@@ -6,11 +6,11 @@ import "../quote/styles.css";
 import { usePendingOperation } from "../session/pending-operation";
 import { PendingReceiptNotice } from "../session/pending-receipt";
 import { currentVisit, useWindows } from "./common";
-import { otherVisits, pickVisit, replyDeadlines, visitExit } from "./pick";
+import { bookingStage, otherVisits, pickVisit, replyDeadlines, visitExit } from "./pick";
 
 export function Windows() {
   const { id = "" } = useParams(); const [search] = useSearchParams(); const { t, locale } = usePortal(); const times = useTimes();
-  const { data, setData, schedule, failed, refresh } = useWindows(id);
+  const { data, setData, serverAhead, schedule, failed, refresh } = useWindows(id);
   // Once a window is confirmed its link no longer matches an offer, so the visit found first stays: the page must not jump to another one.
   const opened = useRef<{ link: string; visit: string } | null>(null); const link = `${id}?${search}`;
   const { visit, gone } = pickVisit(data, search.get("visit") ?? (opened.current?.link === link ? opened.current.visit : null), search.get("window"));
@@ -26,6 +26,7 @@ export function Windows() {
   useEffect(() => { if (!taken && visit?.offeredWindows.length === 1 && visit.offeredWindows[0]?.confirmationMode) setSelection(visit.offeredWindows[0].id); }, [visit?.id, visit?.revision, taken]);
   const windows = visit?.offeredWindows ?? []; const selected = windows.find(w => w.id === selection); const booked = visit?.bookedWindow; const busy = command.state === "sending" || command.state === "checking";
   const action = booked ? t("web.portal.schedule.acceptWindow") : t("web.portal.schedule.confirmWindow");
+  const stage = visit && data ? bookingStage(visit, data.siteZone, Date.now() + serverAhead) : null;
   const others = otherVisits(data, visit);
   const exit = visitExit(visit, !!data?.withdrawalQuoteVersionId);
   const manage = `/portal/jobs/${encodeURIComponent(id)}/cancel${visit ? `?visit=${encodeURIComponent(visit.id)}` : ""}`;
@@ -39,8 +40,8 @@ export function Windows() {
   ];
   return <Frame title={(booked && !proposed) || visit?.state === "cancelled" ? t("web.portal.schedule.yourVisit") : t("web.portal.schedule.windows")} back={{ to: `/portal/jobs/${encodeURIComponent(id)}`, label: t("web.portal.closeout.back") }}
     context={data && `${jobTitle(t,data.job.title,data.job.reference)} · ${data.job.reference}`}
-    status={!booked ? undefined : booked.crewAvailability === "no_crew_available" ? { label: t("web.portal.schedule.noCrew"), tone: "critical" }
-      : proposed ? undefined : { label: t("web.portal.work.eventVisitBooked"), tone: "success", glyph: "calendar" }}
+    status={!booked ? undefined : stage === "past" ? { label: t("web.portal.schedule.pastVisit"), glyph: "clock" } : booked.crewAvailability === "no_crew_available" ? { label: t("web.portal.schedule.noCrew"), tone: "critical" }
+      : proposed || stage === "due" ? undefined : { label: t("web.portal.work.eventVisitBooked"), tone: "success", glyph: "calendar" }}
     asideFirst={!!booked && proposed}
     aside={facts && ((booked && proposed) || facts.length > 0) && <section className="bb-card decision-panel" aria-label={t("web.portal.hub.details")}>
       <FactList stacked items={[...(booked && proposed ? [{ label: t("web.portal.schedule.current"), value: <PortalClock at={booked.startsAt} end={booked.endsAt} zone={data!.siteZone} /> }] : []), ...facts]} />
@@ -55,7 +56,7 @@ export function Windows() {
     {data && <>
       {booked && !proposed && <Card>
         <p className="decision-when"><TwoClock {...times.clock(booked.startsAt, data.siteZone, { end: booked.endsAt })} size="display" /></p>
-        <p className="mt-2">{t("web.portal.schedule.arrivalNote")}</p>
+        <p className="mt-2">{stage === "ahead" ? t("web.portal.schedule.arrivalNote") : t("web.portal.schedule.arrivalPast")}</p>
       </Card>}
       {requested && <StatusBanner title={t("web.portal.schedule.requested")} detail={t("web.portal.schedule.replyBy", { time: times.text(requested.replyBy, data.siteZone) })} />}
       {proposed && <div className="decision-times">
