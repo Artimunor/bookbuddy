@@ -9,7 +9,6 @@ export const mediaLimits = {
   voiceBytes: 800_000,
   voiceDurationMs: 90_000,
   pendingBytes: 100 * 1024 * 1024,
-  parts: 20, // Up to 100 MiB with non-final R2 parts of at least 5 MiB.
 } as const;
 
 export const mediaCallerSchema = z.enum(["request", "chat", "progress", "update", "quote", "change", "completion", "case"]);
@@ -28,12 +27,6 @@ const voice = z.strictObject({
 export const mediaFileSchema = z.discriminatedUnion("kind", [photo, voice]);
 
 const uploadGeneration = z.int().positive();
-const partNumber = z.int().min(1).max(mediaLimits.parts);
-const partNumbers = z.array(partNumber).max(mediaLimits.parts).refine((parts) => new Set(parts).size === parts.length);
-const eTag = z.string().min(1).max(128).regex(/^[\x21-\x7e]+$/);
-const completedPart = z.strictObject({ partNumber, etag: eTag });
-const completedParts = z.array(completedPart).max(mediaLimits.parts)
-  .refine((parts) => new Set(parts.map((part) => part.partNumber)).size === parts.length);
 const signedUrl = z.union([z.url({ protocol: /^https$/ }),
   z.url({ protocol: /^http$/, hostname: /^(?:localhost|127\.0\.0\.1)$/ })]); // Local development has no TLS.
 const reservation = z.strictObject({ attachmentId: attachmentIdSchema, uploadGeneration });
@@ -50,10 +43,7 @@ const grantFile = z.strictObject({
   attachmentId: attachmentIdSchema,
   file: mediaFileSchema,
   // New IDs reserve once; a refresh fences the already-known generation.
-  refresh: z.strictObject({
-    uploadGeneration,
-    missingPartNumbers: partNumbers.refine((parts) => parts.length > 0).optional(),
-  }).optional(),
+  refresh: z.strictObject({ uploadGeneration }).optional(),
 });
 const grantsInput = z.strictObject({ ...stage, scope: mediaScopeSchema, files: batch(grantFile) })
   .refine(({ scope, files }) => {
@@ -68,24 +58,14 @@ const grantsInput = z.strictObject({ ...stage, scope: mediaScopeSchema, files: b
     }
   }, { path: ["files"], error: "Media count or kind exceeds the caller's limit" });
 
-const uploadPart = z.strictObject({
-  partNumber, url: signedUrl, offset: z.int().nonnegative(), bytes: z.int().positive(),
+export const mediaUploadGrantSchema = z.strictObject({
+  kind: z.literal("single"), method: z.literal("PUT"), url: signedUrl, expiresAt: timestampSchema,
+  headers: z.strictObject({
+    "If-None-Match": z.literal("*"),
+    "Content-Type": z.union([photoMime, voiceMime]),
+    "Cache-Control": z.literal("private, no-store"),
+  }),
 });
-export const mediaUploadGrantSchema = z.discriminatedUnion("kind", [
-  z.strictObject({
-    kind: z.literal("single"), method: z.literal("PUT"), url: signedUrl, expiresAt: timestampSchema,
-    headers: z.strictObject({
-      "If-None-Match": z.literal("*"),
-      "Content-Type": z.union([photoMime, voiceMime]),
-      "Cache-Control": z.literal("private, no-store"),
-    }),
-  }),
-  z.strictObject({
-    kind: z.literal("multipart"), method: z.literal("PUT"), expiresAt: timestampSchema,
-    parts: z.array(uploadPart).min(1).max(mediaLimits.parts)
-      .refine((parts) => new Set(parts.map((part) => part.partNumber)).size === parts.length),
-  }),
-]);
 const grantOutcome = z.discriminatedUnion("state", [
   reservation.extend({ state: z.literal("uploading"), grant: mediaUploadGrantSchema }),
   reservation.extend({ state: otherStates }),
@@ -98,10 +78,7 @@ export const createMediaGrantsRoute = defineRoute({
   output: z.strictObject({ ...stage, grants: z.array(grantOutcome).max(mediaLimits.batch) }),
 });
 
-const settlement = z.discriminatedUnion("kind", [
-  reservation.extend({ kind: z.literal("single") }),
-  reservation.extend({ kind: z.literal("multipart"), parts: completedParts.refine((parts) => parts.length > 0) }),
-]);
+const settlement = reservation.extend({ kind: z.literal("single") });
 export const settleMediaRoute = defineRoute({
   method: "POST", path: "/media/settle", auth: "context",
   // Already-ready IDs replay their acknowledgements without R2; other files are settled in one batch.
@@ -130,16 +107,14 @@ export const createMediaReadGrantsRoute = defineRoute({
 const recovery = z.discriminatedUnion("state", [
   reservation.extend({
     state: z.literal("uploading"),
-    transfer: z.discriminatedUnion("kind", [
-      z.strictObject({ kind: z.literal("single"), object: z.literal("missing") }),
-      z.strictObject({ kind: z.literal("multipart"), completedParts, missingPartNumbers: partNumbers }),
-    ]),
+    transfer: z.strictObject({ kind: z.literal("single"), object: z.literal("missing") }),
   }),
   reservation.extend({ state: otherStates }),
 ]);
 export const recoverMediaRoute = defineRoute({
   method: "POST", path: "/media/recover", auth: "context",
   // For an ambiguous transfer only. Probe a known reservation, never list a bucket or duplicate a known OS task.
+  // Phones send and may have stored any of the three answers to `unknown`; all of them mean the one PUT.
   input: z.strictObject({ body: z.strictObject({
     ...stage, files: batch(reservation.extend({ unknown: z.enum(["put", "parts", "completion"]) })),
   }) }),

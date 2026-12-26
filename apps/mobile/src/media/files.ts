@@ -26,12 +26,11 @@ export const transferFiles: TransferFiles = {
   async erase(uri) {
     if (stagedFiles.delete(uri)) URL.revokeObjectURL(uri);
   },
-  async put(uri, { url, headers, offset, bytes, signal }) {
-    const blob = stagedFiles.get(uri);
-    if (!blob || offset < 0 || bytes <= 0 || offset + bytes > blob.size) throw new Error("Invalid file range for media PUT");
-    const body = offset === 0 && bytes === blob.size ? blob : blob.slice(offset, offset + bytes);
+  async put(uri, { url, headers, bytes, signal }) {
+    const body = stagedFiles.get(uri);
+    if (body?.size !== bytes) throw new Error("Staged file changed before its PUT");
     const init: RequestInit & { redirect: "error" } = { method: "PUT", headers, body, signal, credentials: "omit", redirect: "error" };
-    const response = await fetch(url, init);
-    return { status: response.status, etag: response.headers.get("ETag") ?? undefined };
+    const { status } = await fetch(url, init);
+    return { status };
   },
 };

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import {
-  appendThreadEntriesRoute, chatEntryProjectionSchema, createMediaGrantsRoute, mediaUploadGrantSchema, settleMediaRoute,
+  appendThreadEntriesRoute, chatEntryProjectionSchema, mediaUploadGrantSchema,
 } from "@plannearby/api-contract";
 import { createTestD1 } from "./d1";
 import type { TestD1 } from "./d1";
@@ -124,25 +124,14 @@ test("chat accepts at most eight queued operations and never replaces the origin
     preferredTranslation: { state: "ready", targetLocale: "en", text: "Hello", producedAt: 2 } }).success).toBe(false);
 });
 
-test("media contracts enforce conditional PUT and batch distinct missing and completed parts", () => {
+test("an upload grant is a conditional PUT over TLS, except on this machine", () => {
   const url = "https://private.example.test/upload";
   const headers = { "Content-Type": "image/jpeg", "Cache-Control": "private, no-store" };
   const put = { kind: "single", method: "PUT", expiresAt: 100, url };
   expect(mediaUploadGrantSchema.safeParse({ ...put, headers }).success).toBe(false);
   expect(mediaUploadGrantSchema.safeParse({ ...put, headers: { ...headers, "If-None-Match": "*" } }).success).toBe(true);
-  const refresh = (missingPartNumbers: number[]) => ({ body: {
-    stageId: "stage", scope: { caller: "chat", parentScopeId: "thread" }, files: [{
-      attachmentId: "photo", file: { kind: "photo", mime: "image/jpeg", bytes: 100 },
-      refresh: { uploadGeneration: 3, missingPartNumbers },
-    }],
-  } });
-  expect(createMediaGrantsRoute.input.safeParse(refresh([1, 2])).success).toBe(true);
-  expect(createMediaGrantsRoute.input.safeParse(refresh([2, 2])).success).toBe(false);
-  const settle = (partNumbers: number[]) => ({ body: {
-    stageId: "stage", files: [{ attachmentId: "photo", uploadGeneration: 3, kind: "multipart",
-      parts: partNumbers.map((partNumber) => ({ partNumber, etag: '"received"' })),
-    }, { attachmentId: "single", uploadGeneration: 1, kind: "single" }],
-  } });
-  expect(settleMediaRoute.input.safeParse(settle([1, 2])).success).toBe(true);
-  expect(settleMediaRoute.input.safeParse(settle([1, 1])).success).toBe(false);
+  for (const [origin, allowed] of [["http://localhost:8787", true], ["http://127.0.0.1:8787", true],
+    ["http://private.example.test", false], ["http://localhost.example.test", false]] as const) {
+    expect(mediaUploadGrantSchema.safeParse({ ...put, url: `${origin}/upload`, headers: { ...headers, "If-None-Match": "*" } }).success).toBe(allowed);
+  }
 });

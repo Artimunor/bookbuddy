@@ -1,6 +1,6 @@
 import type { AttachmentId, MediaScope, MediaStageId, MediaTransfer, MediaTransferState } from "../media/types";
 
-type MediaTransferValue = Pick<MediaTransfer, "file" | "operationId" | "started" | "generation" | "probe" | "settlement" | "completedParts" | "terminal">;
+type MediaTransferValue = Pick<MediaTransfer, "file" | "operationId" | "started" | "generation" | "probe" | "settlement" | "terminal">;
 type MediaTransferColumns = {
   attachment_id: AttachmentId;
   stage_id: MediaStageId;

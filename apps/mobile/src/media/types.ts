@@ -5,8 +5,8 @@ export type AttachmentId = OpaqueId<"attachment">;
 export type MediaStageId = OpaqueId<"media_stage">;
 export type MediaScope = { caller: MediaCaller; parentScopeId: string };
 export type MediaTransferState = "queued" | "uploading" | "verifying" | "ready" | "failed";
+/** Only "put" is written now; the others may be stored on phones. */
 export type RecoveryProbe = "put" | "parts" | "completion";
-export type CompletedPart = Extract<MediaSettlement, { kind: "multipart" }>["parts"][number];
 export type MediaCancellation = { attachmentId: AttachmentId; stageId: MediaStageId; generation: number; probe: RecoveryProbe };
 
 export type TransferProgress = {
@@ -17,7 +17,6 @@ export type TransferProgress = {
   generation: number | null;
   probe: RecoveryProbe | null;
   settlement: MediaSettlement | null;
-  completedParts: CompletedPart[];
   terminal: boolean;
   /** A committed journal row whose private copy is not yet ready for use. */
   staging?: boolean;

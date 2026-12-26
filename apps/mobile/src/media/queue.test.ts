@@ -14,7 +14,7 @@ import { isSentDraft, photoResizeTarget } from "./types";
 
 const stageId = mediaStageIdSchema.parse("media-stage-test");
 const photo = { kind: "photo", mime: "image/jpeg", bytes: 1_800 } as const;
-const multipartPhoto = { ...photo, bytes: 4 * 1024 * 1024 + 1 } as const;
+const largePhoto = { ...photo, bytes: 4 * 1024 * 1024 + 1 } as const;
 const signed = "https://storage.example.test/object";
 const single = { kind: "single", method: "PUT", url: signed, expiresAt: 4_000,
   headers: { "If-None-Match": "*", "Content-Type": "image/jpeg", "Cache-Control": "private, no-store" } } as const;
@@ -140,39 +140,39 @@ test("retry after an ambiguous PUT reuses the live grant only if recovery proves
   database.close();
 });
 
-test("multipart completion keeps a durable receipt and probes once instead of repeating an unknown completion", async () => {
+test("an unknown settlement keeps a durable receipt and probes once instead of settling or sending again", async () => {
   const { repository: repo, database } = await testRepository();
-  const id = await staged(repo, "multipart-photo", multipartPhoto);
+  const id = await staged(repo, "large-photo", largePhoto);
   const events: string[] = [];
+  const settlement = { attachmentId: id, uploadGeneration: 1, kind: "single" };
   const queue = new MediaQueue(repo, {
     async createGrants() {
       events.push("grant");
-      return ok({ stageId, grants: [{ attachmentId: id, state: "uploading", uploadGeneration: 1,
-        grant: { kind: "multipart", method: "PUT", expiresAt: 4_000, parts: [{ partNumber: 1, url: signed, offset: 0, bytes: multipartPhoto.bytes }] } }] });
+      return ok({ stageId, grants: [{ attachmentId: id, state: "uploading", uploadGeneration: 1, grant: single }] });
     },
     async settle(body) {
       events.push("settle");
-      expect(body.files).toEqual([{ attachmentId: id, uploadGeneration: 1, kind: "multipart", parts: [{ partNumber: 1, etag: '"part-etag"' }] }]);
+      expect(body.files).toEqual([settlement]);
       return unknown;
     },
     async recover(body) {
       events.push("recover");
-      expect(body.files).toEqual([{ attachmentId: id, uploadGeneration: 1, unknown: "completion" }]);
+      expect(body.files).toEqual([{ attachmentId: id, uploadGeneration: 1, unknown: "put" }]);
       return ok({ stageId, files: [{ attachmentId: id, uploadGeneration: 1, ...ready }] });
     },
   }, {
-    size: () => multipartPhoto.bytes,
-    async put(_uri, { offset, bytes }) {
-      events.push("put-part");
-      expect([offset, bytes]).toEqual([0, multipartPhoto.bytes]);
-      return { status: 200, etag: '"part-etag"' };
+    size: () => largePhoto.bytes,
+    async put(_uri, { bytes }) {
+      events.push("put");
+      expect(bytes).toBe(largePhoto.bytes);
+      return { status: 200 };
     },
     async erase() {},
   }, () => true, () => 1_000);
   await queue.kick();
-  expect((await repo.listMediaTransfers())[0]).toMatchObject({ state: "verifying", probe: "completion", completedParts: [{ partNumber: 1, etag: '"part-etag"' }] });
+  expect((await repo.listMediaTransfers())[0]).toMatchObject({ state: "verifying", probe: "put", settlement });
   await queue.kick();
-  expect(events).toEqual(["grant", "put-part", "settle", "recover"]);
+  expect(events).toEqual(["grant", "put", "settle", "recover"]);
   database.close();
 });
 

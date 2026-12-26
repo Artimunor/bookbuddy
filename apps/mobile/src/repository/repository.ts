@@ -57,9 +57,7 @@ export type PendingReviewItem = { createdAt: number; held: boolean } & (
 export type PendingReview = { items: PendingReviewItem[]; nextAt: number | undefined };
 
 function unresolvedMedia(item: MediaTransfer): RecoveryProbe | null {
-  if (item.probe) return item.probe;
-  if (item.settlement) return item.settlement.kind === "single" ? "put" : "parts";
-  return item.completedParts.length > 0 ? "parts" : null;
+  return item.probe ?? (item.settlement ? "put" : null);
 }
 
 function cancelMedia(item: MediaTransfer): MediaTransfer {
@@ -103,7 +101,6 @@ export interface StagedMedia {
   stageId?: string;
   generation?: number;
   transferId?: string;
-  parts?: { partNumber: number; etag: string }[];
 }
 export interface OnlineReceipt { operationId: string; kind: string; resourceId: string; createdAt: number }
 export interface Confirmation { confirmedAt: number; expiresAt: number }
@@ -1018,9 +1015,8 @@ export class ScopedRepository {
   }
 
   async saveStagedMedia(item: StagedMedia) {
-    const { attachmentId, fileUri, caller, mime, bytes, stageId, generation, transferId, parts } = item;
-    const value = JSON.stringify({ attachmentId, fileUri, caller, mime, bytes, stageId, generation, transferId,
-      parts: parts?.map(({ partNumber, etag }) => ({ partNumber, etag })) });
+    const { attachmentId, fileUri, caller, mime, bytes, stageId, generation, transferId } = item;
+    const value = JSON.stringify({ attachmentId, fileUri, caller, mime, bytes, stageId, generation, transferId });
     await this.write((db) => db.put(stagedMedia, { ...this.partition, attachment_id: attachmentId, value, updated_at: this.now() }));
     this.notify("media");
   }
@@ -1060,7 +1056,7 @@ export class ScopedRepository {
       const capturedAt = this.now();
       const next: MediaTransfer = {
         ...item, stageId, capturedAt, state: "queued", selected: false, started: false, generation: null,
-        probe: null, settlement: null, completedParts: [], terminal: false, staging: true,
+        probe: null, settlement: null, terminal: false, staging: true,
       };
       await db.put(mediaTransfers, { ...this.partition, ...encodeTransfer(next), created_at: capturedAt });
       return { status: "staged", item: next };

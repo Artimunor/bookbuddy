@@ -73,7 +73,6 @@ async function fixture() {
   }
   const send = async (url: string, init?: RequestInit) => app.request(url, init, env);
   async function upload(grant: MediaUploadGrant, content = new Uint8Array(bytes).fill(7)) {
-    if (grant.kind !== "single") throw new Error("Expected one PUT");
     return send(grant.url, { method: "PUT", body: content, headers: { ...grant.headers, "Content-Length": String(content.byteLength) } });
   }
   return { db, r2, env, clock, request, call, send, upload, close() { db.close(); clock.mockRestore(); } };
@@ -108,7 +107,6 @@ async function linkedPhoto(f: Fixture, content: Uint8Array<ArrayBuffer>) {
 
 test("one PUT per file, batched settle, ready skip, and current exact-link read grants", () => withFixture(async (f) => {
   const primary = await firstGrant(f, "primary");
-  if (primary.kind !== "single") throw new Error("Expected one PUT");
   expect(primary.url).toMatch(/^https:\/\/plannearby\.test\/api\/v1\/media\/evidence\/[0-9a-f]{32}\?/);
   expect(primary).toMatchObject({ method: "PUT", expiresAt: now + 600_000,
     headers: { "If-None-Match": "*", "Content-Type": "image/jpeg", "Cache-Control": "private, no-store" } });
@@ -153,7 +151,6 @@ test("the voice reservation caps bytes at a 90-second device recording budget, r
     throw new Error("Missing voice grant");
   }
   const { grant } = granted.data.grants[0];
-  if (grant.kind !== "single") throw new Error("Expected one PUT");
   expect((await f.upload(grant, new Uint8Array(mediaLimits.voiceBytes + 1))).status).toBe(403);
   await f.r2.put(new URL(grant.url).pathname.slice("/api/v1/media/".length), new Uint8Array(mediaLimits.voiceBytes + 1),
     { httpMetadata: { contentType: "audio/mp4", cacheControl: "private, no-store" } });
@@ -201,7 +198,6 @@ test("request media signatures cannot outlive either the handoff or the recipien
 test("an altered, expired or misused file URL is refused before D1 and R2", () => withFixture(async (f) => {
   const grant = await firstGrant(f, "waiting");
   const { url: readUrl } = await linkedPhoto(f, new Uint8Array(bytes).fill(7));
-  if (grant.kind !== "single") throw new Error("Expected one PUT");
   const put = { method: "PUT", headers: { ...grant.headers, "Content-Length": String(bytes) } };
   const refused = async (url: string, init: RequestInit = {}) => {
     const calls = f.r2.calls.length, d1 = { ...f.db.calls };

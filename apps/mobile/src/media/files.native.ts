@@ -59,19 +59,16 @@ export async function releaseMediaCapture(uri: string) {
 export const transferFiles: TransferFiles = {
   size: (uri) => new File(uri).size,
   erase: eraseStagedFile,
-  async put(uri, { url, headers, offset, bytes, signal }) {
+  async put(uri, { url, headers, bytes, signal }) {
     const file = new File(uri);
-    // The current contract caps photos at one 5 MiB R2 part. Use the same staged
-    // file directly for that part: File.slice would copy bytes through JS.
-    if (offset !== 0 || bytes !== file.size) throw new Error("Invalid file range for media PUT");
+    if (bytes !== file.size) throw new Error("Staged file changed before its PUT");
     const task = file.createUploadTask(url, {
       httpMethod: "PUT", uploadType: UploadType.BINARY_CONTENT, sessionType: "background", signal,
       headers: { ...headers, "Content-Length": String(bytes) },
     });
     try {
-      const response = await task.uploadAsync();
-      const etag = Object.entries(response.headers).find(([name]) => name.toLowerCase() === "etag")?.[1];
-      return { status: response.status, etag };
+      const { status } = await task.uploadAsync();
+      return { status };
     } finally {
       task.release();
     }

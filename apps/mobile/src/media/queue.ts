@@ -1,6 +1,6 @@
 import type { ApiResult, RequestOptions } from "@plannearby/api-client";
 import { mediaLimits } from "@plannearby/api-contract";
-import type { AttachmentState, MediaSettlement, MediaUploadGrant, RouteRequest, RouteResponse, createMediaGrantsRoute, recoverMediaRoute, settleMediaRoute } from "@plannearby/api-contract";
+import type { AttachmentState, MediaUploadGrant, RouteRequest, RouteResponse, createMediaGrantsRoute, recoverMediaRoute, settleMediaRoute } from "@plannearby/api-contract";
 import { pendingAge } from "../repository/pending-work";
 import type { ScopedRepository } from "../repository/repository";
 import type { AttachmentId, MediaCancellation, MediaStageId, MediaTransfer, TransferProgress } from "./types";
@@ -17,8 +17,8 @@ type TransferApi = {
   recover: (body: RecoverRequest, options?: RequestOptions) => Promise<ApiResult<RecoverReply>>;
   settle: (body: SettleRequest, options?: RequestOptions) => Promise<ApiResult<SettleReply>>;
 };
-export type SignedPut = { url: string; headers?: Record<string, string>; offset: number; bytes: number; signal: AbortSignal };
-export type PutReceipt = { status: number; etag?: string };
+export type SignedPut = Pick<MediaUploadGrant, "url" | "headers"> & { bytes: number; signal: AbortSignal };
+export type PutReceipt = { status: number };
 export type TransferFiles = {
   size: (uri: string) => number | null;
   erase: (uri: string) => Promise<void>;
@@ -31,11 +31,6 @@ type Grant = { generation: number; value: MediaUploadGrant };
 const isRejected = (state: AttachmentState) => state === "rejected" || state === "expired";
 const serverDenied = (code: string) => code === "UNAUTHENTICATED" || code === "NOT_FOUND" || code === "CONFLICT" || code === "VALIDATION_FAILED" || code === "INVALID_INPUT";
 const definitelyNotPut = (status: number) => [400, 401, 403, 404, 405, 411, 413, 415, 416].includes(status);
-
-function settlementFor(item: MediaTransfer, kind: MediaSettlement["kind"], generation: number): MediaSettlement {
-  const reservation = { attachmentId: item.attachmentId, uploadGeneration: generation };
-  return kind === "single" ? { ...reservation, kind } : { ...reservation, kind, parts: item.completedParts };
-}
 
 export class MediaQueue {
   private readonly abort = new AbortController();
@@ -160,7 +155,7 @@ export class MediaQueue {
 
   private async ready(item: MediaTransfer, generation: number) {
     this.grants.delete(item.attachmentId);
-    const committed = await this.update(item, { state: "ready", generation, probe: null, settlement: null, completedParts: [] });
+    const committed = await this.update(item, { state: "ready", generation, probe: null, settlement: null });
     if (!committed) return;
     if (committed.caller === "progress") (this.readyProgress ??= new Set()).add(committed.attachmentId);
     await this.eraseReady(committed);
@@ -179,7 +174,6 @@ export class MediaQueue {
     const unknown = eligible.flatMap(({ attachmentId, probe, generation }) => probe && generation !== null
       ? [{ attachmentId, uploadGeneration: generation, unknown: probe }] : []);
     const remaining = eligible.filter((item): item is MediaTransfer => "file" in item && !item.probe);
-    const missing = new Map<AttachmentId, number[]>();
     if (unknown.length && this.canRun) {
       const recovery = await this.api.recover({ stageId, files: unknown }, options);
       if (recovery.ok && recovery.data.stageId === stageId) {
@@ -198,13 +192,8 @@ export class MediaQueue {
           if (result.state === "ready") await this.ready(item, result.uploadGeneration);
           else if (isRejected(result.state)) await this.failed(item, true, { probe: null });
           else if (result.state === "uploading") {
-            const transfer = result.transfer;
-            const parts = transfer.kind === "multipart" ? transfer.completedParts : [];
-            const complete = transfer.kind === "multipart" && transfer.missingPartNumbers.length === 0;
-            const settlement = complete ? settlementFor({ ...item, completedParts: parts }, "multipart", result.uploadGeneration) : null;
-            const next = await this.update(item, { probe: null, completedParts: parts, settlement, state: complete ? "verifying" : "uploading" });
+            const next = await this.update(item, { probe: null, settlement: null, state: "uploading" });
             if (next) remaining.push(next);
-            if (transfer.kind === "multipart" && !complete) missing.set(item.attachmentId, transfer.missingPartNumbers);
           }
         }
       } else if (!recovery.ok && serverDenied(recovery.error.code)) {
@@ -235,10 +224,8 @@ export class MediaQueue {
     const grantable = toGrant.filter((item) => this.canSend(item));
     if (grantable.length) {
       const { caller, parentScopeId } = grantable[0]!;
-      const response = await this.api.createGrants({ stageId, scope: { caller, parentScopeId }, files: grantable.map(({ attachmentId, file, generation }) => {
-        const missingPartNumbers = missing.get(attachmentId);
-        return { attachmentId, file, ...(generation !== null && { refresh: { uploadGeneration: generation, missingPartNumbers } }) };
-      }) }, options);
+      const response = await this.api.createGrants({ stageId, scope: { caller, parentScopeId }, files: grantable.map(({ attachmentId, file, generation }) =>
+        ({ attachmentId, file, ...(generation !== null && { refresh: { uploadGeneration: generation } }) })) }, options);
       if (response.ok && response.data.stageId === stageId) {
         const grants = new Map(response.data.grants.map((grant) => [grant.attachmentId, grant]));
         for (const item of grantable) {
@@ -248,13 +235,13 @@ export class MediaQueue {
           if (result.state === "ready") await this.ready(item, generation);
           else if (isRejected(result.state)) await this.failed(item, true, { generation });
           else if (result.state === "uploading") {
-            const next = await this.update(item, { generation, ...(generation !== item.generation && { completedParts: [] }) });
+            const next = await this.update(item, { generation });
             if (!next) continue;
             const grant = { generation, value: result.grant };
             this.grants.set(item.attachmentId, grant);
             toUpload.push({ item: next, grant });
           } else {
-            const probe = result.state === "verifying" ? (item.file.bytes > 4 * 1024 * 1024 ? "completion" : "put") : null;
+            const probe = result.state === "verifying" ? "put" : null;
             await this.update(item, { generation, probe, state: probe ? "verifying" : "uploading" });
           }
         }
@@ -274,43 +261,32 @@ export class MediaQueue {
   private async upload(item: MediaTransfer, { generation, value }: Grant) {
     if (!item.fileUri || !this.canSend(item) || value.expiresAt <= this.now()) return null;
     const fileUri = item.fileUri;
-    const probe = value.kind === "single" ? "put" : "parts";
     const armed = await this.store.updateMediaTransfer(item.attachmentId, (current) =>
-      current.selected && current.generation === generation && this.canSend(current) ? { state: "uploading", probe } : null);
+      current.selected && current.generation === generation && this.canSend(current) ? { state: "uploading", probe: "put" } : null);
     if (!armed) return null;
     if (!this.canSend(armed) || value.expiresAt <= this.now()) return this.update(armed, { probe: null });
 
-    const completedParts = [...item.completedParts];
-    const requests = value.kind === "single" ? [{ url: value.url, headers: value.headers, offset: 0, bytes: item.file.bytes }]
-      : value.parts.filter((part) => !completedParts.some(({ partNumber }) => part.partNumber === partNumber));
-    for (const request of requests) {
-      if (!this.canSend(armed) || value.expiresAt <= this.now()) return this.update(armed, { state: "verifying", completedParts });
-      let receipt: PutReceipt;
-      try { receipt = await this.files.put(fileUri, { ...request, signal: this.abort.signal }); }
-      catch { return this.update(item, { state: "verifying", completedParts }); }
-      if (receipt.status < 200 || receipt.status >= 300) {
-        if (definitelyNotPut(receipt.status)) {
-          await this.failed(item, false, { probe: null, completedParts });
-          return null;
-        }
-        // A conditional 412 may be a previously committed object. Check it rather than overwrite it.
-        return this.update(item, { state: "verifying", completedParts });
+    let receipt: PutReceipt;
+    try { receipt = await this.files.put(fileUri, { url: value.url, headers: value.headers, bytes: item.file.bytes, signal: this.abort.signal }); }
+    catch { return this.update(item, { state: "verifying" }); }
+    if (receipt.status < 200 || receipt.status >= 300) {
+      if (definitelyNotPut(receipt.status)) {
+        await this.failed(item, false, { probe: null });
+        return null;
       }
-      if ("partNumber" in request) {
-        if (!receipt.etag || !/^[\x21-\x7e]{1,128}$/.test(receipt.etag)) return this.update(item, { state: "verifying", completedParts });
-        completedParts.push({ partNumber: request.partNumber, etag: receipt.etag });
-      }
+      // A conditional 412 may be a previously committed object. Check it rather than overwrite it.
+      return this.update(item, { state: "verifying" });
     }
     this.grants.delete(item.attachmentId);
-    return this.update(item, { state: "verifying", probe: null, completedParts,
-      settlement: settlementFor({ ...item, completedParts }, value.kind, generation) });
+    return this.update(item, { state: "verifying", probe: null,
+      settlement: { attachmentId: item.attachmentId, uploadGeneration: generation, kind: "single" } });
   }
 
   private async settle(stageId: MediaStageId, items: MediaTransfer[]) {
     const marked: MediaTransfer[] = [];
     for (const item of items) {
       if (!item.settlement || !this.canSend(item)) continue;
-      const next = await this.update(item, { probe: item.settlement.kind === "single" ? "put" : "completion" });
+      const next = await this.update(item, { probe: "put" });
       if (next) marked.push(next);
     }
     const sending = marked.filter((item) => this.canSend(item));
@@ -323,7 +299,7 @@ export class MediaQueue {
       if (!ack || ack.uploadGeneration !== item.generation) continue;
       if (ack.state === "ready") await this.ready(item, ack.uploadGeneration);
       else if (isRejected(ack.state)) await this.failed(item, true, { probe: null });
-      // An unacknowledged completion stays unknown until a later permitted pass.
+      // An unacknowledged settlement stays unknown until a later permitted pass.
     }
   }
 }
