@@ -489,6 +489,7 @@
   "web.portal.schedule.noticeStatement": "С настоящото се отказвам от този договор.",
   "web.portal.schedule.onSite": "Екипът е на обекта",
   "web.portal.schedule.onWay": "На път",
+  "web.portal.schedule.options": "Какво искате да направите?",
   "web.portal.schedule.passed": "Интервалът за пристигане измина; все още няма актуализация за пристигане",
   "web.portal.schedule.paused": "Работата е спряна временно",
   "web.portal.schedule.proposed": "Предложени интервали",

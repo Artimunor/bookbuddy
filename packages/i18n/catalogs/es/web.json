@@ -489,6 +489,7 @@
   "web.portal.schedule.noticeStatement": "Por la presente desisto de este contrato.",
   "web.portal.schedule.onSite": "Equipo en el lugar",
   "web.portal.schedule.onWay": "En camino",
+  "web.portal.schedule.options": "¿Qué quieres hacer?",
   "web.portal.schedule.passed": "Franja de llegada superada; aún no hay actualización de llegada",
   "web.portal.schedule.paused": "Trabajo en pausa",
   "web.portal.schedule.proposed": "Franjas propuestas",

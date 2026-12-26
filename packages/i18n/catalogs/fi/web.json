@@ -489,6 +489,7 @@
   "web.portal.schedule.noticeStatement": "Ilmoitan täten peruuttavani tämän sopimuksen.",
   "web.portal.schedule.onSite": "Tiimi kohteessa",
   "web.portal.schedule.onWay": "Matkalla",
+  "web.portal.schedule.options": "Mitä haluat tehdä?",
   "web.portal.schedule.passed": "Saapumisikkuna ohitettu; ei saapumispäivitystä vielä",
   "web.portal.schedule.paused": "Työ keskeytetty",
   "web.portal.schedule.proposed": "Ehdotetut aikaikkunat",

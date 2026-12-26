@@ -3061,6 +3061,7 @@
   "web.portal.schedule.noticeStatement": "Exact withdrawal statement displayed to the customer and submitted as the statutory notice.",
   "web.portal.schedule.onSite": "Published visit state.",
   "web.portal.schedule.onWay": "Published visit state.",
+  "web.portal.schedule.options": "Heading of the choice between rescheduling and cancelling on the Cancel or reschedule page.",
   "web.portal.schedule.passed": "An arrival estimate expired without another update.",
   "web.portal.schedule.paused": "Published visit state.",
   "web.portal.schedule.proposed": "Available visit windows heading.",

@@ -489,6 +489,7 @@
   "web.portal.schedule.noticeStatement": "Tarraingím siar leis seo ón gconradh seo.",
   "web.portal.schedule.onSite": "Criú ar an láthair",
   "web.portal.schedule.onWay": "Ar an mbealach",
+  "web.portal.schedule.options": "Cad ba mhaith leat a dhéanamh?",
   "web.portal.schedule.passed": "Tréimhse teachta caite; níl aon nuashonrú teachta ann go fóill",
   "web.portal.schedule.paused": "Obair ar sos",
   "web.portal.schedule.proposed": "Tréimhsí molta",

@@ -489,6 +489,7 @@
   "web.portal.schedule.noticeStatement": "Par la présente, je me rétracte de ce contrat.",
   "web.portal.schedule.onSite": "Équipe sur place",
   "web.portal.schedule.onWay": "En route",
+  "web.portal.schedule.options": "Que souhaitez-vous faire ?",
   "web.portal.schedule.passed": "Créneau d’arrivée dépassé ; aucune mise à jour d’arrivée pour le moment",
   "web.portal.schedule.paused": "Travaux en pause",
   "web.portal.schedule.proposed": "Créneaux proposés",

@@ -489,6 +489,7 @@
   "web.portal.schedule.noticeStatement": "Ezúton elállok ettől a szerződéstől.",
   "web.portal.schedule.onSite": "Csapat a helyszínen",
   "web.portal.schedule.onWay": "Úton van",
+  "web.portal.schedule.options": "Mit szeretnél tenni?",
   "web.portal.schedule.passed": "Az érkezési idősáv elmúlt; még nincs érkezési frissítés",
   "web.portal.schedule.paused": "Munka szüneteltetve",
   "web.portal.schedule.proposed": "Javasolt idősávok",

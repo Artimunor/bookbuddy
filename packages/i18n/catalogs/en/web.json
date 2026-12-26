@@ -489,6 +489,7 @@
   "web.portal.schedule.noticeStatement": "I hereby withdraw from this contract.",
   "web.portal.schedule.onSite": "Crew on site",
   "web.portal.schedule.onWay": "On the way",
+  "web.portal.schedule.options": "What would you like to do?",
   "web.portal.schedule.passed": "Arrival window passed; no arrival update yet",
   "web.portal.schedule.paused": "Work paused",
   "web.portal.schedule.proposed": "Proposed windows",

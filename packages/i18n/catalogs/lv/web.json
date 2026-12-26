@@ -489,6 +489,7 @@
   "web.portal.schedule.noticeStatement": "Ar šo es atsakos no šī līguma.",
   "web.portal.schedule.onSite": "Komanda uz vietas",
   "web.portal.schedule.onWay": "Ceļā",
+  "web.portal.schedule.options": "Ko vēlaties darīt?",
   "web.portal.schedule.passed": "Ierašanās laika intervāls ir pagājis; vēl nav ziņu par ierašanos",
   "web.portal.schedule.paused": "Darbs apturēts",
   "web.portal.schedule.proposed": "Piedāvātie laika intervāli",
