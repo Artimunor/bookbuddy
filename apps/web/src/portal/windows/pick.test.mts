@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { JobWindows } from "@plannearby/api-contract";
-import { pickVisit, replyDeadlines, visitExit } from "./pick";
+import { otherVisits, pickVisit, replyDeadlines, visitExit } from "./pick";
 
 type Offer = JobWindows["visits"][number]["offeredWindows"][number];
 const offer = (id: string, expiresAt = 1, confirmationMode: Offer["confirmationMode"] = "booking") => ({ id, expiresAt, confirmationMode }) as unknown as Offer;
@@ -42,4 +42,20 @@ test("a visit that cannot be moved or cancelled links to neither, but the way to
   expect(visitExit(started, true)).toBe("withdrawal");
   expect(visitExit(null, true)).toBe("withdrawal");
   expect(visitExit(started, false)).toBeNull();
+});
+
+test("with one visit under way, the job's other visits that can still be acted on stay reachable", () => {
+  const none = { canCancelFeeFree: false, canRequestReschedule: false };
+  const visits = [
+    { ...visit("today", "w1", []), actions: none },
+    { ...visit("tomorrow", "w2", []), actions: { canCancelFeeFree: true, canRequestReschedule: false } },
+    { ...visit("proposed", null, [offer("o1")]), actions: none },
+    { ...visit("read-only", null, [offer("o2", 1, null)]), actions: none },
+    { ...visit("over", "w3", []), actions: none },
+  ];
+  const job = { visits } as unknown as JobWindows;
+  const others = (id: string) => otherVisits(job, job.visits.find(item => item.id === id)!).map(item => item.id as string);
+  expect(others("today")).toEqual(["tomorrow", "proposed"]);
+  expect(others("tomorrow")).toEqual(["proposed"]);
+  expect(otherVisits(job, null)).toEqual([]);
 });

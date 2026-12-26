@@ -1,4 +1,5 @@
 import type { JobWindows } from "@plannearby/api-contract";
+import { manageOptions } from "../cancel/options";
 import { currentVisit } from "./common";
 
 type Visit = JobWindows["visits"][number];
@@ -14,6 +15,11 @@ export function pickVisit(data: JobWindows | null, visitId: string | null, windo
 export function visitExit(visit: Visit | null, withdrawable: boolean): "manage" | "withdrawal" | null {
   if (visit && (visit.actions.canCancelFeeFree || visit.actions.canRequestReschedule)) return "manage";
   return withdrawable ? "withdrawal" : null;
+}
+
+/** The page shows one visit and the job page links to one, so any other visit with something left to do is only found from here. */
+export function otherVisits(data: JobWindows | null, shown: Visit | null): Visit[] {
+  return shown && data ? data.visits.filter((visit) => visit.id !== shown.id && manageOptions(visit).length > 0) : [];
 }
 
 /** Deadlines only for windows this reader can confirm; `shared` when one line can speak for all of them. */

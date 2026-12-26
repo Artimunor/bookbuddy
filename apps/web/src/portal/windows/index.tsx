@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router";
-import { ActionLink, Button, Card, ChoiceGroup, Dialog, EmptyState, ErrorState, FactList, Glyph, LoadingState, Row, RowList, StatusBanner, TwoClock } from "../../ui";
+import { ActionLink, Button, Card, ChoiceGroup, Dialog, EmptyState, ErrorState, FactList, Glyph, LoadingState, Row, RowList, Section, StatusBanner, TwoClock } from "../../ui";
 import { jobTitle, Frame, money, PortalClock, usePortal, useTimes } from "../now/common";
 import "../quote/styles.css";
 import { usePendingOperation } from "../session/pending-operation";
 import { PendingReceiptNotice } from "../session/pending-receipt";
 import { currentVisit, useWindows } from "./common";
-import { pickVisit, replyDeadlines, visitExit } from "./pick";
+import { otherVisits, pickVisit, replyDeadlines, visitExit } from "./pick";
 
 export function Windows() {
   const { id = "" } = useParams(); const [search] = useSearchParams(); const { t, locale } = usePortal(); const times = useTimes();
@@ -21,9 +21,12 @@ export function Windows() {
     onCommitted: () => { setData(null); setSelection(null); setDialog(false); void refresh(); },
   });
   useEffect(() => { if (command.state === "checking" || command.state === "failed") setDialog(false); }, [command.state]);
+  // Another visit of the same job opens in this same page, and nothing said or chosen about the last one holds for it.
+  useEffect(() => { setSelection(null); setTaken(false); setDialog(false); }, [link]);
   useEffect(() => { if (!taken && visit?.offeredWindows.length === 1 && visit.offeredWindows[0]?.confirmationMode) setSelection(visit.offeredWindows[0].id); }, [visit?.id, visit?.revision, taken]);
   const windows = visit?.offeredWindows ?? []; const selected = windows.find(w => w.id === selection); const booked = visit?.bookedWindow; const busy = command.state === "sending" || command.state === "checking";
   const action = booked ? t("web.portal.schedule.acceptWindow") : t("web.portal.schedule.confirmWindow");
+  const others = otherVisits(data, visit);
   const exit = visitExit(visit, !!data?.withdrawalQuoteVersionId);
   const manage = `/portal/jobs/${encodeURIComponent(id)}/cancel${visit ? `?visit=${encodeURIComponent(visit.id)}` : ""}`;
   const proposed = windows.length > 0; const requested = visit?.rescheduleRequest?.state === "requested" ? visit.rescheduleRequest : null;
@@ -70,6 +73,12 @@ export function Windows() {
       {!gone && !proposed && !booked && visit?.state !== "cancelled" && <EmptyState glyph="calendar" title={t("web.portal.schedule.none")} />}
       {exit === "manage" && <RowList><Row lead="replace" to={manage} title={t("web.portal.schedule.manage")} /></RowList>}
       {exit === "withdrawal" && <RowList><Row lead="decision" to={`/portal/jobs/${encodeURIComponent(id)}/withdrawal`} title={t("web.portal.schedule.withdrawal")} detail={t("web.portal.schedule.withdrawalExplain")} /></RowList>}
+      {others.length > 0 && <Section title={t("web.portal.schedule.otherVisits")}><RowList>{others.map(other => {
+        const offered = other.offeredWindows.some(w => w.confirmationMode);
+        return <Row key={other.id} lead="calendar" to={`/portal/jobs/${encodeURIComponent(id)}/windows?visit=${encodeURIComponent(other.id)}`}
+          title={other.bookedWindow ? offered ? t("web.portal.status.newTime") : t("web.portal.work.eventVisitBooked") : offered ? t("web.portal.schedule.choose") : t("web.portal.status.visitTimes")}
+          detail={other.bookedWindow && <PortalClock at={other.bookedWindow.startsAt} end={other.bookedWindow.endsAt} zone={data.siteZone} />} />;
+      })}</RowList></Section>}
       <Dialog open={dialog} onOpenChange={setDialog} title={action} closeLabel={t("web.portal.work.close")} footer={<Button disabled={!selected || !visit || busy} onClick={() => { if (selected && visit) command.start({windowId:selected.id, operationId:crypto.randomUUID(),expectedRevision:visit.revision,approvedQuoteVersionId:data.approvedQuote?.id ?? null}); }}>{action}</Button>}>
         <div className="space-y-4">
           <div>
