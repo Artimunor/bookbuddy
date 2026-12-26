@@ -1,13 +1,53 @@
 import type { HomeProjection } from "@plannearby/api-contract";
 import { useEffect, useState } from "react";
-import { Link } from "react-router";
-import { ActionLink, Card, EmptyState, ErrorState, Glyph, LoadingState, NeedsYouCard, RowList, Section, Stamp } from "../../ui";
+import { ActionLink, ErrorState, LoadingState, Row, RowList, Section, TwoClock } from "../../ui";
 import { liveVisitPath, splitUpcomingVisits } from "../live/navigation";
 import { VisitSummaryCard } from "../live/summary";
 import { useUnreadFeed } from "../session/unread";
-import { Booking, claimed, Frame, jobTitle, momentGlyph, momentLabel, money, PortalClock, usePortal, useTimes } from "./common";
+import { claimed, Frame, jobTitle, momentGlyph, momentLabel, PortalClock, usePortal, useTimes, visitLabels, type T } from "./common";
+import { Decision, decisionAmount, decisionDeadline, decisionPath, decisionStatus } from "./decision";
+import { Dotted, TopHeader } from "./header";
+import "./styles.css";
 
 type Home = Extract<HomeProjection, { audience: "customer" }>;
+const latestShown = 5;
+
+function jobAndPlace(t: T, { title, reference, place }: { title: string | null; reference: string; place?: { alias: string } }) {
+  return [jobTitle(t, title, reference), place?.alias].filter(Boolean).join(" · ");
+}
+
+function Marketplace({ t }: { t: T }) {
+  return <Row to="/portal/market" lead="crew" title={t("shared.market.title")} detail={t("shared.market.intro")} />;
+}
+
+function Start({ t, newcomer }: { t: T; newcomer: boolean }) {
+  return <>
+    <div className="now-welcome">
+      <section className="bb-card now-start" aria-labelledby="now-start">
+        <h2 id="now-start">{t("web.portal.ps.description")}</h2>
+        <p>{newcomer ? t("web.portal.ps.anyLanguage") : t("web.portal.work.startRequest")}</p>
+        <div><ActionLink to="/portal/new/describe">{t("web.portal.ps.describe")}</ActionLink></div>
+      </section>
+      {newcomer && <Section title={t("web.portal.work.howItWorks")}>
+        <ol className="now-steps">
+          {[
+            [t("web.portal.help.guide.customer.requestTitle"), t("web.portal.work.startRequest")],
+            [t("web.portal.help.guide.customer.quoteTitle"), t("web.portal.work.startQuote")],
+            [t("web.portal.help.guide.customer.timeTitle"), t("web.portal.work.startVisit")],
+          ].map(([title, body], index) => <li key={title}>
+            <span className="now-steps-number" aria-hidden="true">{index + 1}</span>
+            <div><h3 className="text-label">{title}</h3><p>{body}</p></div>
+          </li>)}
+        </ol>
+      </Section>}
+    </div>
+    <RowList>
+      {newcomer && <Row to="/portal/help" lead="info" title={t("web.public.nav.help")} detail={t("web.portal.help.guide.intro")} />}
+      <Marketplace t={t} />
+    </RowList>
+  </>;
+}
+
 export function Now() {
   const { jobs, locale, t, bootstrap, activeContext } = usePortal();
   const times = useTimes();
@@ -24,65 +64,73 @@ export function Now() {
     });
     return () => controller.abort();
   }, [jobs, generation, bootstrap?.sessionId, activeContext?.contextId]);
+  const title = t("web.portal.work.now");
+  if (!data) return <Frame current="now" title={title}>
+    {failed ? <>
+      <ErrorState title={t("web.portal.work.failed")} retryLabel={t("web.portal.work.retry")} onRetry={() => setGeneration((n) => n + 1)} />
+      <RowList><Marketplace t={t} /></RowList>
+    </> : <LoadingState label={t("web.portal.work.loading")} />}
+  </Frame>;
+
+  const { liveVisits, decisions } = data;
+  const { today, later } = splitUpcomingVisits(data, Date.now());
+  const visitsToday = today.filter(claimed);
+  const recent = data.recent.slice(0, latestShown);
   // A recent event carries only its job's id; the job's name is known only when the job is also live, waiting on the customer or upcoming.
-  const zones = new Map<string, string>();
-  const names = new Map<string, string>();
-  if (data?.recent.length) {
-    for (const group of [data.liveVisits, data.decisions, data.upcoming]) {
-      for (const item of group) {
-        if (item.siteZone) zones.set(item.jobId, item.siteZone);
-        const where = item.place?.alias ?? item.reference;
-        names.set(item.jobId, [jobTitle(t, item.title, item.reference), where].join(" · "));
-      }
-    }
+  const known = new Map<string, { zone: string | null; name: string }>();
+  for (const group of [liveVisits, decisions, data.upcoming]) {
+    for (const item of group) known.set(item.jobId, { zone: item.siteZone, name: jobAndPlace(t, item) });
   }
-  const visits = data ? splitUpcomingVisits(data, Date.now()) : null;
-  const empty = data !== null && !data.liveVisits.length && !data.decisions.length && !data.upcoming.length && !data.recent.length;
-  const newRequest = <ActionLink className="bb-ask" to="/portal/new/describe" variant="secondary">{t("web.portal.ps.description")}<Glyph name="next" /></ActionLink>;
-  return <Frame current="now" title={t("web.portal.work.now")}>
-    {!data && !failed && <LoadingState label={t("web.portal.work.loading")} />}
-    {failed && <ErrorState title={t("web.portal.work.failed")} retryLabel={t("web.portal.work.retry")} onRetry={() => setGeneration((n) => n + 1)} />}
-    {data && <>
-      {data.liveVisits.length > 0 && <Section title={t("web.portal.work.live")}>
-        {data.liveVisits.map((item) => <VisitSummaryCard key={item.visit.visitId} item={item} to={liveVisitPath(item.jobId, item.visit.visitId)}
-          t={t} times={times} />)}
-      </Section>}
-      {data.decisions.length > 0 && <Section title={t("web.portal.work.needsYou")}>{data.decisions.map((decision) => {
-        const jobBase = `/portal/jobs/${encodeURIComponent(decision.jobId)}`;
-        const to = decision.kind === "review_quote" ? `${jobBase}/quote/${encodeURIComponent(decision.recordId)}`
-          : decision.kind === "pick_window" || decision.kind === "review_revised_visit" ? `${jobBase}/windows`
-          : decision.kind === "review_change" ? `${jobBase}/change/${encodeURIComponent(decision.recordId)}`
-          : decision.kind === "review_completion" || decision.kind === "sign_off" ? `${jobBase}/completion`
-          : decision.kind === "see_bill" ? `${jobBase}/bill`
-          : jobBase;
-        const label = decision.kind === "review_quote" ? t("web.portal.work.reviewQuote")
-          : decision.kind === "pick_window" ? t("web.portal.schedule.windows")
-          : decision.kind === "review_revised_visit" ? t("web.portal.schedule.acceptWindow")
-          : decision.kind === "review_change" ? t("web.portal.schedule.change")
-          : decision.kind === "review_completion" || decision.kind === "sign_off" ? t("web.portal.closeout.review")
-          : decision.kind === "see_bill" ? t("web.portal.closeout.seeBill")
-          : t("web.portal.work.open");
-        return <NeedsYouCard key={decision.recordId} title={jobTitle(t, decision.title, decision.reference)} detail={[decision.reference, decision.amount && money(locale, decision.amount.minor, decision.amount.currency)].filter(Boolean).join(" · ")} deadline={decision.dueAt === null ? undefined : <PortalClock at={decision.dueAt} zone={decision.siteZone} />} action={{ label, to }} />;
-      })}</Section>}
-      {visits && visits.today.length > 0 && <Section title={t("web.portal.work.todayVisits")}>
-        {visits.today.filter(claimed).map((item) => <VisitSummaryCard key={item.nextVisit.visitId} item={item} to={liveVisitPath(item.jobId, item.nextVisit.visitId)}
-          t={t} times={times} bookedWindow={item.nextVisit.window} />)}
-      </Section>}
-      {visits && visits.later.length > 0 && <Section title={t("web.portal.work.upcoming")}><RowList>{visits.later.map((item) => <Booking key={item.jobId} item={item} />)}</RowList></Section>}
-      {empty ? <EmptyState title={t("web.portal.work.noActiveBookings")} glyph="calendar" action={<ActionLink to="/portal/new/describe">{t("web.portal.ps.describe")}</ActionLink>} /> : newRequest}
-    </>}
-    {(data || failed) && <ActionLink className="bb-ask" to="/portal/market" variant="secondary">
-      <Glyph name="crew" />
-      <span className="min-w-0 flex-1">
-        {t("shared.market.title")}
-        <span className="block text-supporting text-muted">{t("shared.market.intro")}</span>
-      </span>
-      <Glyph name="next" />
-    </ActionLink>}
-    {data && data.recent.length > 0 && <Card title={t("web.portal.work.latest")}><div className="bb-moments text-ink [&_.bb-stamp]:animate-none">{data.recent.map((moment) =>
-      <Link key={`${moment.recordId}-${moment.at}`} className="bb-moment-link" to={`/portal/jobs/${encodeURIComponent(moment.jobId)}`}>
-        <Stamp kind="system" glyph={momentGlyph(moment.kind)} title={momentLabel(t, moment.kind)} context={names.get(moment.jobId)} time={<PortalClock at={moment.at} zone={zones.get(moment.jobId) ?? null} />} actor={moment.by ? { name: moment.by, role: "" } : undefined} />
-      </Link>,
-    )}</div></Card>}
+  const [firstLive, ...otherLive] = liveVisits;
+  const [firstDecision, ...otherDecisions] = decisions;
+  const leadToday = !firstLive && !firstDecision ? visitsToday[0] : undefined;
+  const rowsToday = leadToday ? visitsToday.slice(1) : visitsToday;
+  const waiting = !!firstLive || !!firstDecision;
+  const nextVisit = !waiting && !visitsToday.length ? later[0] : undefined;
+  const rowsLater = nextVisit ? later.slice(1) : later;
+  const start = !waiting && !data.upcoming.length;
+
+  return <Frame current="now" title={title}
+    header={<TopHeader t={t} title={title} action={!start} context={!waiting && !visitsToday.length && (data.upcoming.length > 0 || recent.length > 0) && t("web.portal.work.nothingWaiting")} />}
+    aside={recent.length > 0 && <Section title={t("web.portal.work.latest")}><RowList>
+      {recent.map((moment) => <Row key={`${moment.recordId}-${moment.at}`} to={`/portal/jobs/${encodeURIComponent(moment.jobId)}`}
+        lead={momentGlyph(moment.kind)} title={momentLabel(t, moment.kind)}
+        detail={<Dotted>{known.get(moment.jobId)?.name ?? moment.by}<PortalClock at={moment.at} zone={known.get(moment.jobId)?.zone ?? null} show="short" /></Dotted>} />)}
+    </RowList></Section>}>
+    {firstDecision && <Section title={t("web.portal.work.needsYou")}>
+      <Decision t={t} level={3} featured={!firstLive} kind={firstDecision.kind} to={decisionPath(firstDecision.jobId, firstDecision.kind, firstDecision.recordId)}
+        subject={jobAndPlace(t, firstDecision)} reference={firstDecision.reference} amount={decisionAmount(locale, firstDecision.kind, firstDecision.amount)}
+        detail={decisionDeadline(t, times, firstDecision.kind, firstDecision.dueAt, firstDecision.siteZone)
+          ?? (firstDecision.sent.by ? t("web.portal.work.sent", { name: firstDecision.sent.by, date: times.text(firstDecision.sent.at, firstDecision.siteZone, { show: "short" }) }) : null)} />
+      {otherDecisions.length > 0 && <div className="decision-rows amount-rows"><RowList>{otherDecisions.map((item) => {
+        const status = decisionStatus(t, item.kind);
+        return <Row key={item.recordId} to={decisionPath(item.jobId, item.kind, item.recordId)} lead={status.glyph ?? "decision"} title={status.label}
+          detail={<Dotted>{jobAndPlace(t, item)}{decisionDeadline(t, times, item.kind, item.dueAt, item.siteZone)}</Dotted>}
+          end={item.amount && <bdi>{decisionAmount(locale, item.kind, item.amount)}</bdi>} />;
+      })}</RowList></div>}
+    </Section>}
+    {firstLive && <Section title={t("web.portal.work.live")}>
+      <VisitSummaryCard item={firstLive} to={liveVisitPath(firstLive.jobId, firstLive.visit.visitId)} t={t} times={times} />
+      {otherLive.length > 0 && <RowList>{otherLive.map((item) => <Row key={item.visit.visitId} to={liveVisitPath(item.jobId, item.visit.visitId)} lead="van"
+        title={item.visit.step ? visitLabels(t)[item.visit.status] : t("web.portal.work.eventVisitBooked")} detail={[jobAndPlace(t, item), item.providerName].join(" · ")}
+        end={<PortalClock at={item.visit.window.startsAt} end={item.visit.window.endsAt} zone={item.siteZone} show="time" />} />)}</RowList>}
+    </Section>}
+    {visitsToday.length > 0 && <Section title={t("web.portal.work.todayVisits")}>
+      {leadToday && <VisitSummaryCard item={leadToday} to={liveVisitPath(leadToday.jobId, leadToday.nextVisit.visitId)} t={t} times={times} bookedWindow={leadToday.nextVisit.window} />}
+      {rowsToday.length > 0 && <RowList>{rowsToday.map((item) => <Row key={item.jobId} to={liveVisitPath(item.jobId, item.nextVisit.visitId)}
+        lead="calendar" title={jobAndPlace(t, item)} detail={item.providerName}
+        end={<PortalClock at={item.nextVisit.window.startsAt} end={item.nextVisit.window.endsAt} zone={item.siteZone} show="time" />} />)}</RowList>}
+    </Section>}
+    {later.length > 0 && <Section title={t("web.portal.work.upcoming")}>
+      {nextVisit && <article className="bb-card now-next">
+        <p className="decision-subject"><bdi>{jobAndPlace(t, nextVisit)}</bdi><bdi className="tabular-nums">{nextVisit.reference}</bdi></p>
+        <h3><TwoClock {...times.clock(nextVisit.nextVisit.window.startsAt, nextVisit.siteZone, { end: nextVisit.nextVisit.window.endsAt })} size="display" /></h3>
+        {nextVisit.providerName && <p>{nextVisit.providerName}</p>}
+        <div><ActionLink variant="secondary" to={`/portal/jobs/${encodeURIComponent(nextVisit.jobId)}`}>{t("web.portal.hub.visitDetails")}</ActionLink></div>
+      </article>}
+      {rowsLater.length > 0 && <RowList>{rowsLater.map((item) => <Row key={item.jobId} to={`/portal/jobs/${encodeURIComponent(item.jobId)}`} lead="calendar"
+      title={jobAndPlace(t, item)} detail={item.providerName} end={<PortalClock at={item.nextVisit.window.startsAt} end={item.nextVisit.window.endsAt} zone={item.siteZone} />} />)}</RowList>}
+    </Section>}
+    {start && <Start t={t} newcomer={!recent.length} />}
   </Frame>;
 }

@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { homeProjectionSchema } from "@plannearby/api-contract";
 import { createWebTranslator } from "@plannearby/i18n/web";
 import { createElement } from "react";
@@ -23,8 +23,13 @@ function card(visit: object) {
   return renderToStaticMarkup(createElement(MemoryRouter, null, createElement(VisitSummaryCard, { item: home.liveVisits[0]!, to: "/portal/jobs/job-1/visits/visit-1", t, times: createTimes("en") })));
 }
 
+function before<R>(at: number, run: () => R): R {
+  const now = spyOn(Date, "now").mockReturnValue(at);
+  try { return run(); } finally { now.mockRestore(); }
+}
+
 test("a visit reads booked before the crew sets off and on the way after, with or without a shared position", () => {
-  expect(card(visitFor({}))).toContain("Visit booked");
+  expect(before(start, () => card(visitFor({})))).toContain("Visit booked");
   const departed = card(visitFor({ step: "on_the_way", status: "on_the_way", source: { at: start - 60_000, by: null } }));
   expect(departed).toContain("On the way");
   expect(departed).toContain('aria-label="Step 2 of 5: On the way"');
@@ -36,4 +41,11 @@ test("once the crew has checked in the card follows the check-in", () => {
   const onSite = card(visitFor({ step: "on_site", status: "on_site" }));
   expect(onSite).toContain("Crew on site");
   expect(onSite).not.toContain("data-status=\"on-the-way\"");
+});
+
+test("a booked visit nobody reported on stops reading booked when its window ends", () => {
+  const passed = before(start + 3_600_000, () => card(visitFor({})));
+  expect(passed).not.toContain("Visit booked");
+  expect(passed).toContain("Arrival window passed; no arrival update yet");
+  expect(passed).toContain("09:00");
 });
