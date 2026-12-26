@@ -12,6 +12,10 @@ export type SettleInput = RouteResponse<typeof settleMediaRoute.input>["body"];
 export type RecoverInput = RouteResponse<typeof recoverMediaRoute.input>["body"];
 export const stageLifetime = 7 * 86_400_000;
 export const claimLifetime = 120_000;
+// Linking a file frees its pending bytes, so only a limit that also counts linked files bounds what an account can store.
+const day = 86_400_000;
+const dailyFiles = 300;
+const dailyBytes = 500 * 1024 * 1024;
 
 export interface AttachmentRow {
   id: string;
@@ -92,12 +96,15 @@ export async function reserve(ctx: RequestScope, session: SessionAccess, { stage
   ), within_caps AS MATERIALIZED (
     SELECT i.* FROM eligible i CROSS JOIN totals x WHERE ${fileCap[caller]}
       AND (NOT EXISTS (SELECT 1 FROM new_files) OR (
-        (SELECT coalesce(sum(bytes), 0) FROM new_files) + (
-          SELECT coalesce(sum(a.bytes), 0) FROM account_contexts c JOIN media_stages s ON s.context_id = c.id
-          JOIN attachments a ON a.stage_id = s.id WHERE c.account_id = i.account_id
-            AND s.expires_at > ${at} AND a.state <> 'expired'
-            AND (a.state <> 'ready' OR NOT (${attachmentHasLink("a.id")}))
-        ) <= ${mediaLimits.pendingBytes}))
+        SELECT added.bytes + used.pending_bytes <= ${mediaLimits.pendingBytes}
+          AND added.bytes + used.day_bytes <= ${dailyBytes} AND added.files + used.day_files <= ${dailyFiles}
+        FROM (SELECT count(*) AS files, sum(bytes) AS bytes FROM new_files) added CROSS JOIN (
+          SELECT coalesce(sum(a.bytes) FILTER (WHERE s.expires_at > ${at} AND a.state <> 'expired'
+              AND (a.state <> 'ready' OR NOT (${attachmentHasLink("a.id")}))), 0) AS pending_bytes,
+            coalesce(sum(a.bytes) FILTER (WHERE a.created_at > ${at} - ${day}), 0) AS day_bytes,
+            count(*) FILTER (WHERE a.created_at > ${at} - ${day}) AS day_files
+          FROM account_contexts c JOIN media_stages s ON s.context_id = c.id JOIN attachments a ON a.stage_id = s.id
+          WHERE c.account_id = i.account_id AND s.expires_at > ${at} - ${day}) used))
   )`;
   const db = ctx.binding;
   const [status, , , found] = await db.batch<Status | AttachmentRow>([

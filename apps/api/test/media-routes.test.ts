@@ -143,6 +143,42 @@ test("one PUT per file, batched settle, ready skip, and current exact-link read 
   expect((await f.call("/settle", { stageId: "draft", files }, 1, [], "visitor")).status).toBe(404);
 }));
 
+test("an account reserves at most 300 files and 500 MiB in any 24 hours, in all its contexts and linked files included", () => withFixture(async (f) => {
+  const day = 86_400_000;
+  // The stage belongs to another context of the account; the files are linked, so they are no longer pending.
+  await f.db.batch([
+    f.db.prepare("INSERT INTO memberships (id, business_id, account_id, state) VALUES ('member', 'provider', 'owner', 'active')"),
+    f.db.prepare(`INSERT INTO membership_roles (id, membership_id, business_id, account_id, role, granted_at)
+      VALUES ('role', 'member', 'provider', 'owner', 'foreman', 1)`),
+    f.db.prepare(`INSERT INTO account_contexts (id, account_id, role, business_id, role_grant_id)
+      VALUES ('owner-foreman', 'owner', 'foreman', 'provider', 'role')`),
+    f.db.prepare("INSERT INTO media_stages VALUES ('used', 'owner-foreman', 'chat', 'thread', ?, ?)").bind(now - 7 * day, now + 1),
+  ]);
+  const used = (count: number, size: number, at: number) => f.db.batch([
+    f.db.prepare("DELETE FROM request_attachments WHERE attachment_id GLOB 'used-*'"),
+    f.db.prepare("DELETE FROM attachments WHERE stage_id = 'used'"),
+    f.db.prepare(`WITH RECURSIVE n(i) AS (VALUES (1) UNION ALL SELECT i + 1 FROM n WHERE i < ?)
+      INSERT INTO attachments (id, stage_id, object_key, mime, bytes, retention_class, state, etag, created_at)
+      SELECT 'used-' || i, 'used', 'fixture/' || i, 'image/jpeg', ?, 'ordinary', 'ready', 'etag', ? FROM n`).bind(count, size, at),
+    f.db.prepare("INSERT INTO request_attachments SELECT 'job', id FROM attachments WHERE stage_id = 'used'"),
+  ]);
+  const reserve = async (id: string, size = bytes) =>
+    (await f.call("/grants", { stageId: "draft", scope, files: [attachment(id, size)] }, 1)).status;
+  await used(299, 1, now - day + 1);
+  expect(await reserve("last")).toBe(200);
+  expect(await reserve("over")).toBe(409);
+  expect(await reserve("last")).toBe(200); // A new URL for a reserved file is not a new file.
+  expect(await f.db.prepare("SELECT count(*) AS n FROM attachments WHERE id = 'over'").first("n")).toBe(0);
+  f.clock.mockReturnValue(now + 1);
+  expect(await reserve("over")).toBe(200);
+  f.clock.mockReturnValue(now);
+
+  await used(99, mediaLimits.photoBytes, now - 1);
+  expect(await reserve("large", mediaLimits.photoBytes)).toBe(409);
+  expect(await reserve("fits", mediaLimits.photoBytes - 2 * bytes)).toBe(200);
+  expect(await reserve("full", 1)).toBe(409);
+}));
+
 test("the voice reservation caps bytes at a 90-second device recording budget, regardless of declared duration", () => withFixture(async (f) => {
   const voice = (bytes: number) => ({
     stageId: "voice-draft", scope,
