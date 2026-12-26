@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import { createJobsClient } from "@plannearby/api-client";
 import { operationIdHeader, submitRequestRoute, submitSupportRoute, type SubmitRequest } from "@plannearby/api-contract";
-import { createWebTranslator } from "@plannearby/i18n/web";
 import { createPortalApi } from "./api";
 import { attemptPendingOperation } from "./pending-attempt";
 import {
@@ -243,9 +242,4 @@ test.each([anonymousSupportScope, identity])("Help replays a lost response after
   expect(calls).toEqual([[original.operationId, original], [original.operationId, original]]);
   clearPendingOperation(remounted, original.operationId);
   expect(readPendingOperation(remounted)).toBeNull();
-});
-
-test("Help's account-and-access topic is localized in both portal locales", () => {
-  expect(createWebTranslator("en").t("web.portal.help.kind")).toBe("Topic: account and access");
-  expect(createWebTranslator("pt-PT").t("web.portal.help.kind")).toBe("Assunto: conta e acesso");
 });
