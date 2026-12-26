@@ -23,6 +23,8 @@
   padding-block-start: 1.5rem;
   border-block-start: 1px solid var(--beacon-color-night-line);
 }
+.bill-how > .untranslated-note { color: var(--beacon-color-night-muted); }
+
 .bill-reference {
   display: flex;
   flex-wrap: wrap;

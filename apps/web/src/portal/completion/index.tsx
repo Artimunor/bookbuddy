@@ -6,6 +6,7 @@ import { jobTitle, Frame, money, PortalClock } from "../now/common";
 import { takeCheckedOpening } from "../notifications/handoff";
 import { Authored, CommandState, useCloseout, useScopeKey } from "./common";
 import { LineLabel } from "./line-label";
+import { UntranslatedNote, translatedOnly } from "./untranslated";
 import { AttachmentThumb } from "../media";
 import { usePendingOperation } from "../session/pending-operation";
 import "./styles.css";
@@ -39,19 +40,21 @@ function CompletionPage({ id }: { id: string }) {
   const by = (stamp: { actorDisplayName: string; at: number }, zone: string) => <>
     <bdi>{stamp.actorDisplayName}</bdi><span className="block text-supporting text-muted"><PortalClock at={stamp.at} zone={zone} /></span>
   </>;
+  const texts = data ? [data.approvedScope.scope, ...data.approvedScope.lines.map(line => line.label), ...(data.approvedScope.exclusions ? [data.approvedScope.exclusions] : []),
+    ...(submission?.items ?? []).flatMap(item => item.outcome === "done" ? [item.result, ...(item.evidenceAlternative ? [item.evidenceAlternative] : [])] : [item.reason])] : [];
   const parts = data && submission && <Card><ul className="signoff-parts">{data.approvedScope.lines.map((line, index) => {
     const item = submission.items.find(entry => JSON.stringify(entry.scope) === JSON.stringify(line.ref));
     return <li key={index} className="signoff-part">
       <div className="signoff-part-head">
-        <h3 className="text-section-title"><LineLabel {...line.label} /></h3>
+        <h3 className="text-section-title"><LineLabel {...translatedOnly(line.label)} /></h3>
         {item && <Badge tone={item.outcome === "done" ? "success" : "attention"} glyph={item.outcome === "done" ? "check" : "alert"}
           label={item.outcome === "done" ? t("web.portal.closeout.done") : t("web.portal.closeout.notDone")} />}
       </div>
       {item && <>
-        <Authored originalShown value={item.outcome === "done" ? item.result : item.reason} />
+        <Authored originalShown value={translatedOnly(item.outcome === "done" ? item.result : item.reason)} />
         <div className="signoff-evidence">
           <h4 className="text-supporting text-muted">{t("web.portal.closeout.evidence")}</h4>
-          {item.outcome === "done" && item.evidenceAlternative && <Authored originalShown value={item.evidenceAlternative} />}
+          {item.outcome === "done" && item.evidenceAlternative && <Authored originalShown value={translatedOnly(item.evidenceAlternative)} />}
           {item.photos.length ? <AttachmentThumb caller="completion" parentScopeId={item.id} attachments={item.photos.map(photo => ({ attachmentId: photo.attachmentId, available: photo.availability === "available", photo: true, caption: photo.caption?.original.text }))} />
             : <p className="signoff-no-photo"><Glyph name="photo" />{t("web.portal.closeout.noPhoto")}</p>}
         </div>
@@ -72,13 +75,14 @@ function CompletionPage({ id }: { id: string }) {
     {!data && (error ? <ErrorState title={t("web.portal.closeout.unavailable")} retryLabel={t("web.portal.closeout.retry")} onRetry={() => setGeneration(n => n + 1)} /> : <LoadingState label={t("web.portal.closeout.loading")} />)}
     <CommandState status={command.state} check={command.check} />
     {data && <>
+      <UntranslatedNote provider={data.job.providerDisplayName} texts={texts} />
       {!submission ? <EmptyState glyph="clock" title={t("web.portal.closeout.notSubmitted")} detail={t("web.portal.closeout.notSubmittedDetail")} />
         : data.signOff ? parts : <Section title={t("web.portal.hub.completion")}>{parts}</Section>}
       <Section title={t("web.portal.closeout.approvedWork")}>
-        <Authored originalShown value={data.approvedScope.scope} />
-        {!submission && <RowList>{data.approvedScope.lines.map((line, index) => <Row key={index} title={<LineLabel {...line.label} />} />)}</RowList>}
+        <Authored originalShown value={translatedOnly(data.approvedScope.scope)} />
+        {!submission && <RowList>{data.approvedScope.lines.map((line, index) => <Row key={index} title={<LineLabel {...translatedOnly(line.label)} />} />)}</RowList>}
       </Section>
-      {data.approvedScope.exclusions && <Section title={t("web.portal.closeout.exclusions")}><Authored originalShown value={data.approvedScope.exclusions} /></Section>}
+      {data.approvedScope.exclusions && <Section title={t("web.portal.closeout.exclusions")}><Authored originalShown value={translatedOnly(data.approvedScope.exclusions)} /></Section>}
       {(data.openCases.length > 0 || data.actions.reportProblem) && <RowList>
         {data.openCases.map(item => <Row key={item.id} lead="alert" to={`${jobPath}/cases/${encodeURIComponent(item.id)}`} title={t("web.portal.hub.case", { reference: item.reference })} status={{ label: t("web.portal.hub.caseState", { state: item.state }), tone: "attention" }} />)}
         {data.actions.reportProblem && <Row lead={data.openCases.length ? "message" : "alert"} to={`${jobPath}/cases/new`} title={t("web.portal.closeout.problem")} />}

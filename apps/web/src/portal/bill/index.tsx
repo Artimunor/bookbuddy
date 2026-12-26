@@ -6,6 +6,7 @@ import { jobTitle, Frame, money, PortalClock } from "../now/common";
 import { takeCheckedOpening } from "../notifications/handoff";
 import { useCloseout, useScopeKey } from "../completion/common";
 import { LineLabel } from "../completion/line-label";
+import { UntranslatedNote, translatedOnly, untranslated } from "../completion/untranslated";
 import "./styles.css";
 
 type CustomerBill = Extract<BillProjection, { audience: "customer" }>;
@@ -21,6 +22,12 @@ function BillPage({ id }: { id: string }) {
     : bill.outcome.status === "paid" ? { label: t("web.portal.closeout.paid"), tone: "success" }
     : bill.outcome.status === "checking" ? undefined
     : due ? { label: t("web.portal.closeout.due"), tone: "attention" } : { label: t("web.portal.work.replaced"), glyph: "replace" };
+  const lines = (bill?.lines ?? []).map(line => ({ line, label: { original: { text: line.originalLabel, language: line.originalLanguage }, reading: line.labelReading } }));
+  const howToPay = due && bill.paymentInstructions ? [{ original: bill.paymentInstructions.instructions, reading: null }] : [];
+  const labels = lines.map(({ label }) => label);
+  // The line belongs with the first text it explains, and speaks for the items only when they need it too.
+  const noteAtPayment = untranslated(howToPay, locale).length > 0;
+  const note = data && <UntranslatedNote provider={data.job.providerDisplayName} texts={noteAtPayment && !untranslated(labels, locale).length ? howToPay : [...howToPay, ...labels]} />;
   const amount = bill && <p className="bill-amount tabular-nums"><bdi>{money(locale, bill.totalMinor, bill.currency)}</bdi></p>;
   return <Frame title={t("web.portal.closeout.bill")} back={{ to: jobPath, label: t("web.portal.closeout.back") }} status={status}
     context={data && [data.job.reference, jobTitle(t, data.job.title, data.job.reference), data.job.placeAlias].filter(Boolean).join(" · ")}
@@ -49,6 +56,7 @@ function BillPage({ id }: { id: string }) {
           <h2 id="bill-how" className="text-section-title">{t("web.portal.closeout.payDirect", { provider: data.job.providerDisplayName })}</h2>
           {bill.paymentInstructions ? <>
             <p className="bb-passage" lang={bill.paymentInstructions.instructions.language} dir="auto">{bill.paymentInstructions.instructions.text}</p>
+            {noteAtPayment && note}
             <div className="bill-reference">
               <p className="text-label">{t("web.portal.closeout.reference", { reference: bill.paymentInstructions.reference })}</p>
               <Button variant="live" onClick={() => void fresh("copy")}><Glyph name={copied ? "check" : "copy"} />{t("web.portal.closeout.copy")}</Button>
@@ -65,9 +73,10 @@ function BillPage({ id }: { id: string }) {
         </Card>
       </>}
       <Section title={t("web.portal.closeout.lines")}>
+        {!noteAtPayment && note}
         <ul className="bill-lines">
-          {bill.lines.map(line => <li key={line.lineNo}>
-            <div><LineLabel original={{ text: line.originalLabel, language: line.originalLanguage }} reading={line.labelReading} /></div>
+          {lines.map(({ line, label }) => <li key={line.lineNo}>
+            <div><LineLabel {...translatedOnly(label)} /></div>
             <bdi className="tabular-nums">{money(locale, line.netMinor + line.taxMinor, bill.currency)}</bdi>
           </li>)}
           <li data-total><div>{t("web.portal.work.total")}{bill.matchesApprovedScope && <span className="bill-match"><Glyph name="check" />{t("web.portal.closeout.matches")}</span>}</div>
