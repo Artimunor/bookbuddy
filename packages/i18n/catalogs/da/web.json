@@ -316,6 +316,7 @@
   "web.portal.map.changePin": "Skift placering",
   "web.portal.map.confirmPin": "Bekræft placering",
   "web.portal.map.dropHere": "Sæt nålen i midten",
+  "web.portal.map.notLoaded": "Kortet blev ikke indlæst. Du kan sætte nålen, når det vises.",
   "web.portal.map.permissionError": "Placeringstilladelse blev afvist. Aktivér browserens placeringsadgang for at dele live.",
   "web.portal.map.pinHint": "Zoom ind på bygningen, og tryk på den for at sætte nålen.",
   "web.portal.map.pinKeys": "Tastatur: flyt kortet med piletasterne, zoom med + og −, og tryk på Enter for at sætte nålen i midten.",

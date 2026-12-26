@@ -316,6 +316,7 @@
   "web.portal.map.changePin": "Alterar localização",
   "web.portal.map.confirmPin": "Confirmar localização",
   "web.portal.map.dropHere": "Colocar o marcador no centro",
+  "web.portal.map.notLoaded": "O mapa não carregou. Pode colocar o marcador quando ele aparecer.",
   "web.portal.map.permissionError": "Permissão de localização recusada. Ative a localização no navegador para partilhar.",
   "web.portal.map.pinHint": "Amplie até ao edifício e toque nele para colocar o marcador.",
   "web.portal.map.pinKeys": "Teclado: mova o mapa com as setas, amplie ou reduza com + e − e prima Enter para colocar o marcador no centro.",

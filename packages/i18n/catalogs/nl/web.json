@@ -316,6 +316,7 @@
   "web.portal.map.changePin": "Locatie wijzigen",
   "web.portal.map.confirmPin": "Locatie bevestigen",
   "web.portal.map.dropHere": "Zet de speld in het midden neer",
+  "web.portal.map.notLoaded": "De kaart is niet geladen. Je kunt de speld neerzetten zodra de kaart verschijnt.",
   "web.portal.map.permissionError": "Locatietoegang is geweigerd. Schakel locatietoegang in je browser in om live te delen.",
   "web.portal.map.pinHint": "Zoom in op het gebouw en tik erop om de speld neer te zetten.",
   "web.portal.map.pinKeys": "Toetsenbord: verplaats de kaart met de pijltjestoetsen, zoom met + en − en druk op Enter om de speld in het midden te zetten.",

@@ -316,6 +316,7 @@
   "web.portal.map.changePin": "Athraigh an suíomh",
   "web.portal.map.confirmPin": "Deimhnigh an suíomh",
   "web.portal.map.dropHere": "Cuir an biorán sa lár",
+  "web.portal.map.notLoaded": "Níor lódáil an léarscáil. Is féidir leat an biorán a chur nuair a thaispeánfar í.",
   "web.portal.map.permissionError": "Diúltaíodh cead suímh. Cumasaigh rochtain suímh an bhrabhsálaí chun roinnt beo.",
   "web.portal.map.pinHint": "Zúmáil isteach ar an bhfoirgneamh agus tapáil é chun an biorán a chur ann.",
   "web.portal.map.pinKeys": "Méarchlár: bog an léarscáil leis na heochracha saighde, zúmáil le + agus −, agus brúigh Enter chun an biorán a chur sa lár.",

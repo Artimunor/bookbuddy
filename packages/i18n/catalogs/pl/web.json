@@ -316,6 +316,7 @@
   "web.portal.map.changePin": "Zmień lokalizację",
   "web.portal.map.confirmPin": "Potwierdź lokalizację",
   "web.portal.map.dropHere": "Upuść pinezkę na środku",
+  "web.portal.map.notLoaded": "Mapa się nie wczytała. Pinezkę postawisz, gdy się pojawi.",
   "web.portal.map.permissionError": "Odmówiono dostępu do lokalizacji. Włącz dostęp do lokalizacji w przeglądarce, aby udostępniać ją na żywo.",
   "web.portal.map.pinHint": "Przybliż budynek i dotknij go, aby postawić pinezkę.",
   "web.portal.map.pinKeys": "Klawiatura: przesuwaj mapę strzałkami, przybliżaj i oddalaj klawiszami + i −, a klawiszem Enter postaw pinezkę na środku.",

@@ -316,6 +316,7 @@
   "web.portal.map.changePin": "Ibdel il-post",
   "web.portal.map.confirmPin": "Ikkonferma l-post",
   "web.portal.map.dropHere": "Poġġi l-pin fiċ-ċentru",
+  "web.portal.map.notLoaded": "Il-mappa ma tgħabbietx. Tista’ tpoġġi l-pin meta tidher.",
   "web.portal.map.permissionError": "Il-permess tal-lokazzjoni ġie miċħud. Attiva l-aċċess għal-lokazzjoni fil-browser biex taqsamha direttament.",
   "web.portal.map.pinHint": "Żżumja fuq il-bini u agħfas fuqu biex tpoġġi l-pin.",
   "web.portal.map.pinKeys": "Tastiera: mexxi l-mappa bil-vleġeġ, żżumja b’+ u −, u agħfas Enter biex tpoġġi l-pin fiċ-ċentru.",

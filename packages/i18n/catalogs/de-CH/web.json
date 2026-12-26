@@ -316,6 +316,7 @@
   "web.portal.map.changePin": "Standort ändern",
   "web.portal.map.confirmPin": "Standort bestätigen",
   "web.portal.map.dropHere": "Markierung in der Mitte setzen",
+  "web.portal.map.notLoaded": "Die Karte wurde nicht geladen. Die Markierung können Sie setzen, sobald sie angezeigt wird.",
   "web.portal.map.permissionError": "Die Standortberechtigung wurde abgelehnt. Aktivieren Sie den Standortzugriff im Browser, um den Live-Standort zu teilen.",
   "web.portal.map.pinHint": "Zoomen Sie zum Gebäude und tippen Sie darauf, um die Markierung zu setzen.",
   "web.portal.map.pinKeys": "Tastatur: Pfeiltasten verschieben die Karte, + und − zoomen, und die Eingabetaste setzt die Markierung in die Mitte.",

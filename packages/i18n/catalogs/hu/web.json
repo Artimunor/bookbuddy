@@ -316,6 +316,7 @@
   "web.portal.map.changePin": "Helyszín módosítása",
   "web.portal.map.confirmPin": "Helyszín megerősítése",
   "web.portal.map.dropHere": "Jelölő elhelyezése középen",
+  "web.portal.map.notLoaded": "A térkép nem töltődött be. A jelölőt akkor helyezheted el, ha megjelenik.",
   "web.portal.map.permissionError": "A helyhozzáférési engedély el lett utasítva. Az élő megosztáshoz engedélyezd a böngésző helyhozzáférését.",
   "web.portal.map.pinHint": "Nagyíts rá az épületre, majd koppints rá a jelölő elhelyezéséhez.",
   "web.portal.map.pinKeys": "Billentyűzet: a nyílbillentyűkkel mozgathatod a térképet, a + és − gombokkal nagyíthatsz, az Enterrel pedig középre helyezheted a jelölőt.",

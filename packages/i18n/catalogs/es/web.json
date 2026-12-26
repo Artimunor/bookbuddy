@@ -316,6 +316,7 @@
   "web.portal.map.changePin": "Cambiar ubicación",
   "web.portal.map.confirmPin": "Confirmar ubicación",
   "web.portal.map.dropHere": "Coloca el pin en el centro",
+  "web.portal.map.notLoaded": "El mapa no se ha cargado. Podrás colocar el pin cuando aparezca.",
   "web.portal.map.permissionError": "Se denegó el permiso de ubicación. Activa el acceso a la ubicación en el navegador para compartir en directo.",
   "web.portal.map.pinHint": "Amplía hasta el edificio y tócalo para colocar el pin.",
   "web.portal.map.pinKeys": "Teclado: mueve el mapa con las flechas, amplía o reduce con + y − y pulsa Intro para colocar el pin en el centro.",

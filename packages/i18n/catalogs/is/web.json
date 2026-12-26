@@ -316,6 +316,7 @@
   "web.portal.map.changePin": "Breyta staðsetningu",
   "web.portal.map.confirmPin": "Staðfesta staðsetningu",
   "web.portal.map.dropHere": "Setja pinna í miðjuna",
+  "web.portal.map.notLoaded": "Kortið hlóðst ekki. Þú getur sett pinnann þegar það birtist.",
   "web.portal.map.permissionError": "Staðsetningarheimild var hafnað. Kveiktu á staðsetningaraðgangi í vafranum til að deila í rauntíma.",
   "web.portal.map.pinHint": "Þysjaðu að byggingunni og pikkaðu á hana til að setja pinnann.",
   "web.portal.map.pinKeys": "Lyklaborð: færðu kortið með örvalyklunum, þysjaðu með + og − og ýttu á Enter til að setja pinnann í miðjuna.",

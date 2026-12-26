@@ -316,6 +316,7 @@
   "web.portal.map.changePin": "Vaihda sijainti",
   "web.portal.map.confirmPin": "Vahvista sijainti",
   "web.portal.map.dropHere": "Aseta merkki keskelle",
+  "web.portal.map.notLoaded": "Kartta ei latautunut. Voit asettaa merkin, kun kartta näkyy.",
   "web.portal.map.permissionError": "Sijaintilupa evättiin. Ota selaimen sijainnin käyttöoikeus käyttöön jakaaksesi sijainnin reaaliajassa.",
   "web.portal.map.pinHint": "Lähennä rakennukseen ja aseta merkki napauttamalla sitä.",
   "web.portal.map.pinKeys": "Näppäimistö: siirrä karttaa nuolinäppäimillä, zoomaa näppäimillä + ja − ja aseta merkki keskelle Enterillä.",

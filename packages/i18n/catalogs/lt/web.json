@@ -316,6 +316,7 @@
   "web.portal.map.changePin": "Keisti vietą",
   "web.portal.map.confirmPin": "Patvirtinti vietą",
   "web.portal.map.dropHere": "Padėti smeigtuką centre",
+  "web.portal.map.notLoaded": "Žemėlapis neįsikėlė. Smeigtuką galėsite padėti, kai jis pasirodys.",
   "web.portal.map.permissionError": "Vietos leidimas buvo atmestas. Įjunkite naršyklės vietos prieigą, kad galėtumėte dalintis tiesiogiai.",
   "web.portal.map.pinHint": "Priartinkite pastatą ir palieskite jį, kad padėtumėte smeigtuką.",
   "web.portal.map.pinKeys": "Klaviatūra: rodyklių klavišais stumkite žemėlapį, klavišais + ir − artinkite ar tolinkite, o Enter padėkite smeigtuką centre.",
