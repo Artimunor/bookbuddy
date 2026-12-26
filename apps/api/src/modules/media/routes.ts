@@ -10,10 +10,10 @@ import { loadOtpKey } from "../auth/crypto";
 import { resolveSession } from "../auth/session";
 import type { SessionAccess } from "../auth/session";
 import { boundedBody, transportFailure, transportSuccess } from "../sync/http";
-import { uploadGrace } from "./deadlines";
 import { byteRange, createFileSigner, openFileUrl } from "./file-url";
 import type { FileSigner, MediaFileUrl, OpenedFileUrl } from "./file-url";
 import { readMedia } from "./read";
+import { sweepAgain } from "./retention";
 import { grantMedia, recoverMedia, settleMedia } from "./transfer";
 import type { MediaFailure } from "./transfer";
 
@@ -70,23 +70,30 @@ mediaRoutes.all("/media/evidence/:name", async (c) => {
   return file.method === "PUT" ? storeFile(c, bucket, file) : sendFile(c, bucket, file);
 });
 
-async function storeFile(c: Context<ApiEnv>, bucket: R2Bucket, { key, mime, bytes, expiresAt }: OpenedFileUrl) {
+async function storeFile(c: Context<ApiEnv>, bucket: R2Bucket, file: OpenedFileUrl) {
+  const { key, mime, bytes } = file;
   const { body, headers } = c.req.raw;
   if (!body || headers.get("Content-Type") !== mime || headers.get("Content-Length") !== String(bytes)) return c.body(null, 403);
   const limited = await c.env.MEDIA_UPLOAD_LIMIT?.limit({ key });
   if (limited?.success === false) return c.body(null, 429);
+  const storing = putFile(c.env.DB, bucket, file, body);
+  // The file may be stored although its sender has hung up, which ends everything else.
+  try { c.executionCtx.waitUntil(storing); } catch { /* No execution context outside Workers. */ }
+  return c.body(null, await storing);
+}
+
+async function putFile(db: D1Database, bucket: R2Bucket, { key, mime, expiresAt }: OpenedFileUrl, body: ReadableStream) {
+  let status: 200 | 412 | 503;
   try {
     const stored = await bucket.put(key, body, {
       onlyIf: { etagDoesNotMatch: "*" }, httpMetadata: { contentType: mime, cacheControl: PRIVATE_CACHE_CONTROL },
     });
-    if (stored && Date.now() > expiresAt + uploadGrace) {
-      await bucket.delete([key]);
-      return c.body(null, 403);
-    }
-    return c.body(null, stored ? 200 : 412);
+    status = stored ? 200 : 412;
   } catch {
-    return c.body(null, 503); // The bytes may be stored; both clients then ask to recover.
+    status = 503; // The bytes may be stored; both clients then ask to recover.
   }
+  if (status !== 412 && Date.now() >= expiresAt) await sweepAgain(db, key);
+  return status;
 }
 
 async function sendFile(c: Context<ApiEnv>, bucket: R2Bucket, { key, mime, bytes }: MediaFileUrl) {

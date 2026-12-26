@@ -12,11 +12,17 @@ interface DueAttachment { id: string; object_key: string | null }
 // A record's media is never expired here, whatever delete_after says: only an upload attached to nothing, or one a
 // withdrawn request released, is due. A row already expired is let through so a failed object deletion is retried.
 // No upload URL is issued from the due date on. The wait outlasts those issued before it, or one could store the file again
-// after the only deletion.
+// after its deletion.
 export async function sweepMediaRetention(env: Pick<Bindings, "DB" | "EVIDENCE">, now = Date.now()): Promise<void> {
   const bucket = env.EVIDENCE;
   if (!bucket) return;
   for (let batch = 0; batch < maxBatches; batch++) if (await sweepBatch(env.DB, bucket, now) < batchLimit) return;
+}
+
+// For an upload that ended after its URL expired. A file still in use is left alone, and one released or abandoned but not yet
+// swept still has its deletion ahead. A sweep under way keeps this date, because it clears only the one it set itself.
+export async function sweepAgain(db: D1Database, key: string): Promise<void> {
+  await db.prepare("UPDATE attachments SET delete_after = ? WHERE object_key = ? AND state = 'expired'").bind(Date.now(), key).run();
 }
 
 async function sweepBatch(db: D1Database, bucket: R2Bucket, now: number): Promise<number> {

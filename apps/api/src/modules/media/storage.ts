@@ -160,7 +160,7 @@ export async function claim(ctx: RequestScope, access: SessionAccess, files: Set
     statement(db, { sql: `${base}
       UPDATE attachments SET state = 'verifying', lease_until = ? WHERE id IN (
         SELECT a.id FROM selected a JOIN requested f ON f.id = a.id
-        WHERE a.expires_at > ${at} AND (a.delete_after IS NULL OR a.delete_after > ${at}) AND (${transition}))
+        WHERE a.expires_at > ${at} AND a.delete_after IS NULL AND (${transition}))
       AND (SELECT count(*) FROM selected) = (SELECT count(*) FROM requested) RETURNING id, state`, params: [...params, ctx.now + claimLifetime] }),
     statement(db, { sql: `${base}
       SELECT ${reservationColumns("a")}, a.expires_at, a.session_expires_at, ${visibleState("a", "a.expires_at")} FROM selected a`, params }),
@@ -176,6 +176,7 @@ export interface MediaResult {
   etag?: string;
 }
 
+// A deletion made meanwhile may be dated after this request's clock, so any date at all refuses the result.
 export async function saveResults(ctx: RequestScope, access: SessionAccess, results: MediaResult[]) {
   if (!results.length) return new Map<string, AttachmentState>();
   const [batch] = await ctx.binding.batch<ClaimRow>([statement(ctx.binding, { sql: `${access.sql}, result_rows AS MATERIALIZED (
@@ -185,7 +186,7 @@ export async function saveResults(ctx: RequestScope, access: SessionAccess, resu
     UPDATE attachments AS a SET state = r.state, lease_until = NULL,
       etag = coalesce(r.etag, a.etag)
     FROM result_rows r WHERE r.id = a.id AND r.generation = a.upload_generation AND a.state = 'verifying' AND a.lease_until = ?
-      AND (a.delete_after IS NULL OR a.delete_after > ${at})
+      AND a.delete_after IS NULL
       AND EXISTS (SELECT 1 FROM allowed s WHERE s.id = a.stage_id AND s.expires_at > ${at})
     RETURNING id, state`, params: [...access.params, JSON.stringify(results), ctx.now + claimLifetime] })]);
   return new Map(batch!.results.map(({ id, state }) => [id, state]));

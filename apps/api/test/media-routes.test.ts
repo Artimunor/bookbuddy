@@ -79,7 +79,7 @@ async function fixture() {
   async function upload(grant: MediaUploadGrant, content = new Uint8Array(bytes).fill(7)) {
     return send(grant.url, { method: "PUT", body: content, headers: { ...grant.headers, "Content-Length": String(content.byteLength) } });
   }
-  return { db, r2, env, clock, request, call, send, upload, close() { db.close(); clock.mockRestore(); } };
+  return { app, db, r2, env, clock, request, call, send, upload, close() { db.close(); clock.mockRestore(); } };
 }
 
 type Fixture = Awaited<ReturnType<typeof fixture>>;
@@ -272,7 +272,9 @@ test("an altered, expired or misused file URL is refused before D1 and R2", () =
 
 test("replaying an upload URL keeps the first bytes, and a loop on it is stopped before R2", () => withFixture(async (f) => {
   const grant = await firstGrant(f, "once");
+  const d1 = { ...f.db.calls };
   expect((await f.upload(grant)).status).toBe(200);
+  expect(f.db.calls).toEqual(d1);
   expect((await f.upload(grant, new Uint8Array(bytes).fill(9))).status).toBe(412);
   expect([...f.r2.objects.values()].map((stored) => stored.bytes)).toEqual([new Uint8Array(bytes).fill(7)]);
   f.r2.put = async () => { throw new Error("R2 is down"); };
@@ -433,7 +435,6 @@ test("the hourly run deletes an abandoned upload and one a withdrawal released, 
 }));
 
 test("a withdrawn file goes for good only once no upload URL for it can still store anything", () => withFixture(async (f) => {
-  const minute = 60_000;
   const grant = await firstGrant(f, "withdrawn");
   expect((await f.upload(grant)).status).toBe(200);
   await f.call("/settle", { stageId: "draft", files: [settling("withdrawn")] }, 2, ["head"]);
@@ -459,23 +460,91 @@ test("a withdrawn file goes for good only once no upload URL for it can still st
   expect((await f.upload(grant)).status).toBe(403);
 }));
 
-test("an upload that ends long after its URL expired stores nothing", () => withFixture(async (f) => {
-  const grant = await firstGrant(f, "slow");
-  const slowly = async (end: number) => {
-    const body = new ReadableStream({
-      pull(controller) {
-        f.clock.mockReturnValue(end);
-        controller.enqueue(new Uint8Array(bytes));
-        controller.close();
-      },
-    }, { highWaterMark: 0 });
-    f.clock.mockReturnValue(grant.expiresAt - 1);
-    return (await f.send(grant.url, { method: "PUT", body, headers: { ...grant.headers, "Content-Length": String(bytes) } })).status;
+const minute = 60_000;
+async function uploadInProgress(f: Fixture, id: string, onStored = async () => {}) {
+  const grant = await firstGrant(f, id);
+  const started = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const tasks: Promise<unknown>[] = [];
+  const body = new ReadableStream({
+    async pull(controller) {
+      started.resolve();
+      await release.promise;
+      controller.enqueue(new Uint8Array(bytes));
+      controller.close();
+    },
+  }, { highWaterMark: 0 });
+  const { put } = f.r2;
+  f.r2.put = async (...args) => {
+    const stored = await put.apply(f.r2, args);
+    await onStored();
+    return stored;
   };
-  expect(await slowly(grant.expiresAt + 20 * 60_000 + 1)).toBe(403);
-  expect(f.r2.objects.size).toBe(0);
-  expect(await slowly(grant.expiresAt + 20 * 60_000)).toBe(200);
+  const response = f.app.request(grant.url, { method: "PUT", body, headers: { ...grant.headers, "Content-Length": String(bytes) } }, f.env,
+    { props: {}, waitUntil(task: Promise<unknown>) { tasks.push(task); }, passThroughOnException() {} } as unknown as ExecutionContext);
+  await started.promise;
+  f.r2.put = put;
+  return { grant, response, tasks, end(time: number) { f.clock.mockReturnValue(time); release.resolve(); } };
+}
+const row = (f: Fixture, id: string) => f.db.prepare("SELECT state, delete_after FROM attachments WHERE id = ?").bind(id).first();
+
+test("a late upload keeps its file when a settle finds it at the same moment", () => withFixture(async (f) => {
+  const late = await uploadInProgress(f, "late", async () => {
+    expect((await f.request("/settle", { stageId: "draft", files: [settling("late")] })).json)
+      .toMatchObject({ data: { acknowledgements: [{ state: "ready" }] } });
+  });
+  late.end(late.grant.expiresAt + 21 * minute);
+  expect((await late.response).status).toBe(200);
+  await f.db.prepare("INSERT INTO request_attachments VALUES ('job', 'late')").run();
+  expect(await row(f, "late")).toEqual({ state: "ready", delete_after: null });
+  await sweepMediaRetention(f.env, now + 2 * expiry);
   expect(f.r2.objects.size).toBe(1);
+}));
+
+for (const outcome of ["stored", "unknown", "cut off"] as const) {
+  test(`a file that a late upload brings back after its deletion goes again, and a failed removal is retried: ${outcome}`, () => withFixture(async (f) => {
+    const late = await uploadInProgress(f, "withdrawn", async () => { if (outcome === "unknown") throw new Error("No answer from R2"); });
+    expect((await f.upload(late.grant)).status).toBe(200);
+    await f.call("/settle", { stageId: "draft", files: [settling("withdrawn")] }, 2, ["head"]);
+    await f.db.prepare("UPDATE attachments SET delete_after = ? WHERE id = 'withdrawn'").bind(now).run();
+    await sweepMediaRetention(f.env, now + 60 * minute);
+    expect(f.r2.objects.size).toBe(0);
+    const queries = f.db.calls.query, end = now + 61 * minute;
+    late.end(end);
+    // The platform drops the response of a sender who hung up and keeps only what waitUntil holds.
+    if (outcome === "cut off") await Promise.all(late.tasks);
+    else expect((await late.response).status).toBe(outcome === "unknown" ? 503 : 200);
+    expect(f.db.calls.query - queries).toBe(1);
+    expect(f.r2.objects.size).toBe(1);
+    expect(await row(f, "withdrawn")).toEqual({ state: "expired", delete_after: end });
+
+    const { delete: remove } = f.r2;
+    f.r2.delete = async () => { throw new Error("R2 is down"); };
+    await expect(sweepMediaRetention(f.env, now + 120 * minute)).rejects.toThrow("R2 is down");
+    f.r2.delete = remove;
+    await sweepMediaRetention(f.env, now + 180 * minute);
+    expect(f.r2.objects.size).toBe(0);
+    expect(await row(f, "withdrawn")).toEqual({ state: "expired", delete_after: null });
+  }));
+}
+
+test("a settle or recover that began before a deletion cannot make the deleted upload ready", () => withFixture(async (f) => {
+  const { head } = f.r2;
+  for (const [path, clock] of [["/settle", now], ["/recover", now + 3 * minute]] as const) {
+    const id = path.slice(1);
+    f.clock.mockReturnValue(clock);
+    await f.upload(await firstGrant(f, id));
+    f.r2.head = async (key) => {
+      await f.db.prepare("UPDATE attachments SET delete_after = ? WHERE id = ?").bind(clock + 1, id).run();
+      return head.call(f.r2, key);
+    };
+    const file = path === "/settle" ? settling(id) : { ...requested(id), unknown: "put" };
+    await f.request(path, { stageId: "draft", files: [file] });
+    expect(await row(f, id)).toEqual({ state: "verifying", delete_after: clock + 1 });
+    f.clock.mockReturnValue(clock + 1);
+    expect((await f.request("/recover", { stageId: "draft", files: [{ ...requested(id), unknown: "put" }] })).json)
+      .toMatchObject({ data: { files: [{ state: "expired" }] } });
+  }
 }));
 
 test("a full sweep goes on to one more batch and takes a person's own deletion before any older abandoned upload", () => withFixture(async (f) => {
