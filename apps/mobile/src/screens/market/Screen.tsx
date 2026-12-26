@@ -23,7 +23,7 @@ export default function MarketScreen() {
   const repo = useRepository();
   const visibility = useVisibilityGeneration(repo);
   if (!focused) return null;
-  if (status === "loading") return <Screen title={t("shared.market.title")}><Copy>{t("shared.market.loading")}</Copy></Screen>;
+  if (status === "loading" || status === "unlocking") return <Screen title={t("shared.market.title")}><Copy>{t("shared.market.loading")}</Copy></Screen>;
   const access = marketAccess(session, repo, visibility);
   if (typeof access === "string") return <Redirect href={access} />;
   return <MarketView key={access.key} access={access} />;

@@ -16,32 +16,37 @@ import { SyncRunner } from "../sync/runner";
 import { disablePushForSignedOutAccount, lockPushForSignedOutAccount } from "../system/push";
 import { cardRemovalReporter, cardScope } from "../system/status-cards/controller";
 import { trips } from "../system/trip/runtime";
-import { expireOfflineView, readUnlockedSession, sessionView, watchBackgroundLock } from "./lifecycle";
-import type { SessionView } from "./lifecycle";
+import { readUnlockedSession, sessionView, watchBackgroundLock } from "./lifecycle";
+import type { EndedSession, SessionStatus, SessionView } from "./lifecycle";
 import { contextSummarySchema, offlineWindow, projectOfflineBootstrap } from "./offline-bootstrap";
 import { beginSignOut, parseStoredSession, sendRevocation, settleSignOut } from "./sign-out";
 import type { ActiveSession, Disposition, SignOutProgress } from "./sign-out";
 import { sessionStorage } from "./storage";
 
 interface SessionState extends SessionView {
-  status: "loading" | "ready" | "storage_error";
+  status: SessionStatus;
+  ended: EndedSession | null;
 }
 export interface SessionAccess extends SessionState {
   acceptBootstrap: (bootstrap: SessionBootstrap, credential?: string) => Promise<void>;
-  refreshSession: () => Promise<void>;
+  /** One more attempt at whatever keeps the saved sign-in from being used or confirmed. */
+  retry: () => void;
   inspectPendingWork: () => Promise<PendingWork>;
   persistentWork: boolean;
   signOut: (disposition: Disposition) => Promise<void>;
 }
-const initialState: SessionState = { status: "loading", session: null, bootstrap: null, offlineBootstrap: null, preferences: null };
-const signedOut: SessionState = { ...initialState, status: "ready" };
+const noSession = sessionView(null);
+const initialState: SessionState = { ...noSession, status: "loading", ended: null };
 const SessionContext = createContext<SessionAccess | null>(null);
 const tripStopLimit = 5_000;
+const checkLimit = 15_000;
 const inForeground = () => AppState.currentState !== "background" && AppState.currentState !== "inactive";
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const { bindSession, client, connection, cookieSession, getConnection, locale } = useApiAccess();
   const [state, setState] = useState<SessionState>(initialState);
+  const shown = useRef(state);
+  const mounted = useRef(false);
   const [scope, setScope] = useState<ScopedRepository | null>(null);
   const [viewGeneration, setViewGeneration] = useState(0);
   const [schedule] = useState(serialize);
@@ -50,6 +55,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const scopeSessionId = useRef<string | null>(null);
   const current = useRef<ActiveSession | null>(null);
   const locked = useRef<ActiveSession | null>(null);
+  // The saved record may predate the protected store that has since been locked.
+  const relocked = useRef(false);
   const confirmed = useRef(false);
   const ending = useRef<SignOutProgress | null>(null);
   const endingFlight = useRef<Promise<void> | null>(null);
@@ -83,7 +90,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setScope(null);
   }, [runner]);
 
-  const adopt = useCallback((record: ActiveSession | null, view: SessionView = signedOut) => {
+  const adopt = useCallback((record: ActiveSession | null, view: SessionView, status: SessionStatus = "ready", ended: EndedSession | null = null) => {
     const { session, preferences } = view;
     const context = session?.activeContext;
     if (scopeSessionId.current !== (session?.sessionId ?? null) || activeScope.current?.scope.accountId !== session?.accountId ||
@@ -99,31 +106,47 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       }
     }
     bindSession(session ? record?.credential ?? null : null, session?.sessionId ?? null, preferences?.uiLocale ?? null, context?.contextId ?? null);
-    setState({ ...view, status: "ready" });
+    shown.current = { ...view, status, ended };
+    setState(shown.current);
   }, [bindSession, closeScope]);
 
-  const restoreStored = useCallback(async (stored: ActiveSession, live: () => boolean, relocking = false) => {
-    const restored = await readUnlockedSession(stored, requiresUnlock => repository(requiresUnlock || relocking));
+  const end = useCallback((accountId: EndedSession["accountId"], left = false) => {
+    current.current = null;
+    confirmed.current = false;
+    adopt(null, noSession, "ready", { accountId, left });
+  }, [adopt]);
+  // Best effort: an expired record is refused at the next start as well.
+  const forgetExpired = useCallback(() => { void schedule(sessionStorage.remove).catch(() => undefined); }, [schedule]);
+
+  const restoreStored = useCallback(async (stored: ActiveSession, live: () => boolean) => {
+    const { accountId, expiresAt } = stored.session;
+    const restored = expiresAt <= Date.now() ? "expired"
+      : await readUnlockedSession(stored, requiresUnlock => repository(requiresUnlock || relocked.current));
     if (!live()) return;
-    if (!restored || "ending" in restored) {
-      if (restored) {
-        // Settlement resumes after this serialized restore, including while offline.
-        ending.current = restored.ending;
-        lockPushForSignedOutAccount(stored.session.accountId);
-        // This sign-out waits for nobody: a removal that has begun goes on by itself.
-        void trips.stop();
-        trips.forget();
-      }
-      current.current = null;
-      confirmed.current = false;
-      adopt(null);
+    if (restored === "locked") {
+      adopt(null, noSession, "locked");
+      return;
+    }
+    if (restored === "expired") {
+      end(accountId);
+      forgetExpired();
+      return;
+    }
+    if ("ending" in restored) {
+      // Settlement resumes after this serialized restore, including while offline.
+      ending.current = restored.ending;
+      lockPushForSignedOutAccount(accountId);
+      // This sign-out waits for nobody: a removal that has begun goes on by itself.
+      void trips.stop();
+      trips.forget();
+      end(accountId);
       return;
     }
     const { record, cached } = restored;
     current.current = record;
     if (cached) adopt(record, sessionView({ ...record.session, activeContext: cached.activeContext }, null, cached));
-    else adopt(null);
-  }, [adopt, repository]);
+    else adopt(null, noSession, "loading");
+  }, [adopt, end, forgetExpired, repository]);
 
   const applyBootstrap = useCallback(async (bootstrap: SessionBootstrap, generation: number, credential?: string) => {
     if (ending.current || epoch.current !== generation) throw new Error("The local session is locked");
@@ -153,6 +176,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (ending.current || epoch.current !== generation) throw new Error("The local session is locked");
     current.current = record;
     locked.current = null;
+    relocked.current = false;
     confirmed.current = true;
     adopt(record, sessionView(session, { ...fields, account, activeContext, sessionId, setup, expiresAt }, offlineBootstrap));
   }, [adopt, cookieSession, repository]);
@@ -182,8 +206,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         } : undefined,
       });
       if (settled) ending.current = null;
-      setState(signedOut);
-    }).catch(() => { setState({ ...signedOut, status: "storage_error" }); })
+      // The person is signed out here either way; the next return to the app or to the network settles the rest.
+    }).catch(() => undefined)
       .finally(() => { endingFlight.current = null; });
     endingFlight.current = flight;
     return flight;
@@ -193,20 +217,29 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (restoreFlight.current) return restoreFlight.current;
     const abort = new AbortController();
     restoreAbort.current = abort;
+    // Work opened from this phone's own data stays open while the check runs and when it fails.
+    const report = (status: "loading" | "unconfirmed") => { if (!activeScope.current) adopt(null, noSession, status); };
     const flight = Promise.resolve().then(async () => {
       const record = current.current;
       const api = liveClient.current;
-      if (!record || confirmed.current || ending.current || !api || !inForeground() || getConnection().offline) return;
+      if (!record || confirmed.current || ending.current) return;
       const generation = epoch.current;
       const { sessionId, accountId, activeContext, expiresAt } = record.session;
       if (expiresAt <= Date.now()) {
-        current.current = null;
-        adopt(null);
-        await schedule(() => sessionStorage.remove());
+        end(accountId);
+        forgetExpired();
         return;
       }
+      if (!inForeground()) return;
+      if (!api || getConnection().offline) { report("unconfirmed"); return; }
+      report("loading");
       bindSession(record.credential, sessionId, null, activeContext?.contextId ?? null);
-      const result = await createAuthClient(api).getSession({ signal: abort.signal });
+      // Its own signal: an aborted `abort` means that the outcome no longer matters.
+      const request = new AbortController();
+      const stop = () => request.abort();
+      abort.signal.addEventListener("abort", stop);
+      const limit = setTimeout(stop, checkLimit);
+      const result = await createAuthClient(api).getSession({ signal: request.signal }).finally(() => clearTimeout(limit));
       await schedule(async () => {
         if (abort.signal.aborted || epoch.current !== generation || current.current !== record) return;
         if (result.ok && result.data.sessionId === sessionId && result.data.account.id === accountId) {
@@ -214,13 +247,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           return;
         }
         if (result.ok || result.error.code === "UNAUTHENTICATED" || result.error.code === "NOT_FOUND") {
-          current.current = null;
-          adopt(null);
-          await sessionStorage.remove();
+          end(accountId);
+          await sessionStorage.remove().catch(() => undefined);
           await repo.current?.sealAccount(accountId);
-        } else if (!activeScope.current) adopt(null);
+        } else report("unconfirmed");
       });
-    }).catch(() => { if (!abort.signal.aborted && !ending.current && !activeScope.current) adopt(null); })
+    }).catch(() => { if (!abort.signal.aborted && !ending.current && current.current) report("unconfirmed"); })
       .finally(() => {
         if (restoreAbort.current === abort) {
           restoreFlight.current = null;
@@ -229,31 +261,59 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       });
     restoreFlight.current = flight;
     return flight;
-  }, [adopt, applyBootstrap, bindSession, getConnection, schedule]);
+  }, [adopt, applyBootstrap, bindSession, end, forgetExpired, getConnection, schedule]);
 
   const resume = useCallback(() => {
     if (ending.current) void advanceEnding();
     else if (current.current && !confirmed.current) void refreshSession();
   }, [advanceEnding, refreshSession]);
 
-  useEffect(() => {
-    let live = true;
+  /** Reads and opens a saved sign-in. `load` runs in turn with every other use of the store. */
+  const restore = useCallback((load: () => Promise<ActiveSession | null>, valid: () => boolean) => {
     void schedule(async () => {
+      if (!valid()) return;
+      let accountId: EndedSession["accountId"] | undefined;
+      try {
+        const stored = await load();
+        accountId = stored?.session.accountId;
+        if (stored && valid()) await restoreStored(stored, valid);
+      } catch {
+        if (!valid()) return;
+        current.current = null;
+        adopt(null, noSession, "storage_error", accountId ? { accountId, left: false } : null);
+      }
+    }).then(() => { if (mounted.current) resume(); });
+  }, [adopt, restoreStored, resume, schedule]);
+
+  const restoreSaved = useCallback(() => {
+    const generation = epoch.current;
+    const valid = () => mounted.current && !ending.current && epoch.current === generation && shown.current.status === "loading";
+    adopt(null, noSession, "loading");
+    restore(async () => {
       const raw = await sessionStorage.read();
-      if (!live) return;
       const stored = raw === null ? null : parseStoredSession(raw, cookieSession);
-      if (stored?.state === "ending") {
+      if (stored?.state === "active") return stored;
+      if (!valid()) return null;
+      if (stored) {
         ending.current = { intent: stored, persisted: true };
         lockPushForSignedOutAccount(stored.accountId);
-      } else if (stored && stored.session.expiresAt > Date.now()) {
-        const generation = epoch.current;
-        await restoreStored(stored, () => live && epoch.current === generation);
-        return;
-      } else if (stored) await sessionStorage.remove();
-      if (live) adopt(null);
-    }).then(() => { if (live) resume(); }, () => { if (live) setState({ ...signedOut, status: "storage_error" }); });
-    return () => { live = false; closeScope(); };
-  }, [adopt, closeScope, cookieSession, restoreStored, resume, schedule]);
+        end(stored.accountId, true);
+      } else adopt(null, noSession);
+      return null;
+    }, valid);
+  }, [adopt, cookieSession, end, restore]);
+
+  const retry = useCallback(() => {
+    const { status } = shown.current;
+    if (status === "locked" || status === "storage_error") restoreSaved();
+    else resume();
+  }, [restoreSaved, resume]);
+
+  useEffect(() => {
+    mounted.current = true;
+    restoreSaved();
+    return () => { mounted.current = false; epoch.current++; closeScope(); };
+  }, [closeScope, restoreSaved]);
 
   useEffect(() => {
     if (!connection.offline && inForeground()) resume();
@@ -265,14 +325,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (!repo.current?.persistentAuthoring) return;
       repo.current = null;
       if (ending.current) return;
-      locked.current = current.current;
-      current.current = null;
-      confirmed.current = false;
+      const record = current.current;
+      relocked.current = true;
       epoch.current++;
       restoreAbort.current?.abort();
       restoreAbort.current = null;
       restoreFlight.current = null;
-      adopt(null);
+      if (!record) {
+        // The lock has just cut off a restore that was still opening the store.
+        if (shown.current.status === "loading") adopt(null, noSession, "locked");
+        return;
+      }
+      locked.current = record;
+      current.current = null;
+      confirmed.current = false;
+      // Without a page on screen there is no place in the navigation to hold on to.
+      adopt(null, noSession, shown.current.session ? "unlocking" : "loading");
       setViewGeneration((value) => value + 1);
     });
     const subscription = AppState.addEventListener("change", (next) => {
@@ -285,16 +353,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       // be retried by reconnects or rebind the saved bearer.
       locked.current = null;
       const generation = epoch.current;
-      const valid = () => live && !ending.current && epoch.current === generation && !current.current;
-      void schedule(async () => {
-        if (!valid()) return;
-        if (stored.session.expiresAt <= Date.now()) { await sessionStorage.remove(); return; }
-        await restoreStored(stored, valid, true);
-      }).then(() => { if (live) resume(); }, () => { if (valid()) setState({ ...signedOut, status: "storage_error" }); });
+      restore(async () => stored, () => live && !ending.current && epoch.current === generation && !shown.current.session);
     });
     if (AppState.currentState === "background") lock.background();
     return () => { live = false; lock.dispose(); subscription.remove(); };
-  }, [adopt, restoreStored, resume, schedule]);
+  }, [adopt, restore, resume]);
 
   useEffect(() => {
     const session = state.session;
@@ -305,21 +368,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       clearTimeout(timer);
       const now = Date.now();
       if (session.expiresAt <= now) {
-        const id = session.sessionId;
-        if (current.current?.session.sessionId !== id || ending.current) return;
-        current.current = null;
-        confirmed.current = false;
+        if (current.current?.session.sessionId !== session.sessionId || ending.current) return;
         epoch.current++;
-        adopt(null);
-        void schedule(() => sessionStorage.remove()).catch(() => setState({ ...signedOut, status: "storage_error" }));
+        end(session.accountId);
+        forgetExpired();
         return;
       }
       if (offlineExpiry !== null && offlineExpiry <= now) {
-        const record = current.current;
-        if (record?.session.sessionId !== session.sessionId || ending.current) return;
-        adopt(record, expireOfflineView(confirmed.current ? session : null));
-        setViewGeneration((value) => value + 1);
+        if (current.current?.session.sessionId !== session.sessionId || ending.current) return;
         confirmed.current = false;
+        adopt(null, noSession, "loading");
         void refreshSession();
         return;
       }
@@ -328,7 +386,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     check();
     const subscription = AppState.addEventListener("change", (next) => { if (next === "active") check(); });
     return () => { clearTimeout(timer); subscription.remove(); };
-  }, [state.session, state.offlineBootstrap, adopt, refreshSession, schedule]);
+  }, [state.session, state.offlineBootstrap, adopt, end, forgetExpired, refreshSession]);
 
   const inspectPendingWork = useCallback(async () => {
     const account = current.current?.session.accountId;
@@ -346,12 +404,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       ending.current = beginSignOut(record, { disposition, persistent });
       epoch.current++;
       restoreAbort.current?.abort();
-      current.current = null;
       locked.current = null;
-      confirmed.current = false;
+      relocked.current = false;
       lockPushForSignedOutAccount(record.session.accountId);
       trips.forget();
-      adopt(null);
+      end(record.session.accountId, true);
       return advanceEnding();
     };
     if (!trips.unsettled()) return finish();
@@ -359,11 +416,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const limit = new Promise<void>((resolve) => { setTimeout(resolve, tripStopLimit); });
     leaving.current = Promise.race([trips.stop(), limit]).then(finish).finally(() => { leaving.current = null; });
     return leaving.current;
-  }, [adopt, advanceEnding]);
+  }, [advanceEnding, end]);
 
   const access = useMemo<SessionAccess>(() => ({ ...state, bootstrap: connection.offline ? null : state.bootstrap,
-    acceptBootstrap, refreshSession, inspectPendingWork, persistentWork: repo.current?.persistentAuthoring ?? false, signOut }),
-    [state, connection.offline, acceptBootstrap, refreshSession, inspectPendingWork, signOut]);
+    acceptBootstrap, retry, inspectPendingWork, persistentWork: repo.current?.persistentAuthoring ?? false, signOut }),
+    [state, connection.offline, acceptBootstrap, retry, inspectPendingWork, signOut]);
   return (
     <SessionContext.Provider value={access}>
       {/* Paged lists and forms can retain private data outside the repository hooks. */}

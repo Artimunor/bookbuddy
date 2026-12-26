@@ -2,7 +2,7 @@ import { createApiClient } from "@plannearby/api-client";
 import { accountIdSchema, sessionBootstrapSchema } from "@plannearby/api-contract";
 import { expect, test } from "bun:test";
 import { createRepositoryAccess } from "../repository/open-policy";
-import { expireOfflineView, readUnlockedSession, sessionView, watchBackgroundLock } from "./lifecycle";
+import { readUnlockedSession, watchBackgroundLock } from "./lifecycle";
 import { projectOfflineBootstrap } from "./offline-bootstrap";
 import { parseStoredSession, sendRevocation, settleSignOut } from "./sign-out";
 import type { ActiveSession, EndingSession, Revocation } from "./sign-out";
@@ -33,7 +33,7 @@ test("enrollment loss replaces the bearer with a proof kept until the server ack
     memory: () => ({ getOfflineBootstrap: async () => { calls.push("memory"); return null; } }),
   });
   const restored = await readUnlockedSession(stored, requiresUnlock => access.open("Unlock", requiresUnlock), () => 1_000);
-  if (!restored || !("ending" in restored)) throw new Error("Expected revocation without an unlocked session");
+  if (typeof restored === "string" || !("ending" in restored)) throw new Error("Expected revocation without an unlocked session");
   const storage = {
     save: async (intent: EndingSession) => { raw = JSON.stringify(intent); },
     remove: async () => { raw = null; },
@@ -89,7 +89,7 @@ test("a legacy session still requires a prompt with no database, and denial keep
     memory: () => ({ getOfflineBootstrap: async () => { calls.push("memory"); return null; } }),
   });
   const open = (requiresUnlock: boolean) => access.open("Unlock", requiresUnlock);
-  expect(await readUnlockedSession(stored, open, () => 1_000)).toBeNull();
+  expect(await readUnlockedSession(stored, open, () => 1_000)).toBe("locked");
   expect(calls).toEqual(["prompt"]);
   approved = true;
   expect(await readUnlockedSession(stored, open, () => 1_000)).toEqual({ record, cached: null });
@@ -130,11 +130,9 @@ test("foregrounding after five suspended minutes invalidates the repository unlo
   } finally { timer.dispose(); }
 });
 
-test("offline bootstrap expiry drops the role, bootstrap and preferences of a confirmed session", () => {
-  const live = sessionView(record.session, bootstrap, cached);
-  expect(live.session?.activeContext?.role).toBe("worker");
-  expect(live.preferences?.uiLocale).toBe("pt-PT");
-  expect(expireOfflineView(live.session)).toEqual({
-    session: { ...record.session, activeContext: null }, bootstrap: null, offlineBootstrap: null, preferences: null,
-  });
+test("a session that expires behind the unlock prompt has ended rather than stayed locked", async () => {
+  let now = record.session.expiresAt - 1;
+  const repository = { getOfflineBootstrap: async () => cached };
+  const open = async () => { now++; return { status: "open" as const, repository }; };
+  expect(await readUnlockedSession(record, open, () => now)).toBe("expired");
 });

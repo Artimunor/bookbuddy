@@ -54,7 +54,8 @@ export function useStatusCards() {
 
 export function StatusCardHost() {
   const { session, status } = useSession();
-  const context = useMemo(() => status === "loading" ? undefined : cardScope(session), [session, status]);
+  // A card outlives a lock and a failed check: only a sign-out or another account takes it off the lock screen.
+  const context = useMemo(() => status === "ready" ? cardScope(session) : undefined, [session, status]);
   const { active, preferences } = useSyncExternalStore(subscribeStatusCards, getStatusCards, getStatusCards);
   useLayoutEffect(() => { void setStatusCardScope(context).catch(() => undefined); }, [context]);
   useEffect(() => {

@@ -8,12 +8,12 @@ export type Role = RoleChoice["role"];
 export const roleRoots = { customer: "/c/now", foreman: "/f/now", worker: "/w/now", provider_admin: "/p/now" } as const;
 
 export function useAccountDetails(enabled = true) {
-  const { session, bootstrap, offlineBootstrap, status, refreshSession } = useSession();
+  const { session, bootstrap, offlineBootstrap, status, retry } = useSession();
   const { offline, client } = useApiAccess();
   return { session, bootstrap, offlineBootstrap, offline,
     loading: enabled && status === "loading",
     canRetry: enabled && !!session && !bootstrap && !offline && !!client,
-    retry: () => { void refreshSession(); } };
+    retry };
 }
 
 type Translate = Translator<"mobile">["t"];
