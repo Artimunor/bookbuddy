@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { calendarVisit, manageActions, nextAction, records, visitFact, type WholeJob } from "./hub";
+import { calendarVisit, leadVisit, manageActions, nextAction, records, type WholeJob } from "./hub";
 
 const base = {
   jobId: "job-1", reference: "BB-1", title: "plumbing", siteZone: "Europe/Madrid", providerName: "Acme", state: "open",
@@ -78,12 +78,22 @@ test("the calendar offers only a future visit on an open job", () => {
   expect(calendarVisit(base, 1_000)).toBeNull();
 });
 
-test("a visit is expected only while the job still waits for one", () => {
-  const waiting = { nextStep: { kind: "wait_for_windows", recordId: null, at: null, waitingOn: null } };
-  expect(visitFact(withJob({ ...waiting, nextVisit: { visitId: "visit-1", window: { startsAt: 1, endsAt: 2 } } }))).toBe("booked");
-  expect(visitFact(withJob(waiting))).toBe("expected");
-  expect(visitFact(withJob({ ...waiting, visit: { visitId: "visit-1", status: "finished", step: "finished", arrivalWindow: null, source: null } }))).toBe("none");
-  expect(visitFact(withJob({ ...waiting, state: "closed" }))).toBe("none");
-  expect(visitFact(withJob({ nextStep: { kind: "see_bill", recordId: null, at: null, waitingOn: null } }))).toBe("none");
-  expect(visitFact(withJob({ nextStep: { kind: "wait_for_provider", recordId: null, at: null, waitingOn: null } }))).toBe("none");
+test("a visit leads the job page while it is live or still ahead, and gives way once it is over", () => {
+  const booked = { visitId: "visit-1", window: { startsAt: 1_000, endsAt: 2_000 } };
+  const visit = (status: string | null, source: object | null = null) => ({ visitId: "visit-1", status, step: null, arrivalWindow: null, source });
+  const step = (kind: string) => ({ nextStep: { kind, recordId: null, at: null, waitingOn: null } });
+  const quote = { quote: full.quote, ...step("review_quote") };
+  const leads = (patch: Record<string, unknown>, now: number) => leadVisit(withJob({ todayVisitId: "visit-1", ...patch }), now) !== null;
+
+  expect(leads({ ...quote, visit: visit("working") }, 9_000)).toBe(true);
+  expect(leads({ ...quote, visit: visit(null, { at: 1, sharedByName: "Mateo" }) }, 9_000)).toBe(true);
+  expect(leads({ ...quote, visit: visit(null), tripVisit: booked }, 1_500)).toBe(true);
+  expect(leads({ ...quote, visit: visit(null), tripVisit: booked }, 2_000)).toBe(false);
+  expect(leads({ ...quote, visit: visit("confirmed") }, 1_500)).toBe(false);
+  expect(leads({ ...step("visit"), visit: visit(null), tripVisit: booked }, 2_000)).toBe(true);
+
+  expect(leads({ ...step("wait_for_windows"), visit: visit("finished") }, 9_000)).toBe(true);
+  expect(leads({ ...step("sign_off"), visit: visit("finished") }, 9_000)).toBe(false);
+  expect(leads({ completion: full.completion, visit: visit("finished") }, 9_000)).toBe(false);
+  expect(leads({ nextVisit: { visitId: "visit-2", window: { startsAt: 99_000, endsAt: 99_500 } }, visit: visit("finished") }, 9_000)).toBe(false);
 });

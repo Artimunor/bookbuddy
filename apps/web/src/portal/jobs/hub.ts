@@ -1,6 +1,6 @@
 import type { JobDetail } from "@plannearby/api-contract";
 import { canManageVisit } from "@plannearby/domain";
-import { jobHomeVisitLinks } from "../live/navigation";
+import { jobHomeVisitLinks, visitOnSiteDay } from "../live/navigation";
 import { claimed } from "../now/common";
 
 export type WholeJob = Extract<Extract<JobDetail, { audience: "customer" }>["job"], { view: "whole" }>;
@@ -76,11 +76,22 @@ export function manageActions(job: WholeJob) {
   };
 }
 
-/** Whether a visit is a fact, an expectation or neither, which is the only ground for "No visit confirmed yet". */
-export function visitFact(job: WholeJob): "booked" | "expected" | "none" {
-  if (job.nextVisit) return "booked";
-  const waiting = job.nextStep?.kind === "wait_for_windows" || job.nextStep?.kind === "pick_window";
-  return waiting && job.state === "open" && job.visit?.status !== "finished" ? "expected" : "none";
+/**
+ * The visit the job page leads with. A visit nobody reported on stops leading once its window is over or unknown and the
+ * job has moved on, and a finished one leads only until its work is submitted.
+ */
+export function leadVisit(job: WholeJob, now: number): { to: string; window?: NonNullable<WholeJob["nextVisit"]>["window"] } | null {
+  const to = jobHomeVisitLinks(job).live;
+  if (!to || job.state !== "open") return null;
+  const { nextVisit, visit } = job;
+  const window = job.tripVisit?.window
+    ?? (nextVisit && nextVisit.visitId === (visit?.visitId ?? job.todayVisitId) && (job.live || visitOnSiteDay(nextVisit.window, job.siteZone, now))
+      ? nextVisit.window : undefined);
+  const status = visit?.status ?? null;
+  const unreported = status === "confirmed" || (!status && !visit?.source);
+  const leads = unreported ? !!window && (now < window.endsAt || job.nextStep?.kind === "visit")
+    : status !== "finished" || (!nextVisit && !job.completion && !nextAction(job));
+  return leads ? { to, window } : null;
 }
 
 export function calendarVisit(job: WholeJob, now: number) {
