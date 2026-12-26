@@ -14,8 +14,8 @@ const gate = (root: string, session: ReturnType<typeof signedIn> | null, status:
   gateFor(root, { status, session, contexts });
 /** The name in the root stack that serves a path. */
 const rootOf = (path: string) => {
-  const [first = ""] = path.slice(1).split("/");
-  return first === "switch-role" ? "(sheets)" : first;
+  const [first] = path.slice(1).split("/");
+  return first === "switch-role" ? "(sheets)" : first || "index";
 };
 
 test("every listed route exists, and one that is not listed needs a role", () => {
@@ -28,7 +28,7 @@ test("every listed route exists, and one that is not listed needs a role", () =>
 
 test("only the pages that work without an account are open to everyone", () => {
   const names = readdirSync(app).filter((name) => !name.startsWith("_layout")).map((name) => name.replace(/\.tsx$/, ""));
-  expect(names.filter((name) => accessOf(name) === "public").sort()).toEqual(["(signed-out)", "display", "help", "market"]);
+  expect(names.filter((name) => accessOf(name) === "public").sort()).toEqual(["display", "help", "market"]);
   expect(readdirSync(join(app, "(signed-out)")).sort()).toEqual(["_layout.tsx", "sign-in.tsx", "verify.tsx", "welcome.tsx"]);
 });
 
@@ -41,6 +41,16 @@ test("without a session only a settled answer counts as signed out", () => {
   for (const status of ["loading", "unlocking", "locked", "unconfirmed", "storage_error", "ready"] as const) {
     expect(gate("help", null, status)).toEqual({ state: "open" });
   }
+});
+
+test("a new sign-in is offered only where no saved one can still open, without going round in circles", () => {
+  for (const status of ["ready", "storage_error"] as const) expect(gate("(signed-out)", null, status)).toEqual({ state: "open" });
+  for (const status of ["loading", "unlocking"] as const) expect(gate("(signed-out)", null, status)).toEqual({ state: "loading" });
+  for (const status of ["locked", "unconfirmed", "sign_out_failed"] as const) {
+    expect(gate("(signed-out)", null, status)).toEqual({ state: "redirect", to: "/" });
+    expect(gate(rootOf("/"), null, status)).toEqual({ state: status });
+  }
+  expect(gate("(signed-out)", signedIn("worker"))).toEqual({ state: "open" });
 });
 
 test("a role opens its own section and is sent home from the others", () => {

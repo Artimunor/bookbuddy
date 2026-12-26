@@ -3,11 +3,11 @@ import type { SessionStatus } from "../session/lifecycle";
 
 export const roleRoots = { customer: "/c/now", foreman: "/f/now", worker: "/w/now", provider_admin: "/p/now" } as const;
 type Role = keyof typeof roleRoots;
-export type Access = "public" | "session" | "context" | Role;
+export type Access = "public" | "sign_in" | "session" | "context" | Role;
 
 /** By the name of a route in the root stack; the routes nested in it follow. A route missing here needs a role. */
 export const routeAccess: Readonly<Record<string, Access>> = {
-  "(signed-out)": "public", market: "public", help: "public", display: "public",
+  "(signed-out)": "sign_in", market: "public", help: "public", display: "public",
   index: "session", setup: "session", "invite/[opaque]": "session", "l/[opaque]": "session", you: "session",
   confirm: "session", "live-privacy": "session", "delete-history": "session", "saved-locations": "session", "(sheets)": "session",
   c: "customer", f: "foreman", w: "worker", p: "provider_admin",
@@ -17,7 +17,7 @@ export const accessOf = (root: string): Access => (Object.hasOwn(routeAccess, ro
 
 type AccessSession = Pick<DeviceSession, "setup" | "activeContext">;
 
-export type Landing = "/setup" | (typeof roleRoots)[Role] | "/switch-role" | "/help";
+export type Landing = "/" | "/setup" | (typeof roleRoots)[Role] | "/switch-role" | "/help";
 
 export function landing(session: AccessSession, contexts: readonly unknown[] = []): Landing {
   if (session.setup === "required") return "/setup";
@@ -38,6 +38,11 @@ export function gateFor(root: string, { status, session, contexts }: {
 }): Gate {
   const access = accessOf(root);
   if (access === "public") return { state: "open" };
+  if (access === "sign_in") {
+    // A saved sign-in that may still open comes first: the start says what is wrong with it. A new one is for when it is of no use.
+    if (session || status === "ready" || status === "storage_error") return { state: "open" };
+    return status === "loading" || status === "unlocking" ? { state: "loading" } : { state: "redirect", to: "/" };
+  }
   if (!session) {
     if (status === "ready") return { state: "signed_out" };
     return { state: status === "unlocking" ? "covered" : status };

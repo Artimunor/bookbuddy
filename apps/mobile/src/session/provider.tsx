@@ -292,6 +292,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           end(accountId);
           await sessionStorage.remove().catch(() => undefined);
           await repo.current?.sealAccount(accountId);
+        } else if (result.error.code === "INVALID_RESPONSE" && result.error.status < 300 && !activeScope.current) {
+          // Asking again cannot help this version of the app, so it ends where a new sign-in is offered.
+          current.current = null;
+          unusable.current = record;
+          adopt(null, noSession, "storage_error", { accountId, left: false });
         } else report("unconfirmed");
       });
     }).catch(() => { if (!abort.signal.aborted && !ending.current && current.current) report("unconfirmed"); })
