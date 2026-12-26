@@ -6,6 +6,7 @@ import { useRemote } from "../../api";
 import { useLiveHints, useHeldRead, useLiveMap } from "../../api/live";
 import type { RemoteStatus } from "../../api/requests";
 import { useFormat, useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { useLiveMapCopy, useVisitSharing } from "../../system/live-map";
 import { useStatusCards, visitCardSource } from "../../system/status-cards";
 import { useMediaReadBatch } from "../../media/read-batch";
@@ -144,7 +145,7 @@ export function LiveVisitView({ visit, status, lastConfirmed, twoClock = false, 
       case "no_crew_available": return t("mobile.liveVisit.noCrew");
     }
   };
-  return <Screen title={visit?.job.title ?? t("mobile.customerHome.untitled")} subtitle={visit ? `${visit.job.reference} · ${visit.job.placeAlias}` : undefined} navigation={{ kind: "back", label: t("mobile.jobHome.back"), onPress: onBack }} dock={dock} scroll={false}>
+  return <Screen title={tradeName(t, visit?.job.title) ?? t("mobile.customerHome.untitled")} subtitle={visit ? `${visit.job.reference} · ${visit.job.placeAlias}` : undefined} navigation={{ kind: "back", label: t("mobile.jobHome.back"), onPress: onBack }} dock={dock} scroll={false}>
     <ScrollView refreshControl={<RefreshControl refreshing={status === "loading" && !visit} onRefresh={onRefresh} />} contentContainerStyle={{ padding: space.contentInset, gap: space.grid[3] }}>
       {viewSwitcher}
       {status === "offline" && <StatusBanner state="offline" label={lastConfirmed ? `${t("mobile.liveVisit.offline")} · ${t("mobile.liveVisit.last", { time: at(lastConfirmed.at) })}` : t("mobile.liveVisit.offline")} />}

@@ -3,6 +3,7 @@ import { JOURNEY_STEPS } from "@plannearby/domain";
 import type { Translator } from "@plannearby/i18n";
 import type { CachedRead } from "../../repository/remote-cache";
 import { useFormat, useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { Badge, BookingCard, Button, Card, IdentityChip, StatusBanner } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
 import { JobLine, LiveCapsule, type LiveCapsuleState } from "../../ui/live";
@@ -41,7 +42,7 @@ export function Journey({ journey, quiet = false }: { journey: CustomerCard["jou
 }
 export function Booking({ item, onPress, quiet = false }: { item: CustomerCard; onPress: () => void; quiet?: boolean }) {
   const t = useT(); const format = useFormat();
-  const title = item.title || t("mobile.customerHome.untitled");
+  const title = tradeName(t, item.title) || t("mobile.customerHome.untitled");
   const stage = item.journey.cancelled ? t("mobile.customerHome.cancelled") : journeyLabels(t)[JOURNEY_STEPS.indexOf(item.journey.step) as 0 | 1 | 2 | 3 | 4 | 5];
   const date = item.nextVisit ? format.siteTime(item.nextVisit.window.startsAt, item.siteZone) : item.finalAt ? format.siteTime(item.finalAt, item.siteZone) : null;
   const next = item.nextStep?.kind === "wait_for_provider" ? t("mobile.customerHome.waitingProvider") : item.nextStep?.waitingOn ? t("mobile.customerHome.waiting", { name: item.nextStep.waitingOn }) : date?.kind === "available" ? date.siteTime : undefined;
@@ -52,7 +53,7 @@ export function DecisionLabel({ decision }: { decision: Decision }) {
   const t = useT(); const format = useFormat();
   // A bill's collection may be on hold, which only the bill page knows, so it is announced without a demand.
   const bill = decision.kind === "see_bill";
-  return <><Badge label={bill ? t("mobile.jobHome.eventBill") : t("mobile.customerHome.decisionDue")} tone={bill ? "info" : "attention"} /><Copy variant="sectionTitle">{decisionAction(t, decision.kind)}{decision.amount ? ` · ${format.money(decision.amount.minor, decision.amount.currency)}` : ""}</Copy><Copy>{[decision.title || t("mobile.customerHome.untitled"), decision.reference, decision.place.alias].join(" · ")}</Copy><Journey journey={decision.journey} quiet /></>;
+  return <><Badge label={bill ? t("mobile.jobHome.eventBill") : t("mobile.customerHome.decisionDue")} tone={bill ? "info" : "attention"} /><Copy variant="sectionTitle">{decisionAction(t, decision.kind)}{decision.amount ? ` · ${format.money(decision.amount.minor, decision.amount.currency)}` : ""}</Copy><Copy>{[tradeName(t, decision.title) || t("mobile.customerHome.untitled"), decision.reference, decision.place.alias].join(" · ")}</Copy><Journey journey={decision.journey} quiet /></>;
 }
 export function decisionAction(t: Translator<"mobile">["t"], kind: Decision["kind"]): string {
   switch (kind) {
@@ -85,7 +86,7 @@ export function Live({ item, onPress, quiet = false, pill = false, twoClock = fa
   const step = item.visit.step;
   const current = step === "on_the_way" ? 1 : step === "on_site" ? 2 : step === "working" ? 3 : step === "finished" ? 4 : 0;
   const progress = t("mobile.liveVisit.step", { step: current + 1, stage: steps[current] });
-  const title = item.title || t("mobile.customerHome.untitled");
+  const title = tradeName(t, item.title) || t("mobile.customerHome.untitled");
   return <LiveCapsule size={pill ? "pill" : "card"} state={quiet ? "quiet" : state} pulse={false} stateLabel={stateLabel} source={title} reference={item.reference} time={time} zoneLine={clocks?.viewer ?? undefined} provenance={[item.crewName, item.providerName, provenance].filter(Boolean).join(" · ")}
     line={{ kind: "visit", steps: [...steps], current, accessibilityLabel: progress }} accessibilityLabel={[title, stateLabel, time, clocks?.viewer, progress, item.crewName, item.providerName, provenance].filter(Boolean).join(", ")} onPress={onPress} />;
 }
@@ -96,10 +97,10 @@ type CachedJobs = Extract<CachedRead<"jobs_list">, { audience: "customer" }>;
 export function CachedBooking({ item }: { item: CachedJobs["items"][number] }) {
   const t = useT(); const format = useFormat();
   const date = item.nextVisit ? format.siteTime(item.nextVisit.window.startsAt, item.siteZone) : item.finalAt ? format.siteTime(item.finalAt, item.siteZone) : null;
-  return <Card><Copy variant="sectionTitle">{item.title || t("mobile.customerHome.untitled")} · {item.reference}</Copy><Copy variant="supporting">{item.providerName ?? t("mobile.customerHome.waitingProvider")}</Copy><Journey journey={item.journey} quiet />{date?.kind === "available" && <Copy>{date.siteTime}</Copy>}</Card>;
+  return <Card><Copy variant="sectionTitle">{tradeName(t, item.title) || t("mobile.customerHome.untitled")} · {item.reference}</Copy><Copy variant="supporting">{item.providerName ?? t("mobile.customerHome.waitingProvider")}</Copy><Journey journey={item.journey} quiet />{date?.kind === "available" && <Copy>{date.siteTime}</Copy>}</Card>;
 }
 export function CachedVisit({ item }: { item: CachedHome["liveVisits"][number] }) {
   const t = useT(); const format = useFormat();
   const at = format.siteTime(item.visit.source.at, item.siteZone);
-  return <Card><Copy variant="sectionTitle">{item.title || t("mobile.customerHome.untitled")} · {item.reference}</Copy><Copy>{item.providerName}</Copy><Copy>{at.kind === "available" ? t("mobile.customerHome.confirmedAt", { time: at.siteTime }) : t("mobile.customerHome.offline")}</Copy><Journey journey={item.journey} quiet /></Card>;
+  return <Card><Copy variant="sectionTitle">{tradeName(t, item.title) || t("mobile.customerHome.untitled")} · {item.reference}</Copy><Copy>{item.providerName}</Copy><Copy>{at.kind === "available" ? t("mobile.customerHome.confirmedAt", { time: at.siteTime }) : t("mobile.customerHome.offline")}</Copy><Journey journey={item.journey} quiet /></Card>;
 }

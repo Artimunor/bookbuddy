@@ -4,6 +4,7 @@ import { useCallback, useRef } from "react";
 import { View } from "react-native";
 import { useRemote } from "../../api";
 import { useFormat, useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { useLastConfirmed, useProjection } from "../../repository/hooks";
 import { Button, Card, Dock, ListRow, Screen, TwinCard } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
@@ -41,7 +42,7 @@ export function BriefingView({ data, cached = null, lastConfirmedAt = null, offl
   const time = (at: number) => format.lines(at, zone)?.site ?? "";
   const open = () => instruction && onNavigate(`/safety/${instruction.instructionId}?versionId=${encodeURIComponent(instruction.version.id)}`);
   const window = clock && <TwoClock siteTime={[clock.date, clock.time].filter(Boolean).join(" · ")} siteZone={clock.zone} viewerLine={clock.viewer ?? undefined} />;
-  return <Screen title={t("mobile.briefing.title")} subtitle={shift ? `${shift.job.reference} · ${shift.job.title ?? shift.task}` : undefined} navigation={{ kind: "back", label: t("mobile.liveShift.back"), onPress: onBack }} dock={instruction ? <Dock primary={{ label: t("mobile.briefing.safety"), onPress: open }} /> : undefined}>
+  return <Screen title={t("mobile.briefing.title")} subtitle={shift ? `${shift.job.reference} · ${tradeName(t, shift.job.title ?? shift.task)}` : undefined} navigation={{ kind: "back", label: t("mobile.liveShift.back"), onPress: onBack }} dock={instruction ? <Dock primary={{ label: t("mobile.briefing.safety"), onPress: open }} /> : undefined}>
     {loading && <Copy>{t("mobile.liveShift.loading")}</Copy>}{offline && <><Copy>{t("mobile.briefing.offline")}</Copy><Copy>{t("mobile.briefing.arrivalOnline")}</Copy></>}{!loading && !offline && !d && <><Copy>{t("mobile.liveShift.error")}</Copy><Button label={t("mobile.liveShift.retry")} onPress={onRetry} /></>}
     {offline && cached && <>
       <Copy>{lastConfirmedAt != null ? t("mobile.liveShift.offlineAt", { time: time(lastConfirmedAt) }) : t("mobile.liveShift.offline")}</Copy>

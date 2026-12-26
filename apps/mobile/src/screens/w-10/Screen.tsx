@@ -5,6 +5,7 @@ import { useRouter, type Href } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Linking, Platform, Pressable, View, useWindowDimensions } from "react-native";
 import { useFormat, useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { useAttendanceStatus } from "../../repository/hooks";
 import { useSession } from "../../session";
 import { initialShare, rememberShare, useOffScreenNote, useTrip } from "../../system/trip";
@@ -99,7 +100,7 @@ export function DepartSheet({ data, offline, arrived, departure, share, shareRef
     {tooLate && !arrived && !sent && <Copy>{t("mobile.liveShift.notEligible")}</Copy>}
     {data && <>
       <View style={{ gap: space.grid[1] }}>
-        <Copy variant="label">{data.job.reference} · {data.job.title ?? data.task}</Copy>
+        <Copy variant="label">{data.job.reference} · {tradeName(t, data.job.title ?? data.task)}</Copy>
         {booked && <Copy variant="supporting" style={{ color: color.muted }}>{[booked.date, booked.time, booked.zone].filter(Boolean).join(" · ")}</Copy>}
         {booked?.viewer && <Copy variant="supporting" style={{ color: color.muted }}>{booked.viewer}</Copy>}
       </View>

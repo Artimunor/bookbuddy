@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { SymbolView } from "expo-symbols";
 import { View } from "react-native";
 import { useFormat, useLocale, useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { useAttach, useOpenMediaPreview } from "../../media";
 import { useDraft, useOutbox, useProgressReceipts } from "../../repository/hooks";
 import { Button, Card, Dock, Screen, TextField } from "../../ui/controls";
@@ -99,7 +100,7 @@ function ProgressRoute({ shift: f }: { shift: { assignmentId: string; shiftId: s
     finally { guarding.current = false; setBusy(false); }
   }
   const time = (value: number) => d ? format.lines(value, d.siteZone)?.site ?? "" : "";
-  return <ProgressPhotosView job={d ? `${d.job.reference} · ${d.job.title ?? d.task}` : null} recipient={d?.foremanName ?? ""} offline={f.offline} confirmedTime={f.lastConfirmedAt !== null ? time(f.lastConfirmedAt) : undefined} time={time} items={result} canAdd={!!canCapture && transfer.loaded && transfer.items.length < 6} busy={busy} failed={failed || f.error} loading={f.loading} invalidLanguage={invalidLanguage} onBack={back} onReload={() => { void f.refresh(); }} onAdd={() => { if (d && canCapture) navigate.attach("progress", d.id, d.id); }} onSend={() => { void send(); }} onNote={(id, update) => {
+  return <ProgressPhotosView job={d ? `${d.job.reference} · ${tradeName(t, d.job.title ?? d.task)}` : null} recipient={d?.foremanName ?? ""} offline={f.offline} confirmedTime={f.lastConfirmedAt !== null ? time(f.lastConfirmedAt) : undefined} time={time} items={result} canAdd={!!canCapture && transfer.loaded && transfer.items.length < 6} busy={busy} failed={failed || f.error} loading={f.loading} invalidLanguage={invalidLanguage} onBack={back} onReload={() => { void f.refresh(); }} onAdd={() => { if (d && canCapture) navigate.attach("progress", d.id, d.id); }} onSend={() => { void send(); }} onNote={(id, update) => {
     const current = latest.current; const note = current?.notes[id];
     if (current && note && !guarding.current) void save({ notes: { ...current.notes, [id]: { ...note, ...update } } }).catch(() => setFailed(true));
   }} />;

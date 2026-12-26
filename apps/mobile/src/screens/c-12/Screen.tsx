@@ -6,6 +6,7 @@ import { View } from "react-native";
 import { useCommand, useRemote } from "../../api";
 import type { CommandStatus, RemoteStatus } from "../../api/requests";
 import { useFormat, useLocale, useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { Card, Dock, Screen, Sheet, TextField } from "../../ui/controls";
 import { Copy, Target, controlMetrics } from "../../ui/controls/shared";
 import { useBeaconTheme } from "../../ui/theme";
@@ -41,8 +42,8 @@ export function RatingView({ data, status, receipt, commandState, stars, comment
     ? t("mobile.aftercare.failed") : commandState === "checking" ? t("mobile.aftercare.checking")
       : stars ? t("mobile.aftercare.optional") : t("mobile.aftercare.choose");
   return <>
-    <Screen title={read?.job.title ?? t("mobile.aftercare.rating")} subtitle={read?.job.reference}>{null}</Screen>
-    <Sheet visible title={t("mobile.aftercare.rating")} subtitle={read ? `${read.job.title} · ${read.job.providerDisplayName}` : undefined}
+    <Screen title={tradeName(t, read?.job.title) ?? t("mobile.aftercare.rating")} subtitle={read?.job.reference}>{null}</Screen>
+    <Sheet visible title={t("mobile.aftercare.rating")} subtitle={read ? [tradeName(t, read.job.title), read.job.providerDisplayName].filter(Boolean).join(" · ") : undefined}
       closeLabel={t("mobile.aftercare.close")} onClose={onClose} dock={<Dock context={context} primary={sent
         ? { label: t("mobile.aftercare.doneAction"), onPress: onClose }
         : { label: t("mobile.aftercare.send"), onPress: onSend, disabled: read?.status !== "eligible" || !stars || busy, busy: commandState === "sending" }} />}>

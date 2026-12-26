@@ -4,6 +4,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import { useCommand, useRemote } from "../../api";
 import { useFormat, useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { Button, Card, Screen, SegmentedControl, Sheet, StatusBanner } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
 import { useBeaconTheme } from "../../ui/theme";
@@ -48,9 +49,9 @@ export default function DropoutScreen() {
   async function send(reason: Reason) { if (!data || !allowed || offline || busy || shift.status !== "ready") return; const result = await command.run({ params: { id: data.assignment.id }, body: { payload: { source: "self", reason: reason === "transport" || reason === "another_job" || reason === "personal" ? reason : null } } }); if (result.ok) router.back(); else { void shift.refresh(); void field.refresh(); } }
   const window = data ? siteWindow(format, data.shift.startsAt, data.shift.endsAt, data.shift.siteZone)
     : current && home.data?.audience === "worker" ? siteWindow(format, current.window.startsAt, current.window.endsAt, home.data.siteZone) : null;
-  const detail = window ? [data?.shift.job.title, window.date, window.time, window.zone].filter(Boolean).join(" · ") : undefined;
+  const detail = window ? [tradeName(t, data?.shift.job.title), window.date, window.time, window.zone].filter(Boolean).join(" · ") : undefined;
   return <Screen title={t("mobile.workerOffer.shift")} navigation={{ kind: "back", label: t("mobile.workerOffer.back"), onPress: () => router.back() }}>
-    {data && <Card><Copy variant="sectionTitle">{data.shift.job.title}</Copy><Copy>{data.shift.placeAlias}</Copy><Copy>{siteTime(format, data.shift.startsAt, data.shift.siteZone)} – {siteTime(format, data.shift.endsAt, data.shift.siteZone)}</Copy></Card>}
+    {data && <Card><Copy variant="sectionTitle">{tradeName(t, data.shift.job.title)}</Copy><Copy>{data.shift.placeAlias}</Copy><Copy>{siteTime(format, data.shift.startsAt, data.shift.siteZone)} – {siteTime(format, data.shift.endsAt, data.shift.siteZone)}</Copy></Card>}
     {!data && <Copy>{shift.status === "error" ? t("mobile.workerOffer.error") : t("mobile.workerOffer.loading")}</Copy>}
     <DecisionSheet visible mode="dropout" detail={detail} offline={offline} busy={busy || !allowed || shift.status !== "ready"} checking={command.state === "checking"} failed={command.state === "failed" || command.state === "conflict"} onClose={() => router.back()} onSubmit={reason => void send(reason)} />
   </Screen>;

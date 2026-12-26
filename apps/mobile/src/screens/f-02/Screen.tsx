@@ -5,6 +5,7 @@ import { useRef, useState, type ComponentRef } from "react";
 import { ScrollView, View } from "react-native";
 import { useRemote, type CachedRead } from "../../api";
 import { useFormat, useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { useSession } from "../../session";
 import { Badge, BookingCard, Button, Card, IdentityChip, Screen, ScreenSkeleton, SegmentedControl } from "../../ui/controls";
 import { usePullRefresh } from "../../ui/controls/pull-refresh";
@@ -91,7 +92,7 @@ export function JobsView({ data, items = data?.list.items ?? [], cached, lastCon
       activity={journey.complete ? "finished" : isLive ? "live" : "quiet"}
       status={journey.cancelled ? { state: "cancelled", label: t("mobile.foremanHome.cancelled") } : undefined} />;
   const livePill = live && <View style={{ paddingHorizontal: space.contentInset, paddingVertical: space.grid[2] }}>
-    <LiveCapsule size="pill" state={liveCapsuleStates[live.visit.status]} stateLabel={visitLabel(t, live.visit.status)} source={live.title ?? live.reference} time={liveClock?.time ?? liveTime} zoneLine={liveClock?.zone} provenance=""
+    <LiveCapsule size="pill" state={liveCapsuleStates[live.visit.status]} stateLabel={visitLabel(t, live.visit.status)} source={tradeName(t, live.title) ?? live.reference} time={liveClock?.time ?? liveTime} zoneLine={liveClock?.zone} provenance=""
       accessibilityLabel={[live.reference, visitLabel(t, live.visit.status), liveTime].filter(Boolean).join(", ")} onPress={() => onNavigate(`/f/jobs/${live.jobId}`)} />
   </View>;
   return <Screen title={t("mobile.foremanHome.jobs")} subtitle={subtitle} scroll={false} dock={livePill}
@@ -118,7 +119,7 @@ export function JobsView({ data, items = data?.list.items ?? [], cached, lastCon
       const stage = stageLabel(t, job.journey.step, job.journey.cancelled);
       const current = JOURNEY_STEPS.indexOf(job.journey.step) as 0 | 1 | 2 | 3 | 4 | 5;
       return <Card key={job.jobId}>
-        <Copy variant="sectionTitle">{job.title ?? t("mobile.foremanHome.untitled")}</Copy><Copy>{job.reference}</Copy><Copy>{stage}</Copy>
+        <Copy variant="sectionTitle">{tradeName(t, job.title) ?? t("mobile.foremanHome.untitled")}</Copy><Copy>{job.reference}</Copy><Copy>{stage}</Copy>
         <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{line(job.journey, current, stage)}</View>
         {"nextVisit" in job && job.nextVisit && <Copy>{siteTime(format, job.nextVisit.window.startsAt, job.siteZone)}</Copy>}
         {"handoff" in job && job.handoff && <Copy>{t("mobile.foremanHome.replyBy", { time: siteTime(format, job.handoff.expiresAt, job.siteZone) })}</Copy>}
@@ -128,7 +129,7 @@ export function JobsView({ data, items = data?.list.items ?? [], cached, lastCon
     {data && status === "ready" && data.list.segment === segment && <>
       {!items.length && <Copy>{segment === "incoming" ? t("mobile.foremanHome.emptyIncoming") : segment === "active" ? t("mobile.foremanHome.emptyActive") : t("mobile.foremanHome.emptyPast")}</Copy>}
       {items.map(job => {
-        const title = job.title ?? t("mobile.foremanHome.untitled");
+        const title = tradeName(t, job.title) ?? t("mobile.foremanHome.untitled");
         const incoming = "source" in job;
         const handoff = "handoff" in job ? job.handoff : null;
         const submittedAt = "submittedAt" in job ? job.submittedAt : null;

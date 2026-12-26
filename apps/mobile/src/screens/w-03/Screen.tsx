@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { useCommand, useRemote, type CachedRead } from "../../api";
 import { useFormat, useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { Badge, BeaconIcon, Button, Card, Dock, Screen, Sheet } from "../../ui/controls";
 import { useSession } from "../../session";
 import { Copy } from "../../ui/controls/shared";
@@ -72,14 +73,14 @@ export function OfferView(p: { data: Offer | null; cached?: CachedOffer; lastCon
   const endedLabel = data && "endedAt" in data ? (format.lines(data.endedAt, data.siteZone)?.site ?? `${siteTime(format, data.endedAt, data.siteZone)}`) : "";
   return <Screen title={title} navigation={{ kind: "back", label: t("mobile.workerOffer.back"), onPress: p.onBack }} dock={open ? <Dock context={data.kind === "cover" ? t("mobile.workerOffer.provisional") : t("mobile.workerOffer.ordinaryEffect")} primary={{ label: data.kind === "cover" ? t("mobile.workerOffer.accept") : t("mobile.workerOffer.confirmAssignment"), live: data.kind === "cover", onPress: p.onOpenAccept, disabled: !enabled }} secondary={{ label: t("mobile.workerOffer.decline"), onPress: () => p.onDecision("decline"), disabled: !enabled }} /> : held ? <Dock context={t("mobile.workerOffer.noTravel")} primary={{ label: t("mobile.workerOffer.withdraw"), onPress: () => p.onDecision("withdraw"), disabled: !enabled }} /> : data?.state === "confirmed" ? <Dock primary={{ label: t("mobile.workerOffer.openShift"), onPress: () => p.onShift(data.shiftId) }} /> : undefined}>
     {(p.status === "loading" || p.status === "idle") && <Copy>{t("mobile.workerOffer.loading")}</Copy>}{p.status === "error" && <><Copy>{t("mobile.workerOffer.error")}</Copy><Button label={t("mobile.workerOffer.retry")} onPress={p.onRetry} /></>}{p.status === "offline" && <Copy>{t("mobile.workerOffer.offline")}</Copy>}
-    {p.status === "offline" && !data && p.cached && <Card>{p.lastConfirmedAt != null && <Copy variant="supporting">{t("shared.status.lastConfirmed", { time: format.lines(p.lastConfirmedAt, p.cached.siteZone)?.site ?? siteTime(format, p.lastConfirmedAt, p.cached.siteZone) })}</Copy>}<Copy variant="sectionTitle">{p.cached.town} · {p.cached.skill}</Copy>{cachedWindow && <Copy variant="label" style={{ fontVariant: ["tabular-nums"] }}>{[cachedWindow.date, cachedWindow.time, cachedWindow.zone].filter(Boolean).join(" · ")}</Copy>}<Copy variant="supporting">{t("mobile.workerOffer.language", { language: readingLanguageLabel(t, p.cached.briefingLanguage) })}</Copy>{p.cached.awaitingConfirmationUntil && <Copy>{t("mobile.workerOffer.noTravel")}</Copy>}</Card>}
+    {p.status === "offline" && !data && p.cached && <Card>{p.lastConfirmedAt != null && <Copy variant="supporting">{t("shared.status.lastConfirmed", { time: format.lines(p.lastConfirmedAt, p.cached.siteZone)?.site ?? siteTime(format, p.lastConfirmedAt, p.cached.siteZone) })}</Copy>}<Copy variant="sectionTitle">{p.cached.town} · {tradeName(t, p.cached.skill)}</Copy>{cachedWindow && <Copy variant="label" style={{ fontVariant: ["tabular-nums"] }}>{[cachedWindow.date, cachedWindow.time, cachedWindow.zone].filter(Boolean).join(" · ")}</Copy>}<Copy variant="supporting">{t("mobile.workerOffer.language", { language: readingLanguageLabel(t, p.cached.briefingLanguage) })}</Copy>{p.cached.awaitingConfirmationUntil && <Copy>{t("mobile.workerOffer.noTravel")}</Copy>}</Card>}
     {data && <Card>
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.grid[2] }}>
         <Badge label={title} tone={data.kind === "cover" ? "night" : "info"} glyph={data.kind === "cover" ? "radio" : "briefcase"} />
         {!!stateLabel && <Badge label={stateLabel} tone={data.state === "confirmed" ? "success" : held ? "info" : "neutral"} />}
       </View>
       {"town" in data && <>
-        <Copy variant="sectionTitle">{data.task}</Copy>
+        <Copy variant="sectionTitle">{tradeName(t, data.task)}</Copy>
         {dataWindow && <View style={{ backgroundColor: color.brandSoft, borderWidth: 1, borderColor: scheme === "dark" ? "rgba(94, 228, 182, 0.3)" : "rgba(15, 94, 69, 0.2)", borderRadius: radius.input, paddingHorizontal: space.grid[3], paddingVertical: space.grid[3], gap: 2 }}>
           <Copy variant="pageTitle" style={{ fontVariant: ["tabular-nums"], color: color.brandInk }}>{dataWindow.time}</Copy>
           <Copy variant="supporting" style={{ color: color.brandInk }}>{[dataWindow.date, dataWindow.zone].filter(Boolean).join(" · ")}</Copy>
@@ -91,7 +92,7 @@ export function OfferView(p: { data: Offer | null; cached?: CachedOffer; lastCon
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: color.infoSoft, borderWidth: 1, borderColor: scheme === "dark" ? "rgba(115, 211, 240, 0.32)" : "rgba(11, 77, 97, 0.22)", borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 5 }}>
             <BeaconIcon name="briefcase" size={13} color={color.infoInk} />
-            <Copy variant="caption" style={{ color: color.infoInk, fontWeight: "700" }}>{data.skill}</Copy>
+            <Copy variant="caption" style={{ color: color.infoInk, fontWeight: "700" }}>{tradeName(t, data.skill)}</Copy>
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: color.subtle, borderWidth: 1, borderColor: color.separator, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 5 }}>
             <BeaconIcon name="globe" size={13} color={color.ink} />
@@ -106,7 +107,7 @@ export function OfferView(p: { data: Offer | null; cached?: CachedOffer; lastCon
       {held && <Copy variant="supporting" style={{ color: color.muted }}>{t("mobile.workerOffer.noTravel")}</Copy>}
     </Card>}
     {p.checking && <Copy>{t("mobile.workerOffer.checking")}</Copy>}{p.failed && <Copy>{t("mobile.workerOffer.failed")}</Copy>}
-    <Sheet visible={p.acceptOpen && !!open} title={t("mobile.workerOffer.accept")} closeLabel={t("mobile.workerOffer.close")} onClose={p.onCloseAccept} dock={<Dock primary={{ label: data?.kind === "cover" ? t("mobile.workerOffer.reserve") : t("mobile.workerOffer.confirmAssignment"), onPress: p.onAccept, disabled: !enabled }} secondary={{ label: t("mobile.workerOffer.close"), onPress: p.onCloseAccept }} />}><Copy>{data?.kind === "cover" ? t("mobile.workerOffer.provisional") : t("mobile.workerOffer.ordinaryEffect")}</Copy>{data && "town" in data && <Copy>{data.task} · {data.town}</Copy>}{p.checking && <Copy>{t("mobile.workerOffer.checking")}</Copy>}{p.failed && <Copy>{t("mobile.workerOffer.failed")}</Copy>}{p.status === "offline" && <Copy>{t("mobile.workerOffer.offline")}</Copy>}</Sheet>
-    <DecisionSheet visible={(p.decision === "decline" && !!open) || (p.decision === "withdraw" && !!held)} mode={p.decision ?? "decline"} detail={data && "town" in data ? `${data.task} · ${data.town}` : undefined} offline={p.status !== "ready"} busy={!enabled} checking={p.checking} failed={p.failed} onClose={() => p.onDecision(null)} onSubmit={p.onSubmitDecision} />
+    <Sheet visible={p.acceptOpen && !!open} title={t("mobile.workerOffer.accept")} closeLabel={t("mobile.workerOffer.close")} onClose={p.onCloseAccept} dock={<Dock primary={{ label: data?.kind === "cover" ? t("mobile.workerOffer.reserve") : t("mobile.workerOffer.confirmAssignment"), onPress: p.onAccept, disabled: !enabled }} secondary={{ label: t("mobile.workerOffer.close"), onPress: p.onCloseAccept }} />}><Copy>{data?.kind === "cover" ? t("mobile.workerOffer.provisional") : t("mobile.workerOffer.ordinaryEffect")}</Copy>{data && "town" in data && <Copy>{tradeName(t, data.task)} · {data.town}</Copy>}{p.checking && <Copy>{t("mobile.workerOffer.checking")}</Copy>}{p.failed && <Copy>{t("mobile.workerOffer.failed")}</Copy>}{p.status === "offline" && <Copy>{t("mobile.workerOffer.offline")}</Copy>}</Sheet>
+    <DecisionSheet visible={(p.decision === "decline" && !!open) || (p.decision === "withdraw" && !!held)} mode={p.decision ?? "decline"} detail={data && "town" in data ? `${tradeName(t, data.task)} · ${data.town}` : undefined} offline={p.status !== "ready"} busy={!enabled} checking={p.checking} failed={p.failed} onClose={() => p.onDecision(null)} onSubmit={p.onSubmitDecision} />
   </Screen>;
 }

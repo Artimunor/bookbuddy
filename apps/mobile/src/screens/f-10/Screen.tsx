@@ -6,6 +6,7 @@ import { AppState, Pressable, View } from "react-native";
 import { useCommand, useRemote, useSeedRemote } from "../../api";
 import type { CommandStatus, RemoteStatus } from "../../api/requests";
 import { useFormat, useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { useSession } from "../../session";
 import { coverCardSource, useStatusCards } from "../../system/status-cards";
 import { Button, Card, Dock, Screen, SwitchRow } from "../../ui/controls";
@@ -40,7 +41,7 @@ export default function CoverScreen() {
     if (!data || remote.status !== "ready" || (kind === "issue" && (!selected.length || !data.actions.canIssue)) || (kind !== "issue" && !data.actions.canClose)) return;
     const names = data.candidates.filter(c => selected.includes(c.membershipId)).map(c => c.displayName).join(", ");
     const title = kind === "issue" ? t("mobile.cover.send", { count: selected.length }) : kind === "delivery" ? t("mobile.cover.closeDelivery") : t("mobile.cover.closeSafety");
-    confirmAction(router, { title, actionLabel: title, actionLabelKey: kind === "issue" ? "mobile.cover.sendOffers" : kind === "delivery" ? "mobile.cover.closeDelivery" : "mobile.cover.closeSafety", item: `${data.shift.reference} · ${kind === "issue" ? names : data.shift.task}`, actor: bootstrap?.account.displayName ?? "", role: t("mobile.cover.foreman"), effects: [kind === "issue" ? t("mobile.cover.sendEffect") : t("mobile.cover.closeEffect")], destructive: kind !== "issue", onReview: () => { void remote.refresh(); }, onConfirm: async () => {
+    confirmAction(router, { title, actionLabel: title, actionLabelKey: kind === "issue" ? "mobile.cover.sendOffers" : kind === "delivery" ? "mobile.cover.closeDelivery" : "mobile.cover.closeSafety", item: `${data.shift.reference} · ${kind === "issue" ? names : tradeName(t, data.shift.task)}`, actor: bootstrap?.account.displayName ?? "", role: t("mobile.cover.foreman"), effects: [kind === "issue" ? t("mobile.cover.sendEffect") : t("mobile.cover.closeEffect")], destructive: kind !== "issue", onReview: () => { void remote.refresh(); }, onConfirm: async () => {
       const basis = { expectedRevision: data.revision, expectedRoundNo: data.currentRoundNo };
       const showCard = kind === "issue" && preferences.statusCardsEnabled && preferences.coverOptIn && AppState.currentState === "active";
       const result = kind === "issue" ? await issue.run({ params: { g: data.gapId }, body: { ...basis, payload: { recipientMembershipIds: selected } } }) : await close.run({ params: { g: data.gapId }, body: { ...basis, payload: { reason: kind } } });
@@ -151,7 +152,7 @@ export function CoverView({ data, status, selected, commandState = "idle", check
   const railBead = (value: string, badge: "live" | "ink" | "outline") => <View aria-hidden style={{ width: 24, height: 24, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: badge === "live" ? color.live : badge === "ink" ? color.brand : color.surface, borderColor: badge === "outline" ? color.outline : color.ink, borderWidth: 2 }}>
     <Copy variant="caption" style={{ color: badge === "live" ? color.onLive : badge === "ink" ? color.onBrand : color.ink }}>{value}</Copy>
   </View>;
-  return <Screen title={t("mobile.cover.title")} subtitle={data ? `${data.shift.reference} · ${data.shift.task}` : undefined} navigation={{ kind: "back", label: t("mobile.cover.back"), onPress: onBack }} dock={dock}>
+  return <Screen title={t("mobile.cover.title")} subtitle={data ? `${data.shift.reference} · ${tradeName(t, data.shift.task)}` : undefined} navigation={{ kind: "back", label: t("mobile.cover.back"), onPress: onBack }} dock={dock}>
     {(status === "loading" || status === "idle") && <Copy>{t("mobile.cover.loading")}</Copy>}
     {(status === "error" || status === "offline") && <><Copy>{t("mobile.cover.unavailable")}</Copy><Button label={t("mobile.cover.retry")} onPress={onRetry} /></>}
     {commandState === "checking" && <Copy accessibilityLiveRegion="polite">{t("mobile.cover.checking")}</Copy>}{commandState === "failed" && <Copy>{t("mobile.cover.failed")}</Copy>}

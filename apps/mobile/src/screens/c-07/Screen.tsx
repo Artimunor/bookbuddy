@@ -5,6 +5,7 @@ import { View } from "react-native";
 import { commandIntentKey, useCommand, useCommandStatus, useRemote } from "../../api";
 import type { CommandStatus, RemoteStatus } from "../../api/requests";
 import { useFormat, useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { useSession } from "../../session";
 import { Button, Card, Dock, Sheet, StatusBanner } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
@@ -77,7 +78,7 @@ export function ApprovalView({ data, state, readStatus = "ready", twoClock = fal
   return <Sheet visible
     title={approved ? t("mobile.customerQuote.approvalReceipt") : data && !data.viewerIsNamedApprover
       ? t("mobile.customerQuote.approvesTitle", { name: data.job.namedApproverDisplayName }) : t("mobile.customerQuote.approveTitle")}
-    subtitle={data ? `${data.job.reference} · ${data.job.jobTitle} · ${data.job.placeAlias}` : undefined}
+    subtitle={data ? `${data.job.reference} · ${tradeName(t, data.job.jobTitle)} · ${data.job.placeAlias}` : undefined}
     closeLabel={t("mobile.customerQuote.close")} onClose={onClose} dock={<Dock primary={primary} context={context} />}>
     {changed && <StatusBanner state="last-confirmed" label={t("mobile.customerQuote.changed")} />}
     {state === "checking" && <StatusBanner state="last-confirmed" label={t("mobile.customerQuote.checking")} />}

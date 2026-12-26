@@ -8,6 +8,7 @@ import { View } from "react-native";
 import { useCommand, useRemote } from "../../api";
 import type { RemoteStatus } from "../../api/requests";
 import { useFormat, useLocale, useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { useAttach, useOpenMediaPreview, type MediaTransfer } from "../../media";
 import { useSession } from "../../session";
 import { Badge, Button, Card, Dock, Screen, SegmentedControl, StatusBanner, TextField, TwinCard } from "../../ui/controls";
@@ -126,7 +127,7 @@ export function NewCaseScreen() {
 type DraftProps = { draft: CaseDraft; selectedItem: string; scope: Completion | null; existing: { id: string; reference: string }[]; hasMore?: boolean; moreBusy?: boolean; onMore?: () => void; provider: string | null; status: RemoteStatus; onRetry: () => void; offline: boolean; saved: boolean; failed: boolean; sendFailed: boolean; checking: boolean; busy: boolean; canSend: boolean; waitingMedia?: boolean; attachments?: ReactNode; onChange: (draft: CaseDraft) => void; onBack: () => void; onSend: () => void; onOpen: (id: string) => void };
 export function DraftView({ draft, selectedItem, scope, existing, hasMore = false, moreBusy = false, onMore, provider, status, onRetry, offline, saved, failed, sendFailed, checking, busy, canSend, waitingMedia, attachments, onChange, onBack, onSend, onOpen }: DraftProps) {
   const t = useT(); const locked = checking || busy;
-  return <Screen title={t("mobile.case.title")} subtitle={scope ? `${scope.job.reference} · ${scope.job.title ?? scope.job.placeAlias}` : undefined}
+  return <Screen title={t("mobile.case.title")} subtitle={scope ? `${scope.job.reference} · ${tradeName(t, scope.job.title) ?? scope.job.placeAlias}` : undefined}
     navigation={{ kind: "back", label: t("mobile.case.back"), onPress: onBack }}
     dock={<Dock context={checking ? t("mobile.case.checking") : offline ? t("mobile.case.offline") : waitingMedia ? t("mobile.photos.wait") : !canSend ? t("mobile.case.required") : undefined} primary={{ label: checking ? t("mobile.case.checkAgain") : t("mobile.case.send"), onPress: onSend, disabled: !canSend || busy, busy }} />}>
     {status !== "ready" && !offline && <ReadState status={status} retry={onRetry} />}

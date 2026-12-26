@@ -4,6 +4,7 @@ import { useRouter, type Href } from "expo-router";
 import { View } from "react-native";
 import { useRemote } from "../../api";
 import { useFormat, useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { useDraft, usePendingDrafts, useRepository } from "../../repository/hooks";
 import type { CachedRead } from "../../repository/remote-cache";
 import { useSession } from "../../session";
@@ -132,7 +133,7 @@ export function CachedNowView({ home, confirmed, name, draftCount = 0, draftDesc
     <OfflineNotice confirmed={confirmed} zone={home?.liveVisits[0]?.siteZone ?? home?.upcoming[0]?.siteZone ?? home?.decisions[0]?.siteZone ?? null} />
     {draftCount > 0 ? <><Card onPress={onResume} accessibilityLabel={draftCount === 1 ? t("mobile.customerHome.draft") : t("mobile.customerHome.drafts", { count: draftCount })}><Copy variant="sectionTitle">{draftCount === 1 ? t("mobile.customerHome.draft") : t("mobile.customerHome.drafts", { count: draftCount })}</Copy>{!!draftDescription && <Copy>{draftDescription}</Copy>}</Card><Copy variant="supporting">{t("mobile.customerHome.draftNotice")}</Copy><Button variant="quiet" label={t("mobile.customerHome.newRequest")} onPress={onAsk} /></> : <Button variant="neutral" label={t("mobile.customerHome.ask")} onPress={onAsk} />}
     {!!home?.liveVisits.length && <Section title={t("mobile.customerHome.liveNow")}>{home.liveVisits.map((item) => <CachedVisit key={item.jobId} item={item} />)}</Section>}
-    {!!home?.decisions.length && <Section title={t("mobile.customerHome.needsYou")}>{home.decisions.map((item) => <Card key={`${item.kind}-${item.jobId}`}><Copy variant="sectionTitle">{decisionAction(t, item.kind)}</Copy><Copy>{item.title || t("mobile.customerHome.untitled")} · {item.reference}</Copy><Journey journey={item.journey} quiet /></Card>)}</Section>}
+    {!!home?.decisions.length && <Section title={t("mobile.customerHome.needsYou")}>{home.decisions.map((item) => <Card key={`${item.kind}-${item.jobId}`}><Copy variant="sectionTitle">{decisionAction(t, item.kind)}</Copy><Copy>{tradeName(t, item.title) || t("mobile.customerHome.untitled")} · {item.reference}</Copy><Journey journey={item.journey} quiet /></Card>)}</Section>}
     {!!home?.upcoming.length && <Section title={t("mobile.customerHome.comingUp")}>{home.upcoming.map((item) => <CachedBooking key={item.jobId} item={item} />)}</Section>}
   </Screen>;
 }

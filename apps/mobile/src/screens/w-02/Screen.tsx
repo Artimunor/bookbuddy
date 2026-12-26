@@ -3,6 +3,7 @@ import { useRouter, type Href } from "expo-router";
 import { useState } from "react";
 import { useRemote, type CachedRead } from "../../api";
 import { useFormat, useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { Button, Card, Screen, SegmentedControl } from "../../ui/controls";
 import { useProjectionList, useRepository, useTopicRevision, useVisibilityGeneration } from "../../repository/hooks";
 import { Copy } from "../../ui/controls/shared";
@@ -53,14 +54,14 @@ export function ShiftsView({ data, progress = () => 0, previous = [], status, la
       if (row.kind === "shift") {
         const s = row.shift;
         return <Card key={row.assignment.id}>
-          <Copy variant="sectionTitle">{s.job.title}</Copy><Copy variant="supporting">{[s.job.reference, when].filter(Boolean).join(" · ")}</Copy>
-          <Copy>{"task" in s && typeof s.task === "string" ? s.task : s.skill}</Copy>
+          <Copy variant="sectionTitle">{tradeName(t, s.job.title)}</Copy><Copy variant="supporting">{[s.job.reference, when].filter(Boolean).join(" · ")}</Copy>
+          <Copy>{tradeName(t, "task" in s && typeof s.task === "string" ? s.task : s.skill)}</Copy>
           <Copy>{"outcome" in row ? outcomes[row.outcome] : stages[progress(row.assignment.id)]}</Copy>
           {!("outcome" in row) && <Button label={t("mobile.crewSchedule.openShift")} variant="quiet" onPress={() => onNavigate(`/w/shifts/${s.id}?assignmentId=${encodeURIComponent(row.assignment.id)}`)} />}
         </Card>;
       }
       const gapId = row.source === "cover" && "gapId" in row && typeof row.gapId === "string" ? row.gapId : null;
-      return <Card key={row.id}><Copy variant="sectionTitle">{row.areaName}</Copy><Copy variant="supporting">{when}</Copy>{"task" in row && typeof row.task === "string" && <Copy>{row.task}</Copy>}<Copy>{row.state === "awaiting_confirmation" ? t("mobile.crewSchedule.waiting") : t("mobile.crewSchedule.offer")}</Copy><Button label={t("mobile.crewSchedule.openOffer")} variant="quiet" disabled={row.source === "cover" && !gapId} onPress={() => onNavigate(`/w/offers/${row.id}${gapId ? `?gapId=${encodeURIComponent(gapId)}` : ""}`)} /></Card>;
+      return <Card key={row.id}><Copy variant="sectionTitle">{row.areaName}</Copy><Copy variant="supporting">{when}</Copy>{"task" in row && typeof row.task === "string" && <Copy>{tradeName(t, row.task)}</Copy>}<Copy>{row.state === "awaiting_confirmation" ? t("mobile.crewSchedule.waiting") : t("mobile.crewSchedule.offer")}</Copy><Button label={t("mobile.crewSchedule.openOffer")} variant="quiet" disabled={row.source === "cover" && !gapId} onPress={() => onNavigate(`/w/offers/${row.id}${gapId ? `?gapId=${encodeURIComponent(gapId)}` : ""}`)} /></Card>;
     })}
     {status === "error" && <><Copy>{t("mobile.crewSchedule.error")}</Copy><Button label={t("mobile.crewSchedule.retry")} onPress={onRetry} /></>}
     {data?.hasMore && status === "ready" && onMore && <Button label={t("mobile.crewSchedule.more")} onPress={onMore} />}

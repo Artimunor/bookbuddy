@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { View, useWindowDimensions, type DimensionValue } from "react-native";
 import type { RemoteStatus } from "../../api/requests";
 import { useFormat, useLocale, useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { Button, Card, DateField, Dock, Screen, StatusBanner, TimeField } from "../../ui/controls";
 import { addDays, dayTimes, sameTimeOn, siteDate, spanFits, spanTimes, wallInstant } from "../../ui/controls/calendar";
 import { Copy, Target, controlMetrics } from "../../ui/controls/shared";
@@ -97,7 +98,7 @@ export function ScheduleView(p: Props) {
     </>;
   }
 
-  return <Screen title={t("mobile.crewSchedule.schedule")} subtitle={d ? `${d.job.reference} · ${d.job.title}` : undefined}
+  return <Screen title={t("mobile.crewSchedule.schedule")} subtitle={d ? `${d.job.reference} · ${tradeName(t, d.job.title)}` : undefined}
     navigation={{ kind: "back", label: t("mobile.crewSchedule.back"), onPress: p.onBack }}
     dock={d && !agreed ? <Dock context={context} primary={{ label: revised ? t("mobile.crewSchedule.newVisit") : proposed.length ? t("mobile.crewSchedule.sendWindowCount", { count: proposed.length }) : t("mobile.crewSchedule.sendWindows"), live: !!revised, onPress: p.onSend, disabled, busy: p.busy && !p.checking }} /> : undefined}>
     {!d && (p.status === "idle" || p.status === "loading") && <Copy>{t("mobile.crewSchedule.loading")}</Copy>}

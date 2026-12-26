@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { View } from "react-native";
 import { useRemote } from "../../api";
 import { useFormat, useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { usePendingDrafts, useRepository } from "../../repository/hooks";
 import type { CachedRead } from "../../repository/remote-cache";
 import { useSession } from "../../session";
@@ -107,7 +108,7 @@ function BookingListCard({ item, quiet, onPress }: { item: CustomerPage["items"]
   const t = useT();
   const format = useFormat();
   const { color, scheme, radius, space } = useBeaconTheme();
-  const title = item.title ?? t("mobile.customerHome.untitled");
+  const title = tradeName(t, item.title) ?? t("mobile.customerHome.untitled");
   const step = JOURNEY_STEPS.indexOf(item.journey.step);
   const stage = journeyLabels(t)[step]!;
   const cancelled = item.journey.cancelled;

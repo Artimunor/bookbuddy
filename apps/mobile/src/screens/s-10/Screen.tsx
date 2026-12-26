@@ -7,6 +7,7 @@ import { useCommand, useRemote, useSeedRemote } from "../../api";
 import { useLiveHints } from "../../api/live";
 import { useApiAccess } from "../../api/provider";
 import { useFormat, useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { useSession } from "../../session";
 import { useAttach, useOpenMediaPreview, type MediaTransfer } from "../../media";
 import { useMediaReadBatch } from "../../media/read-batch";
@@ -244,7 +245,7 @@ export function ChatView({ data, page, pending, offline, loadFailed = false, dra
         busy={busy} onPress={onSend} />
     </View>{failed && <Copy>{t("mobile.chat.failed")}</Copy>}</View> : <View style={{ padding: space.contentInset }}><Copy>{data.readOnlyReason === "job_closed" ? t("mobile.chat.closed") : t("mobile.chat.readOnly")}</Copy></View>);
   return <Screen title={data?.audience === "session" ? data.session.title : data?.audience === "crew" ? t("mobile.chat.crew") : t("mobile.chat.job")}
-    subtitle={heading && [data?.audience !== "session" ? heading.title : undefined, heading.reference].filter(Boolean).join(" · ")}
+    subtitle={heading && [data?.audience !== "session" ? tradeName(t, heading.title) : undefined, heading.reference].filter(Boolean).join(" · ")}
     navigation={{ kind: "back", label: t("mobile.chat.back"), onPress: onBack }} dock={composer}
     trailing={<Button variant="navigation" label={t("mobile.chat.details")} glyph="info" iconOnly onPress={onDetails} />} scroll={false}>
     <ThreadScroll key={page?.threadId ?? ""} edges={edges} docked={!!composer} newLabel={t("mobile.chat.newMessages")}>

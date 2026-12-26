@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useCommand, useRemote } from "../../api";
 import type { CommandStatus, RemoteStatus } from "../../api/requests";
 import { useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { useSession } from "../../session";
 import { Button, Card, Dock, SegmentedControl, Sheet } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
@@ -37,7 +38,7 @@ export function AssignCrewView({ visible = true, data, status, commandState, sel
   const dock = data && vacancies > 0 ? <Dock context={selected.length ? t("mobile.crew.sendEffect") : t("mobile.crew.choose")} primary={{ label: !selected.length ? t("mobile.crew.sendAssignment") : selected.length === 1 ? t("mobile.crew.send", { name: chosen[0]?.displayName ?? "" }) : t("mobile.crew.sendMany", { count: selected.length }), onPress: onSend, disabled: status !== "ready" || !selected.length || busy, live: true }} /> : undefined;
   return <Sheet visible={visible} title={t("mobile.crew.assign")} closeLabel={t("mobile.crew.close")} onClose={onClose} dock={dock}>
     {(status === "loading" || status === "idle") && <Copy>{t("mobile.crew.loading")}</Copy>}{(status === "error" || status === "offline") && <><Copy>{status === "offline" ? t("mobile.crew.offline") : t("mobile.crew.error")}</Copy><Button label={t("mobile.crew.retry")} onPress={onRetry} /></>}{(commandState === "checking") && <Copy>{t("mobile.crew.checking")}</Copy>}{(commandState === "failed" || commandState === "conflict" || stale) && <Copy>{t("mobile.crew.failed")}</Copy>}
-    {data && <><Copy variant="supporting">{data.shift.reference} · {labels.time(data.shift.window.startsAt)}–{labels.time(data.shift.window.endsAt)} · {labels.zoneName(data.shift.window.startsAt, data.shift.siteZone)}</Copy><Card><Copy>{t("mobile.crew.need", { count: vacancies, skill: data.shift.skill, language: labels.language(data.shift.briefingLanguage) })}</Copy></Card>
+    {data && <><Copy variant="supporting">{data.shift.reference} · {labels.time(data.shift.window.startsAt)}–{labels.time(data.shift.window.endsAt)} · {labels.zoneName(data.shift.window.startsAt, data.shift.siteZone)}</Copy><Card><Copy>{t("mobile.crew.need", { count: vacancies, skill: tradeName(t, data.shift.skill), language: labels.language(data.shift.briefingLanguage) })}</Copy></Card>
       {offers.map(offer => <Card key={offer.offerId}><Copy variant="sectionTitle">{offer.recipient.displayName}</Copy><Copy>{t("mobile.crew.waiting", { time: labels.time(offer.sentAt) })}</Copy><Button variant="neutral" label={t("mobile.crew.withdraw")} onPress={() => onWithdraw(offer)} disabled={status !== "ready" || busy} /></Card>)}
       <SegmentedControl label={t("mobile.crew.filters")} value={filter} onChange={onFilter} options={[{ value: "eligible", label: `${t("mobile.crew.eligible")} ${eligible.length}` }, { value: "ineligible", label: `${t("mobile.crew.ineligible")} ${ineligible.length}` }]} />
       {filter === "eligible" && !eligible.length && <Card><Copy>{t("mobile.crew.noEligible")}</Copy><Button variant="neutral" label={t("mobile.crew.changeWindow")} onPress={onSchedule} /></Card>}

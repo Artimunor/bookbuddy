@@ -4,6 +4,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { useCommand, useRemote } from "../../api";
 import { useLocale, useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { Badge, BookingCard, Button, Card, Dock, ListRow, SegmentedControl, TextField } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
 import { ProviderScreen, ReadState, useProvider, useProviderFormat as useFormat, useProviderLabels } from "../p-01/shared";
@@ -161,7 +162,7 @@ function ProviderJobs({ jobId, initialSegment, fromSwitch }: { jobId?: string; i
     if (estimate) effects.unshift(estimate);
     if (kind === "urgent") effects.unshift(t("mobile.provider.urgentHelp"));
     confirmAction(router, { title: kind === "urgent" ? t("mobile.provider.urgentOffer") : label,
-      actionLabel: label, actionLabelKey, item: `${job.title ?? job.reference} · ${job.reference}${candidate ? ` · ${candidate.displayName}` : ""}`,
+      actionLabel: label, actionLabelKey, item: `${tradeName(t, job.title) ?? job.reference} · ${job.reference}${candidate ? ` · ${candidate.displayName}` : ""}`,
       actor, role: t("mobile.provider.admin"), effects, onReview: () => { void detail.refresh(); }, onConfirm: async () => {
       const result = kind !== "withdraw" && candidate && preview ? await offer.run({ params: { j: job.jobId }, body: {
         expectedRevision: job.revision, payload: {
@@ -211,7 +212,7 @@ function ProviderJobs({ jobId, initialSegment, fromSwitch }: { jobId?: string; i
       <Copy accessibilityLiveRegion="polite">{t("mobile.provider.replyBy", { time: format.siteTime(replyAt, offerSiteZone) })}</Copy>
     </Card>}
     {items.map((item) => {
-      const title = item.title ?? item.reference;
+      const title = tradeName(t, item.title) ?? item.reference;
       const place = `${item.reference} · ${item.place.alias}`;
       const stage = labels.journey(item.journey.step, item.journey.cancelled);
       const foreman = item.accountableForeman ? t("mobile.provider.foreman", { name: item.accountableForeman.displayName }) : t("mobile.provider.noForeman");

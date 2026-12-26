@@ -3,6 +3,7 @@ import { useRouter, type Href } from "expo-router";
 import { View } from "react-native";
 import { useRemote } from "../../api";
 import { useFormat as useClockFormat, useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { useSession } from "../../session";
 import { Badge, Card, ListRow } from "../../ui/controls";
 import { Copy, Target } from "../../ui/controls/shared";
@@ -47,8 +48,8 @@ export function BusinessNowView({ overview, status, actor, onProfile, onNotifica
     {status !== "offline" && onMarket && <MarketEntry onPress={onMarket} />}
     {overview && status === "ready" && <>
       {(overview.handoffs.stuck.length > 0 || overview.bills.openCount > 0) && <Copy variant="sectionTitle">{t("mobile.provider.needsYou")}</Copy>}
-      {overview.handoffs.stuck.map((job) => <Target key={job.jobId} accessibilityRole="button" onPress={() => onJob(job.jobId)} accessibilityLabel={[t("mobile.provider.handoffStuck"), job.title, job.reference, t("mobile.provider.since", { time: format.siteTime(job.since, job.siteZone) }), t("mobile.provider.offeredTo", { name: job.offeredTo }), job.accountableForeman ? t("mobile.provider.foreman", { name: job.accountableForeman }) : t("mobile.provider.noForeman")].join(" · ")} style={[{ backgroundColor: color.criticalSoft, borderWidth: 1, borderColor: color.criticalInk, borderRadius: radius.card, padding: space.cardPadding, gap: space.grid[2] }, shadow.card]}>
-        <Badge tone="critical" label={t("mobile.provider.handoffStuck")} /><Copy variant="sectionTitle">{job.title} · {job.reference}</Copy>
+      {overview.handoffs.stuck.map((job) => <Target key={job.jobId} accessibilityRole="button" onPress={() => onJob(job.jobId)} accessibilityLabel={[t("mobile.provider.handoffStuck"), tradeName(t, job.title), job.reference, t("mobile.provider.since", { time: format.siteTime(job.since, job.siteZone) }), t("mobile.provider.offeredTo", { name: job.offeredTo }), job.accountableForeman ? t("mobile.provider.foreman", { name: job.accountableForeman }) : t("mobile.provider.noForeman")].join(" · ")} style={[{ backgroundColor: color.criticalSoft, borderWidth: 1, borderColor: color.criticalInk, borderRadius: radius.card, padding: space.cardPadding, gap: space.grid[2] }, shadow.card]}>
+        <Badge tone="critical" label={t("mobile.provider.handoffStuck")} /><Copy variant="sectionTitle">{tradeName(t, job.title)} · {job.reference}</Copy>
         <Copy variant="supporting">{t("mobile.provider.since", { time: format.siteTime(job.since, job.siteZone) })} · {t("mobile.provider.offeredTo", { name: job.offeredTo })}</Copy>
         <Copy variant="supporting" style={{ color: color.muted }}>{job.accountableForeman ? t("mobile.provider.foreman", { name: job.accountableForeman }) : t("mobile.provider.noForeman")}</Copy>
       </Target>)}
@@ -57,11 +58,11 @@ export function BusinessNowView({ overview, status, actor, onProfile, onNotifica
         <Copy variant="sectionTitle" accessibilityRole="header">{t("mobile.provider.liveNow")}</Copy>
         {live && <Copy variant="supporting" style={{ color: color.muted }}>{t("mobile.customerHome.liveCount", { count: 1 })}</Copy>}
       </View>
-      {live ? <LiveCapsule size="card" state={liveStates[live.step]} stateLabel={stage} source={live.title} reference={live.reference} time={since}
+      {live ? <LiveCapsule size="card" state={liveStates[live.step]} stateLabel={stage} source={tradeName(t, live.title)} reference={live.reference} time={since}
         zoneLine={siteZone} provenance={provenance}
         line={{ kind: "visit", steps, current: step, accessibilityLabel: t("mobile.liveVisit.step", { step: step + 1, stage }) }}
-        accessibilityLabel={[live.title, live.reference, stage, since, siteZone, provenance].filter(Boolean).join(" · ")} onPress={() => onJob(live.jobId)} />
-        : <Card><Copy variant="label">{t("mobile.provider.nothingLive")}</Copy>{overview.nextVisit && <Copy variant="supporting">{t("mobile.provider.nextVisit", { job: overview.nextVisit.title, time: clock.lines(overview.nextVisit.startsAt, overview.nextVisit.siteZone)?.site ?? "" })}</Copy>}</Card>}
+        accessibilityLabel={[tradeName(t, live.title), live.reference, stage, since, siteZone, provenance].filter(Boolean).join(" · ")} onPress={() => onJob(live.jobId)} />
+        : <Card><Copy variant="label">{t("mobile.provider.nothingLive")}</Copy>{overview.nextVisit && <Copy variant="supporting">{t("mobile.provider.nextVisit", { job: tradeName(t, overview.nextVisit.title), time: clock.lines(overview.nextVisit.startsAt, overview.nextVisit.siteZone)?.site ?? "" })}</Copy>}</Card>}
       <Copy variant="sectionTitle" accessibilityRole="header">{t("mobile.provider.business")}</Copy>
       <View style={[shadow.card, lighting.card, { flexDirection: "row", backgroundColor: color.surface, borderWidth: 1, borderColor: scheme === "dark" ? "rgba(255, 255, 255, 0.10)" : color.separator, borderRadius: radius.card, overflow: "hidden" }]}>
         <Target accessibilityRole="button" onPress={onJobs} accessibilityLabel={t("mobile.provider.handoffs", { count: overview.handoffs.offeredCount })}

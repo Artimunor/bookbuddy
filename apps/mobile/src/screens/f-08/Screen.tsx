@@ -5,6 +5,7 @@ import { View } from "react-native";
 import { useRemote } from "../../api";
 import type { RemoteStatus } from "../../api/requests";
 import { useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { Badge, Button, Card, Dock, IdentityChip, Screen, SegmentedControl, TextField } from "../../ui/controls";
 import { Copy, type Tone } from "../../ui/controls/shared";
 import { useBeaconTheme } from "../../ui/theme";
@@ -52,7 +53,7 @@ export function CrewView({ data, status, identity, bell, dock, search, filter, c
         const languages = member.workingLanguages.map(labels.language);
         const initials = member.displayName.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
         const avatarTint = avatarTints[index % avatarTints.length] ?? "personA";
-        return <Card dense key={member.membershipId} onPress={() => onMember(member.membershipId)} accessibilityLabel={[member.displayName, ...member.skills, ...languages, state, eligibility].join(", ")}>
+        return <Card dense key={member.membershipId} onPress={() => onMember(member.membershipId)} accessibilityLabel={[member.displayName, ...member.skills.map(skill => tradeName(t, skill)), ...languages, state, eligibility].join(", ")}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.grid[3] }}>
             <View aria-hidden style={{ width: 44, height: 44, borderRadius: radius.pill, backgroundColor: color[avatarTint], borderWidth: 1.5, borderColor: color.brandSoft, alignItems: "center", justifyContent: "center" }}>
               <Copy variant="supporting" style={{ fontWeight: "800", color: color.ink }}>{initials}</Copy>
@@ -62,7 +63,7 @@ export function CrewView({ data, status, identity, bell, dock, search, filter, c
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                 {member.skills.map(skill => (
                   <View key={skill} style={{ backgroundColor: color.brandSoft, borderRadius: radius.pill, paddingHorizontal: 9, paddingVertical: 2 }}>
-                    <Copy variant="caption" style={{ color: color.brandInk, fontWeight: "600" }}>{skill}</Copy>
+                    <Copy variant="caption" style={{ color: color.brandInk, fontWeight: "600" }}>{tradeName(t, skill)}</Copy>
                   </View>
                 ))}
                 {languages.map(lang => (

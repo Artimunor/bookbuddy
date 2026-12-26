@@ -9,6 +9,7 @@ import { useCommand, useRemote } from "../../api";
 import { useLiveHints } from "../../api/live";
 import type { RemoteStatus } from "../../api/requests";
 import { useFormat, useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { useSession } from "../../session";
 import { Badge, Button, Card, Dock, ListRow, Screen, SegmentedControl, StatusBanner } from "../../ui/controls";
 import { Copy, Target } from "../../ui/controls/shared";
@@ -91,7 +92,7 @@ function JobHomeRoute() {
   const withdrawRequest = job?.nextStep?.kind === "wait_for_provider" ? () => {
     const label = t("mobile.jobHome.withdrawRequest");
     confirmAction(router, {
-      title: label, actionLabel: label, actionLabelKey: "mobile.jobHome.withdrawRequest", item: [job.title, job.reference].filter(Boolean).join(" · "),
+      title: label, actionLabel: label, actionLabelKey: "mobile.jobHome.withdrawRequest", item: [tradeName(t, job.title), job.reference].filter(Boolean).join(" · "),
       actor: bootstrap?.account.displayName ?? "", role: t("mobile.jobHome.requester"), effects: [t("mobile.jobHome.withdrawEffect")], destructive: true,
       onReview: () => { void remote.refresh(); },
       onConfirm: async () => {
@@ -174,7 +175,7 @@ export function JobHomeView({ job, status, twoClock = false, onBack, onRetry, on
     ? onWithdraw && { label: t("mobile.jobHome.withdrawRequest"), onPress: onWithdraw }
     : { label: primary.label === "message" ? message : primaryLabel(t, primary.label), onPress: () => onNavigate(primary.path), glyph: primary.label === "message" ? "✉" : undefined };
   const dock = action ? <Dock primary={action} secondary={chat && primary?.label !== "message" ? { label: message, onPress: chat } : undefined} /> : undefined;
-  return <Screen title={readable?.title || t("mobile.customerHome.untitled")} subtitle={readable ? `${readable.reference} · ${readable.place.alias}` : undefined}
+  return <Screen title={tradeName(t, readable?.title) || t("mobile.customerHome.untitled")} subtitle={readable ? `${readable.reference} · ${readable.place.alias}` : undefined}
     navigation={{ kind: "back", label: t("mobile.jobHome.back"), onPress: onBack }} dock={dock} onRefresh={onRefresh}
     loading={!readable && (status === "loading" || status === "idle")}>
     {status === "offline" && <StatusBanner state="offline" label={t("mobile.jobHome.offline")} />}

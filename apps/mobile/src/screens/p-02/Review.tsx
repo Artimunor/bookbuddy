@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { BackHandler } from "react-native";
 import { useCommand, useRemote } from "../../api";
 import { useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { useSession } from "../../session";
 import { Badge, Button, Card, Screen, TextField } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
@@ -59,7 +60,7 @@ export function CommercialReview({ target, onClose, onChanged }: { target: Revie
     confirmAction(router, {
       title: label, actionLabel: label,
       actionLabelKey: action === "return" ? "mobile.provider.returnReview" : action === "submitReview" ? "mobile.foremanQuote.review" : isQuote ? "mobile.foremanQuote.issue" : "mobile.provider.issueChange",
-      item: `${version.job.reference} · ${version.job.jobTitle} · ${versionLabel} · ${format.money(version.totalMinor, version.currency)}`,
+      item: `${version.job.reference} · ${tradeName(t, version.job.jobTitle)} · ${versionLabel} · ${format.money(version.totalMinor, version.currency)}`,
       actor: bootstrap?.account.displayName ?? "", role: version.job.providerDisplayName,
       effects: action === "return" ? [t("mobile.provider.returnReviewEffect", { name: version.authorDisplayName }), cleanReason]
         : action === "submitReview" ? [t("mobile.foremanQuote.effect")]
@@ -108,7 +109,7 @@ export function ReviewVersion({ version }: { version: StaffVersion }) {
   const state = review?.state === "returned" ? t("mobile.foremanQuote.returned") : review?.state === "issued" || version.state === "issued"
     ? t("mobile.foremanQuote.sent") : review?.state === "pending" ? t("mobile.foremanQuote.inReview") : null;
   return <>
-    <Copy variant="sectionTitle">{version.job.jobTitle}</Copy>
+    <Copy variant="sectionTitle">{tradeName(t, version.job.jobTitle)}</Copy>
     <Copy variant="supporting">{version.job.reference} · {version.job.placeAlias} · {version.job.providerDisplayName}</Copy>
     <Copy variant="label">{change ? t("mobile.provider.reviewChangeVersion", { number: version.no }) : t("mobile.provider.reviewQuoteVersion", { number: version.no })}</Copy>
     {state && <Badge label={state} tone={review?.state === "pending" ? "attention" : "neutral"} />}

@@ -6,6 +6,7 @@ import { View, useWindowDimensions } from "react-native";
 import { useCommand, useRemote } from "../../api";
 import type { CommandStatus, RemoteStatus } from "../../api/requests";
 import { useFormat, useLocale, useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { useAttach, useOpenMediaPreview, type MediaTransfer } from "../../media";
 import { useRepository, useVisibilityGeneration } from "../../repository/hooks";
 import type { ScopedRepository } from "../../repository";
@@ -184,7 +185,7 @@ export function ShareUpdateView({ visible = true, data, status, commandState, on
     {kind !== "photo" && <>
       <Copy variant="sectionTitle">{t("mobile.jobControl.preview")}</Copy>
       <LiveCapsule state={kind === "paused" ? "paused" : "onTheWay"} stateLabel={kind === "paused" ? t("mobile.liveVisit.paused") : t("mobile.liveVisit.onWay")}
-        source={providerName ?? data.job.title ?? data.job.reference} reference={data.job.reference} time={kind === "paused" ? undefined : timing?.time}
+        source={providerName ?? tradeName(t, data.job.title) ?? data.job.reference} reference={data.job.reference} time={kind === "paused" ? undefined : timing?.time}
         zoneLine={kind === "paused" ? timing?.zone : [timing?.zone, viewer].filter(Boolean).join(" · ")} provenance={provenance}
         accessibilityLabel={[label, kind === "paused" ? undefined : timing?.time, timing?.zone, kind === "paused" ? undefined : viewer, step, provenance].filter(Boolean).join(", ")}
         line={{ kind: "visit", steps, ...(stage === 1 ? { current: 1 as const } : { current: stage }), accessibilityLabel: step, compact: true }} />

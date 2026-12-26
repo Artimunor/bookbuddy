@@ -5,6 +5,7 @@ import { useCallback, useMemo, useState } from "react";
 import { Image, View } from "react-native";
 import { useCommand, useRemote } from "../../api";
 import { useFormat, useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { useSession } from "../../session";
 import { Button, Card, Dock, ListRow, Screen, StatusBanner, TwinCard } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
@@ -35,7 +36,7 @@ export default function OpenRequestScreen() {
   function confirm() {
     if (!job || offline || outcome || claim.state === "checking") return;
     const actionLabel = t("mobile.foremanHome.accept");
-    confirmAction(router, { title: actionLabel, actionLabel, actionLabelKey: "mobile.foremanHome.accept", item: `${job.reference} · ${job.title ?? t("mobile.foremanHome.untitled")}`,
+    confirmAction(router, { title: actionLabel, actionLabel, actionLabelKey: "mobile.foremanHome.accept", item: `${job.reference} · ${tradeName(t, job.title) ?? t("mobile.foremanHome.untitled")}`,
       actor: bootstrap?.account.displayName ?? "", role: t("mobile.foremanHome.foreman"), effects: [t("mobile.foremanHome.claimEffect")], offline,
       onReview: () => { void remote.refresh(); }, onConfirm: async () => {
         const result = await claim.run({ params: { r: job.jobId }, body: { payload: {} } });
@@ -93,7 +94,7 @@ export function OpenRequestView({ job, status, offline, outcome, busy, checking,
       {outcome === "gone" && <StatusBanner state="not-sent" label={t("mobile.foremanHome.closed")} action={{ label: t("mobile.foremanHome.back"), onPress: onBack }} />}
       {checking && <Copy accessibilityLiveRegion="polite">{t("mobile.foremanHome.checking")}</Copy>}
       {failed && !checking && !outcome && <Copy>{t("mobile.foremanHome.failed")}</Copy>}
-      {job.title && <Copy variant="sectionTitle">{job.title}</Copy>}
+      {job.title && <Copy variant="sectionTitle">{tradeName(t, job.title)}</Copy>}
       {card ? <TwinCard {...card} title={requestTitle} /> : <Copy>{t("mobile.foremanHome.voiceOnly")}</Copy>}
       <AreaMap center={job.approximatePin} label={t("mobile.foremanHome.approximateArea")} />
       <Card dense>

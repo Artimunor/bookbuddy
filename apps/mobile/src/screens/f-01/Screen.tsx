@@ -4,6 +4,7 @@ import type { Translator } from "@plannearby/i18n";
 import { useRouter, type Href } from "expo-router";
 import { useRemote, type CachedRead } from "../../api";
 import { useFormat, useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { useSession } from "../../session";
 import { BookingCard, Button, Card, Dock, EmptyState, IdentityChip, ListRow, NeedsYouCard, Screen, StatusBanner } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
@@ -67,18 +68,18 @@ export function HomeView({ data, cached, lastConfirmedAt, status, name, sessions
     {status === "error" && <><Copy>{t("mobile.foremanHome.unavailable")}</Copy><Button label={t("mobile.foremanHome.retry")} onPress={onRetry} /></>}
     {status !== "offline" && <MarketEntry onPress={() => onNavigate("/market")} />}
     {cached && status === "offline" && <>
-      {cached.gaps.map(gap => <Card key={gap.gapId}><Copy variant="label">{t("mobile.foremanHome.gap")}</Copy><Copy variant="sectionTitle">{gap.title ?? gap.reference}</Copy><Copy>{gap.reference} · {gap.skill}</Copy><Copy>{siteTime(format, gap.reportedAt, gap.siteZone)}</Copy></Card>)}
+      {cached.gaps.map(gap => <Card key={gap.gapId}><Copy variant="label">{t("mobile.foremanHome.gap")}</Copy><Copy variant="sectionTitle">{tradeName(t, gap.title) ?? gap.reference}</Copy><Copy>{gap.reference} · {tradeName(t, gap.skill)}</Copy><Copy>{siteTime(format, gap.reportedAt, gap.siteZone)}</Copy></Card>)}
       {cached.liveVisits.map(job => {
         const band = job.visit.arrival ?? job.visit.window;
         const clock = siteWindow(format, band.startsAt, band.endsAt, job.siteZone);
         const label = visitLabel(t, job.visit.status);
-        return <LiveCapsule key={job.jobId} state="quiet" stateLabel={label} source={job.title ?? job.reference} reference={job.reference} time={clock?.time} zoneLine={clock?.zone}
-          provenance={lastConfirmedAt == null ? t("mobile.foremanHome.offline") : t("shared.status.lastConfirmed", { time: format.lines(lastConfirmedAt, job.siteZone)?.site ?? "" })} accessibilityLabel={[job.title ?? job.reference, label, clock?.time, clock?.zone].filter(Boolean).join(", ")} />;
+        return <LiveCapsule key={job.jobId} state="quiet" stateLabel={label} source={tradeName(t, job.title) ?? job.reference} reference={job.reference} time={clock?.time} zoneLine={clock?.zone}
+          provenance={lastConfirmedAt == null ? t("mobile.foremanHome.offline") : t("shared.status.lastConfirmed", { time: format.lines(lastConfirmedAt, job.siteZone)?.site ?? "" })} accessibilityLabel={[tradeName(t, job.title) ?? job.reference, label, clock?.time, clock?.zone].filter(Boolean).join(", ")} />;
       })}
-      {cached.laterVisits.map(job => <Card key={job.jobId}><Copy variant="sectionTitle">{job.title ?? t("mobile.foremanHome.untitled")}</Copy><Copy>{job.reference}</Copy><Copy>{stageLabel(t, job.journey.step, job.journey.cancelled)}</Copy>{job.nextVisit && <Copy>{siteTime(format, job.nextVisit.window.startsAt, job.siteZone)}</Copy>}</Card>)}
+      {cached.laterVisits.map(job => <Card key={job.jobId}><Copy variant="sectionTitle">{tradeName(t, job.title) ?? t("mobile.foremanHome.untitled")}</Copy><Copy>{job.reference}</Copy><Copy>{stageLabel(t, job.journey.step, job.journey.cancelled)}</Copy>{job.nextVisit && <Copy>{siteTime(format, job.nextVisit.window.startsAt, job.siteZone)}</Copy>}</Card>)}
     </>}
     {data && status === "ready" && <>
-      {data.gaps.map(gap => <NeedsYouCard key={gap.gapId} label={t("mobile.foremanHome.gap")} title={gap.title ?? gap.reference} description={`${t("mobile.foremanHome.gapDetail", { name: gap.worker.displayName, time: siteTime(format, gap.reportedAt, gap.siteZone), skill: gap.skill })} ${gap.customerNotified ? t("mobile.foremanHome.notified") : t("mobile.foremanHome.notNotified")}`} action={{ label: t("mobile.foremanHome.cover"), onPress: () => onNavigate(`/f/cover/${gap.gapId}`) }} />)}
+      {data.gaps.map(gap => <NeedsYouCard key={gap.gapId} label={t("mobile.foremanHome.gap")} title={tradeName(t, gap.title) ?? gap.reference} description={`${t("mobile.foremanHome.gapDetail", { name: gap.worker.displayName, time: siteTime(format, gap.reportedAt, gap.siteZone), skill: tradeName(t, gap.skill) })} ${gap.customerNotified ? t("mobile.foremanHome.notified") : t("mobile.foremanHome.notNotified")}`} action={{ label: t("mobile.foremanHome.cover"), onPress: () => onNavigate(`/f/cover/${gap.gapId}`) }} />)}
       {data.liveVisits.map(job => {
         const gap = data.gaps.some(item => item.jobId === job.jobId);
         const label = gap ? t("mobile.foremanHome.gap") : visitLabel(t, job.visit.status);
@@ -91,9 +92,9 @@ export function HomeView({ data, cached, lastConfirmedAt, status, name, sessions
         const crew = job.crew.map(p => ({ id: p.membershipId, name: p.displayName, initials: p.displayName.split(/\s+/).map(x => x[0]).join("").slice(0, 2),
           status: (p.state === "dropped" ? "gap" : p.briefing === "hold" ? "hold" : p.state === "on_the_way" ? "onTheWay" : p.state === "on_site" || p.state === "working" ? "onSite" : "confirmed") as "gap" | "hold" | "onTheWay" | "onSite" | "confirmed", statusLabel: crewLabel(p, job.siteZone) }));
         const source = attribution.kind === "available" && job.visit.source.by ? t("mobile.customerHome.shared", { name: job.visit.source.by, time: attribution.site.time }) : null;
-        return <LiveCapsule key={job.jobId} state={gap ? "coverBeingArranged" : capsuleState[job.visit.status]} stateLabel={label} source={job.title ?? job.reference}
+        return <LiveCapsule key={job.jobId} state={gap ? "coverBeingArranged" : capsuleState[job.visit.status]} stateLabel={label} source={tradeName(t, job.title) ?? job.reference}
           reference={job.reference} time={clock?.time} zoneLine={[job.place.alias, clock?.zone].filter(Boolean).join(" · ")} provenance={[provenance, source].filter(Boolean).join(" · ")}
-          accessibilityLabel={[job.title, job.reference, label, clock?.time, clock?.zone, job.place.alias, provenance, source, ...crew.map(p => `${p.name}, ${p.statusLabel}`)].filter(Boolean).join(", ")}
+          accessibilityLabel={[tradeName(t, job.title), job.reference, label, clock?.time, clock?.zone, job.place.alias, provenance, source, ...crew.map(p => `${p.name}, ${p.statusLabel}`)].filter(Boolean).join(", ")}
           line={{ kind: "visit", steps: days, current: step, accessibilityLabel: t("mobile.liveVisit.step", { step: step + 1, stage: days[step] }) }}
           onPress={() => onNavigate(`/f/jobs/${job.jobId}`)} crew={{ audience: "foreman", people: crew }} />;
       })}
@@ -110,11 +111,11 @@ export function HomeView({ data, cached, lastConfirmedAt, status, name, sessions
             : item.action.kind === "confirm_cover" ? t("mobile.cover.confirmTitle")
             : item.action.kind === "share_update" ? t("mobile.foremanHome.share") : t("mobile.foremanHome.open");
           return <ListRow key={`${item.jobId}-${i}`} glyph={item.action.kind === "review_briefing" ? "✋︎" : "≋"} label={label}
-            description={[item.title ?? item.reference, item.title ? item.reference : null, item.action.at ? format.lines(item.action.at, item.siteZone)?.site : null].filter(Boolean).join(" · ")} onPress={() => onNavigate(actionPath(item))} />;
+            description={[tradeName(t, item.title) ?? item.reference, item.title ? item.reference : null, item.action.at ? format.lines(item.action.at, item.siteZone)?.site : null].filter(Boolean).join(" · ")} onPress={() => onNavigate(actionPath(item))} />;
         })}</Card>
       </>}
       {sessionsAvailable && <Card accessibilityLabel={t("mobile.sessionSetup.sessions")} onPress={() => onNavigate("/f/sessions")}><Copy>{t("mobile.sessionSetup.sessions")}</Copy></Card>}
-      {data.laterVisits.map(job => <BookingCard key={job.jobId} title={job.title ?? t("mobile.foremanHome.untitled")} place={`${job.reference} · ${job.place.alias} · ${job.customerName}`} stage={stageLabel(t, job.journey.step, job.journey.cancelled)} next={job.nextVisit ? siteTime(format, job.nextVisit.window.startsAt, job.siteZone) : undefined} accessibilityLabel={[job.title ?? job.reference, job.place.alias, stageLabel(t, job.journey.step, job.journey.cancelled)].join(", ")} onPress={() => onNavigate(`/f/jobs/${job.jobId}`)} />)}
+      {data.laterVisits.map(job => <BookingCard key={job.jobId} title={tradeName(t, job.title) ?? t("mobile.foremanHome.untitled")} place={`${job.reference} · ${job.place.alias} · ${job.customerName}`} stage={stageLabel(t, job.journey.step, job.journey.cancelled)} next={job.nextVisit ? siteTime(format, job.nextVisit.window.startsAt, job.siteZone) : undefined} accessibilityLabel={[tradeName(t, job.title) ?? job.reference, job.place.alias, stageLabel(t, job.journey.step, job.journey.cancelled)].join(", ")} onPress={() => onNavigate(`/f/jobs/${job.jobId}`)} />)}
     </>}
   </Screen>;
 }

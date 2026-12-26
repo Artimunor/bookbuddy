@@ -6,6 +6,7 @@ import { useRemote } from "../../api";
 import { useApiAccess } from "../../api/provider";
 import type { RemoteStatus } from "../../api/requests";
 import { useFormat, useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { useRepository } from "../../repository/hooks";
 import { Badge, Button, Card, Screen } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
@@ -50,7 +51,8 @@ export function MessagesView({ threads, status, onOpen, onRetry, onRefresh, onMo
       const lang = latest?.sourceLanguage; const renderedLanguage = translation?.state === "ready" ? translation.targetLocale : lang; const direction = renderedLanguage && /^(ar|he|fa|ur)(-|$)/i.test(renderedLanguage) ? "rtl" : "ltr";
       const heading = thread.audience === "session" ? thread.session : thread.job;
       const audienceLabel = thread.audience === "session" ? t("mobile.laterCustomer.bookingPass") : thread.audience === "crew" ? t("mobile.chat.crew") : t("mobile.chat.job");
-      const title = thread.contact?.displayName ?? heading.title ?? audienceLabel;
+      const about = thread.audience === "session" ? thread.session.title : tradeName(t, thread.job.title);
+      const title = thread.contact?.displayName ?? about ?? audienceLabel;
       const subtitle = `${audienceLabel} · ${heading.reference}`;
       const clock = latest && format.siteTime(latest.receivedAt, heading.siteZone);
       const time = clock?.kind === "available" ? clock.site.time : undefined;

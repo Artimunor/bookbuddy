@@ -8,6 +8,7 @@ import { useCommand, useRemote } from "../../api";
 import { useLiveHints, useHeldRead, useLiveMap } from "../../api/live";
 import type { RemoteStatus } from "../../api/requests";
 import { useFormat, useLocale, useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { useSession } from "../../session";
 import { useLiveMapCopy, useVisitSharing } from "../../system/live-map";
 import { Badge, Button, Card, Dock, ListRow, Screen, SegmentedControl } from "../../ui/controls";
@@ -158,7 +159,7 @@ export function JobControlView({ job, visit, status, visitStatus, busy, checking
       }
     }
   }
-  return <Screen title={job?.title ?? t("mobile.foremanHome.untitled")} subtitle={job ? `${job.reference} · ${job.place.alias}` : undefined} navigation={{ kind: "back", label: t("mobile.crewSchedule.back"), onPress: onBack }} dock={dock}>
+  return <Screen title={tradeName(t, job?.title) ?? t("mobile.foremanHome.untitled")} subtitle={job ? `${job.reference} · ${job.place.alias}` : undefined} navigation={{ kind: "back", label: t("mobile.crewSchedule.back"), onPress: onBack }} dock={dock}>
     {!job && (status === "idle" || status === "loading") && <Copy>{t("mobile.foremanHome.loading")}</Copy>}{status === "offline" && <Copy>{t("mobile.foremanHome.offline")}</Copy>}{status === "error" && <><Copy>{t("mobile.jobControl.error")}</Copy><Button label={t("mobile.foremanHome.retry")} onPress={onRetry} /></>}
     {job && <>
       {(job.tripVisit || job.nextVisit) && <SegmentedControl label={t("mobile.liveVisit.views")} hideLabel value={view} onChange={onView ?? setPreviewView} options={[{ value: "today", label: t("mobile.jobControl.today") }, { value: "whole", label: t("mobile.jobControl.whole") }]} />}

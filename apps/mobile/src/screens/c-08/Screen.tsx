@@ -5,6 +5,7 @@ import { Pressable, ScrollView, View } from "react-native";
 import { useCommand, useRemote } from "../../api";
 import type { CommandStatus, RemoteStatus } from "../../api/requests";
 import { useFormat, useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { useSession } from "../../session";
 import { Badge, Button, Card, Dock, Screen } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
@@ -46,7 +47,7 @@ export default function WindowScreen() {
   const selected = visit?.offeredWindows.find(w => w.id === selection);
   function confirm() {
     if (!data || !visit || !selected || !selected.confirmationMode || command.state === "checking" || command.state === "sending") return;
-    confirmAction(router, { title: visit.bookedWindow ? t("mobile.visitWindow.accept") : t("mobile.visitWindow.confirm"), actionLabel: visit.bookedWindow ? t("mobile.visitWindow.accept") : t("mobile.visitWindow.confirm"), actionLabelKey: visit.bookedWindow ? "mobile.visitWindow.accept" : "mobile.visitWindow.confirm", item: `${data.job.reference} · ${data.job.title}`, actor: bootstrap?.account.displayName ?? "", role: data.foremanName ?? t("mobile.visitWindow.provider"), effects: [visit.bookedWindow ? t("mobile.visitWindow.keep") : t("mobile.visitWindow.freeChange")], onReview: () => { void remote.refresh(); }, onConfirm: async () => {
+    confirmAction(router, { title: visit.bookedWindow ? t("mobile.visitWindow.accept") : t("mobile.visitWindow.confirm"), actionLabel: visit.bookedWindow ? t("mobile.visitWindow.accept") : t("mobile.visitWindow.confirm"), actionLabelKey: visit.bookedWindow ? "mobile.visitWindow.accept" : "mobile.visitWindow.confirm", item: `${data.job.reference} · ${tradeName(t, data.job.title)}`, actor: bootstrap?.account.displayName ?? "", role: data.foremanName ?? t("mobile.visitWindow.provider"), effects: [visit.bookedWindow ? t("mobile.visitWindow.keep") : t("mobile.visitWindow.freeChange")], onReview: () => { void remote.refresh(); }, onConfirm: async () => {
       const result = await command.run({ params: { id: selected.id }, body: { expectedRevision: visit.revision, payload: { approvedQuoteVersionId: data.approvedQuote?.id ?? null } } });
       if (result.ok) { setSelection(null); await remote.refresh(); return "confirmed"; }
       if (result.error.code === "CONFLICT" || result.error.code === "STALE_REVISION" || result.error.code === "NOT_FOUND") { setSelection(null); setTaken(true); await remote.refresh(); return "invalidated"; }
@@ -75,7 +76,7 @@ export function WindowView({ data, visitId, status, selection, taken = false, co
   const finished = !!booked && windows.length === 0; const busy = commandState === "checking" || commandState === "sending";
   const confirmedAt = booked ? format.siteTime(booked.confirmedAt, data?.siteZone) : null;
   const dock = data && visit ? <Dock primary={windows.length ? { label: booked ? t("mobile.visitWindow.accept") : t("mobile.visitWindow.confirm"), onPress: onConfirm, disabled: !selected?.confirmationMode || busy, busy: commandState === "sending" } : { label: t("mobile.visitWindow.message"), onPress: onMessage }} context={selected ? t("mobile.visitWindow.freeChange") : windows.length ? t("mobile.visitWindow.heading") : undefined} /> : undefined;
-  return <Screen title={t("mobile.visitWindow.title")} subtitle={data ? [data.job.reference, data.job.title].filter(Boolean).join(" · ") : undefined} navigation={{ kind: "back", label: t("mobile.visitWindow.back"), onPress: onBack }} dock={dock}>
+  return <Screen title={t("mobile.visitWindow.title")} subtitle={data ? [data.job.reference, tradeName(t, data.job.title)].filter(Boolean).join(" · ") : undefined} navigation={{ kind: "back", label: t("mobile.visitWindow.back"), onPress: onBack }} dock={dock}>
     {(status === "idle" || status === "loading") && <Copy>{t("mobile.visitWindow.loading")}</Copy>}
     {(status === "error" || status === "offline") && <><Copy>{t("mobile.visitWindow.unavailable")}</Copy><Button variant="neutral" label={t("mobile.visitWindow.retry")} onPress={onRetry} /></>}
     {data?.approvedQuote && <Badge tone="success" label={t("mobile.visitWindow.quote", { number: data.approvedQuote.number, amount: format.money(data.approvedQuote.totalMinor, data.approvedQuote.currency) })} />}

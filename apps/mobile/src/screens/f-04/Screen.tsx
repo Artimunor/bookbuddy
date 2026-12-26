@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 import { Image, View } from "react-native";
 import { useCommand, useRemote } from "../../api";
 import { useFormat, useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { useAttach, useOpenMediaPreview, type MediaTransfer } from "../../media";
 import { useMediaReadBatch } from "../../media/read-batch";
 import { useSession } from "../../session";
@@ -162,7 +163,7 @@ export function QuoteView(p: Props) {
     : d?.state === "approved" ? <Dock primary={{ label: t("mobile.foremanQuote.newChange"), onPress: p.onChange }} />
     : d && !submitAllowed && !p.editable ? <Dock primary={{ label: t("mobile.foremanQuote.backJob"), onPress: p.onJob }} />
     : <Dock context={actionContext} primary={{ label: actionLabel, onPress: p.onSend, disabled: !submitAllowed || p.offline || p.busy }} />;
-  return <Screen title={t("mobile.foremanQuote.title")} subtitle={d ? [d.job.reference, d.job.jobTitle].filter(Boolean).join(" · ") : undefined} navigation={{ kind: "back", label: t("mobile.customerQuote.back"), onPress: p.onBack }} dock={dock}
+  return <Screen title={t("mobile.foremanQuote.title")} subtitle={d ? [d.job.reference, tradeName(t, d.job.jobTitle)].filter(Boolean).join(" · ") : undefined} navigation={{ kind: "back", label: t("mobile.customerQuote.back"), onPress: p.onBack }} dock={dock}
     trailing={p.status === "ready" ? <Badge label={d ? t("mobile.foremanQuote.version", { number: d.no, status: state }) : state} tone={d?.state === "approved" ? "success" : d?.state === "issued" || review?.state === "pending" ? "info" : "attention"} /> : undefined}>
     {(p.status === "loading" || p.status === "idle") && <Copy>{t("mobile.customerQuote.loading")}</Copy>}{p.status === "offline" && <Copy>{t("mobile.foremanQuote.offline")}</Copy>}{p.status === "error" && <><Copy>{t("mobile.customerQuote.error")}</Copy><Button label={t("mobile.customerQuote.retry")} onPress={p.onRetry} /></>}
     {p.status === "ready" && <>

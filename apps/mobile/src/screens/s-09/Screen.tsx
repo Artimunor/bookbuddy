@@ -6,6 +6,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import { useCommand, useRemote } from "../../api";
 import { useT, useFormat } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { useSession } from "../../session";
 import { Badge, BeaconIcon, Button, Card, Screen, SegmentedControl, StatusBanner } from "../../ui/controls";
 import { Copy, Target, controlMetrics } from "../../ui/controls/shared";
@@ -68,7 +69,7 @@ export function NotificationsView({ items, status, confirmed, hasNext = false, h
           const isMessage = item.kind === "chat_message";
           const isUnread = item.readAt === null;
           const title = sharedNoticeLabel(t, noticeLabelKey(item.kind));
-          const subject = item.subject ? [item.subject.title, item.subject.reference].filter(Boolean).join(" · ") : "";
+          const subject = item.subject ? [tradeName(t, item.subject.title), item.subject.reference].filter(Boolean).join(" · ") : "";
           const state = isUnread ? t("mobile.notifications.new") : "";
           const iconName = isOffer ? "calendar" : isMessage ? "chat" : "bell";
           return <Target key={item.id} accessibilityRole="button" accessibilityLabel={[title, subject, time, state].filter(Boolean).join(" · ")}

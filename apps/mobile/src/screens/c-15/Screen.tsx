@@ -5,6 +5,7 @@ import { View } from "react-native";
 import { commandIntentKey, useCommand, useCommandStatus, useRemote } from "../../api";
 import type { RemoteStatus } from "../../api/requests";
 import { useFormat, useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { useSession } from "../../session";
 import { Badge, Button, Card, Dock, Screen, StatusBanner } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
@@ -90,7 +91,7 @@ export function ChangeView({ data, status, twoClock = false, busy, checking, fai
     primary={{ label: t("mobile.customerQuote.approveAmount", { amount: total }), onPress: onApprove, disabled: !readable.actions.approve || busy }}
     secondary={{ label: t("mobile.customerQuote.reject"), onPress: onReject, disabled: !readable.actions.decline || busy }} />
     : <Dock primary={{ label: t("mobile.customerQuote.job"), onPress: onJob }} />);
-  return <Screen title={t("mobile.customerQuote.changeTitle")} subtitle={readable ? `${readable.job.reference} · ${readable.job.jobTitle} · ${readable.job.placeAlias}` : undefined}
+  return <Screen title={t("mobile.customerQuote.changeTitle")} subtitle={readable ? `${readable.job.reference} · ${tradeName(t, readable.job.jobTitle)} · ${readable.job.placeAlias}` : undefined}
     navigation={{ kind: "back", label: t("mobile.customerQuote.back"), onPress: onBack }} dock={dock}>
     {(status === "idle" || status === "loading") && <Copy>{t("mobile.customerQuote.loading")}</Copy>}
     {status === "offline" && <Copy>{t("mobile.customerQuote.offline")}</Copy>}

@@ -6,6 +6,7 @@ import { View } from "react-native";
 import { useCommand, useRemote } from "../../api";
 import type { RemoteStatus } from "../../api/requests";
 import { useFormat, useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { useSession } from "../../session";
 import { useMediaReadBatch } from "../../media/read-batch";
 import { useOpenMediaPreview } from "../../media/read";
@@ -40,7 +41,7 @@ export default function CompletionScreen() {
   function sign() {
     if (!read?.submission || !read.actions.signOff || command.state === "checking" || command.state === "sending") return;
     const submission = read.submission;
-    confirmAction(router, { title: t("mobile.aftercare.sign"), actionLabel: t("mobile.aftercare.sign"), actionLabelKey: "mobile.aftercare.sign", item: `${read.job.reference} · ${read.job.title ?? read.job.reference} · v${read.approvedScope.version}`, actor: read.namedApproverDisplayName, role: read.job.placeAlias, effects: [t("mobile.aftercare.signEffect")], onReview: () => { void remote.refresh(); }, onConfirm: async () => {
+    confirmAction(router, { title: t("mobile.aftercare.sign"), actionLabel: t("mobile.aftercare.sign"), actionLabelKey: "mobile.aftercare.sign", item: `${read.job.reference} · ${tradeName(t, read.job.title) ?? read.job.reference} · v${read.approvedScope.version}`, actor: read.namedApproverDisplayName, role: read.job.placeAlias, effects: [t("mobile.aftercare.signEffect")], onReview: () => { void remote.refresh(); }, onConfirm: async () => {
       const result = await command.run({ params: { id: submission.id }, body: { payload: { id: idSchemaFor<"sign_off">().parse(uuid.v4()), termsHash: read.approvedScope.termsHash } } });
       if (result.ok) { void remote.refresh(); return "confirmed"; }
       void remote.refresh(); return "delivery" in result.error && result.error.delivery === "unknown" ? "uncertain" : "invalidated";
@@ -56,7 +57,7 @@ export function CompletionView({ data, status, busy = false, checking = false, t
   const missing = !!submission?.items.some(item => !item.photos.length || item.photos.some(photo => photo.availability === "unavailable"));
   const root = `/c/jobs/${read?.job.jobId ?? ""}`;
   const dock = read && submission ? <Dock context={read.signOff ? undefined : !read.actions.signOff ? t("mobile.aftercare.onlyApprover", { name: read.namedApproverDisplayName, place: read.job.placeAlias }) : missing ? t("mobile.aftercare.missingEvidence") : t("mobile.aftercare.signEffect")} primary={read.signOff ? { label: t("mobile.aftercare.seeBill"), onPress: () => onNavigate(`${root}/bill`), disabled: !read.actions.seeBill } : { label: t("mobile.aftercare.sign"), onPress: onSign, disabled: !read.actions.signOff || busy, busy }} /> : undefined;
-  return <Screen title={t("mobile.aftercare.review")} subtitle={read ? [read.job.reference, read.job.title, read.job.placeAlias].filter(Boolean).join(" · ") : undefined} navigation={{ kind: "back", label: t("mobile.aftercare.back"), onPress: onBack }} dock={dock}>
+  return <Screen title={t("mobile.aftercare.review")} subtitle={read ? [read.job.reference, tradeName(t, read.job.title), read.job.placeAlias].filter(Boolean).join(" · ") : undefined} navigation={{ kind: "back", label: t("mobile.aftercare.back"), onPress: onBack }} dock={dock}>
     <ReadState status={status} onRetry={onRetry} />
     {read && <>
       {read.signOff ? <Card><Badge tone="success" label={t("mobile.aftercare.signedBy", { name: read.signOff.actorDisplayName, time: clocks?.site ?? "" })} />

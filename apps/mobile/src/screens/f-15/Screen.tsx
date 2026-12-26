@@ -5,6 +5,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import { useCommand, useRemote } from "../../api";
 import { useFormat, useLocale, useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { useSession } from "../../session";
 import { Badge, Button, Card, Dock, Screen, TextField } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
@@ -73,7 +74,7 @@ export function ChangeView(p: Props) {
   const signedDelta = delta === null ? null : new Intl.NumberFormat(locale, { style: "currency", currency, signDisplay: "exceptZero" }).format(delta / 100);
   const visitEffect = d?.timing ?? p.draft.timing.trim();
   const line = { flexDirection: "row" as const, alignItems: "baseline" as const, justifyContent: "space-between" as const, flexWrap: "wrap" as const, gap: space.grid[2] };
-  return <Screen title={t("mobile.foremanQuote.changeTitle")} subtitle={job ? [job.reference, job.jobTitle].filter(Boolean).join(" · ") : undefined}
+  return <Screen title={t("mobile.foremanQuote.changeTitle")} subtitle={job ? [job.reference, tradeName(t, job.jobTitle)].filter(Boolean).join(" · ") : undefined}
     navigation={{ kind: "back", label: t("mobile.customerQuote.back"), onPress: p.onBack }} dock={dock}>
     {(p.status === "loading" || p.status === "idle") && <Copy>{t("mobile.customerQuote.loading")}</Copy>}
     {p.status === "offline" && <Copy>{t("mobile.foremanQuote.offline")}</Copy>}

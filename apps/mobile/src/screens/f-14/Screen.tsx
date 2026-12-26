@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { useApiClient, useCommand, useRemote } from "../../api";
 import { useFormat, useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { useAttach, useOpenMediaPreview, type MediaTransfer } from "../../media";
 import { useSession } from "../../session";
 import { Button, Card, Dock, Screen, SegmentedControl, TextField } from "../../ui/controls";
@@ -112,7 +113,7 @@ function WrapUpRoute() {
     if (!jobId || !data || !submission || !canTakeBack(data) || !client || offline || busy) return;
     const label = t("mobile.wrapUp.takeBack");
     confirmAction(router, { title: label, actionLabel: label, actionLabelKey: "mobile.wrapUp.takeBack",
-      item: [data.job.reference, data.job.title].filter(Boolean).join(" · "), actor: bootstrap?.account.displayName ?? "", role: data.job.providerDisplayName,
+      item: [data.job.reference, tradeName(t, data.job.title)].filter(Boolean).join(" · "), actor: bootstrap?.account.displayName ?? "", role: data.job.providerDisplayName,
       effects: [t("mobile.wrapUp.takeBackEffect")], onReview: () => { void remote.refresh(); },
       onConfirm: async () => {
         // The revision is read at confirmation, not when the screen opened, so only a change in between is rejected as stale.
@@ -149,7 +150,7 @@ export function WrapUpView(p: Props) {
     return !!x && !!x.note.trim() && (x.outcome === "not_done" || (x.outcome === "done" && (!!p.photos?.[key]?.length || !!keptPhotos(d.submission, line.ref, x.kept).photos.length || !!line.evidenceAlternative)));
   });
   const set = (line: Line, patch: Partial<DraftItem>) => p.change(patchItem(p.draft, lineKey(line), patch));
-  return <Screen title={t("mobile.wrapUp.title")} subtitle={d ? [d.job.reference, d.job.title].filter(Boolean).join(" · ") : undefined} navigation={{ kind: "back", label: t("mobile.wrapUp.back"), onPress: p.onBack }} dock={d ? <Dock context={editable ? p.waitingPhotos ? t("mobile.photos.wait") : t("mobile.wrapUp.submitEffect") : t("mobile.wrapUp.waiting", { name: d.namedApproverDisplayName })} primary={editable ? { label: t("mobile.wrapUp.submit"), onPress: p.onSubmit, disabled: !valid || p.offline || p.busy || p.status !== "ready", busy: p.busy, live: true } : { label: t("mobile.wrapUp.job"), onPress: p.onJob }} /> : undefined}>
+  return <Screen title={t("mobile.wrapUp.title")} subtitle={d ? [d.job.reference, tradeName(t, d.job.title)].filter(Boolean).join(" · ") : undefined} navigation={{ kind: "back", label: t("mobile.wrapUp.back"), onPress: p.onBack }} dock={d ? <Dock context={editable ? p.waitingPhotos ? t("mobile.photos.wait") : t("mobile.wrapUp.submitEffect") : t("mobile.wrapUp.waiting", { name: d.namedApproverDisplayName })} primary={editable ? { label: t("mobile.wrapUp.submit"), onPress: p.onSubmit, disabled: !valid || p.offline || p.busy || p.status !== "ready", busy: p.busy, live: true } : { label: t("mobile.wrapUp.job"), onPress: p.onJob }} /> : undefined}>
     {(p.status === "loading" || p.status === "idle") && <Copy>{t("mobile.wrapUp.loading")}</Copy>}{(p.status === "error" || p.status === "offline") && <><Copy>{t("mobile.wrapUp.unavailable")}</Copy><Button label={t("mobile.wrapUp.retry")} onPress={p.onRetry} /></>}{p.offline && <Copy>{t("mobile.wrapUp.offline")}</Copy>}{p.saveFailed && <Copy>{t("mobile.wrapUp.saveFailed")}</Copy>}{p.busy && <Copy>{t("mobile.wrapUp.checking")}</Copy>}{p.failed && <Copy>{t("mobile.wrapUp.failed")}</Copy>}
     {d && <>
       {d.work && <View style={{ padding: space.grid[3], borderRadius: radius.card, backgroundColor: color.subtle }}>

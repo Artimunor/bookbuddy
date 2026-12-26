@@ -3,6 +3,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from "expo
 import { useCallback, useState } from "react";
 import { useCommand, useRemote } from "../../api";
 import { useFormat, useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { useSession } from "../../session";
 import { Button, Card, Dock, ListRow, Screen, StatusBanner, TextField, TwinCard } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
@@ -28,7 +29,7 @@ export default function IntakeScreen() {
     if (!job || offline || job.reply !== "available" || accept.state === "checking" || decline.state === "checking") return;
     const isTakeover = !!job.handoff.from; const actionLabelKey = kind === "decline" ? "mobile.foremanHome.confirmDecline" : isTakeover ? "mobile.foremanHome.takeoverAction" : "mobile.foremanHome.accept";
     const actionLabel = kind === "decline" ? t("mobile.foremanHome.confirmDecline") : isTakeover ? t("mobile.foremanHome.takeoverAction") : t("mobile.foremanHome.accept");
-    confirmAction(router, { title: actionLabel, actionLabel, actionLabelKey, item: `${job.reference} · ${job.title ?? t("mobile.foremanHome.untitled")}`, actor: bootstrap?.account.displayName ?? job.handoff.to.displayName, role: t("mobile.foremanHome.foreman"), effects: [kind === "decline" ? t("mobile.foremanHome.declineEffect") : isTakeover ? t("mobile.foremanHome.takeoverEffect") : t("mobile.foremanHome.effect")], offline,
+    confirmAction(router, { title: actionLabel, actionLabel, actionLabelKey, item: `${job.reference} · ${tradeName(t, job.title) ?? t("mobile.foremanHome.untitled")}`, actor: bootstrap?.account.displayName ?? job.handoff.to.displayName, role: t("mobile.foremanHome.foreman"), effects: [kind === "decline" ? t("mobile.foremanHome.declineEffect") : isTakeover ? t("mobile.foremanHome.takeoverEffect") : t("mobile.foremanHome.effect")], offline,
       onReview: () => { void remote.refresh(); }, onConfirm: async () => {
         const params = { j: job.jobId, h: job.handoff.handoffId };
         const result = kind === "accept" ? await accept.run({ params, body: { expectedRevision: job.revision, payload: {} } }) : await decline.run({ params, body: { expectedRevision: job.revision, payload: reason.trim() ? { reason: reason.trim() } : {} } });

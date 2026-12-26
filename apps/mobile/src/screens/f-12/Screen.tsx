@@ -6,6 +6,7 @@ import { View } from "react-native";
 import { useCommand, useRemote, useSeedRemote } from "../../api";
 import type { CommandStatus, RemoteStatus } from "../../api/requests";
 import { useFormat, useLocale, useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { coverCardSource, useStatusCards } from "../../system/status-cards";
 import { Card, Dock, Screen, Sheet, StatusBanner } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
@@ -52,7 +53,7 @@ export function ConfirmCoverView({ data, status, outcome, commandState = "idle",
   let language = t("mobile.foremanHome.unknownLanguage");
   if (data) language = languageName(data.shift.briefingLanguage, locale) ?? language;
   const context = status === "offline" && !invalid && !completed ? t("mobile.cover.connectConfirm") : ready ? t("mobile.cover.travel") : undefined;
-  return <><Screen title={t("mobile.cover.title")} subtitle={data ? `${data.shift.reference} · ${data.shift.task}` : undefined}><></></Screen>
+  return <><Screen title={t("mobile.cover.title")} subtitle={data ? `${data.shift.reference} · ${tradeName(t, data.shift.task)}` : undefined}><></></Screen>
     <Sheet visible title={t("mobile.cover.confirmTitle")} subtitle={subtitle} closeLabel={t("mobile.cover.close")} onClose={onClose} dock={<Dock primary={
       completed ? { label: t("mobile.cover.viewShift"), onPress: onShift } :
       invalid ? { label: t("mobile.cover.backSearch"), onPress: onClose } :
@@ -78,7 +79,7 @@ export function ConfirmCoverView({ data, status, outcome, commandState = "idle",
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Copy variant="sectionTitle">{held.worker.displayName}</Copy>
-            <Copy variant="supporting">{data.shift.skill} · {language} · {t("mobile.cover.crewRung")}</Copy>
+            <Copy variant="supporting">{tradeName(t, data.shift.skill)} · {language} · {t("mobile.cover.crewRung")}</Copy>
           </View>
         </View>
         <Copy variant="supporting" style={{ color: color.muted }}>{t("mobile.cover.acceptedUntil", { accepted: time(held.acceptedAt), deadline: time(held.confirmBy) })}</Copy>

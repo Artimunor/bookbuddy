@@ -2,6 +2,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from "expo
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AppState, Linking, View } from "react-native";
 import { useFormat, useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import type { AttendanceProgress } from "../../repository/attendance";
 import { useAttendanceStatus, useOutbox, useRepository } from "../../repository/hooks";
 import { useSession } from "../../session";
@@ -117,7 +118,7 @@ export function AttendanceSheet(p: { data: FieldShift | null; event: Event; prog
   const result = p.progress?.status === "recorded" ? t("mobile.liveShift.recorded") : p.busy && !p.offline && p.point !== "adding" ? t("mobile.liveShift.checking") : p.progress?.status === "saved_on_device" ? t("mobile.liveShift.saved") : p.progress?.status === "checking" || p.progress?.status === "sent" ? t("mobile.liveShift.checking") : p.progress ? t("mobile.liveShift.needsReview") : null;
   return <Sheet visible title={title} closeLabel={t("mobile.liveShift.close")} onClose={p.onClose} dock={<Dock primary={p.progress ? { label: t("mobile.liveShift.backToShift"), onPress: p.onClose } : { label: p.event === "arrival" ? t("mobile.liveShift.recordIn") : t("mobile.liveShift.recordOut"), onPress: p.onRecord, disabled: !p.eligible || p.busy, busy: p.busy, live: !p.offline }} />}>
     {d && <>
-      <Copy variant="supporting" style={{ color: color.muted }}>{d.job.reference} · {d.job.title ?? d.task}</Copy>
+      <Copy variant="supporting" style={{ color: color.muted }}>{d.job.reference} · {tradeName(t, d.job.title ?? d.task)}</Copy>
       {p.offline && <Copy variant="supporting">{confirmed ? t("mobile.liveShift.offlineAt", { time: confirmed }) : t("mobile.liveShift.offline")}</Copy>}
       <View style={{ padding: space.grid[4], gap: space.grid[2], backgroundColor: color.surface, borderRadius: radius.card, borderColor: color.ink, borderWidth: 2 }}>
         <Copy variant="label">{result ?? (p.event === "arrival" ? t("mobile.liveShift.yourCheckInTime") : t("mobile.liveShift.yourCheckOutTime"))}</Copy>

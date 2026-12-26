@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useState, type ReactNode } from "react";
 import { useRemote } from "../../api";
 import { useFormat, useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { useOpenMediaPreview, type MediaPreviewDetails, type MediaScope } from "../../media";
 import { useMediaReadBatch } from "../../media/read-batch";
 import { Button, Card, Dock, Screen, SegmentedControl, Thumb } from "../../ui/controls";
@@ -102,7 +103,7 @@ function LogPhoto({ stamp, parent, onOpen, photoUrl }: { stamp: ProgressStamp | 
 export function SiteLogView(p: Props & { photoUrl?: LogPhotoUrl }) {
   const t = useT(); const format = useFormat(); const all = p.data?.view === "all" ? p.data : null; const control = all?.control; const zone = control?.siteZone ?? (p.data?.view === "customer" ? p.data.siteZone : "");
   const finished = control?.work?.kind === "work_finished";
-  return <Screen title={t("mobile.siteLog.title")} subtitle={control ? [control.job.reference, control.job.title].filter(Boolean).join(" · ") : undefined} navigation={{ kind: "back", label: t("mobile.siteLog.back"), onPress: p.onBack }} dock={<Dock primary={{ label: finished ? t("mobile.siteLog.wrap") : t("mobile.siteLog.share"), live: !finished, onPress: finished ? p.onWrap : () => p.onShare(), disabled: p.status !== "ready" }} />}>
+  return <Screen title={t("mobile.siteLog.title")} subtitle={control ? [control.job.reference, tradeName(t, control.job.title)].filter(Boolean).join(" · ") : undefined} navigation={{ kind: "back", label: t("mobile.siteLog.back"), onPress: p.onBack }} dock={<Dock primary={{ label: finished ? t("mobile.siteLog.wrap") : t("mobile.siteLog.share"), live: !finished, onPress: finished ? p.onWrap : () => p.onShare(), disabled: p.status !== "ready" }} />}>
     {(p.status === "idle" || p.status === "loading") && <Copy>{t("mobile.siteLog.loading")}</Copy>}
     {(p.status === "error" || p.status === "offline") && <><Copy>{t("mobile.siteLog.unavailable")}</Copy><Button label={t("mobile.siteLog.retry")} onPress={p.onRetry} /></>}
     {control && control.crew.map(worker => worker.holds.map(hold => <Card key={hold.id}><Copy variant="sectionTitle">{hold.state === "active" ? t("mobile.siteLog.holdActive") : t("mobile.siteLog.holdCleared")}</Copy><Copy>{worker.workerName}</Copy>{hold.instruction && <><Copy>{t("mobile.siteLog.instruction", { number: hold.instruction.version.no })}</Copy><Button variant="quiet" label={t("mobile.siteLog.openSafety")} onPress={() => p.onHold(hold.instruction!.instructionId)} /></>}</Card>))}

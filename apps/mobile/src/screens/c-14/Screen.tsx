@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { useCommand, useRemote } from "../../api";
 import { useFormat, useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { useSession } from "../../session";
 import { Badge, BookingCard, Button, Card, Dock, ListRow, MapPicker, Screen, SwitchRow, TextField } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
@@ -286,7 +287,7 @@ export function PlaceView({ place, isNew, status, mode, draft, setDraft, email, 
         </Card>
         <Copy variant="sectionTitle" accessibilityRole="header">{t("mobile.places.bookings")}</Copy>
         {!place.bookings.length && <Copy>{t("mobile.places.noBookings")}</Copy>}
-        {place.bookings.map((booking) => { const index = Math.max(0, stepNames.indexOf(booking.journeyStep)) as 0|1|2|3|4|5; const stage = booking.state === "cancelled" ? t("mobile.places.cancelled") : stages[index]; const label = t("mobile.places.step", { step: index + 1, stage }); return <BookingCard key={booking.jobId} title={booking.title} place={booking.reference} stage={stage} accessibilityLabel={[booking.title, booking.reference, label].join(", ")} onPress={() => onBooking(booking.jobId)} progress={<JobLine kind="journey" steps={stages} current={index} accessibilityLabel={label} activity="quiet" compact pulse={false} />} />; })}
+        {place.bookings.map((booking) => { const index = Math.max(0, stepNames.indexOf(booking.journeyStep)) as 0|1|2|3|4|5; const stage = booking.state === "cancelled" ? t("mobile.places.cancelled") : stages[index]; const label = t("mobile.places.step", { step: index + 1, stage }); const title = tradeName(t, booking.title); return <BookingCard key={booking.jobId} title={title} place={booking.reference} stage={stage} accessibilityLabel={[title, booking.reference, label].join(", ")} onPress={() => onBooking(booking.jobId)} progress={<JobLine kind="journey" steps={stages} current={index} accessibilityLabel={label} activity="quiet" compact pulse={false} />} />; })}
       </>}
     </>}
   </Screen>;

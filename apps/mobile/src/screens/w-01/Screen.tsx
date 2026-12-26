@@ -3,6 +3,7 @@ import { useRouter, type Href } from "expo-router";
 import { Pressable, View } from "react-native";
 import { useRemote, type CachedRead } from "../../api";
 import { useFormat, useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { useOutbox, useProjection } from "../../repository/hooks";
 import { useSession } from "../../session";
 import { useSync } from "../../sync";
@@ -57,7 +58,7 @@ export function NowView(p: { data: Home | CachedHome | null; status: Status; las
   const offerGap = offer && "gapId" in offer && typeof offer.gapId === "string" ? offer.gapId : null;
   const offerPath = offer ? `/w/offers/${offer.offerId}${offerGap ? `?gapId=${encodeURIComponent(offerGap)}` : ""}` : "";
   const openOffer = () => p.onNavigate(offerPath);
-  const title = current?.title ?? shift?.shift.job.title ?? t("mobile.workerOffer.shift");
+  const title = tradeName(t, current?.title ?? shift?.shift.job.title) ?? t("mobile.workerOffer.shift");
   const when = current ? siteWindow(format, current.assignment.window.startsAt, current.assignment.window.endsAt, current.siteZone) : shift ? siteWindow(format, shift.shift.startsAt, shift.shift.endsAt, shift.shift.siteZone) : null;
   const offerWindow = offer ? siteWindow(format, offer.window.startsAt, offer.window.endsAt, offer.siteZone) : null;
   const clock = format.siteTime(p.now, zone);
@@ -87,7 +88,7 @@ export function NowView(p: { data: Home | CachedHome | null; status: Status; las
       <StatusBanner state="offline" label={t("mobile.workerOffer.offline")} detail={p.lastConfirmedAt !== null && zone ? t("shared.status.lastConfirmed", { time: format.lines(p.lastConfirmedAt, zone)?.site ?? "" }) : undefined} />
       {!!p.pendingCount && <Copy>{t("mobile.workerOffer.pendingEvents", { count: p.pendingCount })}</Copy>}
     </>}
-    {offer && <Pressable accessibilityRole="button" accessibilityLabel={[offerLabel, "task" in offer ? offer.task : null, offerWindow?.date, offerWindow?.time, offerWindow?.zone, offer.town, offer.skill, t("mobile.workerOffer.language", { language: readingLanguageLabel(t, offer.briefingLanguage) }), offerDeadlineLabel, offerEffect].filter(Boolean).join(" · ")} onPress={openOffer}
+    {offer && <Pressable accessibilityRole="button" accessibilityLabel={[offerLabel, "task" in offer && typeof offer.task === "string" ? tradeName(t, offer.task) : null, offerWindow?.date, offerWindow?.time, offerWindow?.zone, offer.town, tradeName(t, offer.skill), t("mobile.workerOffer.language", { language: readingLanguageLabel(t, offer.briefingLanguage) }), offerDeadlineLabel, offerEffect].filter(Boolean).join(" · ")} onPress={openOffer}
       style={({ pressed }) => ({ backgroundColor: activeOffer && field ? pressed ? color.livePressed : color.live : pressed ? color.subtle : color.surface, borderColor: activeOffer && field ? color.onLive : color.separator, borderWidth: activeOffer && field ? 2 : 1, borderRadius: radius.capsule, padding: space.cardPadding, gap: space.grid[3] })}>
       <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: space.grid[2], alignItems: "center" }}>
         <Badge label={offerLabel} tone={activeOffer && field ? "night" : activeOffer ? "attention" : "neutral"} />
@@ -98,8 +99,8 @@ export function NowView(p: { data: Home | CachedHome | null; status: Status; las
         <Copy variant="supporting" style={{ color: offerInk }}>{[offerWindow.date, offerWindow.zone].filter(Boolean).join(" · ")}</Copy>
       </View>}
       <View>
-        {"task" in offer && typeof offer.task === "string" && <Copy variant="label" style={{ color: offerInk }}>{offer.task}</Copy>}
-        <Copy variant="supporting" style={{ color: offerInk }}>{offer.town} · {offer.skill} · {t("mobile.workerOffer.language", { language: readingLanguageLabel(t, offer.briefingLanguage) })}</Copy>
+        {"task" in offer && typeof offer.task === "string" && <Copy variant="label" style={{ color: offerInk }}>{tradeName(t, offer.task)}</Copy>}
+        <Copy variant="supporting" style={{ color: offerInk }}>{offer.town} · {tradeName(t, offer.skill)} · {t("mobile.workerOffer.language", { language: readingLanguageLabel(t, offer.briefingLanguage) })}</Copy>
       </View>
       <View style={{ borderTopWidth: 1, borderColor: activeOffer && field ? "rgba(18, 21, 26, 0.22)" : color.separator, paddingTop: space.grid[3] }}>
         <Deadline deadline={offerDeadlineAt} starts={offerDeadlineAt - offerWindowSpan} zone={offer.siteZone} now={p.now} confirmation={!!offer.awaitingConfirmationUntil} field={activeOffer && field} />

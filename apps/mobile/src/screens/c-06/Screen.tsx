@@ -5,6 +5,7 @@ import { View } from "react-native";
 import { commandIntentKey, useCommandStatus, useRemote } from "../../api";
 import type { RemoteStatus } from "../../api/requests";
 import { useFormat, useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { useMediaReadBatch } from "../../media/read-batch";
 import { useOpenMediaPreview } from "../../media/read";
 import { Badge, Button, Card, Dock, ListRow, Screen, Sheet, Thumb, TwinCard } from "../../ui/controls";
@@ -61,7 +62,7 @@ export function QuoteView({ data, status, checking = false, onBack, onRetry, onO
   const machineItems = readable && readings ? readings.machineItemsLanguage(readable.items.map(item => item.lineNo)) : null;
   const active = readable?.state === "issued";
   const dock = readable && (readable.replacedBy ? <Dock primary={{ label: t("mobile.customerQuote.viewCurrent"), onPress: () => onOpen(readable.replacedBy!.id) }} /> : active ? <Dock context={!readable.viewerIsNamedApprover ? t("mobile.customerQuote.onlyApprover", { name: readable.job.namedApproverDisplayName }) : undefined} primary={{ label: readable.viewerIsNamedApprover ? t("mobile.customerQuote.review") : t("mobile.customerQuote.who"), onPress: onReview, disabled: checking }} /> : undefined);
-  return <Screen title={t("mobile.customerQuote.title")} subtitle={readable ? [readable.job.reference, readable.job.jobTitle, readable.job.placeAlias].filter(Boolean).join(" · ") : undefined} navigation={{ kind: "back", label: t("mobile.customerQuote.back"), onPress: onBack }} dock={dock}>
+  return <Screen title={t("mobile.customerQuote.title")} subtitle={readable ? [readable.job.reference, tradeName(t, readable.job.jobTitle), readable.job.placeAlias].filter(Boolean).join(" · ") : undefined} navigation={{ kind: "back", label: t("mobile.customerQuote.back"), onPress: onBack }} dock={dock}>
     {(status === "idle" || status === "loading") && <Copy>{t("mobile.customerQuote.loading")}</Copy>}
     {status === "offline" && <Copy>{t("mobile.customerQuote.offline")}</Copy>}
     {status === "error" && <><Copy>{t("mobile.customerQuote.error")}</Copy><Button label={t("mobile.customerQuote.retry")} onPress={onRetry} /></>}

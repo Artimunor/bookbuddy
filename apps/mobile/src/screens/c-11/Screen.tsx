@@ -6,6 +6,7 @@ import { useRemote } from "../../api";
 import { useApiAccess } from "../../api/provider";
 import type { RemoteStatus } from "../../api/requests";
 import { useFormat, useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { Badge, Button, Card, Dock, Screen } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
 import { Stamp } from "../../ui/live";
@@ -42,7 +43,7 @@ export function BillView({ data, status, onBack, onRetry, onOpen, onShare, onNav
   const read = status === "ready" ? data : null; const bill = read?.bill; const root = `/c/jobs/${read?.job.jobId ?? ""}`;
   const standing = bill && billStanding(bill);
   const dock = bill?.documentUrl ? <Dock primary={{ label: t("mobile.aftercare.openBill"), glyph: "≋", onPress: onOpen }} /> : undefined;
-  return <Screen title={t("mobile.aftercare.bill")} subtitle={read ? [read.job.reference, read.job.title, read.job.placeAlias].filter(Boolean).join(" · ") : undefined} navigation={{ kind: "back", label: t("mobile.aftercare.back"), onPress: onBack }} dock={dock}>
+  return <Screen title={t("mobile.aftercare.bill")} subtitle={read ? [read.job.reference, tradeName(t, read.job.title), read.job.placeAlias].filter(Boolean).join(" · ") : undefined} navigation={{ kind: "back", label: t("mobile.aftercare.back"), onPress: onBack }} dock={dock}>
     <ReadState status={status} onRetry={onRetry} />
     {read && <>{!bill ? <Card><Copy>{t("mobile.aftercare.noBill", { provider: read.job.providerDisplayName })}</Copy></Card> : <>
       <Card>

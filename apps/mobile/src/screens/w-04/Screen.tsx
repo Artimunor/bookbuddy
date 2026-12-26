@@ -3,6 +3,7 @@ import { getShiftRoute, getWorkerFieldShiftRoute, type WorkerFieldShift } from "
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useRemote } from "../../api";
 import { useFormat, useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import type { AttendanceStatus } from "../../repository/attendance";
 import type { CachedWorkerFieldShift } from "../../repository/cache";
 import { useAttendanceStatus, useLastConfirmed, useProjection } from "../../repository/hooks";
@@ -59,13 +60,13 @@ export function LiveShiftView(p: { data: FieldShift | null; shiftId: string; ass
   const suffix = `?assignmentId=${encodeURIComponent(p.assignmentId)}`; const path = (leaf = "") => `/w/shifts/${p.shiftId}${leaf ? `/${leaf}` : ""}${suffix}`;
   const steps: [string, string, string, string, string] = [t("mobile.liveShift.confirmed"), t("mobile.liveShift.onWay"), t("mobile.liveShift.onSite"), t("mobile.liveShift.working"), t("mobile.liveShift.departed")];
   const primary = active && !confirmedDeparture && departure?.status !== "needs_review" ? hold ? { label: t("mobile.liveShift.briefing"), onPress: () => p.onNavigate(path("briefing")) } : depart === "main" ? { label: t("mobile.liveShift.setOff"), onPress: () => p.onNavigate(path("depart")) } : { label: arrival ? t("mobile.liveShift.checkOut") : t("mobile.liveShift.checkIn"), onPress: () => p.onNavigate(`${path("attendance")}&event=${arrival ? "departure" : "arrival"}`) } : null;
-  return <Screen title={t("mobile.liveShift.title")} subtitle={d ? `${d.job.reference} · ${d.job.title ?? d.task}` : undefined} navigation={{ kind: "back", label: t("mobile.liveShift.back"), onPress: p.onBack }} dock={primary ? <Dock primary={{ ...primary, live: !hold && !p.offline }} context={depart === "main" ? t("mobile.liveShift.noLocation") : undefined} /> : undefined}>
+  return <Screen title={t("mobile.liveShift.title")} subtitle={d ? `${d.job.reference} · ${tradeName(t, d.job.title ?? d.task)}` : undefined} navigation={{ kind: "back", label: t("mobile.liveShift.back"), onPress: p.onBack }} dock={primary ? <Dock primary={{ ...primary, live: !hold && !p.offline }} context={depart === "main" ? t("mobile.liveShift.noLocation") : undefined} /> : undefined}>
     {p.loading && <Copy>{t("mobile.liveShift.loading")}</Copy>}{p.error && <><Copy>{t("mobile.liveShift.error")}</Copy><Button label={t("mobile.liveShift.retry")} onPress={p.onRetry} /></>}
     {p.offline && <StatusBanner state="offline" label={lastConfirmed ? t("mobile.liveShift.offlineAt", { time: lastConfirmed }) : t("mobile.liveShift.offline")} />}
     {d && <>
       <LiveCapsule size="hero" state={!active || p.offline ? "quiet" : current === 4 ? "finished" : current === 3 ? "working" : current === 2 ? "onSite" : current === 1 ? "onTheWay" : "crewConfirmed"}
-        stateLabel={label} source={d.task} reference={d.job.reference} time={heroTime} zoneLine={zoneLine}
-        provenance={lastConfirmed ? t("mobile.liveShift.confirmedAt", { time: lastConfirmed }) : t("mobile.liveShift.confirmedSource")} accessibilityLabel={[label, d.task, heroTime, zoneLine, lastConfirmed].filter(Boolean).join(" · ")}
+        stateLabel={label} source={tradeName(t, d.task)} reference={d.job.reference} time={heroTime} zoneLine={zoneLine}
+        provenance={lastConfirmed ? t("mobile.liveShift.confirmedAt", { time: lastConfirmed }) : t("mobile.liveShift.confirmedSource")} accessibilityLabel={[label, tradeName(t, d.task), heroTime, zoneLine, lastConfirmed].filter(Boolean).join(" · ")}
         line={{ kind: "visit", steps, current, accessibilityLabel: t("mobile.liveVisit.step", { step: current + 1, stage: steps[current] }), ...(active ? {} : { status: { state: "cancelled" as const, label } }) }} />
       {hold && <HoldBanner state="briefingRequired" label={t("mobile.liveShift.hold")} blocked={t("mobile.liveShift.holdEffect")} action={t("mobile.liveShift.briefing")} />}
       {!hold && d.holds.some(h => h.state === "cleared") && <HoldBanner state="cleared" label={t("mobile.liveShift.holdCleared")} />}

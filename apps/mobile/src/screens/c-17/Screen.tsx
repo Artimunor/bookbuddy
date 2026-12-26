@@ -6,6 +6,7 @@ import { View } from "react-native";
 import { useCommand, useRemote } from "../../api";
 import type { CommandStatus, RemoteStatus } from "../../api/requests";
 import { useT } from "../../i18n";
+import { tradeName } from "../../i18n/trade";
 import { useSession } from "../../session";
 import { Badge, Dock, Screen, Sheet } from "../../ui/controls";
 import { Copy, Target, controlMetrics } from "../../ui/controls/shared";
@@ -29,7 +30,7 @@ export default function CancelScreen() {
   function askCancel() {
     if (!data || !visit?.bookedWindow || !visit.actions.canCancelFeeFree) return;
     const booked = visit.bookedWindow;
-    confirmAction(router, { title: t("mobile.visitWindow.cancel"), actionLabel: t("mobile.visitWindow.cancel"), actionLabelKey: "mobile.visitWindow.cancel", item: `${data.job.reference} · ${data.job.title}`, actor: bootstrap?.account.displayName ?? "", role: data.foremanName ?? t("mobile.visitWindow.provider"), effects: [t("mobile.visitWindow.cancelEffect")], destructive: true, onReview: () => { void remote.refresh(); }, onConfirm: async () => {
+    confirmAction(router, { title: t("mobile.visitWindow.cancel"), actionLabel: t("mobile.visitWindow.cancel"), actionLabelKey: "mobile.visitWindow.cancel", item: `${data.job.reference} · ${tradeName(t, data.job.title)}`, actor: bootstrap?.account.displayName ?? "", role: data.foremanName ?? t("mobile.visitWindow.provider"), effects: [t("mobile.visitWindow.cancelEffect")], destructive: true, onReview: () => { void remote.refresh(); }, onConfirm: async () => {
       const result = await cancel.run({ params: { id: visit.id }, body: { expectedRevision: visit.revision, payload: { bookedWindowId: booked.id } } });
       if (result.ok) { await remote.refresh(); return "confirmed"; }
       if (result.error.code === "INTERNAL_ERROR" || ("delivery" in result.error && result.error.delivery === "unknown")) { await remote.refresh(); return "uncertain"; }
@@ -52,8 +53,8 @@ export function CancelView({ data, visitId, status, choice, commandState = "idle
   const label = choice === "cancel" ? t("mobile.visitWindow.cancel") : alternatives ? t("mobile.visitWindow.chooseNew") : t("mobile.visitWindow.request");
   const context = status === "offline" || status === "error" ? t("mobile.visitWindow.unavailable")
     : choice === "cancel" ? t("mobile.visitWindow.cancelEffect") : t("mobile.visitWindow.keep");
-  return <><Screen title={data?.job.title ?? t("mobile.visitWindow.cancelTitle")} subtitle={data?.job.reference}>{null}</Screen>
-    <Sheet visible title={t("mobile.visitWindow.cancelTitle")} subtitle={data ? `${data.job.reference} · ${data.job.title}` : undefined} closeLabel={t("mobile.visitWindow.close")} onClose={onClose}
+  return <><Screen title={tradeName(t, data?.job.title) ?? t("mobile.visitWindow.cancelTitle")} subtitle={data?.job.reference}>{null}</Screen>
+    <Sheet visible title={t("mobile.visitWindow.cancelTitle")} subtitle={data ? `${data.job.reference} · ${tradeName(t, data.job.title)}` : undefined} closeLabel={t("mobile.visitWindow.close")} onClose={onClose}
       dock={<Dock primary={requested || cancelled ? { label: t("mobile.visitWindow.done"), onPress: onClose } : {
         label, onPress: onAction, disabled: status !== "ready" || !canAct || busy, busy: commandState === "sending", destructive: choice === "cancel",
       }} context={requested || cancelled ? undefined : context} />}>
