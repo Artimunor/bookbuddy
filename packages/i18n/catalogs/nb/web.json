@@ -315,7 +315,6 @@
   "web.portal.map.changePin": "Endre plassering",
   "web.portal.map.confirmPin": "Bekreft plassering",
   "web.portal.map.dropHere": "Plasser nålen i midten",
-  "web.portal.map.enRoute": "{count} på vei",
   "web.portal.map.permissionError": "Posisjonstillatelse ble avslått. Aktiver posisjonstilgang i nettleseren for å dele i sanntid.",
   "web.portal.map.pinHint": "Zoom inn på bygningen og trykk på den for å plassere nålen.",
   "web.portal.map.pinKeys": "Tastatur: flytt kartet med piltastene, zoom med + og −, og trykk Enter for å plassere nålen i midten.",

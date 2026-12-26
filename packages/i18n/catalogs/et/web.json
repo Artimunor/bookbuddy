@@ -315,7 +315,6 @@
   "web.portal.map.changePin": "Muuda asukohta",
   "web.portal.map.confirmPin": "Kinnita asukoht",
   "web.portal.map.dropHere": "Aseta nööpnõel keskele",
-  "web.portal.map.enRoute": "{count} teel",
   "web.portal.map.permissionError": "Asukohaluba lükati tagasi. Reaalajas jagamiseks luba brauseris juurdepääs asukohale.",
   "web.portal.map.pinHint": "Suumi hoonele lähemale ja puuduta seda, et asetada nööpnõel.",
   "web.portal.map.pinKeys": "Klaviatuur: liiguta kaarti nooleklahvidega, suumi klahvidega + ja − ning vajuta Enter, et asetada nööpnõel keskele.",

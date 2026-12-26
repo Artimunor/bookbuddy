@@ -315,7 +315,6 @@
   "web.portal.map.changePin": "Cambia posizione",
   "web.portal.map.confirmPin": "Conferma posizione",
   "web.portal.map.dropHere": "Posiziona il segnaposto al centro",
-  "web.portal.map.enRoute": "{count} in arrivo",
   "web.portal.map.permissionError": "Autorizzazione alla posizione negata. Abilita l’accesso alla posizione nel browser per condividere in tempo reale.",
   "web.portal.map.pinHint": "Ingrandisci sull’edificio e toccalo per posizionare il segnaposto.",
   "web.portal.map.pinKeys": "Tastiera: sposta la mappa con le frecce, ingrandisci o riduci con + e − e premi Invio per posizionare il segnaposto al centro.",

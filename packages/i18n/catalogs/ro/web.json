@@ -315,7 +315,6 @@
   "web.portal.map.changePin": "Schimbă locația",
   "web.portal.map.confirmPin": "Confirmă locația",
   "web.portal.map.dropHere": "Fixează marcajul în centru",
-  "web.portal.map.enRoute": "{count} pe drum",
   "web.portal.map.permissionError": "Permisiunea de localizare a fost refuzată. Activează accesul la locație în browser pentru a partaja în timp real.",
   "web.portal.map.pinHint": "Mărește până la clădire și atinge-o pentru a fixa marcajul.",
   "web.portal.map.pinKeys": "Tastatură: mută harta cu tastele săgeți, mărește și micșorează cu + și − și apasă Enter pentru a fixa marcajul în centru.",

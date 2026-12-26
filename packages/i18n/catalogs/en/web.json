@@ -315,7 +315,6 @@
   "web.portal.map.changePin": "Change location",
   "web.portal.map.confirmPin": "Confirm location",
   "web.portal.map.dropHere": "Drop the pin at the centre",
-  "web.portal.map.enRoute": "{count} en route",
   "web.portal.map.permissionError": "Location permission was declined. Enable browser location access to share live.",
   "web.portal.map.pinHint": "Zoom in to the building, then tap it to drop the pin.",
   "web.portal.map.pinKeys": "Keyboard: move the map with the arrow keys, zoom with + and −, and press Enter to drop the pin at the centre.",

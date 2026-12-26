@@ -315,7 +315,6 @@
   "web.portal.map.changePin": "Spremeni lokacijo",
   "web.portal.map.confirmPin": "Potrdi lokacijo",
   "web.portal.map.dropHere": "Postavi žebljiček na sredino",
-  "web.portal.map.enRoute": "Na poti: {count}",
   "web.portal.map.permissionError": "Dovoljenje za lokacijo je bilo zavrnjeno. Za deljenje v živo v brskalniku omogočite dostop do lokacije.",
   "web.portal.map.pinHint": "Približajte stavbo in jo tapnite, da postavite žebljiček.",
   "web.portal.map.pinKeys": "Tipkovnica: zemljevid premikajte s puščičnimi tipkami, povečujte in pomanjšujte s + in −, z Enter pa postavite žebljiček na sredino.",

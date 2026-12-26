@@ -315,7 +315,6 @@
   "web.portal.map.changePin": "Promijeni lokaciju",
   "web.portal.map.confirmPin": "Potvrdi lokaciju",
   "web.portal.map.dropHere": "Postavi pribadaču u središte",
-  "web.portal.map.enRoute": "Na putu: {count}",
   "web.portal.map.permissionError": "Dopuštenje za lokaciju je odbijeno. Omogućite pristup lokaciji u pregledniku za dijeljenje uživo.",
   "web.portal.map.pinHint": "Uvećajte do zgrade i dodirnite je da biste postavili pribadaču.",
   "web.portal.map.pinKeys": "Tipkovnica: strelicama pomičite kartu, tipkama + i − uvećavajte i smanjujte, a tipkom Enter postavite pribadaču u središte.",

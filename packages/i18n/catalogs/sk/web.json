@@ -315,7 +315,6 @@
   "web.portal.map.changePin": "Zmeniť polohu",
   "web.portal.map.confirmPin": "Potvrdiť polohu",
   "web.portal.map.dropHere": "Umiestniť špendlík do stredu",
-  "web.portal.map.enRoute": "Na ceste: {count}",
   "web.portal.map.permissionError": "Povolenie polohy bolo zamietnuté. Na zdieľanie v reálnom čase povoľte prístup k polohe v prehliadači.",
   "web.portal.map.pinHint": "Priblížte si budovu a ťuknutím na ňu umiestnite špendlík.",
   "web.portal.map.pinKeys": "Klávesnica: šípkami posúvate mapu, klávesmi + a − približujete a odďaľujete a klávesom Enter umiestnite špendlík do stredu.",

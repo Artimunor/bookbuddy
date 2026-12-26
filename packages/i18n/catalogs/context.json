@@ -2883,7 +2883,6 @@
   "web.portal.map.changePin": "Button on a place page that opens the pin map to move the place's existing pin.",
   "web.portal.map.confirmPin": "Button that saves the dropped pin as the place's location; this makes the place able to receive requests.",
   "web.portal.map.dropHere": "Button under the pin map that places the pin at the centre of the current map view.",
-  "web.portal.map.enRoute": "Badge showing how many people are sharing live arrival on the web map.",
   "web.portal.map.permissionError": "Inline alert shown when browser geolocation permission is declined.",
   "web.portal.map.pinHint": "Instruction on the map where the customer sets a place’s location.",
   "web.portal.map.pinKeys": "Shown under the map only while it has keyboard focus. Enter is the name of the key.",

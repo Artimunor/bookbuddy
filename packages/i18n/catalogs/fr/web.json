@@ -315,7 +315,6 @@
   "web.portal.map.changePin": "Modifier l’emplacement",
   "web.portal.map.confirmPin": "Confirmer l’emplacement",
   "web.portal.map.dropHere": "Placer le repère au centre",
-  "web.portal.map.enRoute": "{count} en route",
   "web.portal.map.permissionError": "L’autorisation de localisation a été refusée. Activez l’accès à la localisation du navigateur pour partager en direct.",
   "web.portal.map.pinHint": "Zoomez sur le bâtiment, puis touchez-le pour placer le repère.",
   "web.portal.map.pinKeys": "Clavier : déplacez la carte avec les flèches, zoomez avec + et − et appuyez sur Entrée pour placer le repère au centre.",

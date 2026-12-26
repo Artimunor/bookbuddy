@@ -315,7 +315,6 @@
   "web.portal.map.changePin": "Mainīt atrašanās vietu",
   "web.portal.map.confirmPin": "Apstiprināt atrašanās vietu",
   "web.portal.map.dropHere": "Novietot spraudīti centrā",
-  "web.portal.map.enRoute": "Ceļā: {count}",
   "web.portal.map.permissionError": "Atrašanās vietas atļauja tika noraidīta. Lai kopīgotu atrašanās vietu reāllaikā, ieslēdziet pārlūkprogrammas piekļuvi atrašanās vietai.",
   "web.portal.map.pinHint": "Pietuviniet ēku un pieskarieties tai, lai novietotu spraudīti.",
   "web.portal.map.pinKeys": "Tastatūra: pārvietojiet karti ar bulttaustiņiem, tuviniet un tāliniet ar + un − un nospiediet Enter, lai novietotu spraudīti centrā.",

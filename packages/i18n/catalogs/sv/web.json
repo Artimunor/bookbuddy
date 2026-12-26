@@ -315,7 +315,6 @@
   "web.portal.map.changePin": "Ändra plats",
   "web.portal.map.confirmPin": "Bekräfta plats",
   "web.portal.map.dropHere": "Släpp nålen i mitten",
-  "web.portal.map.enRoute": "{count} på väg",
   "web.portal.map.permissionError": "Platsbehörighet nekades. Aktivera platsåtkomst i webbläsaren för att dela i realtid.",
   "web.portal.map.pinHint": "Zooma in på byggnaden och tryck på den för att släppa nålen.",
   "web.portal.map.pinKeys": "Tangentbord: flytta kartan med piltangenterna, zooma med + och − och tryck Enter för att släppa nålen i mitten.",
