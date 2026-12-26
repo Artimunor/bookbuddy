@@ -11,21 +11,22 @@ export function translatedOnly(text: BusinessText): BusinessText {
 
 const base = (tag: string) => new Intl.Locale(tag).language;
 
-/** The texts the reader cannot read here: another language, and no translation. */
-export function untranslated(texts: readonly BusinessText[], locale: string) {
-  return texts.filter(({ original, reading }) => reading?.status !== "ready" && base(original.language) !== base(locale));
+/** The texts this person cannot read: neither translated nor written in a language they use here. */
+export function useUntranslated() {
+  const { locale, preferences } = usePortal();
+  const reads = new Set([base(locale), ...(preferences?.readingLocale ? [base(preferences.readingLocale)] : [])]);
+  return (texts: readonly BusinessText[]) => texts.filter(({ original, reading }) => reading?.status !== "ready" && !reads.has(base(original.language)));
 }
 
 /** One quiet line per page. Renders nothing when the reader can read everything. */
 export function UntranslatedNote({ provider, texts }: { provider: string; texts: readonly BusinessText[] }) {
-  const { t, locale } = usePortal();
-  const missing = untranslated(texts, locale);
+  const { t, locale, preferences } = usePortal();
+  const missing = useUntranslated()(texts);
   if (!missing.length) return null;
-  const languages = new Set(missing.map(({ original }) => base(original.language)));
-  const [only] = languages;
-  const language = languages.size === 1 && only !== "und" ? languageLabel(only, locale) : null;
-  return <p className="untranslated-note text-supporting text-muted">{!language ? t("web.portal.closeout.textOwnLanguage", { provider })
+  const [first, ...others] = new Set(missing.map(({ original }) => base(original.language)));
+  const language = languageLabel(first, locale);
+  // Someone who chose to read originals may have a translation they did not ask for, so the line does not say there is none.
+  return <p className="untranslated-note text-supporting text-muted">{others.length || !preferences?.readingLocale ? t("web.portal.closeout.textOwnLanguage", { provider })
     : missing.length < texts.length ? t("web.portal.closeout.textPartlyIn", { provider, language })
-    : missing.every(({ reading }) => reading?.status === "pending") ? t("web.portal.closeout.textPending", { provider, language })
     : t("web.portal.closeout.textOnlyIn", { provider, language })}</p>;
 }

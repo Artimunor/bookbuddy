@@ -6,7 +6,7 @@ import { jobTitle, Frame, money, PortalClock } from "../now/common";
 import { takeCheckedOpening } from "../notifications/handoff";
 import { useCloseout, useScopeKey } from "../completion/common";
 import { LineLabel } from "../completion/line-label";
-import { UntranslatedNote, translatedOnly, untranslated } from "../completion/untranslated";
+import { UntranslatedNote, translatedOnly, useUntranslated } from "../completion/untranslated";
 import "./styles.css";
 
 type CustomerBill = Extract<BillProjection, { audience: "customer" }>;
@@ -15,6 +15,7 @@ function BillPage({ id }: { id: string }) {
   const { api, t, times, locale, bootstrap, activeContext } = useCloseout(); const location = useLocation(); const opening = useRef<{ key: string; state: unknown; value: LinkOpening | null } | null>(null); const [data, setData] = useState<CustomerBill | null>(null); const [error, setError] = useState(false); const [generation, setGeneration] = useState(0); const [copied, setCopied] = useState(false);
   useEffect(() => { const controller = new AbortController(); setData(null); setError(false); const key = `${bootstrap?.sessionId ?? ""}:${activeContext?.contextId ?? ""}:${id}:${locale}`; if (!opening.current || opening.current.key !== key || opening.current.state !== location.state) opening.current = { key, state: location.state, value: takeCheckedOpening(location.state, bootstrap?.sessionId, activeContext?.contextId ?? null) }; const checked = opening.current.value; if (generation === 0 && checked?.kind === "bill" && checked.bill.audience === "customer" && checked.bill.job.jobId === id) { setData(checked.bill); return () => controller.abort(); } void api.request(getJobBillRoute, { params: { j: id } }, { signal: controller.signal }).then(result => { if (controller.signal.aborted) return; if (result.ok && result.data.audience === "customer" && result.data.job.jobId === id) setData(result.data); else setError(true); }); return () => controller.abort(); }, [api, id, locale, generation, location.state, bootstrap?.sessionId, activeContext?.contextId]);
   async function fresh(action: "copy" | "open") { if (!data?.bill || !navigator.onLine) return; const result = await api.request(getJobBillRoute, { params: { j: id } }); if (!result.ok || result.data.audience !== "customer" || result.data.bill?.id !== data.bill.id) { setError(true); setData(null); return; } const bill = result.data.bill; setData(result.data); if (action === "copy" && bill.outcome.status === "due" && bill.paymentInstructions) { try { await navigator.clipboard.writeText(bill.paymentInstructions.reference); setCopied(true); } catch { setCopied(false); } } if (action === "open" && bill.documentUrl) window.open(bill.documentUrl, "_blank", "noopener,noreferrer"); }
+  const untranslated = useUntranslated();
   const bill = data?.bill;
   const jobPath = `/portal/jobs/${encodeURIComponent(id)}`;
   const due = bill?.outcome.status === "due" && bill.state === "issued";
@@ -26,8 +27,8 @@ function BillPage({ id }: { id: string }) {
   const howToPay = due && bill.paymentInstructions ? [{ original: bill.paymentInstructions.instructions, reading: null }] : [];
   const labels = lines.map(({ label }) => label);
   // The line belongs with the first text it explains, and speaks for the items only when they need it too.
-  const noteAtPayment = untranslated(howToPay, locale).length > 0;
-  const note = data && <UntranslatedNote provider={data.job.providerDisplayName} texts={noteAtPayment && !untranslated(labels, locale).length ? howToPay : [...howToPay, ...labels]} />;
+  const noteAtPayment = untranslated(howToPay).length > 0;
+  const note = data && <UntranslatedNote provider={data.job.providerDisplayName} texts={noteAtPayment && !untranslated(labels).length ? howToPay : [...howToPay, ...labels]} />;
   const amount = bill && <p className="bill-amount tabular-nums"><bdi>{money(locale, bill.totalMinor, bill.currency)}</bdi></p>;
   return <Frame title={t("web.portal.closeout.bill")} back={{ to: jobPath, label: t("web.portal.closeout.back") }} status={status}
     context={data && [data.job.reference, jobTitle(t, data.job.title, data.job.reference), data.job.placeAlias].filter(Boolean).join(" · ")}
