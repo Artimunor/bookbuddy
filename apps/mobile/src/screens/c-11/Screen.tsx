@@ -1,5 +1,5 @@
 import { getJobBillRoute, type BillProjection } from "@plannearby/api-contract";
-import { billStanding } from "@plannearby/domain";
+import { billPayGuidance, billStanding } from "@plannearby/domain";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { Linking, Share, View } from "react-native";
 import { useRemote } from "../../api";
@@ -78,7 +78,7 @@ export function BillView({ data, status, onBack, onRetry, onOpen, onShare, onNav
       </Card>}
       {bill.outcome.status === "checking" && <Card><Copy>{t("mobile.aftercare.checkingTransfer")}</Copy></Card>}
       {bill.outcome.status === "paid" && <Card><Copy variant="sectionTitle">{t("mobile.aftercare.jobComplete")}</Copy><Copy>{t("mobile.aftercare.paid")}</Copy></Card>}
-      {bill.outcome.status === "due" && bill.state === "issued" && !bill.paymentInstructions && !bill.activeDeferral && <Card>
+      {billPayGuidance(bill) === "provider_bill" && <Card>
         <View><Copy variant="label">{t("mobile.aftercare.payDirect", { provider: read.job.providerDisplayName })}</Copy><Copy variant="supporting" style={{ color: color.muted }}>{t("mobile.aftercare.noInAppPayment")}</Copy></View>
         <Copy>{t("mobile.aftercare.payUsingBill", { reference: bill.number })}</Copy>
       </Card>}

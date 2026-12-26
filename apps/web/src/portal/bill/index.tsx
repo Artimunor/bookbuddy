@@ -1,5 +1,5 @@
 import { getJobBillRoute, type BillProjection, type LinkOpening } from "@plannearby/api-contract";
-import { billStanding } from "@plannearby/domain";
+import { billPayGuidance, billStanding } from "@plannearby/domain";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useParams } from "react-router";
 import { Button, Card, EmptyState, ErrorState, FactList, Glyph, LoadingState, Row, RowList, Section, Stamp, StatusBanner, type BadgeProps } from "../../ui";
@@ -56,7 +56,7 @@ function BillPage({ id }: { id: string }) {
           {!held && <p className="bill-due"><span>{t("web.portal.closeout.billDueDate")}</span> <PortalClock at={bill.dueAt} zone={data.job.siteZone} /></p>}
         </div>
         {bill.activeDeferral && <p className="bill-hold"><Glyph name="pause" /><span>{t("web.portal.closeout.billHold", { amount: money(locale, bill.activeDeferral.amountMinor, bill.currency), time: times.text(bill.activeDeferral.reviewAt, data.job.siteZone) })}</span></p>}
-        {(bill.paymentInstructions || !bill.activeDeferral) && <section className="bill-how" aria-labelledby="bill-how">
+        {billPayGuidance(bill) && <section className="bill-how" aria-labelledby="bill-how">
           <h2 id="bill-how" className="text-section-title">{t("web.portal.closeout.payDirect", { provider: data.job.providerDisplayName })}</h2>
           {bill.paymentInstructions ? <>
             <p className="bb-passage" lang={bill.paymentInstructions.instructions.language} dir="auto">{bill.paymentInstructions.instructions.text}</p>

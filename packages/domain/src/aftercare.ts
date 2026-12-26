@@ -45,3 +45,10 @@ export function billStanding(bill: {
   if (!bill.activeDeferral) return "due";
   return bill.activeDeferral.amountMinor < bill.totalMinor ? "partly_held" : "held";
 }
+
+/** How to tell the customer to pay what is still collected: the bill's own instructions, else the provider's bill. */
+export function billPayGuidance(bill: Parameters<typeof billStanding>[0] & { paymentInstructions: object | null }) {
+  const standing = billStanding(bill);
+  if (standing !== "due" && standing !== "partly_held") return null;
+  return bill.paymentInstructions ? "instructions" : "provider_bill";
+}
