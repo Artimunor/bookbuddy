@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useRemote } from "../../api";
 import type { RemoteStatus } from "../../api/requests";
 import { useFormat, useT } from "../../i18n";
-import { tradeName } from "../../i18n/trade";
+import { tradeBeside, tradeName } from "../../i18n/trade";
 import { Button, Card, Dock, Screen } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
 import { CrewDots } from "../../ui/live/CrewDots";
@@ -33,7 +33,7 @@ export function ShiftView({ data, status, gapId, onBack, onRetry, onCover, onAss
     {(status === "idle" || status === "loading") && <Copy>{t("mobile.cover.loading")}</Copy>}
     {(status === "error" || status === "offline") && <><Copy>{t("mobile.cover.unavailable")}</Copy><Button label={t("mobile.cover.retry")} onPress={onRetry} /></>}
     {data && <>
-      <Card><Copy variant="label">{dropped ? t("mobile.cover.gap") : t("mobile.cover.shift")}</Copy><Copy variant="pageTitle">{window?.time}</Copy><Copy variant="supporting">{[window?.date, window?.zone, data.shift.placeAlias].filter(Boolean).join(" · ")}</Copy><Copy>{tradeName(t, data.shift.task)} · {tradeName(t, data.shift.skill)} · {readingLanguageLabel(t, data.shift.briefingLanguage)}</Copy></Card>
+      <Card><Copy variant="label">{dropped ? t("mobile.cover.gap") : t("mobile.cover.shift")}</Copy><Copy variant="pageTitle">{window?.time}</Copy><Copy variant="supporting">{[window?.date, window?.zone, data.shift.placeAlias].filter(Boolean).join(" · ")}</Copy><Copy>{[tradeName(t, data.shift.task), tradeBeside(t, data.shift.task, data.shift.skill), readingLanguageLabel(t, data.shift.briefingLanguage)].filter(Boolean).join(" · ")}</Copy></Card>
       <Card><Copy variant="sectionTitle">{t("mobile.cover.crewHeading")}</Copy>{!assignments.length && <Copy>{t("mobile.cover.noCrew")}</Copy>}
         {assignments.map(a => { const reason = a.state === "dropped" && a.dropoutReason ? ` · ${{ transport: t("mobile.cover.reasonTransport"), another_job: t("mobile.cover.reasonJob"), personal: t("mobile.cover.reasonPersonal") }[a.dropoutReason]}` : ""; const label = a.state === "dropped" ? `${t("mobile.cover.out")} · ${time(a.droppedAt)}${reason}` : `${a.source === "cover" ? t("mobile.cover.coverAssignment", { name: a.confirmedByName }) : t("mobile.cover.assigned")} · ${time(a.confirmedAt)}`; return <CrewDots key={a.id} audience="foreman" people={[{ id: a.member.id, name: a.member.displayName, initials: a.member.displayName.split(/\s+/).map(x => x[0]).slice(0, 2).join(""), status: a.state === "dropped" ? "gap" : a.source === "cover" ? "replaced" : "confirmed", statusLabel: label }]} />; })}
         {data.slots.map(slot => slot.pendingOffer && <Copy key={slot.id}>{t("mobile.cover.pendingOffer", { name: slot.pendingOffer.recipientName, time: time(slot.pendingOffer.replyBy) })}</Copy>)}

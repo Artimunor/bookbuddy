@@ -3,7 +3,7 @@ import { useRouter, type Href } from "expo-router";
 import { Pressable, View } from "react-native";
 import { useRemote, type CachedRead } from "../../api";
 import { useFormat, useT } from "../../i18n";
-import { tradeName } from "../../i18n/trade";
+import { tradeBeside, tradeName } from "../../i18n/trade";
 import { useOutbox, useProjection } from "../../repository/hooks";
 import { useSession } from "../../session";
 import { useSync } from "../../sync";
@@ -68,6 +68,7 @@ export function NowView(p: { data: Home | CachedHome | null; status: Status; las
   const offerEffect = offer?.awaitingConfirmationUntil ? t("mobile.workerOffer.noTravel") : offer?.kind === "cover" ? t("mobile.workerOffer.provisional") : t("mobile.workerOffer.ordinaryEffect");
   const offerDeadline = offer ? format.lines(offer.awaitingConfirmationUntil ?? offer.replyBy, offer.siteZone)?.site : null;
   const offerDeadlineLabel = offerDeadline ? offer?.awaitingConfirmationUntil ? t("mobile.workerOffer.confirmBy", { time: offerDeadline }) : t("mobile.workerOffer.replyBy", { time: offerDeadline }) : null;
+  const offerSkill = offer ? tradeBeside(t, "task" in offer ? offer.task : null, offer.skill) : null;
   const offerInk = activeOffer && field ? color.onLive : color.ink;
   const showShiftAction = () => p.onNavigate(p.status === "offline" && shiftAction.path === "depart" ? `/w/shifts/${shiftId}${assignmentQuery}` : shiftPath);
   const coverUntil = d?.openToCoverUntil ? format.lines(d.openToCoverUntil, d.siteZone)?.site : null;
@@ -88,7 +89,7 @@ export function NowView(p: { data: Home | CachedHome | null; status: Status; las
       <StatusBanner state="offline" label={t("mobile.workerOffer.offline")} detail={p.lastConfirmedAt !== null && zone ? t("shared.status.lastConfirmed", { time: format.lines(p.lastConfirmedAt, zone)?.site ?? "" }) : undefined} />
       {!!p.pendingCount && <Copy>{t("mobile.workerOffer.pendingEvents", { count: p.pendingCount })}</Copy>}
     </>}
-    {offer && <Pressable accessibilityRole="button" accessibilityLabel={[offerLabel, "task" in offer && typeof offer.task === "string" ? tradeName(t, offer.task) : null, offerWindow?.date, offerWindow?.time, offerWindow?.zone, offer.town, tradeName(t, offer.skill), t("mobile.workerOffer.language", { language: readingLanguageLabel(t, offer.briefingLanguage) }), offerDeadlineLabel, offerEffect].filter(Boolean).join(" · ")} onPress={openOffer}
+    {offer && <Pressable accessibilityRole="button" accessibilityLabel={[offerLabel, "task" in offer && typeof offer.task === "string" ? tradeName(t, offer.task) : null, offerWindow?.date, offerWindow?.time, offerWindow?.zone, offer.town, offerSkill, t("mobile.workerOffer.language", { language: readingLanguageLabel(t, offer.briefingLanguage) }), offerDeadlineLabel, offerEffect].filter(Boolean).join(" · ")} onPress={openOffer}
       style={({ pressed }) => ({ backgroundColor: activeOffer && field ? pressed ? color.livePressed : color.live : pressed ? color.subtle : color.surface, borderColor: activeOffer && field ? color.onLive : color.separator, borderWidth: activeOffer && field ? 2 : 1, borderRadius: radius.capsule, padding: space.cardPadding, gap: space.grid[3] })}>
       <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: space.grid[2], alignItems: "center" }}>
         <Badge label={offerLabel} tone={activeOffer && field ? "night" : activeOffer ? "attention" : "neutral"} />
@@ -100,7 +101,7 @@ export function NowView(p: { data: Home | CachedHome | null; status: Status; las
       </View>}
       <View>
         {"task" in offer && typeof offer.task === "string" && <Copy variant="label" style={{ color: offerInk }}>{tradeName(t, offer.task)}</Copy>}
-        <Copy variant="supporting" style={{ color: offerInk }}>{offer.town} · {tradeName(t, offer.skill)} · {t("mobile.workerOffer.language", { language: readingLanguageLabel(t, offer.briefingLanguage) })}</Copy>
+        <Copy variant="supporting" style={{ color: offerInk }}>{[offer.town, offerSkill, t("mobile.workerOffer.language", { language: readingLanguageLabel(t, offer.briefingLanguage) })].filter(Boolean).join(" · ")}</Copy>
       </View>
       <View style={{ borderTopWidth: 1, borderColor: activeOffer && field ? "rgba(18, 21, 26, 0.22)" : color.separator, paddingTop: space.grid[3] }}>
         <Deadline deadline={offerDeadlineAt} starts={offerDeadlineAt - offerWindowSpan} zone={offer.siteZone} now={p.now} confirmation={!!offer.awaitingConfirmationUntil} field={activeOffer && field} />

@@ -3,7 +3,7 @@ import { useRouter, type Href } from "expo-router";
 import { useState } from "react";
 import { useRemote, type CachedRead } from "../../api";
 import { useFormat, useT } from "../../i18n";
-import { tradeName } from "../../i18n/trade";
+import { tradeBeside, tradeName } from "../../i18n/trade";
 import { Button, Card, Screen, SegmentedControl } from "../../ui/controls";
 import { useProjectionList, useRepository, useTopicRevision, useVisibilityGeneration } from "../../repository/hooks";
 import { Copy } from "../../ui/controls/shared";
@@ -53,9 +53,10 @@ export function ShiftsView({ data, progress = () => 0, previous = [], status, la
       const when = clock ? [clock.date, `${clock.time} ${clock.zone}`].filter(Boolean).join(" · ") : "";
       if (row.kind === "shift") {
         const s = row.shift;
+        const doing = tradeBeside(t, s.job.title, "task" in s && typeof s.task === "string" ? s.task : s.skill);
         return <Card key={row.assignment.id}>
           <Copy variant="sectionTitle">{tradeName(t, s.job.title)}</Copy><Copy variant="supporting">{[s.job.reference, when].filter(Boolean).join(" · ")}</Copy>
-          <Copy>{tradeName(t, "task" in s && typeof s.task === "string" ? s.task : s.skill)}</Copy>
+          {doing && <Copy>{doing}</Copy>}
           <Copy>{"outcome" in row ? outcomes[row.outcome] : stages[progress(row.assignment.id)]}</Copy>
           {!("outcome" in row) && <Button label={t("mobile.crewSchedule.openShift")} variant="quiet" onPress={() => onNavigate(`/w/shifts/${s.id}?assignmentId=${encodeURIComponent(row.assignment.id)}`)} />}
         </Card>;

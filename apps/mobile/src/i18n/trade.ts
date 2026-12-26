@@ -6,3 +6,8 @@ export function tradeName<V extends string | null | undefined>(t: Parameters<typ
   const key = tradeLabelKey(value);
   return key === "shared.trade.unspecified" ? value : sharedEnumLabel(t, key);
 }
+
+/** A shift's task is its job's trade whenever the job has one, so its skill would often say that trade a second time. */
+export function tradeBeside<V extends string | null | undefined>(t: Parameters<typeof sharedEnumLabel>[0], shown: unknown, value: V): string | V | null {
+  return value === shown ? null : tradeName(t, value);
+}

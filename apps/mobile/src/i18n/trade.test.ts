@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createMobileTranslator } from "@plannearby/i18n/mobile";
-import { tradeName } from "./trade";
+import { tradeBeside, tradeName } from "./trade";
 
 const { t } = createMobileTranslator("en");
 
@@ -14,4 +14,10 @@ test("a reference, free text and a missing title stay as they are", () => {
   expect(tradeName(t, "Door fitting")).toBe("Door fitting");
   expect(tradeName(t, null)).toBeNull();
   expect(tradeName(t, undefined)).toBeUndefined();
+});
+
+test("a trade already shown as the title or task is not said again", () => {
+  expect(tradeBeside(t, "plumbing", "plumbing")).toBeNull();
+  expect(tradeBeside(t, "BB-1042", "plumbing")).toBe("Plumbing");
+  expect(tradeBeside(t, null, "plumbing")).toBe("Plumbing");
 });

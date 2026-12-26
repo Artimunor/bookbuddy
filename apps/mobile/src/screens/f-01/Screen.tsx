@@ -4,7 +4,7 @@ import type { Translator } from "@plannearby/i18n";
 import { useRouter, type Href } from "expo-router";
 import { useRemote, type CachedRead } from "../../api";
 import { useFormat, useT } from "../../i18n";
-import { tradeName } from "../../i18n/trade";
+import { tradeBeside, tradeName } from "../../i18n/trade";
 import { useSession } from "../../session";
 import { BookingCard, Button, Card, Dock, EmptyState, IdentityChip, ListRow, NeedsYouCard, Screen, StatusBanner } from "../../ui/controls";
 import { Copy } from "../../ui/controls/shared";
@@ -68,7 +68,7 @@ export function HomeView({ data, cached, lastConfirmedAt, status, name, sessions
     {status === "error" && <><Copy>{t("mobile.foremanHome.unavailable")}</Copy><Button label={t("mobile.foremanHome.retry")} onPress={onRetry} /></>}
     {status !== "offline" && <MarketEntry onPress={() => onNavigate("/market")} />}
     {cached && status === "offline" && <>
-      {cached.gaps.map(gap => <Card key={gap.gapId}><Copy variant="label">{t("mobile.foremanHome.gap")}</Copy><Copy variant="sectionTitle">{tradeName(t, gap.title) ?? gap.reference}</Copy><Copy>{gap.reference} · {tradeName(t, gap.skill)}</Copy><Copy>{siteTime(format, gap.reportedAt, gap.siteZone)}</Copy></Card>)}
+      {cached.gaps.map(gap => <Card key={gap.gapId}><Copy variant="label">{t("mobile.foremanHome.gap")}</Copy><Copy variant="sectionTitle">{tradeName(t, gap.title) ?? gap.reference}</Copy><Copy>{[gap.reference, tradeBeside(t, gap.title, gap.skill)].filter(Boolean).join(" · ")}</Copy><Copy>{siteTime(format, gap.reportedAt, gap.siteZone)}</Copy></Card>)}
       {cached.liveVisits.map(job => {
         const band = job.visit.arrival ?? job.visit.window;
         const clock = siteWindow(format, band.startsAt, band.endsAt, job.siteZone);
@@ -79,7 +79,7 @@ export function HomeView({ data, cached, lastConfirmedAt, status, name, sessions
       {cached.laterVisits.map(job => <Card key={job.jobId}><Copy variant="sectionTitle">{tradeName(t, job.title) ?? t("mobile.foremanHome.untitled")}</Copy><Copy>{job.reference}</Copy><Copy>{stageLabel(t, job.journey.step, job.journey.cancelled)}</Copy>{job.nextVisit && <Copy>{siteTime(format, job.nextVisit.window.startsAt, job.siteZone)}</Copy>}</Card>)}
     </>}
     {data && status === "ready" && <>
-      {data.gaps.map(gap => <NeedsYouCard key={gap.gapId} label={t("mobile.foremanHome.gap")} title={tradeName(t, gap.title) ?? gap.reference} description={`${t("mobile.foremanHome.gapDetail", { name: gap.worker.displayName, time: siteTime(format, gap.reportedAt, gap.siteZone), skill: tradeName(t, gap.skill) })} ${gap.customerNotified ? t("mobile.foremanHome.notified") : t("mobile.foremanHome.notNotified")}`} action={{ label: t("mobile.foremanHome.cover"), onPress: () => onNavigate(`/f/cover/${gap.gapId}`) }} />)}
+      {data.gaps.map(gap => <NeedsYouCard key={gap.gapId} label={t("mobile.foremanHome.gap")} title={(gap.title === gap.skill ? null : tradeName(t, gap.title)) ?? gap.reference} description={`${t("mobile.foremanHome.gapDetail", { name: gap.worker.displayName, time: siteTime(format, gap.reportedAt, gap.siteZone), skill: tradeName(t, gap.skill) })} ${gap.customerNotified ? t("mobile.foremanHome.notified") : t("mobile.foremanHome.notNotified")}`} action={{ label: t("mobile.foremanHome.cover"), onPress: () => onNavigate(`/f/cover/${gap.gapId}`) }} />)}
       {data.liveVisits.map(job => {
         const gap = data.gaps.some(item => item.jobId === job.jobId);
         const label = gap ? t("mobile.foremanHome.gap") : visitLabel(t, job.visit.status);

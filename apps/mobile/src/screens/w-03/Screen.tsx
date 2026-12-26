@@ -90,10 +90,10 @@ export function OfferView(p: { data: Offer | null; cached?: CachedOffer; lastCon
             <BeaconIcon name="pin" size={13} color={color.successInk} />
             <Copy variant="caption" style={{ color: color.successInk, fontWeight: "700" }}>{data.town}</Copy>
           </View>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: color.infoSoft, borderWidth: 1, borderColor: scheme === "dark" ? "rgba(115, 211, 240, 0.32)" : "rgba(11, 77, 97, 0.22)", borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 5 }}>
+          {data.skill !== data.task && <View style={{ flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: color.infoSoft, borderWidth: 1, borderColor: scheme === "dark" ? "rgba(115, 211, 240, 0.32)" : "rgba(11, 77, 97, 0.22)", borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 5 }}>
             <BeaconIcon name="briefcase" size={13} color={color.infoInk} />
             <Copy variant="caption" style={{ color: color.infoInk, fontWeight: "700" }}>{tradeName(t, data.skill)}</Copy>
-          </View>
+          </View>}
           <View style={{ flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: color.subtle, borderWidth: 1, borderColor: color.separator, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 5 }}>
             <BeaconIcon name="globe" size={13} color={color.ink} />
             <Copy variant="caption" style={{ color: color.ink, fontWeight: "600" }}>{t("mobile.workerOffer.language", { language: readingLanguageLabel(t, data.briefingLanguage) })}</Copy>
