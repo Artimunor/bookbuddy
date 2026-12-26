@@ -1,6 +1,6 @@
 import { expect, spyOn, test } from "bun:test";
 import type { HomeProjection } from "@plannearby/api-contract";
-import { getBusinessOverviewRoute, getHandoffRoute, getHomeRoute, getJobRequestRoute, getJobRoute, getJobsRoute, getVisitLiveRoute, notificationsRoute, resultSchema, syncRoute } from "@plannearby/api-contract";
+import { getBusinessOverviewRoute, getHandoffRoute, getHomeRoute, getJobRequestRoute, getJobRoute, getJobsRoute, getVisitLiveRoute, notificationsRoute, operationIdHeader, resultSchema, syncRoute } from "@plannearby/api-contract";
 import { createApp } from "../src/app";
 import type { Bindings } from "../src/bindings";
 import { randomToken } from "../src/modules/auth/crypto";
@@ -99,7 +99,8 @@ async function fixture() {
     const { batch, query } = db.calls;
     const response = await app.request(base + path, {
       method: body === undefined ? "GET" : "POST",
-      headers: { Authorization: `Bearer ${credentials.get(user)}`, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+      headers: { Authorization: `Bearer ${credentials.get(user)}`, ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+        ...(body instanceof Object && "operationId" in body ? { [operationIdHeader]: String(body.operationId) } : {}) },
       body: body === undefined ? undefined : JSON.stringify(body),
     }, env, execution);
     const exactLiveRead = body === undefined && path.startsWith("/visits/");
@@ -152,31 +153,57 @@ test("customer pages honor current place access and history, publish only issued
   } finally { f.db.close(); date.mockRestore(); }
 });
 
-const whoMayConfirm: [string, (db: TestD1) => D1PreparedStatement[], User, boolean][] = [
-  ["its named approver, who has no booking grant", () => [], "owner", true],
-  ["a named approver whose approval grant has ended", (db) => [db.prepare("UPDATE place_grants SET revoked_at = ? WHERE id = 'owner-approve'").bind(now)], "owner", false],
-  ["somebody with a booking grant", (db) => [grant(db, "viewer-book", "viewer", "book", 1)], "viewer", true],
-  ["somebody whose booking grant has not started", (db) => [grant(db, "viewer-book", "viewer", "book", now + 1)], "viewer", false],
-  ["somebody who may only look", () => [], "viewer", false],
-  ["the one who proposed them", (db) => [grant(db, "owner-book", "owner", "book", 1), db.prepare("UPDATE visit_windows SET proposed_by = 'owner' WHERE id = 'proposed'")], "owner", false],
-];
 const grant = (db: TestD1, id: string, user: User, capability: string, from: number) => db.prepare(`INSERT INTO place_grants
   (id, place_id, account_id, capability, issuer_id, valid_from) VALUES (?, 'place', ?, ?, 'owner', ?)`).bind(id, user, capability, from);
-test.each(whoMayConfirm)("proposed visit times wait for %s only where they may be confirmed", async (_who, arrange, user, decides) => {
+/** Times proposed for the approved work of 'unassigned', which the business's one carpenter could do. */
+const proposeTimes = (db: TestD1) => db.batch([
+  db.prepare("UPDATE jobs SET trade = 'carpentry' WHERE id = 'unassigned'"),
+  db.prepare(`INSERT INTO approvals(id, quote_version_id, account_id, grant_id, terms_hash, decision, at)
+    VALUES ('approval', 'issued', 'owner', 'owner-approve', 'hash', 'approve', ?)`).bind(old + 6),
+  db.prepare("UPDATE quote_versions SET state = 'approved' WHERE id = 'issued'"),
+  db.prepare("INSERT INTO member_skills VALUES ('worker-member', 'carpentry')"),
+  db.prepare("INSERT INTO member_languages VALUES ('worker-member', 'es')"),
+  db.prepare(`INSERT INTO eligibility_checks (id, business_id, membership_id, trade, work_language, scope, state, checked_by, checked_at, valid_until)
+    VALUES ('check', 'business', 'worker-member', 'carpentry', 'es', 'internal', 'approved', 'admin', 1, ?)`).bind(now + 7 * 24 * 60 * minute),
+  db.prepare(`INSERT INTO availability_intervals (id, membership_id, week_day_or_date, starts_at, ends_at, kind, source, open_to_cover, recorded_by, recorded_at)
+    VALUES ('hours', 'worker-member', '2026-11-25', ?, ?, 'available', 'worker', 1, 'worker', 1)`).bind(now + 30 * minute, now + 300 * minute),
+  db.prepare("INSERT INTO visits (id, job_id, kind, state) VALUES ('planned', 'unassigned', 'assessment', 'planned')"),
+  db.prepare(`INSERT INTO visit_windows (id, visit_id, starts_at, ends_at, expires_at, provider_authorized, proposed_at, proposed_by, state)
+    VALUES ('proposed', 'planned', ?, ?, ?, 1, ?, 'foreman', 'proposed')`).bind(now + 60 * minute, now + 90 * minute, expiry, old + 7),
+]);
+const whoMayConfirm: [string, (db: TestD1) => D1PreparedStatement[], User, boolean][] = [
+  ["for its named approver, who has no booking grant", () => [], "owner", true],
+  ["for a named approver whose approval grant has ended", (db) => [db.prepare("UPDATE place_grants SET revoked_at = ? WHERE id = 'owner-approve'").bind(now)], "owner", false],
+  ["for somebody with a booking grant", (db) => [grant(db, "viewer-book", "viewer", "book", 1)], "viewer", true],
+  ["for somebody whose booking grant has not started", (db) => [grant(db, "viewer-book", "viewer", "book", now + 1)], "viewer", false],
+  ["for somebody who may only look", () => [], "viewer", false],
+  ["for the one who proposed them", (db) => [grant(db, "owner-book", "owner", "book", 1), db.prepare("UPDATE visit_windows SET proposed_by = 'owner' WHERE id = 'proposed'")], "owner", false],
+  ["after the contract was withdrawn", (db) => [db.prepare(`INSERT INTO contract_notices
+    (id, job_id, quote_version_id, account_id, terms_hash, kind, at, notice_text, notice_locale)
+    VALUES ('withdrawal', 'unassigned', 'issued', 'owner', 'hash', 'withdrawal', ?, 'I withdraw.', 'en')`).bind(now)], "owner", false],
+  ["after another job took the crew", (db) => [
+    db.prepare("INSERT INTO visits (id, job_id, kind, state) VALUES ('rival', 'not-mine', 'work', 'booked')"),
+    db.prepare(`INSERT INTO visit_windows (id, visit_id, starts_at, ends_at, expires_at, provider_authorized, proposed_at, proposed_by, confirmed_at, confirmed_by, state)
+      VALUES ('rival-window', 'rival', ?1, ?2, ?1, 1, ?3, 'foreman', ?3, 'other', 'confirmed')`).bind(now + 75 * minute, now + 120 * minute, old + 8),
+    db.prepare("INSERT INTO shifts (id, visit_id, starts_at, ends_at, skill, briefing_language, state) VALUES ('rival-shift', 'rival', ?, ?, 'carpentry', 'es', 'planned')")
+      .bind(now + 75 * minute, now + 120 * minute),
+    db.prepare("INSERT INTO shift_slots (id, shift_id, number, is_lead) VALUES ('rival-slot', 'rival-shift', 1, 1)"),
+  ], "owner", false],
+  ["after another visit took the place", (db) => [db.prepare("UPDATE visit_windows SET ends_at = ? WHERE id = 'window'").bind(now + 61 * minute)], "owner", false],
+  ["after the business was suspended", (db) => [db.prepare("UPDATE businesses SET state = 'suspended' WHERE id = 'business'")], "owner", false],
+];
+test.each(whoMayConfirm)("proposed visit times ask for a decision %s only where confirming them works", async (_case, arrange, user, decides) => {
   const date = spyOn(Date, "now").mockReturnValue(now);
   const f = await fixture();
   try {
-    await f.db.batch([
-      f.db.prepare("UPDATE quote_versions SET state = 'withdrawn' WHERE id = 'issued'"),
-      f.db.prepare("INSERT INTO visits (id, job_id, kind, state) VALUES ('planned', 'unassigned', 'assessment', 'planned')"),
-      f.db.prepare(`INSERT INTO visit_windows (id, visit_id, starts_at, ends_at, expires_at, provider_authorized, proposed_at, proposed_by, state)
-        VALUES ('proposed', 'planned', ?, ?, ?, 1, ?, 'foreman', 'proposed')`).bind(now + 60 * minute, now + 90 * minute, expiry, old + 6),
-      ...arrange(f.db),
-    ]);
+    await proposeTimes(f.db);
+    await f.db.batch(arrange(f.db));
     expect((await f.request("/home", user)).body).toMatchObject({ data: { decisions: decides
       ? [{ jobId: "unassigned", kind: "pick_window", recordId: "proposed", sent: { by: "foreman" }, dueAt: expiry }] : [] } });
     const { data } = (await f.request("/jobs/unassigned", user)).body as { data: { job: { nextStep: { kind: string } } } };
     expect(data.job.nextStep.kind === "pick_window").toBe(decides);
+    const confirmed = await f.request("/windows/proposed/confirm", user, { operationId: "confirm", expectedRevision: 0, payload: { approvedQuoteVersionId: "issued" } });
+    expect(confirmed.status === 200).toBe(decides);
   } finally { f.db.close(); date.mockRestore(); }
 });
 

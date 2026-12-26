@@ -16,7 +16,7 @@ import { readyAttachmentSql } from "../media/policy";
 import { unreadCounts } from "../notifications/unread";
 import type { UnreadCounts } from "../notifications/unread";
 import { placeCapability } from "../places/policy";
-import { approvedVersion, bookingGrant, noWithdrawal } from "../schedule/policy";
+import { approvedVersion, bookingGrant, confirmationMode, confirmedWindow, noWithdrawal } from "../schedule/policy";
 import { workerHomeOffers } from "../schedule/shifts";
 import { documentTranslation } from "../translation/documents";
 import { foremanScope, handoffPreviewDeadlinesSql, handoffRecipientAllowed, initialHandoffAllowed, latestHandoff,
@@ -101,13 +101,12 @@ const liveHandoff = `h.state = 'offered' AND h.offered_at <= ${at} AND h.expires
 const stuckHandoff = `(h.state IN ('declined', 'expired') OR (h.state = 'offered' AND h.expires_at <= ${at}))`;
 const canApprove = (v: string) => `p.named_approver_id = s.account_id AND s.account_id NOT IN (${v}.author_id, ${v}.publisher_id)
   AND ${placeCapability("p.id", "s.account_id", "approve")}`;
-// Only one that this reader may confirm.
-const nextProposal = `SELECT w.id FROM visits v JOIN visit_windows w ON w.visit_id = v.id
-  JOIN (SELECT id AS place_id, named_approver_id FROM places) place ON place.place_id = j.place_id
-  WHERE v.job_id = j.id AND w.proposed_by <> s.account_id AND ${bookingGrant("s", "place")}
-  AND v.state IN ('planned', 'booked') AND w.state = 'proposed' AND w.provider_authorized = 1
-  AND w.proposed_at <= ${at} AND w.expires_at > ${at}
-  AND (w.replaces_window_id IS NULL OR EXISTS (SELECT 1 FROM visit_windows old WHERE old.id = w.replaces_window_id AND old.state = 'confirmed'))
+// Only one that this reader could confirm now.
+const nextProposal = `SELECT w.id FROM (SELECT job.*, place.named_approver_id, place.state AS place_state, business.state AS business_state
+    FROM jobs job JOIN places place ON place.id = job.place_id JOIN businesses business ON business.id = job.business_id) job
+  JOIN visits v ON v.job_id = job.id JOIN visit_windows w ON w.visit_id = v.id AND w.state = 'proposed' ${confirmedWindow("v")}
+  WHERE job.id = j.id AND w.proposed_by <> s.account_id AND ${bookingGrant("s", "job")}
+    AND ${confirmationMode("job", "v", "w", "booked")} IS NOT NULL
   ORDER BY w.replaces_window_id IS NOT NULL DESC, w.expires_at, w.id LIMIT 1`;
 
 const quotePacket = (whole: boolean) => `json_object('versionId', q.id, 'version', q.no, 'state', q.state, 'minor', q.total_minor,
@@ -164,12 +163,11 @@ const openProblem = `EXISTS (SELECT 1 FROM problem_cases pc JOIN case_grants g O
   AND g.context_id = s.context_id AND g.capability = pc.provider_audience AND ${liveTerm("g")}
   WHERE pc.job_id = j.id AND pc.state IN ('open', 'awaiting_plan') AND pc.opened_at <= ${at})`;
 // Match commercial detail visibility: private authored revisions do not transfer with accountability.
-const foremanVersionVisible = (version: string) => `((j.accountable_foreman_membership_id = s.membership_id
-  AND (${version}.issued_at <= ${at} OR ${version}.author_id = s.account_id)) OR ${routedReviewer("s", "review")})`;
-const foremanVersion = (kind: "quote" | "change") => `(SELECT json_object('versionId', ver.id, 'no', ver.no, 'state', ver.state)
-  FROM ${kind}_versions ver LEFT JOIN commercial_reviews review ON review.${kind}_version_id = ver.id
-  WHERE ver.job_id = j.id AND ${foremanVersionVisible("ver")}${kind === "change" ? ` AND ver.created_at <= ${at}` : ""}
-  ORDER BY ${kind === "change" ? "ver.created_at DESC, " : ""}ver.no DESC, ver.id DESC LIMIT 1)`;
+const foremanVersionVisible = `((j.accountable_foreman_membership_id = s.membership_id
+  AND (ver.issued_at <= ${at} OR ver.author_id = s.account_id)) OR ${routedReviewer("s", "review")})`;
+const foremanVersion = (kind: "quote" | "change") => `(SELECT json_object('versionId', ver.version_id, 'no', ver.no, 'state', ver.state)
+  FROM foreman_versions ver WHERE ver.job_id = j.id AND ver.kind = '${kind}'${kind === "change" ? ` AND ver.created_at <= ${at}` : ""}
+  ORDER BY ${kind === "change" ? "ver.created_at DESC, " : ""}ver.no DESC, ver.version_id DESC LIMIT 1)`;
 const effectiveBill = `bill.job_id = j.id AND bill.state = 'issued' AND bill.issued_at <= ${at}`;
 const paymentRecorded = `EXISTS (SELECT 1 FROM paid_records r WHERE r.bill_id = bill.id AND r.kind = 'matched'
   AND r.at <= ${at} AND NOT EXISTS (SELECT 1 FROM paid_records successor WHERE successor.prior_id = r.id AND successor.at <= ${at}))`;
@@ -369,16 +367,16 @@ const intakeRowFrom = `JOIN job_handoffs h ON h.id = k.id JOIN jobs j ON j.id = 
 // sources are empty for customers, even when sharing the same history cursor.
 const foremanHistory = `foreman_jobs AS MATERIALIZED (
   SELECT j.* FROM visible_jobs j JOIN reader s ON s.role = 'foreman'
-), visible_reviews(job_id, version_id, kind, author_id, submitted_at, returned_at, returned_by) AS MATERIALIZED (
-  SELECT j.id, q.id, 'quote', q.author_id, review.submitted_at,
-    CASE WHEN review.state = 'returned' THEN review.resolved_at END, review.resolved_by_id
-    FROM foreman_jobs j CROSS JOIN reader s JOIN quote_versions q ON q.job_id = j.id
-    JOIN commercial_reviews review ON review.quote_version_id = q.id WHERE ${foremanVersionVisible("q")}
-  UNION ALL
-  SELECT j.id, ch.id, 'change', ch.author_id, review.submitted_at,
-    CASE WHEN review.state = 'returned' THEN review.resolved_at END, review.resolved_by_id
-    FROM foreman_jobs j CROSS JOIN reader s JOIN change_versions ch ON ch.job_id = j.id
-    JOIN commercial_reviews review ON review.change_version_id = ch.id WHERE ${foremanVersionVisible("ch")}
+), foreman_versions AS MATERIALIZED (
+  SELECT ver.job_id, ver.id AS version_id, ver.kind, ver.no, ver.state, ver.created_at, ver.author_id, review.submitted_at,
+    CASE WHEN review.state = 'returned' THEN review.resolved_at END AS returned_at, review.resolved_by_id AS returned_by
+  FROM foreman_jobs j CROSS JOIN reader s JOIN (
+    SELECT q.id, q.job_id, 'quote' AS kind, q.no, q.state, NULL AS created_at, q.author_id, q.issued_at, review.id AS review_id
+      FROM quote_versions q LEFT JOIN commercial_reviews review ON review.quote_version_id = q.id WHERE q.job_id = (SELECT job_id FROM input)
+    UNION ALL
+    SELECT ch.id, ch.job_id, 'change', ch.no, ch.state, ch.created_at, ch.author_id, ch.issued_at, review.id
+      FROM change_versions ch LEFT JOIN commercial_reviews review ON review.change_version_id = ch.id WHERE ch.job_id = (SELECT job_id FROM input)
+  ) ver ON ver.job_id = j.id LEFT JOIN commercial_reviews review ON review.id = ver.review_id WHERE ${foremanVersionVisible}
 ), closeout_events AS (
   SELECT j.id, c.id, 'completion_submitted', c.submitted_at, c.submitter_id FROM foreman_jobs j JOIN completions c ON c.job_id = j.id
   UNION ALL SELECT j.id, so.id, 'signed_off', so.at, so.approver_id FROM foreman_jobs j JOIN sign_offs so ON so.job_id = j.id
@@ -397,9 +395,9 @@ const historySql = (whole: boolean) => `${whole ? foremanHistory : ""} history_e
   UNION ALL SELECT j.id, w.id, CASE WHEN w.replaces_window_id IS NULL THEN 'visit_booked' ELSE 'visit_revised' END,
     w.confirmed_at, w.confirmed_by FROM visible_jobs j JOIN visits v ON v.job_id = j.id JOIN visit_windows w ON w.visit_id = v.id
   UNION ALL SELECT j.id, v.id, 'cancelled', v.cancelled_at, v.cancelled_by FROM visible_jobs j JOIN visits v ON v.job_id = j.id
-  ${whole ? `UNION ALL SELECT job_id, version_id, kind || '_in_review', submitted_at, author_id FROM visible_reviews
+  ${whole ? `UNION ALL SELECT job_id, version_id, kind || '_in_review', submitted_at, author_id FROM foreman_versions
   UNION ALL SELECT * FROM (
-    SELECT job_id, version_id, kind || '_returned', returned_at, returned_by FROM visible_reviews
+    SELECT job_id, version_id, kind || '_returned', returned_at, returned_by FROM foreman_versions
     UNION ALL SELECT j.id, ch.id, 'change_approved', a.at, a.account_id FROM foreman_jobs j
       JOIN change_versions ch ON ch.job_id = j.id JOIN approvals a ON a.change_version_id = ch.id AND a.decision = 'approve'
     UNION ALL SELECT * FROM closeout_events
