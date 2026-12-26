@@ -37,6 +37,14 @@ test("a visit reads booked before the crew sets off and on the way after, with o
   expect(departed).toContain("09:00");
 });
 
+test("on the way, the booked window is named and the crew's own estimate is not taken for it", () => {
+  const travelling = { step: "on_the_way", status: "on_the_way" };
+  expect(before(start, () => card(visitFor(travelling)))).toContain("Agreed window");
+  const estimated = before(start, () => card(visitFor({ ...travelling, arrival: { startsAt: start + 600_000, endsAt: start + 1_200_000 } })));
+  expect(estimated).toContain("09:10");
+  expect(estimated).not.toContain("Agreed window");
+});
+
 test("once the crew has checked in the card follows the check-in", () => {
   const onSite = card(visitFor({ step: "on_site", status: "on_site" }));
   expect(onSite).toContain("Crew on site");

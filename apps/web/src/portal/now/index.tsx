@@ -81,6 +81,11 @@ export function Now() {
   for (const group of [liveVisits, decisions, data.upcoming]) {
     for (const item of group) known.set(item.jobId, { zone: item.siteZone, name: jobAndPlace(t, item) });
   }
+  // These rows record what happened, and some come without a site zone, so all of them use the reader's clock. It is named only
+  // where a bare time stands on a page that also shows a site's different one.
+  const readerTime = (at: number) => times.clock(at, null, { show: "short" }).main;
+  const namesReader = recent.some(({ at }) => readerTime(at).value === times.clock(at, null, { show: "time" }).main.value)
+    && [...known.values()].some(({ zone }) => zone && times.clock(Date.now(), zone, { show: "short" }).main.zoneLabel);
   const [firstLive, ...otherLive] = liveVisits;
   const [firstDecision, ...otherDecisions] = decisions;
   const leadToday = !firstLive && !firstDecision ? visitsToday[0] : undefined;
@@ -92,10 +97,11 @@ export function Now() {
 
   return <Frame current="now" title={title}
     header={<TopHeader t={t} title={title} action={!start} context={!waiting && !visitsToday.length && (data.upcoming.length > 0 || recent.length > 0) && t("web.portal.work.nothingWaiting")} />}
-    aside={recent.length > 0 && <Section title={t("web.portal.work.latest")}><RowList>
+    aside={recent.length > 0 && <Section title={t("web.portal.work.latest")}
+      action={namesReader && <span className="text-supporting text-muted">{times.clock(Date.now(), null).main.zoneLabel}</span>}><RowList>
       {recent.map((moment) => <Row key={`${moment.recordId}-${moment.at}`} to={`/portal/jobs/${encodeURIComponent(moment.jobId)}`}
         lead={momentGlyph(moment.kind)} title={momentLabel(t, moment.kind)}
-        detail={<Dotted>{known.get(moment.jobId)?.name ?? moment.by}<PortalClock at={moment.at} zone={known.get(moment.jobId)?.zone ?? null} show="short" /></Dotted>} />)}
+        detail={<Dotted>{known.get(moment.jobId)?.name ?? moment.by}<TwoClock main={readerTime(moment.at)} /></Dotted>} />)}
     </RowList></Section>}>
     {firstDecision && <Section title={t("web.portal.work.needsYou")}>
       <Decision t={t} level={3} featured={!firstLive} kind={firstDecision.kind} to={decisionPath(firstDecision.jobId, firstDecision.kind, firstDecision.recordId)}
@@ -113,7 +119,10 @@ export function Now() {
       <VisitSummaryCard item={firstLive} to={liveVisitPath(firstLive.jobId, firstLive.visit.visitId)} t={t} times={times} />
       {otherLive.length > 0 && <RowList>{otherLive.map((item) => <Row key={item.visit.visitId} to={liveVisitPath(item.jobId, item.visit.visitId)} lead="van"
         title={item.visit.step ? visitLabels(t)[item.visit.status] : t("web.portal.work.eventVisitBooked")} detail={[jobAndPlace(t, item), item.providerName].join(" · ")}
-        end={<PortalClock at={item.visit.window.startsAt} end={item.visit.window.endsAt} zone={item.siteZone} show="time" />} />)}</RowList>}
+        end={(!item.visit.step || item.visit.status === "on_the_way") && <>
+          {item.visit.status === "on_the_way" && <>{t("web.portal.schedule.current")}: </>}
+          <PortalClock at={item.visit.window.startsAt} end={item.visit.window.endsAt} zone={item.siteZone} show="time" />
+        </>} />)}</RowList>}
     </Section>}
     {visitsToday.length > 0 && <Section title={t("web.portal.work.todayVisits")}>
       {leadToday && <VisitSummaryCard item={leadToday} to={liveVisitPath(leadToday.jobId, leadToday.nextVisit.visitId)} t={t} times={times} bookedWindow={leadToday.nextVisit.window} />}

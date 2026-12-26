@@ -36,6 +36,8 @@ export function VisitSummaryCard({ item, to, t, times, bookedWindow, onJobPage }
   const state = visitHeadline(t, { status, hasSource, estimatePassed });
   const band = onTheWay ? estimatePassed ? null : estimate ?? booked : unreported ? booked : null;
   const clocks = band ? times.clock(band.startsAt, siteZone, { end: band.endsAt, show: "time" }) : undefined;
+  // On the way, a time reads as the crew's estimate, so the booked window says that it is not one.
+  const clocksLabel = onTheWay && band === booked ? t("web.portal.schedule.current") : undefined;
   const source = update?.source;
   const time = source ? times.text(source.at, siteZone, { show: "short" }) : "";
   const sharedByName = source && ("by" in source ? source.by : source.sharedByName);
@@ -45,8 +47,8 @@ export function VisitSummaryCard({ item, to, t, times, bookedWindow, onJobPage }
   const stageLine = wholeVisit || homeVisit?.step ? dayLine(visitLabels(t), step, t) : { ...line(t, journey), labelAll: true };
   const sourceLabel = onJobPage ? providerName : [title ? jobTitle(t, title, reference) : providerName, place?.alias].filter(Boolean).join(" · ");
   const shownReference = onJobPage ? "" : reference;
-  const accessibleName = [sourceLabel, shownReference, state.label, clocks && clockText(clocks), stageLine.ariaLabel, provenance].filter(Boolean).join(" · ");
+  const accessibleName = [sourceLabel, shownReference, state.label, clocks && [clocksLabel, clockText(clocks)].filter(Boolean).join(" "), stageLine.ariaLabel, provenance].filter(Boolean).join(" · ");
 
   return <LiveCapsule to={to} source={sourceLabel} reference={shownReference} state={state}
-    clocks={clocks} provenance={provenance} stageLine={stageLine} size="hero" ariaLabel={accessibleName} />;
+    clocks={clocks} clocksLabel={clocksLabel} provenance={provenance} stageLine={stageLine} size="hero" ariaLabel={accessibleName} />;
 }
