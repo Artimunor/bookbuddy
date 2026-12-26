@@ -7,11 +7,8 @@ export interface Bindings extends AuthBindings, TranslationBindings {
   DB: D1Database;
   MARKET_GEO?: { fetch(url: string): Promise<Response> };
   EVIDENCE?: R2Bucket;
-  // The deployed S3 bucket name must match EVIDENCE.
-  R2_ACCOUNT_ID?: string;
-  R2_EVIDENCE_BUCKET?: string;
-  R2_ACCESS_KEY_ID?: string;
-  R2_SECRET_ACCESS_KEY?: string;
+  // Stops one upload URL from being replayed in a loop. Without it, as in the Bun demo, nothing is capped.
+  MEDIA_UPLOAD_LIMIT?: RateLimit;
   LIVE: DurableObjectNamespace<LiveTopic>;
   // Caps the points one session may send. Without it, as in the Bun demo, nothing is capped.
   LIVE_LOCATION_LIMIT?: RateLimit;

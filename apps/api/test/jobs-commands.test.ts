@@ -25,8 +25,7 @@ async function fixture(pairs?: string) {
   const env = { DB: db, OTP_HMAC_KEY: "a-test-only-support-lookup-key-of-32-bytes", EFFECTS_ENCRYPTION_KEY: "A".repeat(43),
     EFFECTS: { async send(wake: { workKeys: readonly string[] }) { notices.push(wake.workKeys); } },
     LIVE: { getByName() { return { async publishInvalidation() {} }; } },
-    R2_ACCOUNT_ID: "0123456789abcdef0123456789abcdef", R2_EVIDENCE_BUCKET: "evidence-fixture",
-    R2_ACCESS_KEY_ID: "EXAMPLEKEY", R2_SECRET_ACCESS_KEY: "synthetic-test-key-for-sigv4",
+    EVIDENCE: {},
     DOCUMENT_TRANSLATION_PAIRS: pairs,
   } as unknown as Bindings;
   const execution = { waitUntil() {}, passThroughOnException() {} };

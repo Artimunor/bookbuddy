@@ -7,72 +7,17 @@ import { hashSessionCredential } from "../src/modules/auth/session";
 import { sweepMediaRetention } from "../src/modules/media/retention";
 import { createTestD1 } from "./d1";
 import type { TestD1 } from "./d1";
+import { MemoryR2 } from "./r2";
 
 const now = Date.parse("2026-11-24T12:00:00Z");
 const expiry = 7 * 86_400_000;
 const base = "https://plannearby.test/api/v1/media";
-const bucket = "evidence-fixture";
-const account = "0123456789abcdef0123456789abcdef";
-const keyId = "EXAMPLEKEY";
-const signingSecret = "synthetic-test-key-for-sigv4";
-const etag = "1f1b1e5989998d4c82c77d311f9e1fc2";
 const scope = { caller: "request", parentScopeId: "place" } as const;
 const bytes = 1_024;
 const largeBytes = 4_500_000;
 const attachment = (attachmentId: string, size = bytes) => ({ attachmentId, file: { kind: "photo", mime: "image/jpeg", bytes: size } });
 const requested = (attachmentId: string) => ({ attachmentId, uploadGeneration: 1 });
 const settling = (attachmentId: string) => ({ ...requested(attachmentId), kind: "single" });
-
-type ObjectMetadata = { key: string; size: number; etag: string; httpMetadata?: R2HTTPMetadata };
-type Upload = { key: string; uploadId: string; httpMetadata?: R2HTTPMetadata };
-class MemoryR2 {
-  readonly objects = new Map<string, ObjectMetadata>();
-  readonly uploads = new Map<string, Upload>();
-  readonly calls: string[] = [];
-  readonly deletions: string[][] = [];
-  failCompletionResponse = false;
-  blockHead: Promise<void> | undefined;
-  headStarted: (() => void) | undefined;
-
-  async head(key: string) {
-    this.calls.push("head");
-    this.headStarted?.();
-    await this.blockHead;
-    return this.objects.get(key) ?? null;
-  }
-
-  async createMultipartUpload(key: string, options: { httpMetadata: R2HTTPMetadata }) {
-    this.calls.push("create");
-    const uploadId = `upload+/${this.uploads.size + 1}=`;
-    this.uploads.set(uploadId, { key, uploadId, httpMetadata: options.httpMetadata });
-    return { key, uploadId };
-  }
-
-  resumeMultipartUpload(key: string, uploadId: string) {
-    return { complete: async (parts: R2UploadedPart[]) => {
-      this.calls.push("complete");
-      const upload = this.uploads.get(uploadId);
-      if (!upload || upload.key !== key || parts.length !== 1 || parts[0]?.etag !== etag || parts[0]?.partNumber !== 1) throw new Error("Invalid part");
-      this.uploads.delete(uploadId);
-      const object = { key, size: largeBytes, etag, httpMetadata: upload.httpMetadata };
-      this.objects.set(key, object);
-      if (this.failCompletionResponse) throw new Error("Response lost after commit");
-      return object;
-    } };
-  }
-
-  async delete(keys: string[]) {
-    this.calls.push("delete");
-    this.deletions.push(keys);
-    for (const key of keys) this.objects.delete(key);
-  }
-
-  put(grant: Extract<MediaUploadGrant, { kind: "single" }>, size = bytes) {
-    const key = new URL(grant.url).pathname.slice(`/${bucket}/`.length);
-    this.objects.set(key, { key, size, etag,
-      httpMetadata: { contentType: grant.headers["Content-Type"], cacheControl: grant.headers["Cache-Control"] } });
-  }
-}
 
 async function seed(db: TestD1, credentials: Record<"owner" | "visitor", string>) {
   const principals = await Promise.all(Object.entries(credentials).map(async ([id, secret]) => [id, await hashSessionCredential(secret)] as const));
@@ -106,8 +51,7 @@ async function fixture() {
   // Expose failure evidence without changing the production envelope.
   app.onError((error) => { throw error; });
   const r2 = new MemoryR2();
-  const env = { DB: db, EVIDENCE: r2 as unknown as R2Bucket, R2_ACCOUNT_ID: account, R2_EVIDENCE_BUCKET: bucket,
-    R2_ACCESS_KEY_ID: keyId, R2_SECRET_ACCESS_KEY: signingSecret } as Bindings;
+  const env = { DB: db, EVIDENCE: r2.binding, OTP_HMAC_KEY: "a-test-only-file-signing-key-of-32-bytes" } as Bindings;
   const credentials = { owner: "A".repeat(43), visitor: `${"B".repeat(42)}A` };
   try { await seed(db, credentials); } catch (error) { db.close(); throw error; }
   const clock = spyOn(Date, "now").mockReturnValue(now);
@@ -127,7 +71,12 @@ async function fixture() {
     expect(r2.calls.slice(objects)).toEqual(operations);
     return response;
   }
-  return { db, r2, env, clock, request, call, close() { db.close(); clock.mockRestore(); } };
+  const send = async (url: string, init?: RequestInit) => app.request(url, init, env);
+  async function upload(grant: MediaUploadGrant, content = new Uint8Array(bytes).fill(7)) {
+    if (grant.kind !== "single") throw new Error("Expected one PUT");
+    return send(grant.url, { method: "PUT", body: content, headers: { ...grant.headers, "Content-Length": String(content.byteLength) } });
+  }
+  return { db, r2, env, clock, request, call, send, upload, close() { db.close(); clock.mockRestore(); } };
 }
 
 type Fixture = Awaited<ReturnType<typeof fixture>>;
@@ -141,51 +90,39 @@ const settleResult = resultSchema(settleMediaRoute.output);
 const readResult = resultSchema(createMediaReadGrantsRoute.output);
 const recoverResult = resultSchema(recoverMediaRoute.output);
 
-async function firstGrant(f: Fixture, id: string) {
-  const outcome = grantResult.parse((await f.call("/grants", { stageId: "draft", scope, files: [attachment(id)] }, 1)).json);
-  if (!outcome.ok || outcome.data.grants[0]?.state !== "uploading" || outcome.data.grants[0].grant.kind !== "single") throw new Error("Missing grant");
+async function firstGrant(f: Fixture, id: string, size = bytes) {
+  const outcome = grantResult.parse((await f.call("/grants", { stageId: "draft", scope, files: [attachment(id, size)] }, 1)).json);
+  if (!outcome.ok || outcome.data.grants[0]?.state !== "uploading") throw new Error("Missing grant");
   return outcome.data.grants[0].grant;
 }
 
-function assertPutVector(grant: Extract<MediaUploadGrant, { kind: "single" }>) {
-  // Independent SigV4 vector: explicit canonical fields and Bun's HMAC rather
-  // than the production code's header, URI, query or Web Crypto helpers.
-  const url = new URL(grant.url);
-  expect(url.host).toBe("0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com");
-  expect(url.pathname).toMatch(/^\/evidence-fixture\/evidence\/[a-f0-9]{32}$/);
-  expect(grant).toMatchObject({ method: "PUT", expiresAt: now + 600_000,
-    headers: { "If-None-Match": "*", "Content-Type": "image/jpeg", "Cache-Control": "private, no-store" } });
-  const query = "X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD"
-    + "&X-Amz-Credential=EXAMPLEKEY%2F20261124%2Fauto%2Fs3%2Faws4_request&X-Amz-Date=20261124T120000Z&X-Amz-Expires=600"
-    + "&X-Amz-SignedHeaders=cache-control%3Bcontent-length%3Bcontent-type%3Bhost%3Bif-none-match";
-  const canonical = `PUT\n${url.pathname}\n${query}\ncache-control:private, no-store\ncontent-length:1024\ncontent-type:image/jpeg\n`
-    + "host:0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com\nif-none-match:*\n\n"
-    + "cache-control;content-length;content-type;host;if-none-match\nUNSIGNED-PAYLOAD";
-  const digest = new Bun.CryptoHasher("sha256").update(canonical).digest("hex");
-  const stringToSign = `AWS4-HMAC-SHA256\n20261124T120000Z\n20261124/auto/s3/aws4_request\n${digest}`;
-  const date = new Bun.CryptoHasher("sha256", `AWS4${signingSecret}`).update("20261124").digest();
-  const region = new Bun.CryptoHasher("sha256", date).update("auto").digest();
-  const service = new Bun.CryptoHasher("sha256", region).update("s3").digest();
-  const key = new Bun.CryptoHasher("sha256", service).update("aws4_request").digest();
-  const signature = new Bun.CryptoHasher("sha256", key).update(stringToSign).digest("hex");
-  expect(url.search.slice(1)).toBe(`${query}&X-Amz-Signature=${signature}`);
+async function linkedPhoto(f: Fixture, content: Uint8Array<ArrayBuffer>) {
+  expect((await f.upload(await firstGrant(f, "photo", content.byteLength), content)).status).toBe(200);
+  await f.call("/settle", { stageId: "draft", files: [settling("photo")] }, 2, ["head"]);
+  await f.db.prepare("INSERT INTO request_attachments VALUES ('job', 'photo')").run();
+  const read = { scope: { caller: "request", parentScopeId: "job" }, attachmentIds: ["photo"] };
+  const result = readResult.parse((await f.call("/read-grants", read, 1)).json);
+  if (!result.ok || result.data.grants[0]?.state !== "ready") throw new Error("No read grant");
+  return result.data.grants[0];
 }
 
-test("conditional small PUTs, batched settle, ready skip, and current exact-link read grants", () => withFixture(async (f) => {
+test("one PUT per file, batched settle, ready skip, and current exact-link read grants", () => withFixture(async (f) => {
   const primary = await firstGrant(f, "primary");
-  assertPutVector(primary);
-  f.r2.put(primary);
+  if (primary.kind !== "single") throw new Error("Expected one PUT");
+  expect(primary.url).toMatch(/^https:\/\/plannearby\.test\/api\/v1\/media\/evidence\/[0-9a-f]{32}\?/);
+  expect(primary).toMatchObject({ method: "PUT", expiresAt: now + 600_000,
+    headers: { "If-None-Match": "*", "Content-Type": "image/jpeg", "Cache-Control": "private, no-store" } });
+  expect((await f.upload(primary)).status).toBe(200);
   const file = { ...attachment("primary"), refresh: { uploadGeneration: 1 } };
-  f.clock.mockReturnValue(now + 10_000);
-  const refresh = await f.call("/grants", { stageId: "draft", scope, files: [file] }, 1);
-  expect(refresh.json).toMatchObject({ data: { grants: [{ grant: primary }] } });
-  f.clock.mockReturnValue(now + 600_000);
-  const expired = await f.call("/grants", { stageId: "draft", scope, files: [file] }, 1);
-  expect(expired.json).toMatchObject({ data: { grants: [{ grant: { expiresAt: now + 1_200_000 } }] } });
+  for (const later of [599_000, 600_000]) {
+    f.clock.mockReturnValue(now + later);
+    expect((await f.call("/grants", { stageId: "draft", scope, files: [file] }, 1)).json)
+      .toMatchObject({ data: { grants: [{ grant: { expiresAt: now + later + 600_000 } }] } });
+  }
 
   const second = await firstGrant(f, "second");
   await firstGrant(f, "unready");
-  f.r2.put(second);
+  await f.upload(second);
   const files = [settling("primary"), settling("second")];
   const settled = settleResult.parse((await f.call("/settle", { stageId: "draft", files }, 2, ["head", "head"])).json);
   const acknowledgements = ["primary", "second"].map((id) => ({ ...requested(id), state: "ready" }));
@@ -197,7 +134,6 @@ test("conditional small PUTs, batched settle, ready skip, and current exact-link
   if (!result.ok || result.data.grants[0]?.state !== "ready") throw new Error("No read grant");
   expect(result.data.grants).toEqual([expect.objectContaining({ state: "ready", method: "GET", attachmentId: "primary" }),
     { state: "unavailable", attachmentId: "second" }, { state: "unavailable", attachmentId: "unready" }]);
-  expect(new URL(result.data.grants[0].url).searchParams.get("X-Amz-SignedHeaders")).toBe("host");
   expect((await f.call("/read-grants", read, 1, [], "visitor")).json).toMatchObject({ data: { grants: read.attachmentIds.map((attachmentId) => ({ attachmentId, state: "unavailable" })) } });
   expect((await f.call("/read-grants", { ...read, scope: { caller: "request", parentScopeId: "other-job" } }, 1)).json)
     .toMatchObject({ data: { grants: read.attachmentIds.map((attachmentId) => ({ attachmentId, state: "unavailable" })) } });
@@ -213,12 +149,14 @@ test("the voice reservation caps bytes at a 90-second device recording budget, r
   expect((await f.call("/grants", voice(mediaLimits.voiceBytes + 1), 0)).json)
     .toMatchObject({ ok: false, error: { code: "VALIDATION_FAILED" } });
   const granted = grantResult.parse((await f.call("/grants", voice(mediaLimits.voiceBytes), 1)).json);
-  if (!granted.ok || granted.data.grants[0]?.state !== "uploading" || granted.data.grants[0].grant.kind !== "single") {
+  if (!granted.ok || granted.data.grants[0]?.state !== "uploading") {
     throw new Error("Missing voice grant");
   }
   const { grant } = granted.data.grants[0];
-  expect(grant.headers["Content-Type"]).toBe("audio/mp4");
-  f.r2.put(grant, mediaLimits.voiceBytes + 1);
+  if (grant.kind !== "single") throw new Error("Expected one PUT");
+  expect((await f.upload(grant, new Uint8Array(mediaLimits.voiceBytes + 1))).status).toBe(403);
+  await f.r2.put(new URL(grant.url).pathname.slice("/api/v1/media/".length), new Uint8Array(mediaLimits.voiceBytes + 1),
+    { httpMetadata: { contentType: "audio/mp4", cacheControl: "private, no-store" } });
   expect((await f.call("/settle", { stageId: "voice-draft", files: [settling("voice")] }, 2, ["head"])).json)
     .toMatchObject({ data: { acknowledgements: [{ state: "rejected" }] } });
 }));
@@ -226,7 +164,7 @@ test("the voice reservation caps bytes at a 90-second device recording budget, r
 test("request media signatures cannot outlive either the handoff or the recipient's intake grant", () => withFixture(async (f) => {
   const handoffEnds = now + 65_000;
   const grantEnds = now + 23_000;
-  f.r2.put(await firstGrant(f, "handoff-photo"));
+  await f.upload(await firstGrant(f, "handoff-photo"));
   await f.call("/settle", { stageId: "draft", files: [settling("handoff-photo")] }, 2, ["head"]);
   await f.db.batch([
     f.db.prepare("INSERT INTO request_attachments VALUES ('job', 'handoff-photo')"),
@@ -250,59 +188,132 @@ test("request media signatures cannot outlive either the handoff or the recipien
     const body = readResult.parse((await read()).json);
     expect(body).toMatchObject({ data: { grants: [{ state: "ready", expiresAt }] } });
     if (!body.ok || body.data.grants[0]?.state !== "ready") throw new Error("Missing handoff media grant");
-    expect(new URL(body.data.grants[0].url).searchParams.get("X-Amz-Expires")).toBe(String((expiresAt - now) / 1_000));
+    f.clock.mockReturnValue(expiresAt - 1);
+    expect((await f.send(body.data.grants[0].url)).status).toBe(200);
+    f.clock.mockReturnValue(expiresAt);
+    expect((await f.send(body.data.grants[0].url)).status).toBe(403);
+    f.clock.mockReturnValue(now);
   }
   f.clock.mockReturnValue(grantEnds);
   expect((await read()).json).toMatchObject({ data: { grants: [{ state: "unavailable" }] } });
 }));
 
-test("multipart keeps sessions, lists only a known upload, and recovers a lost completion without repeating it", () => withFixture(async (f) => {
-  const body = { stageId: "draft", scope, files: [attachment("clip-a", largeBytes), attachment("clip-b", largeBytes)] };
-  const first = grantResult.parse((await f.call("/grants", body, 2, ["create", "create"])).json);
-  if (!first.ok || first.data.grants[0]?.state !== "uploading" || first.data.grants[0].grant.kind !== "multipart") throw new Error("No multipart grant");
-  const [part] = first.data.grants[0].grant.parts;
-  expect(part).toMatchObject({ partNumber: 1, offset: 0, bytes: largeBytes });
-  const url = new URL(part!.url);
-  const uploadId = url.searchParams.get("uploadId");
-  expect(uploadId).toBe("upload+/1=");
-  expect(url.searchParams.get("X-Amz-SignedHeaders")).toBe("content-length;host");
-  expect(grantResult.parse((await f.call("/grants", body, 1)).json)).toMatchObject({ data: first.data });
+test("an altered, expired or misused file URL is refused before D1 and R2", () => withFixture(async (f) => {
+  const grant = await firstGrant(f, "waiting");
+  const { url: readUrl } = await linkedPhoto(f, new Uint8Array(bytes).fill(7));
+  if (grant.kind !== "single") throw new Error("Expected one PUT");
+  const put = { method: "PUT", headers: { ...grant.headers, "Content-Length": String(bytes) } };
+  const refused = async (url: string, init: RequestInit = {}) => {
+    const calls = f.r2.calls.length, d1 = { ...f.db.calls };
+    const response = await f.send(url, init.method === "PUT" ? { body: new Uint8Array(bytes), ...init } : init);
+    expect({ url, init, status: response.status, body: await response.text() }).toEqual({ url, init, status: 403, body: "" });
+    expect(f.r2.calls.length).toBe(calls);
+    expect(f.db.calls).toEqual(d1);
+  };
+  for (const [url, init] of [[grant.url, put], [readUrl, {}]] as const) {
+    const { pathname, searchParams } = new URL(url);
+    const bump = (name: string) => url.replace(`&${name}=${searchParams.get(name)}`, `&${name}=${Number(searchParams.get(name)) + 1}`);
+    const name = pathname.slice(-32);
+    const signature = searchParams.get("s")!;
+    const altered = [url.replace("image/jpeg", "image/png"), url.replace("image/jpeg", "text/html"), url.replace("image/jpeg", "image%2Fjpeg"),
+      bump("n"), bump("e"), url.replace(name, (name.startsWith("0") ? "1" : "0") + name.slice(1)), url.replace(name, "x"),
+      url.replace(signature, (signature.startsWith("A") ? "B" : "A") + signature.slice(1)), url.replace(signature, ""), url.slice(0, -1),
+      `${url}=`, `${url}&t=image/png`, url.replace("?", "?t=image/png&"), url.split("?")[0]!];
+    expect(new Set([url, ...altered]).size).toBe(altered.length + 1);
+    for (const next of altered) await refused(next, init);
+  }
+  for (const method of ["GET", "HEAD", "POST", "DELETE", "OPTIONS"]) await refused(grant.url, { method });
+  for (const method of ["HEAD", "POST", "DELETE", "OPTIONS"]) await refused(readUrl, { method });
+  await refused(readUrl, put);
+  const { "Content-Type": type, "Content-Length": length, ...rest } = put.headers;
+  for (const headers of [{ ...put.headers, "Content-Type": "text/html" }, { ...rest, "Content-Length": length },
+    { ...put.headers, "Content-Length": String(bytes + 1) }, { ...rest, "Content-Type": type }]) await refused(grant.url, { ...put, headers });
+  await refused(grant.url, { ...put, body: null });
+  f.clock.mockReturnValue(grant.expiresAt);
+  await refused(grant.url, put);
+  await refused(readUrl);
+}));
 
-  const list = spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-    expect(init?.redirect).toBe("manual");
-    const partListUrl = new URL(String(input));
-    expect(partListUrl.pathname).toBe(url.pathname);
-    expect(partListUrl.searchParams.get("uploadId")).toBe(uploadId);
-    expect(partListUrl.searchParams.get("max-parts")).toBe("20");
-    return new Response(`<ListPartsResult><IsTruncated>false</IsTruncated><Part><PartNumber>1</PartNumber><ETag>&quot;${etag}&quot;</ETag><Size>${largeBytes}</Size></Part></ListPartsResult>`);
-  });
-  try {
-    const partRecovery = recoverResult.parse((await f.call("/recover", { stageId: "draft", files: [{ ...requested("clip-a"), unknown: "parts" }] }, 1)).json);
-    expect(partRecovery).toMatchObject({ ok: true, data: { files: [{ state: "uploading", transfer: {
-      kind: "multipart", completedParts: [{ partNumber: 1, etag }], missingPartNumbers: [],
-    } }] } });
-    expect(list).toHaveBeenCalledTimes(1);
-  } finally { list.mockRestore(); }
+test("replaying an upload URL keeps the first bytes, and a loop on it is stopped before R2", () => withFixture(async (f) => {
+  const grant = await firstGrant(f, "once");
+  expect((await f.upload(grant)).status).toBe(200);
+  expect((await f.upload(grant, new Uint8Array(bytes).fill(9))).status).toBe(412);
+  expect([...f.r2.objects.values()].map((stored) => stored.bytes)).toEqual([new Uint8Array(bytes).fill(7)]);
+  f.r2.put = async () => { throw new Error("R2 is down"); };
+  expect((await f.upload(grant)).status).toBe(503);
 
-  f.r2.failCompletionResponse = true;
-  const files = [{ ...requested("clip-a"), kind: "multipart", parts: [{ partNumber: 1, etag: `"${etag}"` }] }];
-  expect((await f.call("/settle", { stageId: "draft", files }, 1, ["complete"])).json)
+  const config = Bun.JSONC.parse(await Bun.file(new URL("../wrangler.jsonc", import.meta.url)).text()) as
+    Record<"r2_buckets", unknown> & { env: { production: Record<"r2_buckets", unknown> } };
+  expect(config.env.production.r2_buckets).toEqual(config.r2_buckets); // Wrangler does not inherit it.
+  const keys: string[] = [];
+  f.env.MEDIA_UPLOAD_LIMIT = { async limit({ key }) { keys.push(key); return { success: false }; } };
+  expect((await f.upload(grant)).status).toBe(429);
+  expect(keys).toEqual([...f.r2.objects.keys()]);
+}));
+
+test("a file is served whole or by range, only as its own type and never as a document", () => withFixture(async (f) => {
+  const content = Uint8Array.from({ length: bytes }, (_, i) => i % 251);
+  const { url } = await linkedPhoto(f, content);
+  const get = async (range?: string) => {
+    const calls = f.r2.calls.length, d1 = { ...f.db.calls };
+    const response = await f.send(url, range === undefined ? {} : { headers: { Range: range } });
+    expect(f.db.calls).toEqual(d1);
+    expect(Object.fromEntries(response.headers)).toMatchObject({
+      "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; sandbox", "referrer-policy": "no-referrer",
+      "cross-origin-resource-policy": "same-origin", "cache-control": "private, no-store", "accept-ranges": "bytes",
+    });
+    return { response, reads: f.r2.calls.length - calls, body: new Uint8Array(await response.arrayBuffer()) };
+  };
+  for (const range of [undefined, "bytes=5-2", "bytes=-", "bytes=0-1,4-5", "items=0-1"]) {
+    const { response, body } = await get(range);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Type")).toBe("image/jpeg");
+    expect(response.headers.get("Content-Length")).toBe(String(bytes));
+    expect(body).toEqual(content);
+  }
+  for (const [range, first, last] of [["bytes=0-1", 0, 1], ["bytes=1000-", 1_000, 1_023], ["bytes=-24", 1_000, 1_023],
+    ["bytes=1000-9999", 1_000, 1_023], ["bytes=-9999", 0, 1_023], ["bytes=1023-1023", 1_023, 1_023]] as const) {
+    const { response, body } = await get(range);
+    expect(response.status).toBe(206);
+    expect(response.headers.get("Content-Range")).toBe(`bytes ${first}-${last}/${bytes}`);
+    expect(response.headers.get("Content-Length")).toBe(String(last - first + 1));
+    expect(body).toEqual(content.slice(first, last + 1));
+  }
+  for (const range of ["bytes=1024-", "bytes=1024-2000", "bytes=-0"]) {
+    const { response, reads } = await get(range);
+    expect([response.status, response.headers.get("Content-Range"), reads]).toEqual([416, `bytes */${bytes}`, 0]);
+  }
+  f.r2.objects.clear();
+  expect((await get()).response.status).toBe(404);
+}));
+
+test("a photo over 4 MiB takes one PUT and recovers whatever the installed app says is unknown", () => withFixture(async (f) => {
+  const grant = await firstGrant(f, "large", largeBytes);
+  const { head } = f.r2;
+  f.r2.head = async () => { throw new Error("R2 is down"); };
+  expect((await f.upload(grant, new Uint8Array(largeBytes))).status).toBe(200);
+  expect((await f.call("/settle", { stageId: "draft", files: [settling("large")] }, 1)).json)
     .toMatchObject({ data: { acknowledgements: [{ state: "verifying" }] } });
-  expect((await f.call("/settle", { stageId: "draft", files }, 1)).json)
-    .toMatchObject({ data: { acknowledgements: [{ state: "verifying" }] } });
+  f.r2.head = head;
   f.clock.mockReturnValue(now + 125_000);
-  const unknown = { stageId: "draft", files: [{ ...requested("clip-a"), unknown: "completion" }] };
-  expect((await f.call("/recover", unknown, 2, ["head"])).json).toMatchObject({ data: { files: [{ state: "ready" }] } });
-  expect((await f.call("/recover", unknown, 1)).json).toMatchObject({ data: { files: [{ state: "ready" }] } });
-  expect((await f.call("/settle", { stageId: "draft", files }, 1)).json).toMatchObject({ data: { acknowledgements: [{ state: "ready" }] } });
+  const recover = async (unknown: string, batches: number, operations: string[] = []) => recoverResult.parse((await f.call("/recover",
+    { stageId: "draft", files: [{ ...requested("large"), unknown }] }, batches, operations)).json);
+  expect(await recover("completion", 2, ["head"])).toMatchObject({ data: { files: [{ state: "ready" }] } });
+  for (const unknown of ["put", "parts", "completion"]) {
+    expect(await recover(unknown, 1)).toMatchObject({ data: { files: [{ state: "ready" }] } });
+  }
 }));
 
 test("settle claims once even when two requests share the same clock", () => withFixture(async (f) => {
-  f.r2.put(await firstGrant(f, "pending"));
+  await f.upload(await firstGrant(f, "pending"));
   const entered = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
-  f.r2.blockHead = release.promise;
-  f.r2.headStarted = entered.resolve;
+  const { head } = f.r2;
+  f.r2.head = async (key) => {
+    entered.resolve();
+    await release.promise;
+    return head.call(f.r2, key);
+  };
   const body = { stageId: "draft", files: [settling("pending")] };
   const first = f.request("/settle", body);
   await Promise.race([entered.promise, first.then(() => { throw new Error("No claim"); })]);
@@ -310,12 +321,12 @@ test("settle claims once even when two requests share the same clock", () => wit
     expect((await f.call("/settle", body, 1)).json).toMatchObject({ data: { acknowledgements: [{ state: "verifying" }] } });
   } finally { release.resolve(); }
   expect((await first).json).toMatchObject({ data: { acknowledgements: [{ state: "ready" }] } });
-  expect(f.r2.calls).toEqual(["head"]);
+  expect(f.r2.calls).toEqual(["put", "head"]);
 }));
 
 test("retention expires unattached uploads and a withdrawn request's released files, never a record's media or a held file", () => withFixture(async (f) => {
   const ids = ["unlinked", "kept", "scheduled", "released", "held"];
-  for (const id of ids) f.r2.put(await firstGrant(f, id));
+  for (const id of ids) await f.upload(await firstGrant(f, id));
   await f.call("/settle", { stageId: "draft", files: ids.map(settling) }, 2, ids.map(() => "head"));
   await f.db.batch([
     f.db.prepare("INSERT INTO request_attachments VALUES ('job', 'kept'), ('job', 'scheduled')"),
@@ -339,12 +350,13 @@ test("retention expires unattached uploads and a withdrawn request's released fi
   expect(f.r2.deletions).toHaveLength(1);
 }));
 
-test("without a bucket binding, grants, settle, recover and the sweep answer without spending a D1 call", () => withFixture(async (f) => {
+test("without a bucket binding, every media route and the sweep answer without spending a D1 call", () => withFixture(async (f) => {
   delete f.env.EVIDENCE;
   const settle = { stageId: "draft", files: [settling("absent")] };
   const recover = { stageId: "draft", files: [{ ...requested("absent"), unknown: "put" }] };
   for (const [path, body] of [["/grants", { stageId: "draft", scope, files: [attachment("absent")] }],
-    ["/settle", settle], ["/recover", recover]] as const) {
+    ["/settle", settle], ["/recover", recover],
+    ["/read-grants", { scope, attachmentIds: ["absent"] }]] as const) {
     expect((await f.call(path, body, 0)).status).toBe(503);
   }
   const before = { ...f.db.calls };
@@ -354,7 +366,7 @@ test("without a bucket binding, grants, settle, recover and the sweep answer wit
 
 test("closing a job schedules no deletion: the media stays readable and the sweep leaves it", () => withFixture(async (f) => {
   const far = now + 400 * 86_400_000;
-  f.r2.put(await firstGrant(f, "linked"));
+  await f.upload(await firstGrant(f, "linked"));
   await f.call("/settle", { stageId: "draft", files: [settling("linked")] }, 2, ["head"]);
   await f.db.batch([
     f.db.prepare("INSERT INTO request_attachments VALUES ('job', 'linked')"),
@@ -377,7 +389,7 @@ test("closing a job schedules no deletion: the media stays readable and the swee
 
 test("an attachment shared by two jobs keeps every link when both close", () => withFixture(async (f) => {
   const far = now + 400 * 86_400_000;
-  f.r2.put(await firstGrant(f, "reused"));
+  await f.upload(await firstGrant(f, "reused"));
   await f.call("/settle", { stageId: "draft", files: [settling("reused")] }, 2, ["head"]);
   await f.db.batch([
     f.db.prepare("INSERT INTO request_attachments VALUES ('job', 'reused')"),
@@ -451,8 +463,8 @@ test("chat grants require current send authority and do not bypass entry history
   const body = { stageId: "chat-draft", scope: { caller: "chat", parentScopeId: "thread" }, files: [attachment("entry-photo")] };
   expect((await f.call("/grants", body, 1, [], "visitor")).status).toBe(404);
   const upload = grantResult.parse((await f.call("/grants", body, 1)).json);
-  if (!upload.ok || upload.data.grants[0]?.state !== "uploading" || upload.data.grants[0].grant.kind !== "single") throw new Error("Missing chat grant");
-  f.r2.put(upload.data.grants[0].grant);
+  if (!upload.ok || upload.data.grants[0]?.state !== "uploading") throw new Error("Missing chat grant");
+  await f.upload(upload.data.grants[0].grant);
   await f.call("/settle", { stageId: "chat-draft", files: [settling("entry-photo")] }, 2, ["head"]);
   await f.db.prepare("INSERT INTO entry_attachments VALUES ('old-entry', 'entry-photo'), ('new-entry', 'entry-photo')").run();
   const read = (entry: string) => f.call("/read-grants", { scope: { caller: "chat", parentScopeId: entry }, attachmentIds: ["entry-photo"] }, 1);
@@ -474,7 +486,7 @@ test("a missing PUT spends no result batch on settle and can be recovered only f
   expect((await f.call("/recover", body, 2, ["head"])).json).toMatchObject({
     data: { files: [{ state: "uploading", transfer: { kind: "single", object: "missing" } }] },
   });
-  f.r2.put(grant);
+  await f.upload(grant);
   expect((await f.call("/recover", body, 2, ["head"])).json).toMatchObject({ data: { files: [{ state: "ready" }] } });
 }));
 
@@ -494,8 +506,8 @@ test("commercial evidence can be staged and settled against the accountable job 
     expect((await f.call("/grants", body, 1)).status).toBe(404);
     expect((await f.call("/grants", { ...body, scope: { caller, parentScopeId: "other-job" } }, 1, [], "visitor")).status).toBe(404);
     const result = grantResult.parse((await f.call("/grants", body, 1, [], "visitor")).json);
-    if (!result.ok || result.data.grants[0]?.state !== "uploading" || result.data.grants[0].grant.kind !== "single") throw new Error("Missing commercial grant");
-    f.r2.put(result.data.grants[0].grant);
+    if (!result.ok || result.data.grants[0]?.state !== "uploading") throw new Error("Missing commercial grant");
+    await f.upload(result.data.grants[0].grant);
     const settled = await f.call("/settle", { stageId: body.stageId, files: [settling(id)] }, 2, ["head"], "visitor");
     expect(settled.json).toMatchObject({ data: { acknowledgements: [{ attachmentId: id, state: "ready" }] } });
   }

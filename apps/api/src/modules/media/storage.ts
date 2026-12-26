@@ -12,8 +12,6 @@ export type SettleInput = RouteResponse<typeof settleMediaRoute.input>["body"];
 export type RecoverInput = RouteResponse<typeof recoverMediaRoute.input>["body"];
 export const stageLifetime = 7 * 86_400_000;
 export const claimLifetime = 120_000;
-export const partBytes = 5 * 1024 * 1024; // R2 minimum size for every non-final part.
-export const singleBytes = 4 * 1024 * 1024;
 
 export interface AttachmentRow {
   id: string;
@@ -22,7 +20,6 @@ export interface AttachmentRow {
   mime: string;
   bytes: number;
   duration_ms: number | null;
-  r2_upload_id: string | null;
   state: AttachmentState;
   lease_until: number | null;
   expires_at: number;
@@ -46,12 +43,12 @@ const visibleState = (row: string, expiry: string) => `CASE WHEN (${row}.delete_
   THEN 'expired' ELSE ${row}.state END AS state`;
 
 const reservationColumns = (row: string) => `${row}.id, ${row}.object_key, ${row}.upload_generation, ${row}.mime, ${row}.bytes,
-  ${row}.duration_ms, ${row}.r2_upload_id, ${row}.lease_until`;
+  ${row}.duration_ms, ${row}.lease_until`;
 
 export async function reserve(ctx: RequestScope, session: SessionAccess, { stageId, scope, files }: GrantInput) {
   const { caller, parentScopeId } = scope;
   const access = mediaActor(session, ctx.now, caller === "chat" ? { sql: "t.id = ?", values: [parentScopeId] } : undefined);
-  const base = `${access.sql}, media_target(id, caller, parent, stage_expiry, claim) AS (VALUES (?, ?, ?, ?, ?)),
+  const base = `${access.sql}, media_target(id, caller, parent, stage_expiry) AS (VALUES (?, ?, ?, ?)),
     authorized AS MATERIALIZED (
       SELECT i.*, scope.context_id, scope.account_id, scope.session_expires_at FROM media_target i CROSS JOIN media_actor scope
       WHERE ${uploadAllowed("i.parent", caller)}
@@ -64,7 +61,7 @@ export async function reserve(ctx: RequestScope, session: SessionAccess, { stage
       WHERE (s.id IS NULL OR (s.context_id = i.context_id AND s.caller = i.caller AND s.parent_scope_id = i.parent
         AND s.created_at <= ${at}))
     )`;
-  const params = [...access.params, stageId, caller, parentScopeId, ctx.now + stageLifetime, ctx.now + claimLifetime, JSON.stringify(files)];
+  const params = [...access.params, stageId, caller, parentScopeId, ctx.now + stageLifetime, JSON.stringify(files)];
   // Validate the whole batch before allocating any new object key. Existing IDs
   // must belong to this draft and match its immutable file shape and generation.
   const eligible = `${base}, eligible AS MATERIALIZED (
@@ -103,33 +100,23 @@ export async function reserve(ctx: RequestScope, session: SessionAccess, { stage
         ) <= ${mediaLimits.pendingBytes}))
   )`;
   const db = ctx.binding;
-  const [status, , claims, found] = await db.batch<Status | ClaimRow | AttachmentRow>([
+  const [status, , , found] = await db.batch<Status | AttachmentRow>([
     statement(db, { sql: `${base}
       SELECT EXISTS (SELECT 1 FROM acting_session) AS signed_in, EXISTS (SELECT 1 FROM allowed) AS in_scope`, params }),
     statement(db, { sql: `${totals}
       INSERT INTO media_stages (id, context_id, caller, parent_scope_id, created_at, expires_at)
       SELECT i.id, i.context_id, i.caller, i.parent, ${at}, i.expires_at FROM within_caps i WHERE 1 ON CONFLICT(id) DO NOTHING`, params }),
     statement(db, { sql: `${totals}
-      INSERT INTO attachments (id, stage_id, object_key, mime, bytes, duration_ms, state, lease_until, retention_class, created_at)
-      SELECT f.id, i.id, 'evidence/' || lower(hex(randomblob(16))), f.mime, f.bytes, f.duration_ms,
-        CASE WHEN f.bytes > ${singleBytes} THEN 'preparing' ELSE 'uploading' END,
-        CASE WHEN f.bytes > ${singleBytes} THEN i.claim END, 'unlinked', ${at}
-      FROM within_caps i CROSS JOIN requested f
-      LEFT JOIN attachments a ON a.id = f.id
-      WHERE a.id IS NULL OR (a.state = 'preparing' AND a.lease_until <= ${at} AND a.r2_upload_id IS NULL
-        AND (a.delete_after IS NULL OR a.delete_after > ${at}))
-      ON CONFLICT(id) DO UPDATE SET object_key = excluded.object_key, upload_generation = attachments.upload_generation + 1,
-        lease_until = excluded.lease_until
-      RETURNING id, state`, params }),
+      INSERT INTO attachments (id, stage_id, object_key, mime, bytes, duration_ms, state, retention_class, created_at)
+      SELECT f.id, i.id, 'evidence/' || lower(hex(randomblob(16))), f.mime, f.bytes, f.duration_ms, 'uploading', 'unlinked', ${at}
+      FROM within_caps i CROSS JOIN new_files f`, params }),
     statement(db, { sql: `${base}
       SELECT ${reservationColumns("a")}, i.expires_at, i.session_expires_at, ${visibleState("a", "i.expires_at")}
       FROM allowed i JOIN attachments a ON a.stage_id = i.id
       JOIN requested f ON f.id = a.id AND a.mime = f.mime AND a.bytes = f.bytes AND a.duration_ms IS f.duration_ms`, params }),
   ]);
-  const rows = found!.results as AttachmentRow[];
-  const newClaims = new Set((claims!.results as ClaimRow[]).filter((row) => row.state === "preparing").map((row) => row.id));
   // Read scope and existence in the same initial batch, including the 0-row case.
-  return { status: status!.results[0] as Status, rows, newClaims };
+  return { status: status!.results[0] as Status, rows: found!.results as AttachmentRow[] };
 }
 
 const fileCap = {
@@ -152,19 +139,13 @@ const ownedRows = `SELECT a.*, s.expires_at, s.session_expires_at FROM allowed s
 
 export async function claim(ctx: RequestScope, access: SessionAccess, files: SettleInput["files"] | RecoverInput["files"], mode: "settle" | "recover") {
   const base = `${access.sql}, requested AS MATERIALIZED (
-    SELECT value ->> 'attachmentId' AS id, value ->> 'uploadGeneration' AS generation, value ->> 'kind' AS kind,
-      json_array_length(value, '$.parts') AS part_count, (SELECT max(value ->> 'partNumber') FROM json_each(f.value, '$.parts')) AS last_part,
-      value ->> 'unknown' AS probe FROM json_each(?) f
+    SELECT value ->> 'attachmentId' AS id, value ->> 'uploadGeneration' AS generation FROM json_each(?)
   ), selected AS MATERIALIZED (
     ${ownedRows} JOIN requested f ON f.id = a.id AND f.generation = a.upload_generation
-    WHERE ${mode === "settle" ? `((f.kind = 'single' AND a.bytes <= ${singleBytes}) OR (
-      f.kind = 'multipart' AND a.bytes > ${singleBytes} AND f.part_count = (a.bytes + ${partBytes} - 1) / ${partBytes}
-      AND f.last_part = f.part_count))` : `((f.probe = 'put' AND a.bytes <= ${singleBytes}) OR (
-      f.probe IN ('parts', 'completion') AND a.bytes > ${singleBytes}))`}
   )`;
   const params = [...access.params, JSON.stringify(files)];
-  const transition = mode === "settle" ? `a.state = 'uploading' AND (a.bytes <= ${singleBytes} OR a.r2_upload_id IS NOT NULL)`
-    : `(f.probe = 'put' AND a.state = 'uploading' OR (f.probe IN ('put', 'completion') AND a.state = 'verifying' AND a.lease_until <= ${at}))`;
+  const transition = mode === "settle" ? "a.state = 'uploading'"
+    : `a.state = 'uploading' OR (a.state = 'verifying' AND a.lease_until <= ${at})`;
   const db = ctx.binding;
   const [status, claimed, selected] = await db.batch<Status | ClaimRow | AttachmentRow>([
     statement(db, { sql: `${access.sql}
@@ -186,18 +167,17 @@ export interface MediaResult {
   upload_generation: number;
   state: "uploading" | "ready" | "rejected";
   etag?: string;
-  uploadId?: string;
 }
 
-export async function saveResults(ctx: RequestScope, access: SessionAccess, from: "preparing" | "verifying", results: MediaResult[]) {
+export async function saveResults(ctx: RequestScope, access: SessionAccess, results: MediaResult[]) {
   if (!results.length) return new Map<string, AttachmentState>();
   const [batch] = await ctx.binding.batch<ClaimRow>([statement(ctx.binding, { sql: `${access.sql}, result_rows AS MATERIALIZED (
       SELECT value ->> 'id' AS id, value ->> 'upload_generation' AS generation, value ->> 'state' AS state,
-        value ->> 'etag' AS etag, value ->> 'uploadId' AS upload_id FROM json_each(?)
+        value ->> 'etag' AS etag FROM json_each(?)
     )
     UPDATE attachments AS a SET state = r.state, lease_until = NULL,
-      r2_upload_id = coalesce(r.upload_id, a.r2_upload_id), etag = coalesce(r.etag, a.etag)
-    FROM result_rows r WHERE r.id = a.id AND r.generation = a.upload_generation AND a.state = '${from}' AND a.lease_until = ?
+      etag = coalesce(r.etag, a.etag)
+    FROM result_rows r WHERE r.id = a.id AND r.generation = a.upload_generation AND a.state = 'verifying' AND a.lease_until = ?
       AND (a.delete_after IS NULL OR a.delete_after > ${at})
       AND EXISTS (SELECT 1 FROM allowed s WHERE s.id = a.stage_id AND s.expires_at > ${at})
     RETURNING id, state`, params: [...access.params, JSON.stringify(results), ctx.now + claimLifetime] })]);

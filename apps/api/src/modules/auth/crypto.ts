@@ -41,14 +41,21 @@ function cachedKey(cache: Map<string, Promise<CryptoKey>>, secret: string, facto
 export async function loadOtpKey(secret?: string): Promise<CryptoKey | null> {
   if (!secret || secret.length < 32) return null;
   return cachedKey(otpKeys, secret, () =>
-    crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]),
+    crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]),
   );
 }
 
 // Domain-separated, unambiguous inputs; do not share MACs between lookup,
 // authentication, retry proofs, and credential derivation.
+const macInput = (purpose: string, values: (string | number)[]) => encoder.encode(JSON.stringify([purpose, ...values]));
+
 export async function mac(key: CryptoKey, purpose: string, ...values: (string | number)[]): Promise<string> {
-  return base64url(new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(JSON.stringify([purpose, ...values])))));
+  return base64url(new Uint8Array(await crypto.subtle.sign("HMAC", key, macInput(purpose, values))));
+}
+
+export async function verifyMac(key: CryptoKey, signature: string, purpose: string, ...values: (string | number)[]): Promise<boolean> {
+  return authTokenPattern.test(signature)
+    && crypto.subtle.verify("HMAC", key, fromBase64url(signature), macInput(purpose, values));
 }
 
 // Shared with invitation issue and acceptance; only verified accounts carry this key.

@@ -25,8 +25,8 @@
       "migrations_dir": "migrations"
     }
   ],
-  // Provision EVIDENCE with public bucket access disabled; grants are scoped by the API.
-  "r2_buckets": [{ "binding": "EVIDENCE", "bucket_name": "plannearby-evidence" }],
+  // Keep public access off: the API is the only way to these files. Never remove the binding once files exist, or their deletion stops.
+  "r2_buckets": [{ "binding": "EVIDENCE", "bucket_name": "plannearby-evidence", "jurisdiction": "eu" }],
   "queues": {
     "producers": [{ "binding": "EFFECTS", "queue": "plannearby-effects" }],
     "consumers": [{ "queue": "plannearby-effects" }]
@@ -34,15 +34,15 @@
   "durable_objects": {
     "bindings": [{ "name": "LIVE", "class_name": "LiveTopic" }]
   },
-  // Per session. The app sends 4 a minute, older versions one per 45 m driven; this only stops a loop.
-  "ratelimits": [{ "name": "LIVE_LOCATION_LIMIT", "namespace_id": "1401", "simple": { "limit": 60, "period": 60 } }],
+  "ratelimits": [
+    // Per session. The app sends 4 a minute, older versions one per 45 m driven; this only stops a loop.
+    { "name": "LIVE_LOCATION_LIMIT", "namespace_id": "1401", "simple": { "limit": 60, "period": 60 } },
+    // Per file.
+    { "name": "MEDIA_UPLOAD_LIMIT", "namespace_id": "1402", "simple": { "limit": 10, "period": 60 } }
+  ],
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LiveTopic"] }],
   "triggers": { "crons": ["* * * * *"] },
   // Local bindings never send mail. Run the isolated Bun demo for synthetic OTPs.
-  "vars": {
-    "R2_ACCOUNT_ID": "95eb2daa756131f49b8427e26a4e5462",
-    "R2_EVIDENCE_BUCKET": "plannearby-evidence"
-  },
   "env": {
     "production": {
       // Keep the service name used by the portal Worker.
@@ -62,7 +62,11 @@
       "durable_objects": {
         "bindings": [{ "name": "LIVE", "class_name": "LiveTopic" }]
       },
-      "ratelimits": [{ "name": "LIVE_LOCATION_LIMIT", "namespace_id": "1401", "simple": { "limit": 60, "period": 60 } }],
+      "r2_buckets": [{ "binding": "EVIDENCE", "bucket_name": "plannearby-evidence", "jurisdiction": "eu" }],
+      "ratelimits": [
+        { "name": "LIVE_LOCATION_LIMIT", "namespace_id": "1401", "simple": { "limit": 60, "period": 60 } },
+        { "name": "MEDIA_UPLOAD_LIMIT", "namespace_id": "1402", "simple": { "limit": 10, "period": 60 } }
+      ],
       "secrets": { "required": ["RESEND_API_KEY", "SUPPORT_EMAIL"] },
       "vars": {
         "PUBLIC_APP_ORIGIN": "https://plannearby.com",

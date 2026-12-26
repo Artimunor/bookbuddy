@@ -32,7 +32,7 @@ async function fixture() {
   const app = createApp();
   app.onError((error) => { throw error; });
   const env = { DB: db, EVIDENCE: {}, CASE_STEWARD_ACCOUNT_ID: "steward", EFFECTS: { async send() {} },
-    R2_ACCOUNT_ID: "a".repeat(32), R2_EVIDENCE_BUCKET: "fixture-evidence", R2_ACCESS_KEY_ID: "FixtureKey", R2_SECRET_ACCESS_KEY: "fixture-signing-secret",
+    OTP_HMAC_KEY: "a-test-only-file-signing-key-of-32-bytes",
   } as unknown as Bindings;
   const execution = { waitUntil() {}, passThroughOnException() {} };
   const identities = await Promise.all(viewers.map(async (id) => {

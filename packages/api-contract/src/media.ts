@@ -24,7 +24,7 @@ const voice = z.strictObject({
   kind: z.literal("voice"), mime: voiceMime, bytes: z.int().positive().max(mediaLimits.voiceBytes),
   durationMs: z.int().positive().max(mediaLimits.voiceDurationMs),
 });
-// Bytes always go directly to private R2. No file names, captions or access notes in grants.
+// Bytes only ever travel through signed URLs. No file names, captions or access notes in grants.
 export const mediaFileSchema = z.discriminatedUnion("kind", [photo, voice]);
 
 const uploadGeneration = z.int().positive();
@@ -34,7 +34,8 @@ const eTag = z.string().min(1).max(128).regex(/^[\x21-\x7e]+$/);
 const completedPart = z.strictObject({ partNumber, etag: eTag });
 const completedParts = z.array(completedPart).max(mediaLimits.parts)
   .refine((parts) => new Set(parts.map((part) => part.partNumber)).size === parts.length);
-const signedUrl = z.url({ protocol: /^https$/ });
+const signedUrl = z.union([z.url({ protocol: /^https$/ }),
+  z.url({ protocol: /^http$/, hostname: /^(?:localhost|127\.0\.0\.1)$/ })]); // Local development has no TLS.
 const reservation = z.strictObject({ attachmentId: attachmentIdSchema, uploadGeneration });
 const stage = { stageId: mediaStageIdSchema };
 const otherStates = z.enum(["reserved", "preparing", "verifying", "ready", "rejected", "expired"]);

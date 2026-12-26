@@ -3,8 +3,8 @@ import type { MediaReadGrant, RouteResponse, createMediaReadGrantsRoute } from "
 import type { Bindings } from "../../bindings";
 import type { RequestScope } from "../../db/scope";
 import { at } from "../access/policy";
-import { createR2Presigner } from "../../providers/r2-presign";
 import type { SessionAccess } from "../auth/session";
+import type { FileSigner } from "./file-url";
 import { mediaActor, readLinks, readyAttachmentSql } from "./policy";
 import { statement } from "./storage";
 import type { AttachmentRow } from "./storage";
@@ -16,8 +16,9 @@ type ReadRow = Pick<AttachmentRow, "id" | "object_key" | "mime" | "bytes" | "dur
   delete_after: number | null; authorized_through: number;
 };
 
-export async function readMedia(ctx: RequestScope, session: SessionAccess, env: Bindings,
+export async function readMedia(ctx: RequestScope, session: SessionAccess, env: Bindings, signer: FileSigner | null,
   { scope, attachmentIds }: ReadInput): Promise<MediaReadGrant[] | MediaFailure> {
+  if (!env.EVIDENCE || !signer) return "UNAVAILABLE";
   const { caller, parentScopeId } = scope;
   const access = mediaActor(session, ctx.now, caller === "chat" ? {
     sql: "t.id = (SELECT thread_id FROM chat_entries WHERE id = ?)", values: [parentScopeId],
@@ -36,8 +37,6 @@ export async function readMedia(ctx: RequestScope, session: SessionAccess, env: 
   const authorization = auth?.results[0];
   if (!authorization || !("signed_in" in authorization) || !authorization.signed_in) return "UNAUTHENTICATED";
   const rows = new Map((records!.results as ReadRow[]).map((row) => [row.id, row]));
-  const signer = rows.size ? createR2Presigner(env) : null;
-  if (rows.size && !signer) return "UNAVAILABLE";
   return Promise.all(attachmentIds.map(async (attachmentId): Promise<MediaReadGrant> => {
     const row = rows.get(attachmentId);
     if (!row) return { state: "unavailable", attachmentId };
@@ -48,7 +47,7 @@ export async function readMedia(ctx: RequestScope, session: SessionAccess, env: 
       : { kind: "voice", mime: row.mime, bytes: row.bytes, durationMs: row.duration_ms });
     if (!parsed.success) return { state: "unavailable", attachmentId };
     const file = parsed.data.kind === "voice" ? { ...parsed.data, transcriptState: "unavailable" as const } : parsed.data;
-    const url = await signer!({ method: "GET", key: row.object_key, signedAt: ctx.now, expiresAt });
+    const url = await signer({ method: "GET", key: row.object_key, mime: file.mime, bytes: file.bytes }, expiresAt);
     return { state: "ready", attachmentId, file, method: "GET", url, expiresAt };
   }));
 }
