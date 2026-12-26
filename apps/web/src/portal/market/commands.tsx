@@ -87,7 +87,8 @@ export function PublishDialog({ view, initialKind, onClose, onPublished }: Publi
             aria-invalid={invalid === "description" || undefined} aria-describedby={audience === "public" ? consentId : undefined} />
           {invalid === "description" && <span role="alert" className="text-supporting text-critical-ink">{t("shared.market.invalidDraft")}</span>}
         </label>
-        <LocationFields area="city" view={view} place={place} onChange={setPlace} />
+        <LocationFields area="city" view={view} place={place} invalid={invalid}
+          onChange={next => { setPlace(next); setInvalid(undefined); }} />
         <TextField type="email" name="replyEmail" label={t("shared.market.replyEmail")} dir="ltr" autoComplete="off"
           required maxLength={marketLimits.replyEmail} />
         <SegmentedControl<Audience> name="audience" label={t("shared.market.audience")} value={audience} onValueChange={setAudience} options={[

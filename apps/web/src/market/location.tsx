@@ -1,7 +1,7 @@
 import type { MarketLocations } from "@plannearby/api-contract";
-import { marketCityOptions, marketCountries, marketGeoAttribution } from "@plannearby/domain";
-import { useEffect, useId, useMemo, useState } from "react";
-import { Button, Select, StatusBanner, TextField } from "../ui";
+import { marketCityLabel, marketCityOptions, marketCountries, marketGeoAttribution, marketPlaceSearchKey } from "@plannearby/domain";
+import { useEffect, useMemo, useState } from "react";
+import { Button, Picker, StatusBanner } from "../ui";
 import type { Area, MarketView, Place } from "./model";
 
 type LocationProps = {
@@ -9,27 +9,49 @@ type LocationProps = {
   area: Exclude<Area, "anywhere">;
   place: Place;
   onChange: (place: Place) => void;
+  /** The location field a failed submit points at. */
+  invalid?: string;
 };
 
+/** Accents and case are ignored; names that start with what was typed come first. */
+export function matchingPlaces<T extends { key: string }>(places: readonly T[], query: string): T[] {
+  const needle = marketPlaceSearchKey(query);
+  const starts: T[] = [];
+  const within: T[] = [];
+  for (const place of places) {
+    if (!place.key.includes(needle)) continue;
+    (place.key.startsWith(needle) || place.key.includes(`\0${needle}`) ? starts : within).push(place);
+  }
+  return starts.concat(within);
+}
+
+export function countryChoices(countries: Intl.DisplayNames) {
+  const collator = new Intl.Collator(countries.resolvedOptions().locale);
+  return marketCountries.map(({ countryCode, name }) => {
+    const label = countries.of(countryCode) ?? name;
+    return {
+      value: countryCode,
+      name: label,
+      // Files, not imports: a bundler would inline the small flags into the script.
+      flag: <img className="pn-flag" src={`/flags/7.8.0/${countryCode.toLowerCase()}.svg`} alt="" width={24} height={18} loading="lazy" />,
+      key: marketPlaceSearchKey(`${label}\0${name}\0${countryCode}`),
+    };
+  }).sort((a, b) => collator.compare(a.name, b.name));
+}
+
 export function LocationFields(props: LocationProps) {
-  const { view: { countries, t }, area, place, onChange } = props;
-  const options = useMemo(() => {
-    const collator = new Intl.Collator(countries.resolvedOptions().locale);
-    return marketCountries.map(({ countryCode, name }) => ({ countryCode, label: countries.of(countryCode) ?? name }))
-      .sort((a, b) => collator.compare(a.label, b.label))
-      .map(({ countryCode, label }) => <option value={countryCode} key={countryCode}>{label} · {countryCode}</option>);
-  }, [countries]);
-  return <div className="grid min-w-0 gap-3 sm:grid-cols-2 [&_.bb-field]:min-w-0 [&_.bb-select]:min-w-0">
-    <Select label={t("shared.market.country")} value={place.countryCode} required
-      onChange={event => onChange({ countryCode: event.currentTarget.value })}>
-      <option value="">{t("shared.market.chooseCountry")}</option>
-      {options}
-    </Select>
+  const { view: { countries, t }, area, place, onChange, invalid } = props;
+  const options = useMemo(() => countryChoices(countries), [countries]);
+  return <div className="grid min-w-0 gap-3 sm:grid-cols-2 [&_.bb-field]:min-w-0">
+    <Picker label={t("shared.market.country")} name="countryCode" invalid={invalid === "countryCode"}
+      placeholder={t("shared.market.chooseCountry")} value={place.countryCode} options={options}
+      search={{ label: t("shared.market.findCountry"), empty: t("shared.market.noMatches"), find: query => matchingPlaces(options, query) }}
+      onSelect={countryCode => onChange({ countryCode })} />
     {area !== "country" && place.countryCode && <CountryFields key={place.countryCode} {...props} />}
   </div>;
 }
 
-function CountryFields({ view, area, place, onChange }: LocationProps) {
+function CountryFields({ view, area, place, onChange, invalid }: LocationProps) {
   const { t, client, locations } = view;
   const { countryCode, region } = place;
   const [data, setData] = useState<MarketLocations | null | undefined>(() => locations.ready.get(countryCode));
@@ -77,55 +99,35 @@ function CountryFields({ view, area, place, onChange }: LocationProps) {
   </div>;
   if (!data) return <p role="status" className="self-center text-muted">{t("shared.market.loading")}</p>;
   const required = area === "region";
+  const regions = [
+    ...(required ? [] : [{ value: "", name: t("shared.market.anywhere") }]),
+    ...data.regions.map(item => ({ value: item.regionId, name: item.name })),
+  ].map(option => ({ ...option, key: marketPlaceSearchKey(option.name) }));
   return <>
-    {!!data.regions.length && <Select label={t("shared.market.region")} value={region?.regionId ?? ""} required={required}
-      onChange={event => onChange({ countryCode, region: data.regions.find(item => item.regionId === event.currentTarget.value) })}>
-      <option value="">{required ? t("shared.market.chooseRegion") : t("shared.market.anywhere")}</option>
-      {data.regions.map(item => <option value={item.regionId} key={item.regionId}>{item.name}</option>)}
-    </Select>}
+    {!!data.regions.length && <Picker label={t("shared.market.region")} value={region?.regionId ?? ""} options={regions}
+      placeholder={required ? t("shared.market.chooseRegion") : undefined}
+      search={{ label: t("shared.market.findRegion"), empty: t("shared.market.noMatches"), find: query => matchingPlaces(regions, query) }}
+      onSelect={regionId => onChange({ countryCode, region: data.regions.find(item => item.regionId === regionId) })} />}
     {required && !data.regions.length && <p role="status">{t("shared.market.noMatches")}</p>}
-    {!required && <CityFields key={region?.regionId ?? ""} t={t} data={data} place={place} onChange={onChange} />}
+    {!required && <CityField t={t} data={data} place={place} onChange={onChange} invalid={invalid} />}
   </>;
 }
 
 const cityBatch = 40;
-function CityFields({ t, data, place, onChange }: Pick<LocationProps, "place" | "onChange"> & { t: MarketView["t"]; data: MarketLocations }) {
+function CityField({ t, data, place, onChange, invalid }: Pick<LocationProps, "place" | "onChange" | "invalid"> & { t: MarketView["t"]; data: MarketLocations }) {
   const { city, region } = place;
-  const choicesId = useId();
-  const [search, setSearch] = useState("");
-  const [limit, setLimit] = useState(cityBatch);
-  const { shown, more } = useMemo(() => {
-    const shown = marketCityOptions(data, search, region?.regionId, limit + 1);
-    const more = shown.length > limit;
-    if (more) shown.pop();
-    return { shown, more };
-  }, [data, search, region, limit]);
-  return <div role="group" aria-label={t("shared.market.city")} className="grid min-w-0 gap-3 sm:col-span-2 sm:grid-cols-2">
-    <TextField type="search" autoComplete="off" enterKeyHint="next" label={t("shared.market.findCity")} value={search}
-      aria-controls={shown.length ? choicesId : undefined}
-      onKeyDown={event => {
-        if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
-        event.preventDefault();
-        event.currentTarget.ownerDocument.getElementById(choicesId)?.focus();
-      }}
-      onChange={event => {
-        setSearch(event.currentTarget.value);
-        setLimit(cityBatch);
-        if (city) onChange({ countryCode: place.countryCode, region });
-      }} />
-    {shown.length ? <Select id={choicesId} label={t("shared.market.city")} value={city?.cityId ?? ""} required onChange={event => {
-      const selected = shown.find(item => item.cityId === event.currentTarget.value);
-      onChange({ ...place, city: selected && { cityId: selected.cityId, label: selected.label } });
-    }}>
-      <option value="">{t("shared.market.chooseCity")}</option>
-      {city && !shown.some(item => item.cityId === city.cityId) && <option value={city.cityId}>{city.label}</option>}
-      {shown.map(item => <option key={item.cityId} value={item.cityId}>{item.label}</option>)}
-    </Select> : <p role="status" className="self-center text-supporting text-muted">{t("shared.market.noCities")}</p>}
-    {city ? <p className="text-supporting sm:col-span-2"><bdi>{city.label}</bdi></p>
-      : more && <div className="sm:col-span-2">
-        <Button variant="text" onClick={() => setLimit(n => n + cityBatch)}>{t("shared.market.more")}</Button>
-      </div>}
-  </div>;
+  const chosen = city && { value: city.cityId, name: city.label };
+  return <Picker label={t("shared.market.city")} name="cityId" invalid={invalid === "cityId"}
+    placeholder={t("shared.market.chooseCity")} value={city?.cityId ?? ""} options={chosen ? [chosen] : []}
+    search={{
+      label: t("shared.market.findCity"), empty: t("shared.market.noCities"), step: { size: cityBatch, more: t("shared.market.more") },
+      find: (query, limit) => {
+        const found = marketCityOptions(data, query, region?.regionId, limit).map(({ cityId, label }) => ({ value: cityId, name: label }));
+        // With nothing typed the chosen city leads, so it is never hidden behind "more".
+        return chosen && !query.trim() ? [chosen, ...found.filter(option => option.value !== chosen.value)] : found;
+      },
+    }}
+    onSelect={cityId => onChange({ ...place, city: { cityId, label: marketCityLabel(data, cityId)! } })} />;
 }
 
 export function LocationCredit({ t }: Pick<MarketView, "t">) {

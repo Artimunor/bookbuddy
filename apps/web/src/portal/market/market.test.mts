@@ -74,6 +74,16 @@ test.each(["work", "individual", "team"] as const)("a %s ad requires the publish
   expect(draft()).toBeNull();
 });
 
+test("a missing country or city points the publisher at that field", () => {
+  const context = activeContextSchema.parse({ contextId: "member", role: "customer", businessId: null });
+  const fields = new FormData();
+  const email = "publisher@example.test";
+  for (const [name, value] of [["displayName", "Pilates instructor"], ["service", "Pilates"], ["description", "Small groups"],
+    ["replyEmail", email], ["audience", "members"], ["consent", "members"]] as const) fields.set(name, value);
+  expect(publicationDraft(fields, "individual", context, { countryCode: "" }, email)).toEqual({ draft: null, field: "countryCode" });
+  expect(publicationDraft(fields, "individual", context, { countryCode: "CH" }, email)).toEqual({ draft: null, field: "cityId" });
+});
+
 test.each(["service", "description"])("public contact details identify the offending %s field before publishing", name => {
   const context = activeContextSchema.parse({ contextId: "member", role: "customer", businessId: null });
   const fields = new FormData();

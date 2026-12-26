@@ -431,6 +431,11 @@
     block-size: 1.0125rem;
   }
 
+  /* The outline keeps a white flag from dissolving into the panel. */
+  .bb-picker img.pn-flag {
+    box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 18%, transparent);
+  }
+
   .bb-picker-name {
     flex: 1 1 auto;
     min-inline-size: 0;

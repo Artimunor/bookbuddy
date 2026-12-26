@@ -3,3 +3,5 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: same-origin
   Permissions-Policy: camera=(self), microphone=(self)
+/flags/*
+  Cache-Control: public, max-age=31536000, immutable

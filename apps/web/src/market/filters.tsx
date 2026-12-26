@@ -1,6 +1,6 @@
 import { marketLimits, publicMarketQuerySchema, type PublicMarketQuery } from "@plannearby/api-contract";
 import { useState } from "react";
-import { Button, Glyph, SegmentedControl, Select, TextField } from "../ui";
+import { Button, Glyph, Picker, SegmentedControl, TextField } from "../ui";
 import { LocationFields } from "./location";
 import { changeArea, emptyFilters, marketQuery, type Area, type Filters, type MarketView } from "./model";
 
@@ -35,17 +35,17 @@ export function Search({ view, market, applied, onApply }: SearchProps) {
         { value: "individual", label: t("shared.market.individual") },
         { value: "team", label: t("shared.market.team") },
       ]} />}
-    <div className="grid min-w-0 items-start gap-3 sm:grid-cols-2 [&_.bb-field]:min-w-0 [&_.bb-select]:min-w-0">
+    <div className="grid min-w-0 items-start gap-3 sm:grid-cols-2 [&_.bb-field]:min-w-0">
       <TextField type="search" label={t("shared.market.search")} hint={t("shared.market.examples")} maxLength={marketLimits.q} value={draft.q}
         onChange={event => update({ ...draft, q: event.currentTarget.value })} />
-      <Select label={t("shared.market.area")} value={draft.area}
-        onChange={event => update(changeArea(draft, event.currentTarget.value as Area))}>
-        <option value="anywhere">{t("shared.market.anywhere")}</option>
-        <option value="country">{t("shared.market.country")}</option>
-        <option value="region">{t("shared.market.region")}</option>
-        <option value="city">{t("shared.market.city")}</option>
-        <option value="radius">{t("shared.market.radius")}</option>
-      </Select>
+      <Picker<Area> label={t("shared.market.area")} value={draft.area} onSelect={area => update(changeArea(draft, area))}
+        options={[
+          { value: "anywhere", name: t("shared.market.anywhere") },
+          { value: "country", name: t("shared.market.country") },
+          { value: "region", name: t("shared.market.region") },
+          { value: "city", name: t("shared.market.city") },
+          { value: "radius", name: t("shared.market.radius") },
+        ]} />
     </div>
     {draft.area !== "anywhere" && <LocationFields area={draft.area} view={view} place={draft.place}
       onChange={place => update({ ...draft, place })} />}
