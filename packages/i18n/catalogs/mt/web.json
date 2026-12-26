@@ -170,7 +170,6 @@
   "web.portal.closeout.textOnlyIn": "{provider} kiteb dan. Lingwa: {language}. M’hemmx traduzzjoni disponibbli.",
   "web.portal.closeout.textOwnLanguage": "It-test mingħajr traduzzjoni huwa bil-lingwa li juża {provider}.",
   "web.portal.closeout.textPartlyIn": "{provider} kiteb parti minn dan b’lingwa oħra: {language}. M’hemmx traduzzjoni għal dawk il-partijiet.",
-  "web.portal.closeout.textPending": "{provider} kiteb dan. Lingwa: {language}. Qed titħejja traduzzjoni.",
   "web.portal.closeout.thanks": "Grazzi talli kklassifikajt lil {provider}",
   "web.portal.closeout.timing": "Ħinijiet",
   "web.portal.closeout.transfer": "Qed niċċekkjaw mal-fornitur · tħallasx mill-ġdid",

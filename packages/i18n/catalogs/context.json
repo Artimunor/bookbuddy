@@ -2738,7 +2738,6 @@
   "web.portal.closeout.textOnlyIn": "Quiet line on the sign-off and bill pages when business text has no translation. {provider} is a business name, {language} a language name in the reader’s language.",
   "web.portal.closeout.textOwnLanguage": "Quiet line on the sign-off and bill pages when the language of untranslated text is unknown or there are several. {provider} is a business name.",
   "web.portal.closeout.textPartlyIn": "Quiet line on the sign-off and bill pages when some business text has no translation. {provider} is a business name, {language} a language name.",
-  "web.portal.closeout.textPending": "Quiet line on the sign-off and bill pages while a translation of business text is being prepared. {provider} is a business name, {language} a language name.",
   "web.portal.closeout.thanks": "Heading after the rating is sent. {provider} is a business name.",
   "web.portal.closeout.timing": "Case category",
   "web.portal.closeout.transfer": "Payment matching uncertain",

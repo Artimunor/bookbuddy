@@ -170,7 +170,6 @@
   "web.portal.closeout.textOnlyIn": "{provider} ezt {language} nyelven írta. Nem érhető el fordítás.",
   "web.portal.closeout.textOwnLanguage": "A fordítás nélküli szöveg a szolgáltató ({provider}) saját nyelvén olvasható.",
   "web.portal.closeout.textPartlyIn": "{provider} ennek egy részét {language} nyelven írta. Ezekhez a részekhez nem érhető el fordítás.",
-  "web.portal.closeout.textPending": "{provider} ezt {language} nyelven írta. A fordítás készül.",
   "web.portal.closeout.thanks": "Köszönjük, hogy értékelted: {provider}",
   "web.portal.closeout.timing": "Időzítés",
   "web.portal.closeout.transfer": "Egyeztetés a szolgáltatóval · ne fizess újra",

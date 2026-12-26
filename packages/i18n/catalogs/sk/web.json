@@ -170,7 +170,6 @@
   "web.portal.closeout.textOnlyIn": "Jazyk tohto textu od firmy {provider}: {language}. Preklad nie je k dispozícii.",
   "web.portal.closeout.textOwnLanguage": "Text bez prekladu je v jazyku firmy {provider}.",
   "web.portal.closeout.textPartlyIn": "Jazyk časti textu od firmy {provider}: {language}. Pre tieto časti preklad nie je k dispozícii.",
-  "web.portal.closeout.textPending": "Jazyk tohto textu od firmy {provider}: {language}. Preklad sa pripravuje.",
   "web.portal.closeout.thanks": "Ďakujeme za hodnotenie firmy {provider}",
   "web.portal.closeout.timing": "Načasovanie",
   "web.portal.closeout.transfer": "Overujeme u poskytovateľa · neplaťte znova",

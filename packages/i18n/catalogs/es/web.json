@@ -170,7 +170,6 @@
   "web.portal.closeout.textOnlyIn": "{provider} escribió esto en {language}. No hay traducción disponible.",
   "web.portal.closeout.textOwnLanguage": "El texto sin traducción está en el idioma propio de {provider}.",
   "web.portal.closeout.textPartlyIn": "{provider} escribió parte de esto en {language}. No hay traducción disponible para esas partes.",
-  "web.portal.closeout.textPending": "{provider} escribió esto en {language}. Se está preparando una traducción.",
   "web.portal.closeout.thanks": "Gracias por valorar a {provider}",
   "web.portal.closeout.timing": "Puntualidad",
   "web.portal.closeout.transfer": "Comprobando con el proveedor · no vuelvas a pagar",

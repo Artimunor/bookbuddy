@@ -170,7 +170,6 @@
   "web.portal.closeout.textOnlyIn": "{provider} kirjutas selle {language} keeles. Tõlget pole saadaval.",
   "web.portal.closeout.textOwnLanguage": "Tõlketa tekst on keeles, mida kasutab {provider}.",
   "web.portal.closeout.textPartlyIn": "{provider} kirjutas osa sellest {language} keeles. Nende osade kohta tõlget pole.",
-  "web.portal.closeout.textPending": "{provider} kirjutas selle {language} keeles. Tõlge on valmimisel.",
   "web.portal.closeout.thanks": "Aitäh, et hindasid ettevõtet {provider}",
   "web.portal.closeout.timing": "Ajastus",
   "web.portal.closeout.transfer": "Kontrollime teenusepakkujaga · ära maksa uuesti",

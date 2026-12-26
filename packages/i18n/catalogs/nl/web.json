@@ -170,7 +170,6 @@
   "web.portal.closeout.textOnlyIn": "{provider} heeft dit in het {language} geschreven. Er is geen vertaling beschikbaar.",
   "web.portal.closeout.textOwnLanguage": "Tekst zonder vertaling staat in de eigen taal van {provider}.",
   "web.portal.closeout.textPartlyIn": "{provider} heeft een deel hiervan in het {language} geschreven. Voor die delen is geen vertaling beschikbaar.",
-  "web.portal.closeout.textPending": "{provider} heeft dit in het {language} geschreven. Er wordt een vertaling voorbereid.",
   "web.portal.closeout.thanks": "Bedankt voor je beoordeling van {provider}",
   "web.portal.closeout.timing": "Planning",
   "web.portal.closeout.transfer": "Controleren bij de dienstverlener · betaal niet opnieuw",

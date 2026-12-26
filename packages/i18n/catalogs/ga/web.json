@@ -170,7 +170,6 @@
   "web.portal.closeout.textOnlyIn": "Scríobh {provider} é seo. Teanga: {language}. Níl aistriúchán ar fáil.",
   "web.portal.closeout.textOwnLanguage": "Tá an téacs gan aistriúchán i dteanga {provider} féin.",
   "web.portal.closeout.textPartlyIn": "Scríobh {provider} cuid de seo i dteanga eile: {language}. Níl aistriúchán ar fáil do na codanna sin.",
-  "web.portal.closeout.textPending": "Scríobh {provider} é seo. Teanga: {language}. Tá aistriúchán á ullmhú.",
   "web.portal.closeout.thanks": "Go raibh maith agat as {provider} a rátáil",
   "web.portal.closeout.timing": "Uainiú",
   "web.portal.closeout.transfer": "Ag seiceáil leis an soláthraí · ná híoc arís",

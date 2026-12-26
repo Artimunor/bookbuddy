@@ -170,7 +170,6 @@
   "web.portal.closeout.textOnlyIn": "Jezik tega besedila podjetja {provider}: {language}. Prevod ni na voljo.",
   "web.portal.closeout.textOwnLanguage": "Besedilo brez prevoda je v jeziku podjetja {provider}.",
   "web.portal.closeout.textPartlyIn": "Jezik dela besedila podjetja {provider}: {language}. Za te dele prevod ni na voljo.",
-  "web.portal.closeout.textPending": "Jezik tega besedila podjetja {provider}: {language}. Prevod je v pripravi.",
   "web.portal.closeout.thanks": "Hvala, da ste ocenili podjetje {provider}",
   "web.portal.closeout.timing": "Časovna izvedba",
   "web.portal.closeout.transfer": "Preverjamo pri izvajalcu · ne plačujte znova",

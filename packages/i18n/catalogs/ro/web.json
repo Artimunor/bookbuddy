@@ -170,7 +170,6 @@
   "web.portal.closeout.textOnlyIn": "{provider} a scris acest text în {language}. Nu există o traducere disponibilă.",
   "web.portal.closeout.textOwnLanguage": "Textul fără traducere este în limba folosită de {provider}.",
   "web.portal.closeout.textPartlyIn": "{provider} a scris o parte din acest text în {language}. Pentru acele părți nu există traducere.",
-  "web.portal.closeout.textPending": "{provider} a scris acest text în {language}. Traducerea este în curs de pregătire.",
   "web.portal.closeout.thanks": "Îți mulțumim că ai evaluat {provider}",
   "web.portal.closeout.timing": "Punctualitate",
   "web.portal.closeout.transfer": "Se verifică cu prestatorul · nu plăti din nou",

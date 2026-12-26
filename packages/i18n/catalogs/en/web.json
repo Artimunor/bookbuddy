@@ -170,7 +170,6 @@
   "web.portal.closeout.textOnlyIn": "{provider} wrote this in {language}. No translation is available.",
   "web.portal.closeout.textOwnLanguage": "Text without a translation is in {provider}’s own language.",
   "web.portal.closeout.textPartlyIn": "{provider} wrote some of this in {language}. No translation is available for those parts.",
-  "web.portal.closeout.textPending": "{provider} wrote this in {language}. A translation is being prepared.",
   "web.portal.closeout.thanks": "Thank you for rating {provider}",
   "web.portal.closeout.timing": "Timing",
   "web.portal.closeout.transfer": "Checking with the provider · don’t pay again",

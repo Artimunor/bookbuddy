@@ -170,7 +170,6 @@
   "web.portal.closeout.textOnlyIn": "Този текст от {provider} е на {language}. Няма превод.",
   "web.portal.closeout.textOwnLanguage": "Текстът без превод е на езика на {provider}.",
   "web.portal.closeout.textPartlyIn": "Част от този текст от {provider} е на {language}. За тези части няма превод.",
-  "web.portal.closeout.textPending": "Този текст от {provider} е на {language}. Преводът се подготвя.",
   "web.portal.closeout.thanks": "Благодарим, че оценихте {provider}",
   "web.portal.closeout.timing": "Време и срокове",
   "web.portal.closeout.transfer": "Проверява се с изпълнителя · не плащайте повторно",

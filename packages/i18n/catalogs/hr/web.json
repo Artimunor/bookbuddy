@@ -170,7 +170,6 @@
   "web.portal.closeout.textOnlyIn": "Ovaj je tekst napisala tvrtka {provider}. Jezik: {language}. Prijevod nije dostupan.",
   "web.portal.closeout.textOwnLanguage": "Tekst bez prijevoda napisan je na jeziku tvrtke {provider}.",
   "web.portal.closeout.textPartlyIn": "Dio ovog teksta tvrtka {provider} napisala je na drugom jeziku: {language}. Za te dijelove prijevod nije dostupan.",
-  "web.portal.closeout.textPending": "Ovaj je tekst napisala tvrtka {provider}. Jezik: {language}. Prijevod se priprema.",
   "web.portal.closeout.thanks": "Hvala što ste ocijenili tvrtku {provider}",
   "web.portal.closeout.timing": "Točnost",
   "web.portal.closeout.transfer": "Provjera kod pružatelja usluga · nemojte ponovno platiti",

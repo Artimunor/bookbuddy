@@ -170,7 +170,6 @@
   "web.portal.closeout.textOnlyIn": "{provider} tai parašė {language} kalba. Vertimo nėra.",
   "web.portal.closeout.textOwnLanguage": "Neišverstas tekstas pateikiamas ta kalba, kurią vartoja {provider}.",
   "web.portal.closeout.textPartlyIn": "{provider} dalį šio teksto parašė {language} kalba. Šių dalių vertimo nėra.",
-  "web.portal.closeout.textPending": "{provider} tai parašė {language} kalba. Vertimas rengiamas.",
   "web.portal.closeout.thanks": "Ačiū, kad įvertinote įmonę {provider}",
   "web.portal.closeout.timing": "Laiko laikymasis",
   "web.portal.closeout.transfer": "Tikrinama su paslaugų teikėju · nemokėkite dar kartą",

@@ -170,7 +170,6 @@
   "web.portal.closeout.textOnlyIn": "{provider} har skrivit detta på {language}. Det finns ingen översättning.",
   "web.portal.closeout.textOwnLanguage": "Text utan översättning är på det språk som {provider} använder.",
   "web.portal.closeout.textPartlyIn": "{provider} har skrivit en del av detta på {language}. Det finns ingen översättning av de delarna.",
-  "web.portal.closeout.textPending": "{provider} har skrivit detta på {language}. En översättning håller på att tas fram.",
   "web.portal.closeout.thanks": "Tack för att du betygsatte {provider}",
   "web.portal.closeout.timing": "Tidsplan",
   "web.portal.closeout.transfer": "Kontrollerar med leverantören · betala inte igen",

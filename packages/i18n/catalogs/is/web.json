@@ -170,7 +170,6 @@
   "web.portal.closeout.textOnlyIn": "{provider} skrifaði þetta. Tungumál: {language}. Engin þýðing er í boði.",
   "web.portal.closeout.textOwnLanguage": "Texti án þýðingar er á tungumáli sem {provider} notar.",
   "web.portal.closeout.textPartlyIn": "{provider} skrifaði hluta af þessu á öðru tungumáli: {language}. Engin þýðing er til á þeim hlutum.",
-  "web.portal.closeout.textPending": "{provider} skrifaði þetta. Tungumál: {language}. Verið er að útbúa þýðingu.",
   "web.portal.closeout.thanks": "Takk fyrir að gefa {provider} einkunn",
   "web.portal.closeout.timing": "Tímasetning",
   "web.portal.closeout.transfer": "Í athugun hjá þjónustuaðila · ekki greiða aftur",

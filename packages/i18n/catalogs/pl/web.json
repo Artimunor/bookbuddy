@@ -170,7 +170,6 @@
   "web.portal.closeout.textOnlyIn": "Język tekstu od firmy {provider}: {language}. Tłumaczenie nie jest dostępne.",
   "web.portal.closeout.textOwnLanguage": "Tekst bez tłumaczenia jest w języku firmy {provider}.",
   "web.portal.closeout.textPartlyIn": "Język części tekstu od firmy {provider}: {language}. Dla tych fragmentów tłumaczenie nie jest dostępne.",
-  "web.portal.closeout.textPending": "Język tekstu od firmy {provider}: {language}. Tłumaczenie jest przygotowywane.",
   "web.portal.closeout.thanks": "Dziękujemy za ocenę firmy {provider}",
   "web.portal.closeout.timing": "Punktualność",
   "web.portal.closeout.transfer": "Sprawdzanie z usługodawcą · nie płać ponownie",

@@ -170,7 +170,6 @@
   "web.portal.closeout.textOnlyIn": "Ο πάροχος {provider} το έγραψε στα {language}. Δεν υπάρχει διαθέσιμη μετάφραση.",
   "web.portal.closeout.textOwnLanguage": "Το κείμενο χωρίς μετάφραση είναι στη γλώσσα του παρόχου {provider}.",
   "web.portal.closeout.textPartlyIn": "Ο πάροχος {provider} έγραψε μέρος του κειμένου στα {language}. Δεν υπάρχει μετάφραση για αυτά τα μέρη.",
-  "web.portal.closeout.textPending": "Ο πάροχος {provider} το έγραψε στα {language}. Ετοιμάζεται μετάφραση.",
   "web.portal.closeout.thanks": "Ευχαριστούμε που βαθμολογήσατε τον πάροχο {provider}",
   "web.portal.closeout.timing": "Χρονοδιάγραμμα",
   "web.portal.closeout.transfer": "Γίνεται έλεγχος με τον πάροχο · μην πληρώσετε ξανά",

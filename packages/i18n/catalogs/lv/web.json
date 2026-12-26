@@ -170,7 +170,6 @@
   "web.portal.closeout.textOnlyIn": "{provider} šo ir uzrakstījis {language} valodā. Tulkojums nav pieejams.",
   "web.portal.closeout.textOwnLanguage": "Netulkotais teksts ir valodā, ko lieto {provider}.",
   "web.portal.closeout.textPartlyIn": "{provider} daļu šī teksta ir uzrakstījis {language} valodā. Šīm daļām tulkojums nav pieejams.",
-  "web.portal.closeout.textPending": "{provider} šo ir uzrakstījis {language} valodā. Tulkojums tiek gatavots.",
   "web.portal.closeout.thanks": "Paldies, ka novērtējāt uzņēmumu {provider}",
   "web.portal.closeout.timing": "Termiņi",
   "web.portal.closeout.transfer": "Pārbaudām ar pakalpojuma sniedzēju · nemaksājiet vēlreiz",
