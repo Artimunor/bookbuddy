@@ -334,13 +334,15 @@ test("photo stamps require a ready attachment with the exact visit scope", async
           ('pending', 'mine', 'private-pending', 'image/jpeg', 1024, 'uploading', NULL, 'unlinked'),
           ('wrong-place', 'wrong-visit', 'private-other', 'image/jpeg', 1024, 'ready', 'etag', 'unlinked'),
           ('wrong-scope', 'wrong-context', 'private-context', 'image/jpeg', 1024, 'ready', 'etag', 'unlinked'),
+          ('dated', 'mine', 'private-dated', 'image/jpeg', 1024, 'ready', 'etag', 'unlinked'),
           ('progress-photo', 'progress', 'private-progress', 'image/jpeg', 1024, 'ready', 'etag', 'progress')`),
+      f.db.prepare("UPDATE attachments SET delete_after = ? WHERE id = 'dated'").bind(end),
       f.db.prepare(`INSERT INTO visit_activity_events
         (id, visit_id, assignment_id, actor_id, kind, at, captured_at, safe_detail, detail_language) VALUES
         ('progress-note', 'visit', 'assignment', 'worker', 'progress_photo', ?, ?, 'Private caption', 'es')`).bind(start, start),
       f.db.prepare("INSERT INTO shift_evidence VALUES ('shift', 'progress-photo', 'progress-note')"),
     ]);
-    for (const attachmentId of ["pending", "wrong-place", "wrong-scope", "progress-photo"]) {
+    for (const attachmentId of ["pending", "dated", "wrong-place", "wrong-scope", "progress-photo"]) {
       expect((await f.call("foreman", updatePath, operation(`try-${attachmentId}`,
         { id: `update-${attachmentId}`, kind: "photo", attachmentId }, 0))).status).toBe(422);
     }

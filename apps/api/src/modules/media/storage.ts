@@ -42,7 +42,7 @@ export function statement(db: D1Database, { sql, params }: CommandStatement) {
   return params?.length ? prepared.bind(...params) : prepared;
 }
 
-const visibleState = (row: string, expiry: string) => `CASE WHEN (${row}.delete_after IS NOT NULL AND ${row}.delete_after <= ${at})
+const visibleState = (row: string, expiry: string) => `CASE WHEN ${row}.delete_after IS NOT NULL
   OR (${expiry} <= ${at} AND (${row}.state <> 'ready' OR NOT (${attachmentHasLink(`${row}.id`)})))
   THEN 'expired' ELSE ${row}.state END AS state`;
 

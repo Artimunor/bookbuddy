@@ -39,7 +39,7 @@ const signOff = `(SELECT json_object('id', s.id, 'completionId', c.id, 'completi
   FROM sign_offs s JOIN completions c ON c.id = s.completion_id WHERE s.job_id = j.id AND s.at <= ${at})`;
 const image = "a.mime GLOB 'image/*'";
 const voice = "a.mime GLOB 'audio/*'";
-const available = `a.state = 'ready' AND (a.delete_after IS NULL OR a.delete_after > ${at})`;
+const available = `a.state = 'ready' AND a.delete_after IS NULL`;
 const eventValue = `json_object('id', e.id, 'kind', e.kind, 'at', e.at, 'actorDisplayName', ${nameOf("e.actor_id")},
   'content', json(${authored("e.original_text", "e.original_language")}), 'evidence', json(${rows(`SELECT CASE WHEN ${image}
     THEN json_object('kind', 'photo', 'attachmentId', a.id, 'availability', CASE WHEN ${available} THEN 'available' ELSE 'unavailable' END,
@@ -203,7 +203,7 @@ function attachEvidence(access: SessionAccess, guard: CommandStatement, ids: rea
   if (!ids.length) return [];
   return [scopedStatement(access, `INSERT INTO case_attachments (case_id, case_event_id, attachment_id)
     SELECT ${caseId}, ${eventId}, value FROM json_each(?) WHERE ${guard.sql}`, JSON.stringify(ids), ...guard.params ?? []),
-  scopedStatement(access, `UPDATE attachments SET retention_class = 'case', delete_after = NULL
+  scopedStatement(access, `UPDATE attachments SET retention_class = 'case'
     WHERE id IN (SELECT attachment_id FROM case_attachments WHERE case_id = ${caseId} AND case_event_id = ${eventId}) AND ${guard.sql}`,
   ...guard.params ?? [])];
 }

@@ -828,6 +828,8 @@ test("progress links only ready photos for the named worker and remains private 
     const command = (id: string, payload: unknown) => f.command("progress", id, payload, "lead", "lead-assignment");
     expect((await command("mixed", { photos: [photo, { ...photo, id: "bad-stamp", attachmentId: "unverified-photo" }] })).status).toBe(422);
     expect((await f.command("progress", "foreign-photo", { photos: [photo] }, "worker", "lead-assignment")).status).toBe(404);
+    expect((await command("dated", { photos: [photo] })).status).toBe(422);
+    await f.db.prepare("UPDATE attachments SET delete_after = NULL").run();
     const result = await data(await command("private-photo", { photos: [photo] }), recordAssignmentProgressRoute.output);
     expect(result).toMatchObject({ assignmentId: "lead-assignment",
       receipts: [{ id: "photo-stamp", attachmentId: "ready-photo", receivedAt: expect.any(Number) }] });

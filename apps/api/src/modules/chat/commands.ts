@@ -16,7 +16,7 @@ export const chatThreadKind = "chat_thread";
 const photoMimes = mediaFileSchema.options[0].shape.mime.options.map((mime) => `'${mime}'`).join(", ");
 const voiceMimes = mediaFileSchema.options[1].shape.mime.options.map((mime) => `'${mime}'`).join(", ");
 export const mediaKind = (alias: string) => `CASE WHEN ${alias}.mime IN (${voiceMimes}) THEN 'voice' ELSE 'photo' END`;
-export const chatMediaAvailable = (alias: string) => `${alias}.state = 'ready' AND (${alias}.delete_after IS NULL OR ${alias}.delete_after > ${at})`;
+export const chatMediaAvailable = (alias: string) => `${alias}.state = 'ready' AND ${alias}.delete_after IS NULL`;
 const hasThread = { sql: "EXISTS (SELECT 1 FROM chat_scope)" };
 
 type Clock = { now: number };
@@ -119,7 +119,7 @@ export async function planChatAppend(ctx: Clock, session: SessionAccess, threadI
           sql: `INSERT INTO entry_attachments(entry_id, attachment_id) SELECT ?, value FROM json_each(?) WHERE ${guard.sql}`,
           params: [id, linked, ...guard.params ?? []],
         }, {
-          sql: `UPDATE attachments SET retention_class = 'ordinary', delete_after = NULL
+          sql: `UPDATE attachments SET retention_class = 'ordinary'
             WHERE id IN (SELECT value FROM json_each(?)) AND retention_class = 'unlinked' AND ${guard.sql}`,
           params: [linked, ...guard.params ?? []],
         }] : [],

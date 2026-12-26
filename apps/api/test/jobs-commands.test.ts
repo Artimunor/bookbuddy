@@ -432,23 +432,22 @@ test("the requester withdraws an unclaimed request once: its offers and files ar
   } finally { f.db.close(); clock.mockRestore(); }
 });
 
-test("a photo released by a withdrawal and reused by a submit that began earlier stays linked and unscheduled", async () => {
+test("a photo released by a withdrawal is refused to a submit that began earlier, and is swept", async () => {
   const clock = spyOn(Date, "now").mockReturnValue(friday);
   const f = await fixture();
   try {
     await f.stagePhoto();
+    const body = (operationId: string) => ({ operationId, expectedRevision: 0, payload: { ...requestPayload, attachmentIds: ["photo"] } });
     const first = await f.submit("submit-first", { attachmentIds: ["photo"] });
     expect((await f.call(`/requests/${first.jobId}/withdraw`, "customer", command("withdraw"))).status).toBe(200);
     expect(await f.db.prepare("SELECT delete_after FROM attachments WHERE id = 'photo'").first("delete_after")).toBe(friday);
-    // The submit read the photo as ready before the withdrawal's date existed, but commits after it.
     clock.mockReturnValue(friday - hour);
-    const second = await f.submit("submit-second", { attachmentIds: ["photo"] });
-    expect(await f.db.prepare("SELECT delete_after, retention_class FROM attachments WHERE id = 'photo'").first())
-      .toEqual({ delete_after: null, retention_class: "ordinary" });
+    expect((await f.call("/requests", "customer", body("submit-second"))).body).toMatchObject({ ok: false, error: { code: "CONFLICT" } });
+    expect(await f.db.prepare("SELECT delete_after FROM attachments WHERE id = 'photo'").first("delete_after")).toBe(friday);
     const deleted: string[] = [];
-    await sweepMediaRetention({ DB: f.db, EVIDENCE: { delete: async (keys: string[]) => { deleted.push(...keys); } } as unknown as R2Bucket }, friday + 365 * 24 * hour);
-    expect(deleted).toEqual([]);
-    expect(await f.db.prepare("SELECT count(*) AS n FROM open_request_attachments WHERE request_id = ?").bind(second.jobId).first("n")).toBe(1);
+    await sweepMediaRetention({ DB: f.db, EVIDENCE: { delete: async (keys: string[]) => { deleted.push(...keys); } } as unknown as R2Bucket }, friday + hour);
+    expect(deleted).toHaveLength(1);
+    expect(await f.db.prepare("SELECT count(*) AS n FROM open_request_attachments").first("n")).toBe(0);
   } finally { f.db.close(); clock.mockRestore(); }
 });
 

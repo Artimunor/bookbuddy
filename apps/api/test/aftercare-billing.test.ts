@@ -253,6 +253,9 @@ test("case evidence, due reminders and minimum provider packet obey the live aud
     expect((await f.request(reportsPath, "reader", "reader-report", report)).status).toBe(404);
     expect((await f.request(reportsPath, "customer", "foreign-attachment", { ...report, evidence: ["reader-photo"] })).status).toBe(409);
     expect((await f.request(reportsPath, "customer", "not-ready", { ...report, evidence: ["pending-photo"] })).status).toBe(409);
+    await f.db.prepare("UPDATE attachments SET delete_after = ? WHERE id = 'report-photo'").bind(Number.MAX_SAFE_INTEGER).run();
+    expect((await f.request(reportsPath, "customer", "dated", report)).status).toBe(409);
+    await f.db.prepare("UPDATE attachments SET delete_after = NULL").run();
     const opened = projection(getProblemCaseRoute.output, await f.request(reportsPath, "customer", "open", report));
     expect(opened).toMatchObject({ audience: "reporter", signOff: null, receipt: { state: "open", acknowledgeBy: tuesday, firstUpdateBy: wednesday, nextUpdateAt: tuesday },
       report: { evidence: [{ attachmentId: "report-photo", availability: "available" }] }, affectedItem: { ref: report.affectedItem } });

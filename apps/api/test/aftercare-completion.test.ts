@@ -113,11 +113,10 @@ async function fixture() {
     db.prepare(`INSERT INTO media_stages (id, context_id, caller, parent_scope_id, created_at, expires_at)
       VALUES ('stage', 'foreman-staff', 'completion', 'job', 1, ?), ('other-stage', 'foreman-staff', 'completion', 'other-job', 1, ?)`)
       .bind(now + day, now + day),
-    db.prepare(`INSERT INTO attachments (id, stage_id, object_key, mime, bytes, state, etag, retention_class, delete_after)
-      VALUES ('photo', 'stage', 'private-photo', 'image/jpeg', 32, 'ready', 'valid', 'unlinked', ?),
-        ('pending', 'stage', 'private-pending', 'image/jpeg', 32, 'uploading', NULL, 'unlinked', ?),
-        ('wrong-photo', 'other-stage', 'private-other', 'image/jpeg', 32, 'ready', 'valid', 'unlinked', ?)`)
-      .bind(now + day, now + day, now + day),
+    db.prepare(`INSERT INTO attachments (id, stage_id, object_key, mime, bytes, state, etag, retention_class)
+      VALUES ('photo', 'stage', 'private-photo', 'image/jpeg', 32, 'ready', 'valid', 'unlinked'),
+        ('pending', 'stage', 'private-pending', 'image/jpeg', 32, 'uploading', NULL, 'unlinked'),
+        ('wrong-photo', 'other-stage', 'private-other', 'image/jpeg', 32, 'ready', 'valid', 'unlinked')`),
   ]);
 
   async function request(path: string, account: Person, operationId?: string, payload: unknown = {}, expectedRevision?: number) {
@@ -167,6 +166,9 @@ test("publishes exactly the approved checklist with ready evidence and no invent
     expect(await f.submit({ ...incomplete, items: incomplete.items.slice(0, -1) })).toMatchObject(conflict);
     expect(await f.submit(submission("uploading", null, "pending"))).toMatchObject(conflict);
     expect(await f.submit(submission("unrelated", null, "wrong-photo"))).toMatchObject(conflict);
+    await f.db.prepare("UPDATE attachments SET delete_after = ? WHERE id = 'photo'").bind(now + 1).run();
+    expect(await f.submit(submission("dated"))).toMatchObject(conflict);
+    await f.db.prepare("UPDATE attachments SET delete_after = NULL").run();
     const falseAlternative = submission("not-agreed");
     falseAlternative.items[0] = { ...falseAlternative.items[0]!, outcome: "done", resultNote: "Done", evidenceAlternative: "Foto", photos: [] };
     expect(await f.submit(falseAlternative)).toMatchObject(conflict);

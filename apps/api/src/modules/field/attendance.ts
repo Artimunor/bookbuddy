@@ -274,7 +274,7 @@ export async function requestAttendanceCorrection(ctx: Clock, session: SessionAc
 
 const photoMimes = mediaFileSchema.options[0].shape.mime.options.map((mime) => `'${mime}'`).join(", ");
 export const readyPhotoSql = (media: string) => `${media}.state = 'ready' AND ${media}.mime IN (${photoMimes})
-  AND ${media}.bytes <= ${mediaLimits.photoBytes} AND (${media}.delete_after IS NULL OR ${media}.delete_after > ${at})`;
+  AND ${media}.bytes <= ${mediaLimits.photoBytes} AND ${media}.delete_after IS NULL`;
 
 async function planProgress(ctx: Clock, session: SessionAccess, assignmentId: string,
   operationId: OperationId, photos: readonly SyncProgressPhoto[], delivery: "atomic" | "partial") {
@@ -331,8 +331,8 @@ async function planProgress(ctx: Clock, session: SessionAccess, assignmentId: st
           RETURNING id, (SELECT job_id FROM progress_assignee) AS job_id`, ...selected.params ?? []),
         scopedStatement(access, `${accepted} INSERT INTO shift_evidence (shift_id, attachment_id, activity_event_id)
           SELECT f.shift_id, x.attachment_id, x.id FROM accepted_photos x CROSS JOIN progress_assignee f`, ...selected.params ?? []),
-        scopedStatement(access, `${accepted} UPDATE attachments SET retention_class = 'progress', delete_after = NULL
-          WHERE id IN (SELECT attachment_id FROM accepted_photos) AND (retention_class <> 'progress' OR delete_after IS NOT NULL)`,
+        scopedStatement(access, `${accepted} UPDATE attachments SET retention_class = 'progress'
+          WHERE id IN (SELECT attachment_id FROM accepted_photos) AND retention_class <> 'progress'`,
         ...selected.params ?? []),
       ] };
     },

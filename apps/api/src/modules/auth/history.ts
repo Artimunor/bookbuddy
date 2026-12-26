@@ -69,7 +69,7 @@ const deletable = {
   posts: `SELECT l.id, l.service AS name FROM market_listings l WHERE l.author_id = ${me} AND l.kind <> 'team' AND l.published_at <= ${asOf}`,
   uploads: `SELECT a.id FROM ${own("media_stages", "stage")} JOIN attachments a ON a.stage_id = stage.id
     WHERE own.account_id = ${me} AND coalesce(a.created_at, stage.created_at) <= ${asOf} AND a.state <> 'expired'
-      AND (a.delete_after IS NULL OR a.delete_after > ${at}) AND NOT ${attachmentHasLink("a.id")} AND NOT ${held("attachment", "a.id")}`,
+      AND a.delete_after IS NULL AND NOT ${attachmentHasLink("a.id")} AND NOT ${held("attachment", "a.id")}`,
   // A date goes or stays as a whole, or what is left of it would say something the worker never said. It is over once it is
   // over in every time zone, and any work on it in any time zone keeps it: a foreman's record of that day includes these hours.
   // The order keeps the limit of a preview from cutting through more than one date.
@@ -139,8 +139,9 @@ function deletions(access: SessionAccess, group: HistoryGroup, guard: CommandSta
     ];
     case "notices": return [run("DELETE FROM notifications WHERE id")];
     case "posts": return [run("DELETE FROM market_listings WHERE id")];
-    // The retention sweep removes the files; the rows are what lets it retry a failed removal.
-    case "uploads": return [run(`UPDATE attachments SET delete_after = ${at} WHERE id`)];
+    // The retention sweep removes the files; the rows are what lets it retry a failed removal. No later command can open an
+    // expired one again.
+    case "uploads": return [run(`UPDATE attachments SET state = 'expired', lease_until = NULL, delete_after = ${at} WHERE id`)];
     case "availability": return [run(`DELETE FROM availability_intervals AS a WHERE NOT EXISTS (SELECT 1 FROM availability_intervals part
       WHERE part.membership_id = a.membership_id AND part.week_day_or_date = a.week_day_or_date AND part.source = 'worker'
         AND part.id NOT IN ${chosen}) AND a.id`)];

@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  accountHistoryRoute, deleteHistoryRoute, emailStartRoute, emailVerifyRoute, expectedContextHeader, expectedSessionHeader, HISTORY_GROUPS, historyGroupLimit, historyVisibilityRoute,
+  accountHistoryRoute, appendThreadEntriesRoute, deleteHistoryRoute, emailStartRoute, emailVerifyRoute, expectedContextHeader, expectedSessionHeader, HISTORY_GROUPS, historyGroupLimit, historyVisibilityRoute,
   operationIdHeader, resultSchema,
 } from "@plannearby/api-contract";
 import type { AccountHistory, EmailPurpose, HistoryGroup, ResponseSchema } from "@plannearby/api-contract";
@@ -207,7 +207,7 @@ const ownRows = (person: Person): Record<string, Record<string, unknown>> => ({
   places: { [`${person}-unused`]: "gone" }, place_people: { [`${person}-unused`]: "gone" },
   place_grants: { [`${person}-unused-grant`]: "gone" }, access_audit: { [`${person}-unused-audit`]: "gone" },
   notifications: { [`${person}-read`]: "gone" }, market_listings: { [`${person}-post`]: "gone" },
-  attachments: { [`${person}-loose`]: { delete_after: instant } }, visit_live_locations: { [ids[person]]: "gone" },
+  attachments: { [`${person}-loose`]: { state: "expired", delete_after: instant } }, visit_live_locations: { [ids[person]]: "gone" },
 });
 const groups = { places: 1, notices: 1, posts: 1, uploads: 1, availability: 0, live_location: 1, check_in_locations: 0 };
 
@@ -326,7 +326,7 @@ test("rows newer than what the person was shown stay", async () => {
   expect(result.status === "deleted" && sizes(result.history))
     .toEqual({ places: 1, notices: 2, posts: 1, uploads: 1, availability: 1, live_location: 0, check_in_locations: 1 });
   expect(difference(before, await dump(f.db))).toEqual({
-    notifications: { "diego-read": "gone" }, attachments: { "diego-loose": { delete_after: now } }, visit_live_locations: { [ids.diego]: "gone" },
+    notifications: { "diego-read": "gone" }, attachments: { "diego-loose": { state: "expired", delete_after: now } }, visit_live_locations: { [ids.diego]: "gone" },
     attendance_locations: { "seed-arrival": { latitude: null, longitude: null }, "seed-departure": "gone" },
   });
 });
@@ -424,6 +424,31 @@ test("the retention sweep removes the files of deleted uploads and no other", as
   const removed: string[] = [];
   await sweepMediaRetention({ DB: f.db, EVIDENCE: { delete: async (keys: string[]) => { removed.push(...keys); } } } as unknown as Bindings, now + 60 * minute);
   expect(removed).toEqual(["claire-loose"]);
+});
+
+test("a message that was on its way when its photo was deleted is refused, and the photo stays closed and is swept", async () => {
+  const f = await fixture();
+  await f.db.batch([
+    f.run("UPDATE jobs SET state = 'open', closed_at = NULL WHERE id = ?", ids.job),
+    f.run("INSERT INTO media_stages VALUES ('chat-stage', ?, 'chat', 'job-chat', ?, ?)", people.mateo.context, instant - minute, instant + day),
+    f.run(`INSERT INTO attachments (id, stage_id, object_key, mime, bytes, state, lease_until, etag, retention_class) VALUES
+      ('chat-photo', 'chat-stage', 'chat-photo', 'image/jpeg', 10, 'ready', NULL, 'etag', 'unlinked'),
+      ('chat-pending', 'chat-stage', 'chat-pending', 'image/jpeg', 10, 'verifying', ?, NULL, 'unlinked')`, instant + minute),
+  ]);
+  const send = async (id: string, attachmentId: string) => (await data(await f.request("mateo", "/threads/job-chat/entries", { operations: [
+    { operationId: id, payload: { id, sourceLanguage: "en", attachmentIds: [attachmentId] } }] }), appendThreadEntriesRoute.output)).outcomes[0];
+  const seen = await f.history("mateo");
+  await data(await f.erase("mateo", await f.code("mateo"), seen, ["uploads"]), deleteHistoryRoute.output);
+  const erased = now;
+  now = erased - 1; // The message arrived first and its command ran after the deletion.
+  expect(await send("late", "chat-photo")).toMatchObject({ status: "rejected", error: { code: "CONFLICT" } });
+  now = erased;
+  expect((await f.run("SELECT state, lease_until, delete_after FROM attachments WHERE stage_id = 'chat-stage'").all()).results)
+    .toEqual([{ state: "expired", lease_until: null, delete_after: erased }, { state: "expired", lease_until: null, delete_after: erased }]);
+  expect(await f.run("SELECT (SELECT count(*) FROM entry_attachments) + (SELECT count(*) FROM chat_entries WHERE id = 'late') AS n").first("n")).toBe(0);
+  const removed: string[] = [];
+  await sweepMediaRetention({ DB: f.db, EVIDENCE: { delete: async (keys: string[]) => { removed.push(...keys); } } } as unknown as Bindings, now + 60 * minute);
+  expect(removed.sort()).toEqual(["chat-pending", "chat-photo", "mateo-loose"]);
 });
 
 test("hiding sets one time for all of the account's own lists, a retry keeps it and showing them again removes it", async () => {

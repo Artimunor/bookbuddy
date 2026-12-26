@@ -17,11 +17,13 @@ const voiceMimes = mediaFileSchema.options[1].shape.mime.options;
 export const photoMimeSql = photoMimes.map((mime) => `'${mime}'`).join(", ");
 const voiceMimeSql = voiceMimes.map((mime) => `'${mime}'`).join(", ");
 
+// A deletion may be dated after the clock of a request that began before it, so any date at all closes the file. The same holds
+// wherever a file is linked.
 export function readyAttachmentSql(media: string, kind?: "photo" | "voice") {
   const photo = `${media}.mime IN (${photoMimeSql}) AND ${media}.bytes <= ${mediaLimits.photoBytes} AND ${media}.duration_ms IS NULL`;
   const voice = `${media}.mime IN (${voiceMimeSql}) AND ${media}.bytes <= ${mediaLimits.voiceBytes}
     AND ${media}.duration_ms BETWEEN 1 AND ${mediaLimits.voiceDurationMs}`;
-  return `${media}.state = 'ready' AND (${media}.delete_after IS NULL OR ${media}.delete_after > ${at})
+  return `${media}.state = 'ready' AND ${media}.delete_after IS NULL
     AND (${kind === "photo" ? photo : kind === "voice" ? voice : `(${photo}) OR (${voice})`})`;
 }
 

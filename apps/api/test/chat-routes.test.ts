@@ -346,6 +346,10 @@ test("media is linked only from the author's exact thread; restricted text and r
         ('job-photo','job-stage','job-object','image/jpeg',15,'ready','job-etag','unlinked',?),
         ('crew-photo','crew-stage','crew-object','image/jpeg',15,'ready','crew-etag','unlinked',?)`).bind(now + 60_000, now + 60_000),
     ]);
+    expect(data(appendThreadEntriesRoute.output, await f.request(entries(jobThread), "foreman", { operations: [
+      command("dated-photo", { id: "dated-photo", sourceLanguage: "en", attachmentIds: ["job-photo"] })] })).outcomes)
+      .toMatchObject([{ status: "rejected", error: { code: "CONFLICT" } }]);
+    await f.db.prepare("UPDATE attachments SET delete_after = NULL").run();
     const sent = data(appendThreadEntriesRoute.output, await f.request(entries(jobThread), "foreman", { operations: [
       command("wrong-parent", { id: "wrong-parent", sourceLanguage: "en", attachmentIds: ["crew-photo"] }),
       command("shared-photo", { id: "shared-photo", sourceLanguage: "en", attachmentIds: ["job-photo"] }),

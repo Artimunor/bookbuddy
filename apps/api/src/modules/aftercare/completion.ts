@@ -319,7 +319,7 @@ export function submitCompletion(ctx: RequestScope, session: SessionAccess, { pa
             (completion_item_id, completion_id, attachment_id, caption, caption_language)
             SELECT item_id, ${resultId}, attachment_id, caption, caption_language
             FROM (${validPhotos}) p WHERE ${guard.sql}`, ...guard.params ?? []),
-          scopedStatement(bodyAccess, `UPDATE attachments SET retention_class = 'decision', delete_after = NULL
+          scopedStatement(bodyAccess, `UPDATE attachments SET retention_class = 'decision'
             WHERE retention_class = 'unlinked' AND id IN (
               SELECT attachment_id FROM completion_attachments WHERE completion_id = ${resultId}) AND ${guard.sql}`,
           ...guard.params ?? [])] : []), updateRevision(bodyAccess, guard), ...notifications,

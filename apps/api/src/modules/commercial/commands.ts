@@ -123,7 +123,7 @@ export function createVersion(ctx: RequestScope, session: SessionAccess, job: st
           SELECT ?, value FROM json_each(?) WHERE ${guard.sql}`,
         params: [id, attachmentIds, ...guard.params ?? []],
       }, {
-        sql: `UPDATE attachments SET retention_class = 'decision', delete_after = NULL
+        sql: `UPDATE attachments SET retention_class = 'decision'
           WHERE id IN (SELECT value FROM json_each(?)) AND retention_class = 'unlinked' AND ${guard.sql}`,
         params: [attachmentIds, ...guard.params ?? []],
       }]),
