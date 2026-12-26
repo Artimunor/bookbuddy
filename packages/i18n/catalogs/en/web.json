@@ -492,7 +492,6 @@
   "web.portal.schedule.chooseTime": "Choose a time",
   "web.portal.schedule.confirmWindow": "Confirm this window",
   "web.portal.schedule.confirmed": "Crew confirmed",
-  "web.portal.schedule.contractRef": "Contract reference: {reference}",
   "web.portal.schedule.cover": "Cover being arranged",
   "web.portal.schedule.crew": "Confirmed crew",
   "web.portal.schedule.current": "Agreed window",

@@ -492,7 +492,6 @@
   "web.portal.schedule.chooseTime": "Velg et tidspunkt",
   "web.portal.schedule.confirmWindow": "Bekreft dette tidsvinduet",
   "web.portal.schedule.confirmed": "Mannskap bekreftet",
-  "web.portal.schedule.contractRef": "Kontraktsreferanse: {reference}",
   "web.portal.schedule.cover": "Vikar ordnes",
   "web.portal.schedule.crew": "Bekreftet mannskap",
   "web.portal.schedule.current": "Avtalt tidsvindu",

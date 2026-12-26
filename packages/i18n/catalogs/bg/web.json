@@ -492,7 +492,6 @@
   "web.portal.schedule.chooseTime": "Изберете час",
   "web.portal.schedule.confirmWindow": "Потвърди този интервал",
   "web.portal.schedule.confirmed": "Екипът е потвърден",
-  "web.portal.schedule.contractRef": "Референтен номер на договора: {reference}",
   "web.portal.schedule.cover": "Организира се заместване",
   "web.portal.schedule.crew": "Потвърден екип",
   "web.portal.schedule.current": "Договорен интервал",

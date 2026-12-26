@@ -492,7 +492,6 @@
   "web.portal.schedule.chooseTime": "Vælg et tidspunkt",
   "web.portal.schedule.confirmWindow": "Bekræft dette tidsrum",
   "web.portal.schedule.confirmed": "Hold bekræftet",
-  "web.portal.schedule.contractRef": "Kontraktreference: {reference}",
   "web.portal.schedule.cover": "Afløsning arrangeres",
   "web.portal.schedule.crew": "Bekræftet hold",
   "web.portal.schedule.current": "Aftalt tidsrum",

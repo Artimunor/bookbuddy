@@ -492,7 +492,6 @@
   "web.portal.schedule.chooseTime": "Choisir un horaire",
   "web.portal.schedule.confirmWindow": "Confirmer ce créneau",
   "web.portal.schedule.confirmed": "Équipe confirmée",
-  "web.portal.schedule.contractRef": "Référence du contrat : {reference}",
   "web.portal.schedule.cover": "Remplacement en cours d’organisation",
   "web.portal.schedule.crew": "Équipe confirmée",
   "web.portal.schedule.current": "Créneau convenu",

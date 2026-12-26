@@ -492,7 +492,6 @@
   "web.portal.schedule.chooseTime": "Valitse aika",
   "web.portal.schedule.confirmWindow": "Vahvista tämä aikaikkuna",
   "web.portal.schedule.confirmed": "Tiimi vahvistettu",
-  "web.portal.schedule.contractRef": "Sopimusviite: {reference}",
   "web.portal.schedule.cover": "Tuurausta järjestetään",
   "web.portal.schedule.crew": "Vahvistettu tiimi",
   "web.portal.schedule.current": "Sovittu aikaikkuna",

@@ -492,7 +492,6 @@
   "web.portal.schedule.chooseTime": "Kies een tijd",
   "web.portal.schedule.confirmWindow": "Dit tijdvak bevestigen",
   "web.portal.schedule.confirmed": "Ploeg bevestigd",
-  "web.portal.schedule.contractRef": "Contractreferentie: {reference}",
   "web.portal.schedule.cover": "Vervanging wordt geregeld",
   "web.portal.schedule.crew": "Bevestigde ploeg",
   "web.portal.schedule.current": "Afgesproken tijdvak",

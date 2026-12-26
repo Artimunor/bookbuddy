@@ -492,7 +492,6 @@
   "web.portal.schedule.chooseTime": "Válassz időpontot",
   "web.portal.schedule.confirmWindow": "Idősáv megerősítése",
   "web.portal.schedule.confirmed": "Csapat megerősítve",
-  "web.portal.schedule.contractRef": "Szerződés hivatkozása: {reference}",
   "web.portal.schedule.cover": "Helyettesítés szervezése folyamatban",
   "web.portal.schedule.crew": "Megerősített csapat",
   "web.portal.schedule.current": "Elfogadott idősáv",
