@@ -7,7 +7,6 @@
 }
 .market-layout { gap: 1.25rem; }
 .market-tabs { display: grid; gap: 0.5rem; }
-.market-tabs .bb-segment-label { padding-inline: 0.5rem; }
 .market-results { container-type: inline-size; gap: 1.25rem; }
 .market-search { gap: 0.75rem; }
 .market-filters { gap: 1rem; }

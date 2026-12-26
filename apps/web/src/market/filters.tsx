@@ -41,7 +41,7 @@ export function Search({ view, query, applied, onApply }: SearchProps) {
   }
   return <form className="market-search" role="search" aria-label={t("shared.market.filters")} autoComplete="off" noValidate
     data-open={open || undefined} data-dirty={draft !== applied || undefined} onSubmit={event => { event.preventDefault(); apply(); }}>
-    <TextField type="search" label={t("shared.market.search")} placeholder={t("shared.market.examples")} maxLength={marketLimits.q} value={draft.q}
+    <TextField type="search" label={t("shared.market.search")} hint={t("shared.market.examples")} maxLength={marketLimits.q} value={draft.q}
       onChange={event => update({ ...draft, q: event.currentTarget.value })} />
     <div className="market-bar">
       <span ref={toggle} className="contents"><Button variant="secondary" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
