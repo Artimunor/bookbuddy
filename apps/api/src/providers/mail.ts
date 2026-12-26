@@ -12,11 +12,10 @@ export interface MailMessage {
   // Only the isolated local fixture supplies a code here, never generated OTPs.
   readonly syntheticOtp?: string;
 }
-export type MailResult = { state: "delivered"; providerRef?: string } | { state: "retryable" | "unknown" }
-  // canPass: the refusal is about our account, not about this message, so the same message may be accepted later.
-  | { state: "failed"; canPass?: true };
+// tryAgain: the same message may be sent again under the same key without a second copy.
+export type MailResult = { state: "delivered"; providerRef?: string } | { state: "retryable" } | { state: "failed" | "unknown"; tryAgain?: true };
 export interface MailDelivery {
-  // Without this a send whose outcome is unknown must not be repeated: it may have arrived.
+  // Without this a send that was cut off must not be repeated: it may have arrived.
   readonly refusesDuplicates?: boolean;
   // effectId names the outbox intent on every attempt; a transport may give it to its provider to refuse duplicates.
   send(message: MailMessage, effectId: string): Promise<MailResult>;
@@ -78,7 +77,7 @@ export function createMailDelivery(env: AuthBindings, fetcher?: MailFetch): Mail
           return { state: "retryable" };
         case "E_SENDER_DOMAIN_NOT_AVAILABLE":
         case "E_SENDER_NOT_VERIFIED":
-          return { state: "failed", canPass: true };
+          return { state: "failed", tryAgain: true };
         case "E_RECIPIENT_SUPPRESSED":
         case "E_HEADER_NOT_ALLOWED":
         case "E_HEADER_USE_API_FIELD":

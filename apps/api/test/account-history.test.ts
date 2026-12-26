@@ -147,7 +147,7 @@ async function fixture(onWorkerd?: Pick<TestD1, "prepare" | "batch" | "calls" | 
   async function mailed(person: Person, purpose?: EmailPurpose, language = "en") {
     const { attemptId } = await data(await request(null, emailStartRoute.path, { ...device(person), purpose }, { "Accept-Language": language, ...purpose ? headers(person) : {} }), emailStartRoute.output);
     const job = await run("SELECT id, kind, resource_ref FROM effect_outbox WHERE id = ?", wakes.at(-1)).first<{ id: string; kind: string; resource_ref: string }>();
-    const mail = await otpEmailEffect.prepareMail((await loadDeliveryKey(env.EFFECTS_ENCRYPTION_KEY))!, job!, env);
+    const mail = await otpEmailEffect.prepareMail((await loadDeliveryKey(env.EFFECTS_ENCRYPTION_KEY))!, job!);
     return { mail: mail!, proof: { attempt: attemptId, code: /\b\d{6}\b/.exec(mail!.text)![0] } };
   }
   const code = async (person: Person) => (await mailed(person, "delete_history")).proof;

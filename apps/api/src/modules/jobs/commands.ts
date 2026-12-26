@@ -476,8 +476,9 @@ export async function planSupport(ctx: RequestScope, access: SessionAccess | Ano
       eligible: { sql: `${unusedId} AND (SELECT received_at ${quota}) IS NULL`, params: [operationId, cutoff] },
       writes: (guard) => ({
         statements: [scopedStatement(access, `INSERT INTO support_cases (${fields}, operation_id)
-          SELECT ?, s.account_id, ?, 'open', ?, ?, ?, ?, ? FROM live_scope s WHERE ${guard.sql}`, ...params, operationId, ...guard.params ?? [])],
-        effects: supportEffect(id, ctx.now),
+          SELECT ?, s.account_id, ?, 'open', ?, ?, ?, ?, ? FROM live_scope s WHERE ${guard.sql}`, ...params, operationId, ...guard.params ?? []),
+        // No wake: only the minute sweep sends support mail.
+        recordEffectIntents(guard, supportEffect(id, ctx.now))],
       }),
     }, { sql: `SELECT ${projection} FROM support_cases c WHERE c.id = r.result_ref AND c.reporter_id = scope.account_id` }, {
       rejection: { sql: `CASE WHEN ${unusedId} THEN (SELECT json_object('code', 'RATE_LIMITED', 'retryAt', received_at + ${day}) ${quota}) END`,
@@ -516,7 +517,7 @@ async function planAnonymousSupport(ctx: RequestScope, { lookup, source }: Anony
     if (row?.matches_input) {
       return { value: row.value, operation: {
         outcome: { operationId, status: row.case_id === id ? "committed" : "replayed", resultRef: row.case_id },
-        workKeys: (results[2]?.results as { id: string }[] | undefined)?.map(({ id }) => id) ?? [], topics: [],
+        workKeys: [], topics: [],
       } };
     }
     const rate = results[4]?.results[0] as { retry_at: number | null } | undefined;

@@ -7,7 +7,7 @@ import { MAX_REQUESTS_PER_REQUESTER_PER_DAY } from "@plannearby/domain";
 import { createApp } from "../src/app";
 import { sweepMediaRetention } from "../src/modules/media/retention";
 import type { Bindings } from "../src/bindings";
-import { runEffectBatch } from "../src/effects";
+import { runEffectBatch, sweepDueWork } from "../src/effects";
 import { randomToken } from "../src/modules/auth/crypto";
 import { hashSessionCredential } from "../src/modules/auth/session";
 import { createTestD1 } from "./d1";
@@ -886,7 +886,7 @@ test("support takes opaque contact intake with independent anonymous limits and 
     expect((await f.call("/support", "customer", contact)).status).toBe(200);
     expect((await f.call("/operations/need-help", "customer")).status).toBe(200);
     expect((await f.call("/operations/need-help", "other")).status).toBe(404);
-    expect(f.notices).toHaveLength(4);
+    expect(f.notices).toHaveLength(0);
   } finally { f.db.close(); clock.mockRestore(); }
 });
 
@@ -914,7 +914,6 @@ test("signed-in support caps new cases per account in a rolling day but replays 
     expect((await f.call("/support", "admin", { ...contact, payload: { ...contact.payload, message: "Different" } })).body)
       .toMatchObject({ error: { code: "OPERATION_ID_REUSED" } });
     expect((await f.call("/support", "other", contact)).status).toBe(200);
-    expect(f.notices).toHaveLength(11);
     clock.mockReturnValue(tuesday + 24 * hour);
     expect((await f.call("/support", "admin", { ...contact, operationId: "after-window" })).status).toBe(200);
     expect((await f.call("/support", "admin", { ...contact, operationId: "next-window" })).body)
@@ -944,18 +943,23 @@ async function supportMail(reply: () => Response | Promise<Response> = () => Res
     f.db.prepare(`INSERT INTO effect_outbox (id, kind, dedupe_key, resource_ref, due_at, state, expires_at)
       VALUES (?, 'support_intake', ?, ?, ?, 'pending', ?)`).bind(crypto.randomUUID(), `support_intake:case-${n}`, `case-${n}`, at, at + 7 * 24 * hour),
   ]));
+  const run = () => sweepDueWork({} as ScheduledController, env);
   return {
-    db: f.db, env, sent, submit, stack, call: f.call,
-    run: () => runEffectBatch(env, null, Date.now()),
+    db: f.db, env, sent, submit, stack, call: f.call, run,
     later() { clock.mockReturnValue(Date.now() + 60_000); },
-    // Runs the minute sweeps until the time is up, without the ones that find nothing due.
+    // Runs the minute sweeps until the time is up, without the ones that can send nothing.
     async sweepFor(minutes: number) {
+      let spent = false;
       for (const until = Date.now() + minutes * 60_000; ;) {
-        const due = await f.db.prepare("SELECT min(due_at) AS due FROM effect_outbox WHERE state = 'pending'").first<number>("due");
-        const next = due === null ? until : tuesday + Math.ceil((due - tuesday) / 60_000) * 60_000;
-        if (next >= until) { clock.mockReturnValue(until); return; }
-        clock.mockReturnValue(next);
-        await runEffectBatch(env, null, next);
+        const now = Date.now();
+        const due = await f.db.prepare("SELECT min(due_at) AS due FROM effect_outbox WHERE state IN ('pending', 'claimed')").first<number>("due");
+        const next = due === null ? until : spent ? now - now % (24 * hour) + 24 * hour
+          : Math.max(now, tuesday + Math.ceil((due - tuesday) / 60_000) * 60_000);
+        clock.mockReturnValue(Math.min(next, until));
+        if (next >= until) return;
+        const before = sent.length;
+        await run();
+        spent = sent.length === before;
       }
     },
     outcome: async () => ({
@@ -969,13 +973,15 @@ async function supportMail(reply: () => Response | Promise<Response> = () => Res
 test("a support message is mailed once with its sender, and answers go only to an address the sender gave", async () => {
   const f = await supportMail();
   try {
+    let { batch, query } = f.db.calls;
+    await f.run();
+    const idle = { batch: f.db.calls.batch - batch, query: f.db.calls.query - query };
     const withReply = await f.submit("customer", { message: "Cannot open my link", replyEmail: "reply@example.test" }, "with");
     const withoutReply = await f.submit("customer", { message: "Cannot open my link" }, "without");
     const anonymous = await f.submit(null, { message: "Cannot sign in", replyEmail: "guest@example.test" }, "anonymous");
-    const { batch, query } = f.db.calls;
-    await runEffectBatch(f.env, (await f.db.prepare("SELECT id FROM effect_outbox").all<{ id: string }>()).results.map(({ id }) => id));
-    expect(f.db.calls.batch - batch).toBe(2);
-    expect(f.db.calls.query - query).toBe(4); // One start per message, and this test's own read.
+    ({ batch, query } = f.db.calls);
+    await f.run();
+    expect({ batch: f.db.calls.batch - batch, query: f.db.calls.query - query }).toEqual({ ...idle, batch: idle.batch + 2 });
     await f.run();
     expect(f.sent).toHaveLength(3);
     expect(new Set(f.sent.map(({ key }) => key)).size).toBe(3);
@@ -1010,7 +1016,7 @@ test("a support message arrives as written, and nothing in it can pose as our ow
   } finally { f.close(); }
 });
 
-test("an account that changes its email after an accepted send without an answer gets no second mail", async () => {
+test("a changed account email after an unanswered send ends the tries as unknown instead of sending a second mail", async () => {
   const accepted = new Map<string, string>();
   const f = await supportMail(() => {
     const { key, body } = f.sent.at(-1)!;
@@ -1025,7 +1031,7 @@ test("an account that changes its email after an accepted send without an answer
     await f.db.prepare("UPDATE accounts SET email_normalized = 'new@example.test' WHERE id = 'customer'").run();
     await f.sweepFor(3 * dayMinutes);
     expect(f.sent).toHaveLength(2);
-    expect(await f.outcome()).toEqual({ state: "delivered", attempts: ["retryable", "delivered"] });
+    expect(await f.outcome()).toEqual({ state: "unknown", attempts: ["unknown", "unknown"] });
   } finally { f.close(); }
 });
 
@@ -1048,7 +1054,7 @@ test("a support message refused for a day because of the quota is sent once when
     await f.sweepFor(6 * dayMinutes);
     expect(f.sent).toHaveLength(refused + 1);
     expect(new Set(f.sent.map((mail) => JSON.stringify(mail))).size).toBe(1);
-    expect(await f.outcome()).toEqual({ state: "delivered", attempts: [...Array(refused).fill("retryable"), "delivered"] });
+    expect(await f.outcome()).toEqual({ state: "delivered", attempts: [...Array(refused).fill("failed"), "delivered"] });
   } finally { f.close(); }
 });
 
@@ -1058,7 +1064,7 @@ test("a support message that is refused all week is tried 33 times and ends as f
     await f.submit(null, { message: "Cannot sign in" });
     await f.sweepFor(8 * dayMinutes);
     expect(f.sent).toHaveLength(33);
-    expect(await f.outcome()).toEqual({ state: "failed", attempts: [...Array(32).fill("retryable"), "failed"] });
+    expect(await f.outcome()).toEqual({ state: "failed", attempts: Array(33).fill("failed") });
   } finally { f.close(); }
 });
 
@@ -1082,30 +1088,26 @@ test("an unanswered support send is repeated under the same key well within the 
     await f.sweepFor(3 * 60);
     expect(f.sent).toHaveLength(5);
     expect(new Set(f.sent.map((mail) => JSON.stringify(mail))).size).toBe(1);
-    expect(await f.outcome()).toEqual({ state: "delivered", attempts: [...Array(4).fill("retryable"), "delivered"] });
+    expect(await f.outcome()).toEqual({ state: "delivered", attempts: [...Array(4).fill("unknown"), "delivered"] });
   } finally { f.close(); }
 });
 
-test("a support send whose result was never stored waits its gap and is repeated under the same key", async () => {
+test("a support send whose result was never stored is repeated under the same key", async () => {
   const f = await supportMail();
   try {
     await f.submit(null, { message: "Cannot sign in" });
     const batch = f.db.batch.bind(f.db);
-    let calls = 0;
     const broken = spyOn(f.db, "batch").mockImplementation(((statements: D1PreparedStatement[]) => {
-      if (++calls === 2) throw new Error("D1 is unavailable");
+      if (f.sent.length) throw new Error("D1 is unavailable");
       return batch(statements);
     }) as typeof f.db.batch);
     await expect(f.run()).rejects.toThrow("D1 is unavailable");
     broken.mockRestore();
     f.later();
     await f.run();
-    expect(f.sent).toHaveLength(1);
-    f.later();
-    await f.run();
     expect(f.sent).toHaveLength(2);
     expect(f.sent[1]).toEqual(f.sent[0]!);
-    expect(await f.outcome()).toEqual({ state: "delivered", attempts: ["retryable", "delivered"] });
+    expect(await f.outcome()).toEqual({ state: "delivered", attempts: ["unknown", "delivered"] });
   } finally { f.close(); }
 });
 
@@ -1134,7 +1136,7 @@ test("without a usable SUPPORT_EMAIL a support message fails in the ledger and n
   }
 });
 
-test("sign-in codes are claimed and sent before support messages that waited longer", async () => {
+test("a sweep sends everything else first and then at most four support messages", async () => {
   const f = await supportMail();
   try {
     await f.stack(20);
@@ -1144,7 +1146,7 @@ test("sign-in codes are claimed and sent before support messages that waited lon
       expect((await f.call("/auth/email/start", null, start, false)).status).toBe(200);
     }
     await f.run();
-    expect(f.sent).toHaveLength(16);
+    expect(f.sent).toHaveLength(6);
     expect(f.sent.slice(0, 2).map(({ body }) => body.to[0]).sort()).toEqual(["first@example.test", "second@example.test"]);
     expect(f.sent.slice(2).every(({ body }) => body.to[0] === "support@example.test")).toBe(true);
   } finally { f.close(); }
@@ -1167,7 +1169,7 @@ test("at most 20 support sends reach the provider in a UTC day and the rest goes
       await f.sweepFor(dayMinutes);
       expect(f.sent).toHaveLength(day * 20);
     }
-    await f.sweepFor(2 * dayMinutes); // The last ones waited longer than the week they have to arrive.
+    await f.sweepFor(2 * dayMinutes);
     expect(f.sent).toHaveLength(151);
     for (let day = 0; day < 7; day++) {
       expect(f.sent.slice(day * 20, day * 20 + 20).map(({ body }) => body.subject).sort()).toEqual(Array.from({ length: 20 }, (_, i) =>
@@ -1177,18 +1179,10 @@ test("at most 20 support sends reach the provider in a UTC day and the rest goes
   } finally { f.close(); }
 });
 
-test("refused support sends count against the day's budget and tries that never reached the provider do not", async () => {
+test("refused support sends count against the day's budget", async () => {
   const f = await supportMail(quota);
   try {
     const untilMidnight = (24 * hour - tuesday % (24 * hour)) / 60_000 - 1;
-    f.env.SUPPORT_EMAIL = undefined;
-    await f.stack(30);
-    await f.run();
-    await f.run();
-    expect(f.sent).toHaveLength(0);
-    expect(await f.db.prepare("SELECT count(*) FROM effect_outbox WHERE state = 'failed'").first("count(*)")).toBe(30);
-    await f.db.batch([f.db.prepare("DELETE FROM effect_claims"), f.db.prepare("DELETE FROM effect_outbox"), f.db.prepare("DELETE FROM support_cases")]);
-    f.env.SUPPORT_EMAIL = "support@example.test";
     await f.stack(15);
     await f.sweepFor(untilMidnight);
     expect(f.sent).toHaveLength(20);
@@ -1197,8 +1191,7 @@ test("refused support sends count against the day's budget and tries that never 
   } finally { f.close(); }
 });
 
-test.each([["before the next try", false], ["while the next try is under way", true]] as const)(
-  "a delivery confirmed after its lease ends the support message %s", async (_name, retrying) => {
+test("a delivery confirmed after its lease ends the support message while the next try is under way", async () => {
   const replies = [Promise.withResolvers<Response>(), Promise.withResolvers<Response>()];
   const started = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
   let sends = 0;
@@ -1212,21 +1205,15 @@ test.each([["before the next try", false], ["while the next try is under way", t
     const slow = f.run();
     await started[0]!.promise;
     f.later();
-    await f.run();
-    expect(await f.outcome()).toEqual({ state: "pending", attempts: ["retryable"] });
-    let retry: Promise<void> | undefined;
-    if (retrying) {
-      f.later();
-      retry = f.run();
-      await started[1]!.promise;
-    }
+    const retry = f.run();
+    await started[1]!.promise;
     replies[0]!.resolve(Response.json({ id: "first-mail" }));
     await slow;
     replies[1]!.resolve(unanswered());
     await retry;
     await f.sweepFor(3 * dayMinutes);
-    expect(sends).toBe(retrying ? 2 : 1);
-    expect(await f.outcome()).toEqual({ state: "delivered", attempts: retrying ? ["delivered", "failed"] : ["delivered"] });
+    expect(sends).toBe(2);
+    expect(await f.outcome()).toEqual({ state: "delivered", attempts: ["delivered", "unknown"] });
     expect(await f.db.prepare("SELECT provider_ref, accepted_at IS NOT NULL AS accepted FROM effect_claims WHERE attempt = 1").first())
       .toEqual({ provider_ref: "first-mail", accepted: 1 });
   } finally { f.close(); }

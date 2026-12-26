@@ -11,7 +11,7 @@ test("the demo prints the code of a code mail and nothing of any other mail", as
     const key = (await loadDeliveryKey("A".repeat(43)))!;
     for (const [email, synthetic] of [["fixture@example.test", true], ["person@example.com", false]] as const) {
       const sealed = await sealDelivery(key, "effect", otpMessage(email, "482910", synthetic, "en", undefined));
-      const message = await otpEmailEffect.prepareMail(key, { id: "effect", kind: otpEmailEffect.kind, resource_ref: `${"x".repeat(87)}.${sealed}` }, {});
+      const message = await otpEmailEffect.prepareMail(key, { id: "effect", kind: otpEmailEffect.kind, resource_ref: `${"x".repeat(87)}.${sealed}` });
       await mail.send(message!, "effect");
     }
     expect(printed.splice(0)).toEqual(["[local-mail] OTP for fixture@example.test: 482910", "[local-mail] OTP for person@example.com: 482910"]);

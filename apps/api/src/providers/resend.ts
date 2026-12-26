@@ -26,7 +26,7 @@ export function createResendDelivery(apiKey: string, from: string, transport: Ma
           signal: AbortSignal.timeout(timeoutMs),
         });
       } catch {
-        return { state: "unknown" };
+        return { state: "unknown", tryAgain: true };
       }
 
       if (response.status >= 200 && response.status < 300) {
@@ -42,18 +42,18 @@ export function createResendDelivery(apiKey: string, from: string, transport: Ma
       if (response.status === 409) {
         try {
           const body = await response.json() as { name?: unknown };
-          // A mail under this key was already accepted. Its wording or an address changed before this try.
-          if (body?.name === "invalid_idempotent_request") return { state: "delivered" };
+          // The content changed since an earlier try. That one may have been accepted, and this key gives no other answer.
+          if (body?.name === "invalid_idempotent_request") return { state: "unknown" };
         } catch {
           // Another try under the same key can still find out.
         }
-        return { state: "unknown" };
+        return { state: "unknown", tryAgain: true };
       }
 
       if (response.status === 429) {
         try {
           const body = await response.json() as { name?: unknown };
-          if (body?.name === "daily_quota_exceeded" || body?.name === "monthly_quota_exceeded") return { state: "failed", canPass: true };
+          if (body?.name === "daily_quota_exceeded" || body?.name === "monthly_quota_exceeded") return { state: "failed", tryAgain: true };
         } catch {
           // Unreadable 429 defaults to rate-limit retry.
         }
@@ -63,9 +63,9 @@ export function createResendDelivery(apiKey: string, from: string, transport: Ma
       void response.body?.cancel().catch(() => {});
 
       // The key or the sending domain, not the message.
-      if (response.status === 401 || response.status === 403) return { state: "failed", canPass: true };
+      if (response.status === 401 || response.status === 403) return { state: "failed", tryAgain: true };
       if (response.status >= 400 && response.status < 500) return { state: "failed" };
-      return { state: "unknown" };
+      return { state: "unknown", tryAgain: true };
     },
   };
 }

@@ -60,7 +60,7 @@ test("Resend transport classifies every provider status and transport failure", 
   const cases: Array<{
     name: string;
     respond: () => Promise<Response>;
-    expected: { state: "delivered"; providerRef?: string } | { state: "failed" | "retryable" | "unknown"; canPass?: true };
+    expected: { state: "delivered"; providerRef?: string } | { state: "failed" | "retryable" | "unknown"; tryAgain?: true };
   }> = [
     {
       name: "200 with id",
@@ -80,12 +80,12 @@ test("Resend transport classifies every provider status and transport failure", 
     {
       name: "429 daily_quota_exceeded",
       respond: async () => new Response(JSON.stringify({ name: "daily_quota_exceeded" }), { status: 429 }),
-      expected: { state: "failed", canPass: true },
+      expected: { state: "failed", tryAgain: true },
     },
     {
       name: "429 monthly_quota_exceeded",
       respond: async () => new Response(JSON.stringify({ name: "monthly_quota_exceeded" }), { status: 429 }),
-      expected: { state: "failed", canPass: true },
+      expected: { state: "failed", tryAgain: true },
     },
     {
       name: "429 rate_limit_exceeded",
@@ -100,12 +100,12 @@ test("Resend transport classifies every provider status and transport failure", 
     {
       name: "409 idempotency conflict",
       respond: async () => new Response(JSON.stringify({ name: "concurrent_idempotent_requests" }), { status: 409 }),
-      expected: { state: "unknown" },
+      expected: { state: "unknown", tryAgain: true },
     },
     {
-      name: "409 key already used by an accepted mail",
+      name: "409 key already used for other content",
       respond: async () => new Response(JSON.stringify({ name: "invalid_idempotent_request" }), { status: 409 }),
-      expected: { state: "delivered" },
+      expected: { state: "unknown" },
     },
     {
       name: "400 validation error",
@@ -115,12 +115,12 @@ test("Resend transport classifies every provider status and transport failure", 
     {
       name: "401 invalid key",
       respond: async () => new Response(JSON.stringify({ name: "invalid_api_key" }), { status: 401 }),
-      expected: { state: "failed", canPass: true },
+      expected: { state: "failed", tryAgain: true },
     },
     {
       name: "403 unverified domain",
       respond: async () => new Response(JSON.stringify({ name: "validation_error" }), { status: 403 }),
-      expected: { state: "failed", canPass: true },
+      expected: { state: "failed", tryAgain: true },
     },
     {
       name: "422 unprocessable",
@@ -130,22 +130,22 @@ test("Resend transport classifies every provider status and transport failure", 
     {
       name: "302 redirect",
       respond: async () => new Response(null, { status: 302, headers: { Location: "https://evil.example" } }),
-      expected: { state: "unknown" },
+      expected: { state: "unknown", tryAgain: true },
     },
     {
       name: "500 server error",
       respond: async () => new Response(JSON.stringify({ name: "application_error" }), { status: 500 }),
-      expected: { state: "unknown" },
+      expected: { state: "unknown", tryAgain: true },
     },
     {
       name: "503 service unavailable",
       respond: async () => new Response("unavailable", { status: 503 }),
-      expected: { state: "unknown" },
+      expected: { state: "unknown", tryAgain: true },
     },
     {
       name: "fetch rejection",
       respond: async () => { throw new Error("network down"); },
-      expected: { state: "unknown" },
+      expected: { state: "unknown", tryAgain: true },
     },
   ];
 
@@ -174,8 +174,7 @@ test("Resend transport never logs or surfaces the API key, recipient, or mail bo
     throw new Error(`request failed key=${resendEnv.RESEND_API_KEY} to=${sampleMessage.to} body=${sampleMessage.text}`);
   });
   const rejectionResult = await createMailDelivery(resendEnv, throwingFetch)!.send(sampleMessage, "effect-throw");
-  expect(rejectionResult).toEqual({ state: "unknown" });
-  expect(Object.keys(rejectionResult)).toEqual(["state"]);
+  expect(rejectionResult).toEqual({ state: "unknown", tryAgain: true });
 
   const echoing403Fetch = mock<MailFetch>(async () => new Response(
     JSON.stringify({
@@ -185,7 +184,7 @@ test("Resend transport never logs or surfaces the API key, recipient, or mail bo
     { status: 403 },
   ));
   const refusalResult = await createMailDelivery(resendEnv, echoing403Fetch)!.send(sampleMessage, "effect-403");
-  expect(refusalResult).toEqual({ state: "failed", canPass: true });
+  expect(refusalResult).toEqual({ state: "failed", tryAgain: true });
 
   for (const spy of spies) expect(spy).not.toHaveBeenCalled();
 });
