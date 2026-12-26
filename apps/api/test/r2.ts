@@ -22,8 +22,8 @@ export class MemoryR2 {
     onlyIf?: { etagDoesNotMatch?: string }; httpMetadata?: R2HTTPMetadata;
   }) {
     this.calls.push("put");
-    if (onlyIf?.etagDoesNotMatch === "*" && this.objects.has(key)) return null;
     const bytes = new Uint8Array(await new Response(body).arrayBuffer());
+    if (onlyIf?.etagDoesNotMatch === "*" && this.objects.has(key)) return null;
     const stored = { bytes, etag: new Bun.CryptoHasher("md5").update(bytes).digest("hex"), httpMetadata };
     this.objects.set(key, stored);
     return this.view(key, stored);

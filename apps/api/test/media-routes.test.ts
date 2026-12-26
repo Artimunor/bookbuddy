@@ -287,6 +287,25 @@ test("replaying an upload URL keeps the first bytes, and a loop on it is stopped
   expect(keys).toEqual([...f.r2.objects.keys()]);
 }));
 
+test("an upload overtaken by another to the same URL does not replace its file", () => withFixture(async (f) => {
+  const grant = await firstGrant(f, "twice");
+  const started = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const body = new ReadableStream({
+    async pull(controller) {
+      started.resolve();
+      await release.promise;
+      controller.enqueue(new Uint8Array(bytes).fill(9));
+      controller.close();
+    },
+  }, { highWaterMark: 0 });
+  const overtaken = f.send(grant.url, { method: "PUT", body, headers: { ...grant.headers, "Content-Length": String(bytes) } });
+  await started.promise;
+  try { expect((await f.upload(grant)).status).toBe(200); } finally { release.resolve(); }
+  expect((await overtaken).status).toBe(412);
+  expect([...f.r2.objects.values()].map((stored) => stored.bytes)).toEqual([new Uint8Array(bytes).fill(7)]);
+}));
+
 test("a file is served whole or by range, only as its own type and never as a document", () => withFixture(async (f) => {
   const content = Uint8Array.from({ length: bytes }, (_, i) => i % 251);
   const { url } = await linkedPhoto(f, content);
