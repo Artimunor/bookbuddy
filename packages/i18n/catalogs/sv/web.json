@@ -147,6 +147,7 @@
   "web.portal.closeout.rating": "Betygsätt jobbet",
   "web.portal.closeout.ratingDone": "Det här jobbet har redan fått ett betyg.",
   "web.portal.closeout.ratingExpired": "Tiden för att betygsätta det här jobbet har gått ut.",
+  "web.portal.closeout.ratingOptional": "Betyget är valfritt. Om du lämnar sidan skickas ingenting.",
   "web.portal.closeout.ratingUnavailable": "Det går inte att betygsätta det här jobbet.",
   "web.portal.closeout.readOnly": "Du kan läsa den här konversationen men inte skriva i den.",
   "web.portal.closeout.reference": "Referens: {reference}",

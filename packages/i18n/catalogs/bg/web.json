@@ -147,6 +147,7 @@
   "web.portal.closeout.rating": "Оценете работата",
   "web.portal.closeout.ratingDone": "Тази задача вече е оценена.",
   "web.portal.closeout.ratingExpired": "Срокът за оценяване на тази задача изтече.",
+  "web.portal.closeout.ratingOptional": "Оценката е по избор. Ако напуснете тази страница, нищо не се изпраща.",
   "web.portal.closeout.ratingUnavailable": "За тази задача няма налична оценка.",
   "web.portal.closeout.readOnly": "Можете да четете този разговор, но не и да пишете в него.",
   "web.portal.closeout.reference": "Номер: {reference}",

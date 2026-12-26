@@ -147,6 +147,7 @@
   "web.portal.closeout.rating": "Gefa verkinu einkunn",
   "web.portal.closeout.ratingDone": "Þessu verki hefur þegar verið gefin einkunn.",
   "web.portal.closeout.ratingExpired": "Fresturinn til að gefa þessu verki einkunn er liðinn.",
+  "web.portal.closeout.ratingOptional": "Það er valfrjálst að gefa einkunn. Ef þú ferð af síðunni er ekkert sent.",
   "web.portal.closeout.ratingUnavailable": "Einkunnagjöf er ekki í boði fyrir þetta verk.",
   "web.portal.closeout.readOnly": "Þú getur lesið þetta samtal en ekki skrifað í það.",
   "web.portal.closeout.reference": "Tilvísun: {reference}",

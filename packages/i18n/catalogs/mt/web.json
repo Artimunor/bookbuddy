@@ -147,6 +147,7 @@
   "web.portal.closeout.rating": "Ikklassifika x-xogħol",
   "web.portal.closeout.ratingDone": "Dan ix-xogħol diġà ġie kklassifikat.",
   "web.portal.closeout.ratingExpired": "Iż-żmien biex tikklassifika dan ix-xogħol għadda.",
+  "web.portal.closeout.ratingOptional": "Il-klassifikazzjoni hija fakultattiva. Jekk titlaq minn din il-paġna, ma jintbagħat xejn.",
   "web.portal.closeout.ratingUnavailable": "Klassifikazzjoni mhijiex disponibbli għal dan ix-xogħol.",
   "web.portal.closeout.readOnly": "Tista’ taqra din il-konversazzjoni, iżda ma tistax tikteb fiha.",
   "web.portal.closeout.reference": "Referenza: {reference}",

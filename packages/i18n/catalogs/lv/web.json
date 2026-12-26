@@ -147,6 +147,7 @@
   "web.portal.closeout.rating": "Novērtēt darbu",
   "web.portal.closeout.ratingDone": "Šis darbs jau ir novērtēts.",
   "web.portal.closeout.ratingExpired": "Šī darba vērtēšanas termiņš ir beidzies.",
+  "web.portal.closeout.ratingOptional": "Vērtējums nav obligāts. Ja pametīsiet šo lapu, nekas netiks nosūtīts.",
   "web.portal.closeout.ratingUnavailable": "Šim darbam vērtējums nav pieejams.",
   "web.portal.closeout.readOnly": "Šo saraksti varat lasīt, bet rakstīt tajā nevarat.",
   "web.portal.closeout.reference": "Atsauce: {reference}",

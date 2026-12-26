@@ -147,6 +147,7 @@
   "web.portal.closeout.rating": "Valorar el trabajo",
   "web.portal.closeout.ratingDone": "Este trabajo ya se ha valorado.",
   "web.portal.closeout.ratingExpired": "El plazo para valorar este trabajo ha terminado.",
+  "web.portal.closeout.ratingOptional": "La valoración es opcional. Si sales de esta página, no se envía nada.",
   "web.portal.closeout.ratingUnavailable": "No hay una valoración disponible para este trabajo.",
   "web.portal.closeout.readOnly": "Puedes leer esta conversación, pero no escribir en ella.",
   "web.portal.closeout.reference": "Referencia: {reference}",

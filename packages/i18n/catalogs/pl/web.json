@@ -147,6 +147,7 @@
   "web.portal.closeout.rating": "Oceń zlecenie",
   "web.portal.closeout.ratingDone": "To zlecenie zostało już ocenione.",
   "web.portal.closeout.ratingExpired": "Czas na ocenę tego zlecenia minął.",
+  "web.portal.closeout.ratingOptional": "Ocena jest opcjonalna. Jeśli opuścisz tę stronę, nic nie zostanie wysłane.",
   "web.portal.closeout.ratingUnavailable": "Ocena nie jest dostępna dla tego zlecenia.",
   "web.portal.closeout.readOnly": "Możesz czytać tę rozmowę, ale nie możesz w niej pisać.",
   "web.portal.closeout.reference": "Numer referencyjny: {reference}",

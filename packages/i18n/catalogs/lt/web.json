@@ -147,6 +147,7 @@
   "web.portal.closeout.rating": "Įvertinti darbą",
   "web.portal.closeout.ratingDone": "Šis darbas jau įvertintas.",
   "web.portal.closeout.ratingExpired": "Šio darbo vertinimo laikas baigėsi.",
+  "web.portal.closeout.ratingOptional": "Vertinti nebūtina. Jei išeisite iš šio puslapio, niekas nebus išsiųsta.",
   "web.portal.closeout.ratingUnavailable": "Šio darbo įvertinimas negalimas.",
   "web.portal.closeout.readOnly": "Šį pokalbį galite skaityti, bet rašyti jame negalite.",
   "web.portal.closeout.reference": "Nuorodos numeris: {reference}",

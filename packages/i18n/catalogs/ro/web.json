@@ -147,6 +147,7 @@
   "web.portal.closeout.rating": "Evaluează lucrarea",
   "web.portal.closeout.ratingDone": "Această lucrare a fost deja evaluată.",
   "web.portal.closeout.ratingExpired": "Termenul pentru evaluarea acestei lucrări a trecut.",
+  "web.portal.closeout.ratingOptional": "Evaluarea este opțională. Dacă părăsești această pagină, nu se trimite nimic.",
   "web.portal.closeout.ratingUnavailable": "Evaluarea nu este disponibilă pentru această lucrare.",
   "web.portal.closeout.readOnly": "Poți citi această conversație, dar nu poți scrie în ea.",
   "web.portal.closeout.reference": "Referință: {reference}",

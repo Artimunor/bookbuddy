@@ -147,6 +147,7 @@
   "web.portal.closeout.rating": "Vurder oppdraget",
   "web.portal.closeout.ratingDone": "Dette oppdraget er allerede vurdert.",
   "web.portal.closeout.ratingExpired": "Fristen for å vurdere dette oppdraget er ute.",
+  "web.portal.closeout.ratingOptional": "Det er valgfritt å vurdere. Forlater du siden, sendes ingenting.",
   "web.portal.closeout.ratingUnavailable": "Vurdering er ikke tilgjengelig for dette oppdraget.",
   "web.portal.closeout.readOnly": "Du kan lese denne samtalen, men ikke skrive i den.",
   "web.portal.closeout.reference": "Referanse: {reference}",

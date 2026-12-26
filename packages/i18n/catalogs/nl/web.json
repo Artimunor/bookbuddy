@@ -147,6 +147,7 @@
   "web.portal.closeout.rating": "Beoordeel de klus",
   "web.portal.closeout.ratingDone": "Deze klus is al beoordeeld.",
   "web.portal.closeout.ratingExpired": "De termijn om deze klus te beoordelen is verstreken.",
+  "web.portal.closeout.ratingOptional": "Beoordelen is optioneel. Als je deze pagina verlaat, wordt er niets verzonden.",
   "web.portal.closeout.ratingUnavailable": "Voor deze klus is geen beoordeling beschikbaar.",
   "web.portal.closeout.readOnly": "Je kunt dit gesprek lezen, maar er niet in schrijven.",
   "web.portal.closeout.reference": "Referentie: {reference}",

@@ -147,6 +147,7 @@
   "web.portal.closeout.rating": "Ocijeni posao",
   "web.portal.closeout.ratingDone": "Ovaj je posao već ocijenjen.",
   "web.portal.closeout.ratingExpired": "Rok za ocjenjivanje ovog posla je istekao.",
+  "web.portal.closeout.ratingOptional": "Ocjenjivanje je neobavezno. Ako napustite ovu stranicu, ništa se ne šalje.",
   "web.portal.closeout.ratingUnavailable": "Ocjenjivanje nije dostupno za ovaj posao.",
   "web.portal.closeout.readOnly": "Ovaj razgovor možete čitati, ali u njega ne možete pisati.",
   "web.portal.closeout.reference": "Referenca: {reference}",

@@ -147,6 +147,7 @@
   "web.portal.closeout.rating": "Bedøm opgaven",
   "web.portal.closeout.ratingDone": "Denne opgave er allerede bedømt.",
   "web.portal.closeout.ratingExpired": "Fristen for at bedømme denne opgave er udløbet.",
+  "web.portal.closeout.ratingOptional": "Det er valgfrit at bedømme. Forlader du siden, sendes intet.",
   "web.portal.closeout.ratingUnavailable": "En bedømmelse er ikke tilgængelig for denne opgave.",
   "web.portal.closeout.readOnly": "Du kan læse denne samtale, men ikke skrive i den.",
   "web.portal.closeout.reference": "Reference: {reference}",

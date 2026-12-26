@@ -147,6 +147,7 @@
   "web.portal.closeout.rating": "Ohodnotit zakázku",
   "web.portal.closeout.ratingDone": "Tato zakázka už byla ohodnocena.",
   "web.portal.closeout.ratingExpired": "Lhůta pro hodnocení této zakázky už uplynula.",
+  "web.portal.closeout.ratingOptional": "Hodnocení je volitelné. Pokud tuto stránku opustíte, nic se neodešle.",
   "web.portal.closeout.ratingUnavailable": "Pro tuto zakázku není hodnocení k dispozici.",
   "web.portal.closeout.readOnly": "Tuto konverzaci můžete číst, ale nemůžete do ní psát.",
   "web.portal.closeout.reference": "Referenční číslo: {reference}",

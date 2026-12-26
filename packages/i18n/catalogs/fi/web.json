@@ -147,6 +147,7 @@
   "web.portal.closeout.rating": "Arvioi työ",
   "web.portal.closeout.ratingDone": "Tämä työ on jo arvioitu.",
   "web.portal.closeout.ratingExpired": "Tämän työn arviointiaika on päättynyt.",
+  "web.portal.closeout.ratingOptional": "Arviointi on valinnaista. Jos poistut tältä sivulta, mitään ei lähetetä.",
   "web.portal.closeout.ratingUnavailable": "Arviointi ei ole saatavilla tälle työlle.",
   "web.portal.closeout.readOnly": "Voit lukea tätä keskustelua, mutta et kirjoittaa siihen.",
   "web.portal.closeout.reference": "Viite: {reference}",

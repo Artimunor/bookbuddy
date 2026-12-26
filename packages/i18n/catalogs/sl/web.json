@@ -147,6 +147,7 @@
   "web.portal.closeout.rating": "Oceni opravilo",
   "web.portal.closeout.ratingDone": "To opravilo je že ocenjeno.",
   "web.portal.closeout.ratingExpired": "Rok za ocenjevanje tega opravila je potekel.",
+  "web.portal.closeout.ratingOptional": "Ocena je neobvezna. Če zapustite to stran, se ne pošlje nič.",
   "web.portal.closeout.ratingUnavailable": "Ocena za to opravilo ni na voljo.",
   "web.portal.closeout.readOnly": "Ta pogovor lahko berete, vanj pa ne morete pisati.",
   "web.portal.closeout.reference": "Referenca: {reference}",

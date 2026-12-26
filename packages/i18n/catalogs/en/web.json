@@ -147,6 +147,7 @@
   "web.portal.closeout.rating": "Rate the job",
   "web.portal.closeout.ratingDone": "This job has already been rated.",
   "web.portal.closeout.ratingExpired": "The time to rate this job has passed.",
+  "web.portal.closeout.ratingOptional": "Rating is optional. If you leave this page, nothing is sent.",
   "web.portal.closeout.ratingUnavailable": "A rating is not available for this job.",
   "web.portal.closeout.readOnly": "You can read this conversation, but not write in it.",
   "web.portal.closeout.reference": "Reference: {reference}",

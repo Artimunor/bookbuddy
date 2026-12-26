@@ -147,6 +147,7 @@
   "web.portal.closeout.rating": "Munka értékelése",
   "web.portal.closeout.ratingDone": "Ezt a munkát már értékelték.",
   "web.portal.closeout.ratingExpired": "A munka értékelésének határideje lejárt.",
+  "web.portal.closeout.ratingOptional": "Az értékelés opcionális. Ha elhagyod ezt az oldalt, semmit nem küldünk el.",
   "web.portal.closeout.ratingUnavailable": "Ehhez a munkához nem érhető el értékelés.",
   "web.portal.closeout.readOnly": "Ezt a beszélgetést olvashatod, de írni nem tudsz bele.",
   "web.portal.closeout.reference": "Hivatkozás: {reference}",

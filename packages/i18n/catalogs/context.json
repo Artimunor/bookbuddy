@@ -2715,6 +2715,7 @@
   "web.portal.closeout.rating": "Rating heading",
   "web.portal.closeout.ratingDone": "Shown on the rating page when a rating was already sent for this job.",
   "web.portal.closeout.ratingExpired": "Shown on the rating page when the rating period is over.",
+  "web.portal.closeout.ratingOptional": "Quiet line under the five stars on the rating page before anything is sent: rating is optional and leaving sends nothing.",
   "web.portal.closeout.ratingUnavailable": "Rating eligibility",
   "web.portal.closeout.readOnly": "Shown when the reader cannot send messages in a conversation.",
   "web.portal.closeout.reference": "Payment reference",

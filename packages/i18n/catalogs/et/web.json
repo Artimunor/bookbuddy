@@ -147,6 +147,7 @@
   "web.portal.closeout.rating": "Hinda tööd",
   "web.portal.closeout.ratingDone": "Seda tööd on juba hinnatud.",
   "web.portal.closeout.ratingExpired": "Selle töö hindamise aeg on möödas.",
+  "web.portal.closeout.ratingOptional": "Hindamine on valikuline. Kui lahkud sellelt lehelt, ei saadeta midagi.",
   "web.portal.closeout.ratingUnavailable": "Selle töö jaoks pole hindamine saadaval.",
   "web.portal.closeout.readOnly": "Saad seda vestlust lugeda, aga mitte sinna kirjutada.",
   "web.portal.closeout.reference": "Viide: {reference}",

@@ -147,6 +147,7 @@
   "web.portal.closeout.rating": "Βαθμολογήστε την εργασία",
   "web.portal.closeout.ratingDone": "Αυτή η εργασία έχει ήδη βαθμολογηθεί.",
   "web.portal.closeout.ratingExpired": "Η προθεσμία βαθμολόγησης αυτής της εργασίας έληξε.",
+  "web.portal.closeout.ratingOptional": "Η βαθμολόγηση είναι προαιρετική. Αν φύγετε από αυτή τη σελίδα, δεν στέλνεται τίποτα.",
   "web.portal.closeout.ratingUnavailable": "Δεν είναι διαθέσιμη βαθμολόγηση για αυτή την εργασία.",
   "web.portal.closeout.readOnly": "Μπορείτε να διαβάσετε αυτή τη συνομιλία, αλλά όχι να γράψετε σε αυτήν.",
   "web.portal.closeout.reference": "Αναφορά: {reference}",

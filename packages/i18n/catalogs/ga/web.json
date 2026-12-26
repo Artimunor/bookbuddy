@@ -147,6 +147,7 @@
   "web.portal.closeout.rating": "Rátáil an post",
   "web.portal.closeout.ratingDone": "Rátáladh an post seo cheana.",
   "web.portal.closeout.ratingExpired": "Tá an t-am chun an post seo a rátáil caite.",
+  "web.portal.closeout.ratingOptional": "Tá an rátáil roghnach. Má fhágann tú an leathanach seo, ní sheoltar aon rud.",
   "web.portal.closeout.ratingUnavailable": "Níl rátáil ar fáil don phost seo.",
   "web.portal.closeout.readOnly": "Is féidir leat an comhrá seo a léamh, ach ní féidir leat scríobh ann.",
   "web.portal.closeout.reference": "Tagairt: {reference}",

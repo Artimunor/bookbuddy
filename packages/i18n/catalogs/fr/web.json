@@ -147,6 +147,7 @@
   "web.portal.closeout.rating": "Évaluer l’intervention",
   "web.portal.closeout.ratingDone": "Cette intervention a déjà été évaluée.",
   "web.portal.closeout.ratingExpired": "Le délai pour évaluer cette intervention est passé.",
+  "web.portal.closeout.ratingOptional": "L’évaluation est facultative. Si vous quittez cette page, rien n’est envoyé.",
   "web.portal.closeout.ratingUnavailable": "L’évaluation n’est pas disponible pour cette intervention.",
   "web.portal.closeout.readOnly": "Vous pouvez lire cette conversation, mais pas y écrire.",
   "web.portal.closeout.reference": "Référence : {reference}",

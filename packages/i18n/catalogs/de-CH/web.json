@@ -147,6 +147,7 @@
   "web.portal.closeout.rating": "Auftrag bewerten",
   "web.portal.closeout.ratingDone": "Dieser Auftrag wurde bereits bewertet.",
   "web.portal.closeout.ratingExpired": "Die Frist zur Bewertung dieses Auftrags ist abgelaufen.",
+  "web.portal.closeout.ratingOptional": "Die Bewertung ist optional. Wenn Sie diese Seite verlassen, wird nichts gesendet.",
   "web.portal.closeout.ratingUnavailable": "Für diesen Auftrag ist keine Bewertung verfügbar.",
   "web.portal.closeout.readOnly": "Sie können diese Unterhaltung lesen, aber nichts darin schreiben.",
   "web.portal.closeout.reference": "Referenz: {reference}",
