@@ -100,7 +100,8 @@ export function portalClock(at: number, zone: string | null, locale: string, vie
 
   function range(from: Reading, to: Reading | null, dated: boolean) {
     if (to && to.day !== from.day) return `${from.date}, ${from.time} – ${to.date}, ${to.time}`;
-    return `${dated ? `${from.date}, ` : ""}${from.time}${to ? `–${to.time}` : ""}`;
+    // Word joiners, so a narrow line breaks after the date and never inside the two times.
+    return `${dated ? `${from.date}, ` : ""}${from.time}${to ? `\u2060–\u2060${to.time}` : ""}`;
   }
 
   if (show === "short" || show === "date") {

@@ -21,8 +21,8 @@ test("a reader's clock on another day carries its date", () => {
 });
 
 test("a range repeats the date only when it ends on another day", () => {
-  expect(portalClock(at, "Europe/Madrid", "en", undefined, { end: at + hour }).main.value).toBe("Mon 23 Nov, 08:36–09:36");
-  expect(portalClock(at, "Europe/Madrid", "en", undefined, { end: at + hour, show: "time" }).main.value).toBe("08:36–09:36");
+  expect(portalClock(at, "Europe/Madrid", "en", undefined, { end: at + hour }).main.value).toBe("Mon 23 Nov, 08:36\u2060–\u206009:36");
+  expect(portalClock(at, "Europe/Madrid", "en", undefined, { end: at + hour, show: "time" }).main.value).toBe("08:36\u2060–\u206009:36");
   expect(portalClock(at, "Europe/Madrid", "en", undefined, { end: at + 24 * hour, show: "time" }).main.value).toBe("Mon 23 Nov, 08:36 – Tue 24 Nov, 08:36");
 });
 
