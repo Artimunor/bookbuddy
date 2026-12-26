@@ -503,6 +503,7 @@
   "web.portal.schedule.keep": "Il-perjodu miftiehem jibqa’ bbukkjat sakemm jiġi kkonfermat wieħed ġdid.",
   "web.portal.schedule.live": "Żjara diretta",
   "web.portal.schedule.manage": "Ikkanċella jew skeda mill-ġdid",
+  "web.portal.schedule.manageNone": "Din iż-żjara ma tistax tiġi skedata mill-ġdid jew ikkanċellata minn hawn.",
   "web.portal.schedule.moments": "Aġġornamenti taż-żjara",
   "web.portal.schedule.more": "Għabbi aġġornamenti preċedenti",
   "web.portal.schedule.noCrew": "L-ebda tim disponibbli",

@@ -503,6 +503,7 @@
   "web.portal.schedule.keep": "Suderintas vizito laikas lieka rezervuotas, kol nepatvirtinamas naujas.",
   "web.portal.schedule.live": "Vykstantis vizitas",
   "web.portal.schedule.manage": "Atšaukti arba pakeisti laiką",
+  "web.portal.schedule.manageNone": "Šio vizito čia negalima perkelti ar atšaukti.",
   "web.portal.schedule.moments": "Vizito naujienos",
   "web.portal.schedule.more": "Įkelti ankstesnes naujienas",
   "web.portal.schedule.noCrew": "Nėra laisvos komandos",

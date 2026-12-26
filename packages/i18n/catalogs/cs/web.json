@@ -503,6 +503,7 @@
   "web.portal.schedule.keep": "Dohodnuté časové okno zůstává rezervované, dokud nebude potvrzeno nové.",
   "web.portal.schedule.live": "Probíhající návštěva",
   "web.portal.schedule.manage": "Zrušit nebo přeplánovat",
+  "web.portal.schedule.manageNone": "Tuto návštěvu zde nelze přeplánovat ani zrušit.",
   "web.portal.schedule.moments": "Novinky z návštěvy",
   "web.portal.schedule.more": "Načíst starší novinky",
   "web.portal.schedule.noCrew": "Žádný tým není k dispozici",

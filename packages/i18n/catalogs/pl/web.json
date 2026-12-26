@@ -503,6 +503,7 @@
   "web.portal.schedule.keep": "Uzgodniony przedział pozostaje zarezerwowany do czasu potwierdzenia nowego.",
   "web.portal.schedule.live": "Wizyta na żywo",
   "web.portal.schedule.manage": "Anuluj lub przełóż",
+  "web.portal.schedule.manageNone": "Tej wizyty nie można tutaj przełożyć ani anulować.",
   "web.portal.schedule.moments": "Informacje z wizyty",
   "web.portal.schedule.more": "Wczytaj wcześniejsze informacje",
   "web.portal.schedule.noCrew": "Brak dostępnej ekipy",

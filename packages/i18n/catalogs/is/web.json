@@ -503,6 +503,7 @@
   "web.portal.schedule.keep": "Samþykktur tímarammi helst bókaður þar til nýr er staðfestur.",
   "web.portal.schedule.live": "Heimsókn í gangi",
   "web.portal.schedule.manage": "Afbóka eða breyta tíma",
+  "web.portal.schedule.manageNone": "Ekki er hægt að færa eða afbóka þessa heimsókn hér.",
   "web.portal.schedule.moments": "Fréttir af heimsókninni",
   "web.portal.schedule.more": "Hlaða eldri fréttum",
   "web.portal.schedule.noCrew": "Ekkert teymi tiltækt",

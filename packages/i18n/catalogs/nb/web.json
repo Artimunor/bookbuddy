@@ -503,6 +503,7 @@
   "web.portal.schedule.keep": "Det avtalte tidsvinduet forblir bestilt til et nytt er bekreftet.",
   "web.portal.schedule.live": "Pågående besøk",
   "web.portal.schedule.manage": "Avbestill eller endre tid",
+  "web.portal.schedule.manageNone": "Dette besøket kan ikke flyttes eller avbestilles her.",
   "web.portal.schedule.moments": "Nytt fra besøket",
   "web.portal.schedule.more": "Last inn tidligere nytt",
   "web.portal.schedule.noCrew": "Intet mannskap tilgjengelig",

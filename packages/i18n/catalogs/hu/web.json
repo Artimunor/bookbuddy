@@ -503,6 +503,7 @@
   "web.portal.schedule.keep": "Az elfogadott idősáv lefoglalva marad, amíg új idősávot meg nem erősítesz.",
   "web.portal.schedule.live": "Élő kiszállás",
   "web.portal.schedule.manage": "Lemondás vagy átütemezés",
+  "web.portal.schedule.manageNone": "Ezt a látogatást itt nem lehet átütemezni vagy lemondani.",
   "web.portal.schedule.moments": "A látogatás hírei",
   "web.portal.schedule.more": "Korábbi hírek betöltése",
   "web.portal.schedule.noCrew": "Nincs elérhető csapat",

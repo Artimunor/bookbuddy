@@ -503,6 +503,7 @@
   "web.portal.schedule.keep": "Dogovorjeni termin ostane rezerviran, dokler ni potrjen nov.",
   "web.portal.schedule.live": "Obisk v živo",
   "web.portal.schedule.manage": "Prekliči ali prestavi",
+  "web.portal.schedule.manageNone": "Tega obiska tukaj ni mogoče prestaviti ali preklicati.",
   "web.portal.schedule.moments": "Novice z obiska",
   "web.portal.schedule.more": "Naloži starejše novice",
   "web.portal.schedule.noCrew": "Ni proste ekipe",

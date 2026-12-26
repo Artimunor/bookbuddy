@@ -503,6 +503,7 @@
   "web.portal.schedule.keep": "Le créneau convenu reste réservé jusqu’à la confirmation d’un nouveau.",
   "web.portal.schedule.live": "Visite en direct",
   "web.portal.schedule.manage": "Annuler ou replanifier",
+  "web.portal.schedule.manageNone": "Cette visite ne peut être ni replanifiée ni annulée ici.",
   "web.portal.schedule.moments": "Nouvelles de la visite",
   "web.portal.schedule.more": "Charger les nouvelles précédentes",
   "web.portal.schedule.noCrew": "Aucune équipe disponible",

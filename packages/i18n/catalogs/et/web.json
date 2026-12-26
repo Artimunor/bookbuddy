@@ -503,6 +503,7 @@
   "web.portal.schedule.keep": "Kokku lepitud ajavahemik jääb broneerituks, kuni uus kinnitatakse.",
   "web.portal.schedule.live": "Aktiivne visiit",
   "web.portal.schedule.manage": "Tühista või muuda aega",
+  "web.portal.schedule.manageNone": "Seda külastust ei saa siin ümber tõsta ega tühistada.",
   "web.portal.schedule.moments": "Külastuse teated",
   "web.portal.schedule.more": "Laadi varasemad teated",
   "web.portal.schedule.noCrew": "Meeskond pole saadaval",

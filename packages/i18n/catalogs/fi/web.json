@@ -503,6 +503,7 @@
   "web.portal.schedule.keep": "Sovittu aikaikkuna pysyy varattuna, kunnes uusi vahvistetaan.",
   "web.portal.schedule.live": "Käynnissä oleva käynti",
   "web.portal.schedule.manage": "Peruuta tai siirrä aikaa",
+  "web.portal.schedule.manageNone": "Tätä käyntiä ei voi siirtää eikä peruuttaa täällä.",
   "web.portal.schedule.moments": "Käynnin päivitykset",
   "web.portal.schedule.more": "Lataa aiempia päivityksiä",
   "web.portal.schedule.noCrew": "Tiimiä ei saatavilla",

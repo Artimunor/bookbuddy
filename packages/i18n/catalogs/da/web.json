@@ -503,6 +503,7 @@
   "web.portal.schedule.keep": "Det aftalte tidsrum forbliver booket, indtil et nyt bekræftes.",
   "web.portal.schedule.live": "Livebesøg",
   "web.portal.schedule.manage": "Annuller eller flyt",
+  "web.portal.schedule.manageNone": "Dette besøg kan ikke flyttes eller annulleres her.",
   "web.portal.schedule.moments": "Nyt fra besøget",
   "web.portal.schedule.more": "Indlæs tidligere nyt",
   "web.portal.schedule.noCrew": "Intet hold tilgængeligt",

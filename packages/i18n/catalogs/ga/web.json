@@ -503,6 +503,7 @@
   "web.portal.schedule.keep": "Fanann an tréimhse chomhaontaithe áirithe go dtí go ndeimhnítear ceann nua.",
   "web.portal.schedule.live": "Cuairt bheo",
   "web.portal.schedule.manage": "Cealaigh nó athsceideal",
+  "web.portal.schedule.manageNone": "Ní féidir an chuairt seo a athsceidealú ná a chealú anseo.",
   "web.portal.schedule.moments": "Nuashonruithe ón gcuairt",
   "web.portal.schedule.more": "Lódáil nuashonruithe níos luaithe",
   "web.portal.schedule.noCrew": "Níl criú ar fáil",

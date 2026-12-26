@@ -503,6 +503,7 @@
   "web.portal.schedule.keep": "La franja acordada sigue reservada hasta que se confirme una nueva.",
   "web.portal.schedule.live": "Visita en directo",
   "web.portal.schedule.manage": "Cancelar o reprogramar",
+  "web.portal.schedule.manageNone": "Esta visita no se puede reprogramar ni cancelar desde aquí.",
   "web.portal.schedule.moments": "Novedades de la visita",
   "web.portal.schedule.more": "Cargar novedades anteriores",
   "web.portal.schedule.noCrew": "Sin equipo disponible",

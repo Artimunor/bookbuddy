@@ -503,6 +503,7 @@
   "web.portal.schedule.keep": "Saskaņotais laika intervāls paliek rezervēts, līdz tiek apstiprināts jauns.",
   "web.portal.schedule.live": "Tiešraides vizīte",
   "web.portal.schedule.manage": "Atcelt vai pārcelt",
+  "web.portal.schedule.manageNone": "Šo vizīti šeit nevar pārcelt vai atcelt.",
   "web.portal.schedule.moments": "Vizītes jaunumi",
   "web.portal.schedule.more": "Ielādēt agrākus jaunumus",
   "web.portal.schedule.noCrew": "Nav pieejamas komandas",

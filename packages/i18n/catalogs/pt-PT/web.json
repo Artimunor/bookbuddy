@@ -503,6 +503,7 @@
   "web.portal.schedule.keep": "O intervalo acordado mantém-se reservado até ser confirmado outro.",
   "web.portal.schedule.live": "Visita em direto",
   "web.portal.schedule.manage": "Cancelar ou reagendar",
+  "web.portal.schedule.manageNone": "Esta visita não pode ser reagendada nem cancelada aqui.",
   "web.portal.schedule.moments": "Atualizações da visita",
   "web.portal.schedule.more": "Carregar atualizações anteriores",
   "web.portal.schedule.noCrew": "Sem equipa disponível",

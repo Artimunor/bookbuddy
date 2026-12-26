@@ -503,6 +503,7 @@
   "web.portal.schedule.keep": "Το συμφωνημένο παράθυρο παραμένει κρατημένο μέχρι να επιβεβαιωθεί ένα νέο.",
   "web.portal.schedule.live": "Ζωντανή επίσκεψη",
   "web.portal.schedule.manage": "Ακύρωση ή επαναπρογραμματισμός",
+  "web.portal.schedule.manageNone": "Αυτή η επίσκεψη δεν μπορεί να επαναπρογραμματιστεί ή να ακυρωθεί από εδώ.",
   "web.portal.schedule.moments": "Νέα από την επίσκεψη",
   "web.portal.schedule.more": "Φόρτωση προηγούμενων νέων",
   "web.portal.schedule.noCrew": "Δεν υπάρχει διαθέσιμο συνεργείο",

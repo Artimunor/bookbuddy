@@ -503,6 +503,7 @@
   "web.portal.schedule.keep": "Das vereinbarte Zeitfenster bleibt gebucht, bis ein neues bestätigt wird.",
   "web.portal.schedule.live": "Live-Besuch",
   "web.portal.schedule.manage": "Stornieren oder verschieben",
+  "web.portal.schedule.manageNone": "Dieser Besuch kann hier nicht verschoben oder storniert werden.",
   "web.portal.schedule.moments": "Neues vom Besuch",
   "web.portal.schedule.more": "Frühere Meldungen laden",
   "web.portal.schedule.noCrew": "Kein Team verfügbar",

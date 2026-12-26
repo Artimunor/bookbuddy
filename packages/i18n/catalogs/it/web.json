@@ -503,6 +503,7 @@
   "web.portal.schedule.keep": "La fascia oraria concordata resta prenotata finché non ne viene confermata una nuova.",
   "web.portal.schedule.live": "Visita in corso",
   "web.portal.schedule.manage": "Annulla o riprogramma",
+  "web.portal.schedule.manageNone": "Questa visita non si può riprogrammare né annullare da qui.",
   "web.portal.schedule.moments": "Aggiornamenti della visita",
   "web.portal.schedule.more": "Carica aggiornamenti precedenti",
   "web.portal.schedule.noCrew": "Nessuna squadra disponibile",

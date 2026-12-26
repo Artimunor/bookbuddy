@@ -503,6 +503,7 @@
   "web.portal.schedule.keep": "Intervalul stabilit rămâne programat până la confirmarea unuia nou.",
   "web.portal.schedule.live": "Vizită în desfășurare",
   "web.portal.schedule.manage": "Anulează sau reprogramează",
+  "web.portal.schedule.manageNone": "Această vizită nu poate fi reprogramată sau anulată de aici.",
   "web.portal.schedule.moments": "Noutăți de la vizită",
   "web.portal.schedule.more": "Încarcă noutăți anterioare",
   "web.portal.schedule.noCrew": "Nicio echipă disponibilă",

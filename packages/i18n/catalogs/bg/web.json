@@ -503,6 +503,7 @@
   "web.portal.schedule.keep": "Договореният интервал остава резервиран, докато не бъде потвърден нов.",
   "web.portal.schedule.live": "Посещение на живо",
   "web.portal.schedule.manage": "Отмени или пренасрочи",
+  "web.portal.schedule.manageNone": "Това посещение не може да бъде пренасрочено или отменено тук.",
   "web.portal.schedule.moments": "Новини от посещението",
   "web.portal.schedule.more": "Зареди по-ранни новини",
   "web.portal.schedule.noCrew": "Няма наличен екип",

@@ -503,6 +503,7 @@
   "web.portal.schedule.keep": "Det överenskomna tidsfönstret förblir bokat tills ett nytt har bekräftats.",
   "web.portal.schedule.live": "Pågående besök",
   "web.portal.schedule.manage": "Avboka eller boka om",
+  "web.portal.schedule.manageNone": "Det här besöket kan inte bokas om eller avbokas här.",
   "web.portal.schedule.moments": "Nytt från besöket",
   "web.portal.schedule.more": "Läs in tidigare nytt",
   "web.portal.schedule.noCrew": "Inget arbetslag tillgängligt",

@@ -503,6 +503,7 @@
   "web.portal.schedule.keep": "Het afgesproken tijdvak blijft geboekt totdat een nieuw tijdvak is bevestigd.",
   "web.portal.schedule.live": "Live bezoek",
   "web.portal.schedule.manage": "Annuleren of verzetten",
+  "web.portal.schedule.manageNone": "Dit bezoek kan hier niet worden verzet of geannuleerd.",
   "web.portal.schedule.moments": "Updates over het bezoek",
   "web.portal.schedule.more": "Eerdere updates laden",
   "web.portal.schedule.noCrew": "Geen ploeg beschikbaar",
