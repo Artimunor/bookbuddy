@@ -7,7 +7,7 @@ import type { TeachBackChecklist } from "@plannearby/domain";
 import { z } from "zod";
 import {
   attachmentIdSchema, commandInputSchema, idSchema, idSchemaFor, localePreferencesSchema, localeTagSchema, paginationInputSchema, paginationSchema,
-  revisionSchema, timestampSchema,
+  revisionSchema, timestampSchema, visitActionsSchema,
 } from "./common";
 import { defineRoute } from "./route";
 
@@ -110,6 +110,9 @@ export const customerLiveVisitSchema = customerLiveSummary.extend({
   completionId: idSchemaFor<"completion">().nullable(),
   moments: z.array(customerUpdateSchema), page: paginationSchema,
   arrivalMap: arrivalMapSchema.nullable().optional(),
+  // What this reader may do to the visit now. Sent only where the query asks with include=actions: installed apps refuse
+  // the whole visit over an unknown key.
+  actions: visitActionsSchema.optional(),
 });
 
 export const attendanceEventSchema = z.strictObject({
@@ -306,7 +309,7 @@ const visitCommand = <Payload extends z.ZodType>(payload: Payload) =>
 // inside its scoped D1 read or guarded batch; the caller cannot supply authority or receipt time.
 export const getVisitLiveRoute = defineRoute({
   method: "GET", path: "/visits/:id/live", auth: "context",
-  input: z.object({ params: visitParams, query: paginationInputSchema.optional() }),
+  input: z.object({ params: visitParams, query: paginationInputSchema.extend({ include: z.literal("actions").optional() }).optional() }),
   output: z.union([customerLiveVisitSchema, foremanVisitControlSchema]),
 });
 export const getVisitLogRoute = defineRoute({

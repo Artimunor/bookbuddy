@@ -6,7 +6,7 @@ import { z } from "zod";
 import { membershipIdSchema } from "./access";
 import {
   businessIdSchema, commandInputSchema, idSchema, idSchemaFor, localePreferencesSchema, localeTagSchema, paginationInputSchema, paginationSchema,
-  revisionSchema, timestampSchema,
+  revisionSchema, timestampSchema, visitActionsSchema,
 } from "./common";
 import { defineRoute } from "./route";
 
@@ -68,7 +68,7 @@ export const visitScheduleSchema = z.object({
     id: requestId, state: z.enum(RESCHEDULE_REQUEST_STATES), requestedAt: timestampSchema, replyBy: timestampSchema,
   }).nullable(),
   cancellation: z.object({ at: timestampSchema, byViewer: z.boolean() }).nullable(),
-  actions: z.object({ canCancelFeeFree: z.boolean(), canRequestReschedule: z.boolean() }),
+  actions: visitActionsSchema,
 });
 export const jobWindowsSchema = z.object({
   job: jobSummary,

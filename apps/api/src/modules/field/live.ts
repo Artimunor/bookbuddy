@@ -6,7 +6,7 @@ import { exists, scalar } from "../../db/subquery";
 import { accessClock, at, displayName, scopedStatement } from "../access/policy";
 import type { SessionAccess } from "../auth/session";
 import { currentMembership } from "../jobs/projections";
-import { confirmedWindow, currentNoCrewStamp, foreman, jobOpen, optedInCustomerZone, publishedCustomerUpdate } from "../schedule/policy";
+import { confirmedWindow, currentNoCrewStamp, foreman, jobOpen, optedInCustomerZone, publishedCustomerUpdate, visitActionsSql } from "../schedule/policy";
 import { coverAllowsShortage } from "../staffing/cover";
 import { readyPhotoSql, workerFieldChangeRows } from "./attendance";
 import { crewDepartedAt, customerVisitNotice, liveCustomer, withinTrip } from "./customer-visit";
@@ -145,7 +145,7 @@ export function customerJobVisitOpeningSql(scope: string, providerName: string, 
     )} END)) END`;
 }
 
-function customerVisitSql(cursorAt: string, cursorId: string): string {
+function customerVisitSql(cursorAt: string, cursorId: string, actions: boolean): string {
   return scalar(`WITH visit_page AS MATERIALIZED (
     SELECT cu.id, cu.recorded_at AS at, ${customerStampSql("cu", "j.provider_name")} AS value FROM customer_updates cu
     WHERE cu.visit_id = v.id AND ${publishedCustomerUpdate("cu")} AND (cu.kind <> 'photo' OR EXISTS (
@@ -160,7 +160,8 @@ function customerVisitSql(cursorAt: string, cursorId: string): string {
       AND c.submitted_at <= ${at} ORDER BY c.no DESC LIMIT 1),
     '$.moments', json(${jsonRows(`SELECT value FROM visit_page ORDER BY at DESC, id DESC LIMIT ${pageSize}`)}),
     '$.page', json(${pageSql("visit_page")}),
-    '$.arrivalMap', json(${customerArrivalMapSql()}))`);
+    '$.arrivalMap', json(${customerArrivalMapSql()})${actions ? `,
+    '$.actions', json(${visitActionsSql("j", "v", "booked", "scope")})` : ""})`);
 }
 
 const crewControl = jsonRows(`SELECT json_object('assignmentId', crew.id, 'workerName', crew.name, 'state', crew.state,
@@ -199,12 +200,12 @@ export function foremanControlSql(visit: string, scope: string): string {
   return scalar(`SELECT ${visitControlProjection(false, scope)} ${visitFrom} WHERE v.id = ${visit} AND ${visitReadable} AND ${foreman(scope)}`);
 }
 
-export function readVisitLive(session: SessionAccess, now: number, id: string, cursor?: string): CommandStatement | null {
+export function readVisitLive(session: SessionAccess, now: number, id: string, cursor?: string, actions = false): CommandStatement | null {
   const position = fieldPosition(cursor);
   if (!position) return null;
   const access = accessClock(session, now);
   return scopedStatement(access, `, visit_input(id, before_at, before_id) AS (VALUES (?, ?, ?))
-    SELECT ${scalar(`SELECT CASE WHEN ${liveCustomer("scope")} THEN ${customerVisitSql("input.before_at", "input.before_id")}
+    SELECT ${scalar(`SELECT CASE WHEN ${liveCustomer("scope")} THEN ${customerVisitSql("input.before_at", "input.before_id", actions)}
       WHEN ${foreman("scope")} THEN ${shareUpdateProjection} END
       ${visitFrom} CROSS JOIN live_scope scope CROSS JOIN visit_input input WHERE v.id = input.id AND ${visitReadable}`)} AS value
     FROM acting_session`, id, position.at, position.id);

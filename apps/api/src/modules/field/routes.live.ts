@@ -61,7 +61,7 @@ function command<Input extends { body: { operationId: string } }>(route: Definit
   });
 }
 
-get(getVisitLiveRoute, (session, now, { params, query }) => readVisitLive(session, now, params.id, query?.cursor));
+get(getVisitLiveRoute, (session, now, { params, query }) => readVisitLive(session, now, params.id, query?.cursor, query?.include === "actions"));
 get(getAssignmentBriefingRoute, (session, now, { params }) => readAssignmentBriefing(session, now, params.id));
 get(getSafetyInstructionRoute, (session, now, { params, query }) => {
   const position = fieldPosition(query?.cursor);

@@ -229,6 +229,33 @@ test("live arrival corrections append and customer read never contains private r
   } finally { clock.mockRestore(); f.db.close(); }
 });
 
+test("a live visit says on request what its reader may do to it, exactly as the visit times page does", async () => {
+  const f = await fixture();
+  const clock = spyOn(Date, "now").mockReturnValue(start - 30 * minute);
+  try {
+    await f.db.batch([
+      f.db.prepare("INSERT INTO place_people (place_id, account_id, verified_from, history_from) VALUES ('place', 'outside', 1, 1)"),
+      f.db.prepare(`INSERT INTO place_grants (id, place_id, account_id, capability, issuer_id, valid_from)
+        VALUES ('outside-view', 'place', 'outside', 'view', 'customer', 1)`),
+    ]);
+    const reads = async (actor: "customer" | "outside", canCancelFeeFree: boolean, canRequestReschedule: boolean) => {
+      const actions = { canCancelFeeFree, canRequestReschedule };
+      expect(customerLiveVisitSchema.parse((await f.call(actor, `${livePath}?include=actions`)).body.data).actions).toEqual(actions);
+      expect((await f.call(actor, "/jobs/job/windows")).body).toMatchObject({ data: { visits: [{ actions }] } });
+    };
+    await reads("customer", true, true);
+    await reads("outside", false, false);
+    // Installed apps do not ask, and refuse a visit with a key they do not know.
+    expect((await f.call("customer", livePath)).body.data).not.toHaveProperty("actions");
+    expect(foremanVisitControlSchema.parse((await f.call("foreman", `${livePath}?include=actions`)).body.data)).not.toHaveProperty("actions");
+    expect((await f.call("customer", "/visits/visit/request-reschedule",
+      operation("ask", { id: "request", bookedWindowId: "window" }, 0))).status).toBe(200);
+    await reads("customer", true, false);
+    clock.mockReturnValue(start);
+    await reads("customer", false, false);
+  } finally { clock.mockRestore(); f.db.close(); }
+});
+
 test("work start and resume require the active version's human teach-back and named acknowledgement", async () => {
   const f = await fixture();
   const clock = spyOn(Date, "now").mockReturnValue(now);

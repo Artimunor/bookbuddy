@@ -56,6 +56,8 @@ export const paginationSchema = z.object({ cursor: cursorSchema.nullable(), hasM
 export type PaginationInput = z.infer<typeof paginationInputSchema>;
 export type Pagination = z.infer<typeof paginationSchema>;
 
+export const visitActionsSchema = z.object({ canCancelFeeFree: z.boolean(), canRequestReschedule: z.boolean() });
+
 // Access, availability and any signed read grant belong to the caller's projection.
 export const evidenceReferenceSchema = z.object({ attachmentId: attachmentIdSchema });
 export type EvidenceReference = z.infer<typeof evidenceReferenceSchema>;

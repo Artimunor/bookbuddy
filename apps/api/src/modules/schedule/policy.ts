@@ -61,8 +61,8 @@ export function customer(scope: string, j = "j", manage = false) {
         OR ${placeCapability(`${j}.place_id`, "pp.account_id", "view")}`})))`;
 }
 
-export const visitManager = (scope: string) => `(${customer(scope, "j", true)} OR ${foreman(scope)}
-  OR (${provider(scope)} AND ${scheduler(scope)}))`;
+export const visitManager = (scope: string, j = "j") => `(${customer(scope, j, true)} OR ${foreman(scope, j)}
+  OR (${provider(scope, j)} AND ${scheduler(scope)}))`;
 
 export const workerContext = (scope: string, clock = at) => `(${scope}.role = 'worker'
   AND ${currentMembership(scope, clock)} IS NOT NULL)`;
@@ -90,6 +90,16 @@ export const unstarted = (visit: string, booked: string) => `(${visit}.state IN 
   AND NOT EXISTS (SELECT 1 FROM shifts started WHERE started.visit_id = ${visit}.id AND started.state IN ('active', 'finished'))
   AND NOT EXISTS (SELECT 1 FROM visit_activity_events e WHERE e.visit_id = ${visit}.id
     AND e.kind IN ('work_started', 'work_paused', 'work_finished') AND e.at <= ${at}))`;
+
+/** JSON of what the reader may do to a visit now, by the rules of cancelling and of asking for another time. */
+export function visitActionsSql(j: string, v: string, booked: string, scope: string): string {
+  const manage = `${visitManager(scope, j)} AND ${unstarted(v, booked)}`;
+  const activeRequest = exists(`SELECT 1 FROM reschedule_requests pending WHERE pending.visit_id = ${v}.id
+    AND pending.state IN ('requested', 'proposed') AND pending.reply_by > ${at}`);
+  return `(SELECT json_object('canCancelFeeFree', json(iif(manages AND ${booked}.id IS NOT NULL, 'true', 'false')),
+    'canRequestReschedule', json(iif(manages AND ${jobOpen(j)} AND NOT ${activeRequest}, 'true', 'false')))
+    FROM (SELECT ${manage} AS manages))`;
+}
 
 export const approvedVersion = (j = "j", q = "q") => `${q}.job_id = ${j}.id AND ${q}.state = 'approved' AND ${q}.issued_at <= ${at}`;
 export const approvedQuoteJoin = (j = "j", q = "q") => `LEFT JOIN quote_versions ${q} ON ${approvedVersion(j, q)}`;

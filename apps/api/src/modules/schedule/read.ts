@@ -8,7 +8,7 @@ import { calendarDay, calendarWeek, intersect, localDate, mergeSpans } from "./c
 import type { Span } from "./calendar";
 import {
   approvedQuoteJoin, capacity, confirmationMode, confirmedWindow, currentNoCrewStamp, customer, eligibleWorkers, foreman,
-  jobOpen, namedApprover, noWithdrawal, optedInCustomerZone, proposedByOther, provider, scheduleAccess, unstarted, visitManager,
+  jobOpen, namedApprover, noWithdrawal, optedInCustomerZone, proposedByOther, provider, scheduleAccess, visitActionsSql,
 } from "./policy";
 
 const bool = (predicate: string) => `json(CASE WHEN ${predicate} THEN 'true' ELSE 'false' END)`;
@@ -19,9 +19,6 @@ const quoteJson = (q: string) => `CASE WHEN ${q}.id IS NOT NULL THEN json_object
   'totalMinor', ${q}.total_minor, 'currency', ${q}.currency) END`;
 
 export function visitJson(j: string, v: string, booked: string, scope: string) {
-  const mayManage = `(${visitManager(scope)} AND ${unstarted(v, booked)})`;
-  const activeRequest = exists(`SELECT 1 FROM reschedule_requests pending WHERE pending.visit_id = ${v}.id
-    AND pending.state IN ('requested', 'proposed') AND pending.reply_by > ${at}`);
   const needsCrew = exists(`SELECT 1 FROM shifts sh JOIN shift_slots slot ON slot.shift_id = sh.id
     WHERE sh.visit_id = ${v}.id AND sh.state = 'planned' AND NOT ${exists(`
       SELECT 1 FROM assignments a JOIN memberships m ON m.id = a.worker_membership_id
@@ -49,8 +46,7 @@ export function visitJson(j: string, v: string, booked: string, scope: string) {
       FROM reschedule_requests r WHERE r.visit_id = ${v}.id ORDER BY r.state IN ('requested', 'proposed') DESC, r.requested_at DESC, r.id DESC LIMIT 1)),
     'cancellation', json(CASE WHEN ${v}.state = 'cancelled' THEN json_object('at', ${v}.cancelled_at,
       'byViewer', ${bool(`${v}.cancelled_by = ${scope}.account_id`)}) END),
-    'actions', json_object('canCancelFeeFree', ${bool(`${mayManage} AND ${booked}.id IS NOT NULL`)},
-      'canRequestReschedule', ${bool(`${mayManage} AND ${jobOpen(j)} AND NOT (${activeRequest})`)}))`;
+    'actions', json(${visitActionsSql(j, v, booked, scope)}))`;
 }
 
 export function changedVisitJson(visitId: string) {
