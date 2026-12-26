@@ -1043,6 +1043,7 @@
     .bb-page-header .bb-dock { justify-items: end; max-inline-size: 28rem; }
     .bb-page-header .bb-dock-bar { justify-content: end; }
     .bb-page-header .bb-dock-note { text-align: end; }
+    .bb-page[data-width="form"] > .bb-page-body { flex: none; }
     .bb-page-body[data-aside] { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; align-items: start; gap: 2.5rem; }
     .bb-page-aside { position: sticky; inset-block-start: 1.5rem; }
   }
@@ -1050,12 +1051,12 @@
   .bb-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; min-inline-size: 0; }
   .bb-section-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1rem; }
 
-  .bb-facts > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.125rem 1.5rem; padding-block: 0.75rem; }
+  .bb-facts > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.125rem 1.5rem; padding-block: 0.75rem; }
   .bb-facts > :first-child { padding-block-start: 0; }
   .bb-facts > :last-child { padding-block-end: 0; }
   .bb-facts > * + * { border-block-start: 1px solid var(--beacon-color-separator); }
-  .bb-facts dt { color: var(--beacon-color-muted); }
-  .bb-facts dd { min-inline-size: 0; margin-inline-start: auto; text-align: end; font-variant-numeric: tabular-nums; }
+  .bb-facts dt { flex: 1 1 auto; color: var(--beacon-color-muted); }
+  .bb-facts dd { min-inline-size: 0; font-variant-numeric: tabular-nums; }
   .bb-facts [data-strong] > dt { color: inherit; font-weight: 700; }
   .bb-facts [data-strong] > dd { font-size: var(--text-section-title); font-weight: 800; }
 
