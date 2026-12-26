@@ -1,9 +1,11 @@
 import type { BusinessPeople, ProviderSessionDetail, ProviderSessionRoster } from "@plannearby/api-contract";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { RemoteStatus } from "../../api";
 import { useFormat, useT } from "../../i18n";
-import { Button, Card, Dock, ListRow, Screen, TextField } from "../../ui/controls";
+import { Button, Card, DateField, Dock, ListRow, Screen, TextField, TimeField } from "../../ui/controls";
+import { addDays, dayTimes, sameTimeOn, siteDate } from "../../ui/controls/calendar";
 import { Copy } from "../../ui/controls/shared";
+import { useClock } from "../w-03/Screen";
 
 type Slot = ProviderSessionRoster["slot"];
 type Version = NonNullable<ProviderSessionDetail["version"]>;
@@ -12,16 +14,8 @@ type SlotDraft = {
   coordinatorMembershipId: string | null;
 };
 
-function venueTime(at: number, zone: string) {
-  const result = new Intl.DateTimeFormat("en-GB", {
-    timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZoneName: "longOffset",
-  }).formatToParts(at);
-  const parts = Object.fromEntries(result.map(({ type, value }) => [type, value]));
-  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}${parts.timeZoneName === "GMT" ? "+00:00" : parts.timeZoneName?.slice(3)}`;
-}
-
-export function SlotEditor({ version, slot, directory, directoryStatus, busy, onBack, onDirectory, onDirectoryPage, onSave }: {
-  version: Version; slot?: Slot; directory?: BusinessPeople | null; directoryStatus?: RemoteStatus; busy: boolean;
+export function SlotEditor({ version, slot, directory, directoryStatus, busy, now: fixedNow, onBack, onDirectory, onDirectoryPage, onSave }: {
+  version: Version; slot?: Slot; directory?: BusinessPeople | null; directoryStatus?: RemoteStatus; busy: boolean; now?: number;
   onBack: () => void; onDirectory: () => void; onDirectoryPage?: (cursor: string) => void;
   onSave: (input: SlotDraft) => Promise<"confirmed" | "invalidated" | "uncertain">;
 }) {
@@ -31,7 +25,8 @@ export function SlotEditor({ version, slot, directory, directoryStatus, busy, on
   const isPrivate = version.format === "private" && (!slot || slot.listingVersionId === version.id);
   const lockedTime = !!slot && slot.state !== "draft";
   const lockedStaffing = slot?.state === "published";
-  const [start, setStart] = useState(() => slot ? venueTime(slot.startsAt, zone) : "");
+  const [date, setDate] = useState(() => slot ? siteDate(slot.startsAt, zone) : null);
+  const [at, setAt] = useState(slot?.startsAt ?? null);
   const [capacity, setCapacity] = useState(String(slot?.capacity ?? (isPrivate ? 1 : 8)));
   const [hosts, setHosts] = useState(String(slot?.hostsRequired ?? 1));
   const [coordinator, setCoordinator] = useState(slot?.coordinator ?? null);
@@ -41,19 +36,25 @@ export function SlotEditor({ version, slot, directory, directoryStatus, busy, on
   const savingNow = saving || busy;
   const staff = directory?.audience === "provider_admin" && directory.view === "active"
     ? directory.members.filter(member => member.roles.some(grant => grant.role === "foreman")) : [];
-  const at = lockedTime ? slot.startsAt : Date.parse(start);
-  const validTime = lockedTime || (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}[+-]\d{2}:\d{2}$/.test(start) &&
-    Number.isFinite(at) && venueTime(at, zone) === start);
+  const clock = useClock();
+  const now = fixedNow ?? clock;
+  const today = siteDate(now, zone);
+  const todayTimes = useMemo(() => dayTimes(today, zone), [today, zone]);
+  const times = useMemo(() => date ? dayTimes(date, zone) : [], [date, zone]);
   const spaces = Number(capacity);
   const minimum = slot ? slot.bookedPlaces + slot.heldPlaces : 0;
   const validCapacity = /^\d+$/.test(capacity) && Number.isSafeInteger(spaces) && spaces >= Math.max(1, minimum) && (!isPrivate || spaces === 1);
   const staffing = lockedStaffing ? slot.hostsRequired : Number(hosts);
   const validStaffing = /^\d+$/.test(hosts) && Number.isSafeInteger(staffing) && staffing > 0;
   const duration = slot ? slot.endsAt - slot.startsAt : version.durationMs;
-  const end = validTime ? format.lines(at + duration, zone)?.site : null;
+  const end = at !== null ? format.lines(at + duration, zone)?.site : null;
   const title = slot ? t("mobile.sessionSetup.edit") : t("mobile.sessionSetup.newSlot");
-  const valid = validTime && at > Date.now() && validCapacity && validStaffing && (!lockedTime || !!coordinator);
+  const valid = at !== null && at > (fixedNow ?? Date.now()) && validCapacity && validStaffing && (!lockedTime || !!coordinator);
   const editField = (set: (value: string) => void) => (value: string) => { set(value); setAttempt(null); };
+  function chooseDate(next: string) {
+    const moved = at !== null ? sameTimeOn(next, at, zone) : null;
+    setDate(next); setAt(moved !== null && moved > now ? moved : null); setAttempt(null);
+  }
   async function save() {
     if (!valid || savingNow) return;
     setSaving(true);
@@ -67,8 +68,10 @@ export function SlotEditor({ version, slot, directory, directoryStatus, busy, on
     dock={<Dock primary={{ label: t("mobile.sessionSetup.saveSlot"), onPress: () => void save(), disabled: !valid, busy: savingNow }} context={lockedTime ? t("mobile.sessionSetup.changesAreProposals") : undefined} />}>
     <Copy variant="supporting">{version.title} · {version.venue.name}</Copy>
     <Card>
-      <TextField label={t("mobile.sessionSetup.startTime")} value={start} onChangeText={editField(setStart)} autoCapitalize="none" readOnly={lockedTime || savingNow} />
-      {!lockedTime && <Copy variant="supporting">{t("mobile.sessionSetup.startFormat", { zone })}</Copy>}
+      <DateField label={t("mobile.crewSchedule.date")} value={date} onChange={chooseDate} today={today}
+        min={todayTimes.some(time => time > now) ? today : addDays(today, 1)} readOnly={lockedTime || savingNow} />
+      <TimeField label={t("mobile.crewSchedule.start")} value={at} onChange={next => { setAt(next); setAttempt(null); }}
+        times={times.filter(time => time > now)} date={date ?? today} zone={zone} readOnly={lockedTime || savingNow || !date} />
       {end && <Copy variant="supporting">{t("mobile.sessionSetup.endsAt", { time: end })}</Copy>}
       <TextField label={t("mobile.sessionSetup.capacityField")} value={capacity} onChangeText={editField(setCapacity)} inputMode="numeric" readOnly={isPrivate || savingNow} />
       {minimum > 0 && <Copy variant="supporting">{t("mobile.sessionSetup.minimumCapacity", { count: minimum })}</Copy>}

@@ -1,15 +1,15 @@
 import type { BusinessSchedule } from "@plannearby/api-contract";
 import { uuid } from "expo";
-import { useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { View, useWindowDimensions, type DimensionValue } from "react-native";
 import type { RemoteStatus } from "../../api/requests";
 import { useFormat, useLocale, useT } from "../../i18n";
-import { Button, Card, Dock, Screen, StatusBanner, TextField } from "../../ui/controls";
+import { Button, Card, DateField, Dock, Screen, StatusBanner, TimeField } from "../../ui/controls";
+import { addDays, dayTimes, sameTimeOn, siteDate, spanFits, spanTimes, wallInstant } from "../../ui/controls/calendar";
 import { Copy, Target, controlMetrics } from "../../ui/controls/shared";
 import { TwoClock } from "../../ui/live/TwoClock";
 import { useBeaconTheme } from "../../ui/theme";
-import { NativePicker } from "../w-08/NativePicker";
-import { wallInstant } from "../w-08/Screen";
+import { useClock } from "../w-03/Screen";
 import { foremanWindow } from "./clock";
 
 export type Window = { id: string; startsAt: number; endsAt: number };
@@ -31,8 +31,8 @@ export function ScheduleView(p: Props) {
   const { color, field, radius, space } = useBeaconTheme();
   const { fontScale } = useWindowDimensions();
   const [date, setDate] = useState("");
-  const [start, setStart] = useState("");
-  const [end, setEnd] = useState("");
+  const [start, setStart] = useState<number | null>(null);
+  const [end, setEnd] = useState<number | null>(null);
   const [invalid, setInvalid] = useState(false);
   const [changing, setChanging] = useState(false);
   const [editor, setEditor] = useState(false);
@@ -40,13 +40,22 @@ export function ScheduleView(p: Props) {
   const booked = d?.visit?.bookedWindow;
   const revised = booked?.crewAvailability === "no_crew_available";
   const agreed = !!booked && !revised && !changing;
-  const now = p.now ?? Date.now();
+  const clock = useClock();
+  const now = p.now ?? clock;
+  const zone = d?.siteZone ?? "UTC";
   const days = d?.capacity.state === "ready" ? d.capacity.days : noDays;
-  const dateKey = new Intl.DateTimeFormat("sv-SE", { timeZone: d?.siteZone ?? "UTC", year: "numeric", month: "2-digit", day: "2-digit" });
-  const today = dateKey.format(now);
+  const today = siteDate(now, zone);
+  const todayTimes = useMemo(() => dayTimes(today, zone), [today, zone]);
+  const times = useMemo(() => date ? dayTimes(date, zone) : [], [date, zone]);
+  const { starts, ends } = spanTimes(times, start, { after: now });
+  // A day without a start left would only lead to an empty list of times.
+  const min = spanTimes(todayTimes, null, { after: now }).starts.length ? today : addDays(today, 1);
   const offered = d?.visit?.offeredWindows ?? [];
-  const proposed = p.windows.map(window => ({ window, date: dateKey.format(window.startsAt), capacity: p.capacity(window) }));
-  const selected = days.find(day => day.date === date) ?? days.find(day => day.date === proposed[0]?.date) ?? days.find(day => day.date === today) ?? days[0];
+  const proposed = p.windows.map(window => ({ window, date: siteDate(window.startsAt, zone), capacity: p.capacity(window) }));
+  const shown = useRef<string>(undefined);
+  // While another week loads, the old one stays on screen with the day it had.
+  const selected = days.find(day => day.date === date) ?? (p.status === "loading" ? days.find(day => day.date === shown.current) : undefined) ?? days.find(day => day.date === proposed[0]?.date) ?? days.find(day => day.date === today) ?? days[0];
+  shown.current = selected?.date;
   const shortDay = new Intl.DateTimeFormat(locale, { timeZone: "UTC", weekday: "short" });
   const numberDay = new Intl.DateTimeFormat(locale, { timeZone: "UTC", day: "numeric" });
   const fullDay = new Intl.DateTimeFormat(locale, { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" });
@@ -56,14 +65,23 @@ export function ScheduleView(p: Props) {
   const conflict = proposed.some(item => item.capacity?.free === 0);
   const unknown = proposed.some(item => item.capacity === null);
   const disabled = !d?.approvedQuote || !proposed.length || p.busy || p.status !== "ready" || conflict || unknown || proposed.some(item => item.window.startsAt <= now);
-  const context = conflict ? t("mobile.crewSchedule.conflictWindow") : unknown || d?.capacity.state === "unavailable" ? t("mobile.crewSchedule.capacityUnknown") : revised ? t("mobile.crewSchedule.bookingRemains") : t("mobile.crewSchedule.proposalEffect");
+  const context = p.status === "loading" ? t("mobile.crewSchedule.loading") : conflict ? t("mobile.crewSchedule.conflictWindow") : unknown || d?.capacity.state === "unavailable" ? t("mobile.crewSchedule.capacityUnknown") : revised ? t("mobile.crewSchedule.bookingRemains") : t("mobile.crewSchedule.proposalEffect");
+
+  function chooseDate(next: string) {
+    const from = start !== null && next !== date ? sameTimeOn(next, start, zone) : start;
+    const to = end !== null && next !== date ? sameTimeOn(next, end, zone) : end;
+    setDate(next); setInvalid(false);
+    setStart(from !== null && from > now ? from : null);
+    setEnd(from !== null && to !== null && spanFits(from, to, { after: now }) ? to : null);
+    if (!days[0]) return;
+    const weeks = Math.floor((Date.parse(next) - Date.parse(days[0].date)) / (7 * 24 * 60 * 60_000));
+    // Without the crew's hours for that week the new window could not be sent. A week still loading may be the wrong one.
+    if (weeks || p.status === "loading") p.onWeek(weeks);
+  }
 
   function add() {
-    if (!d) return;
-    const a = wallInstant(date, start, d.siteZone);
-    const b = wallInstant(date, end, d.siteZone);
-    if (a === null || b === null || a >= b || a <= now) { setInvalid(true); return; }
-    const window = { id: uuid.v4(), startsAt: a, endsAt: b };
+    if (start === null || end === null || !spanFits(start, end, { after: p.now ?? Date.now() })) { setInvalid(true); return; }
+    const window = { id: uuid.v4(), startsAt: start, endsAt: end };
     p.onWindows(booked ? [window] : [...p.windows, window]);
     setInvalid(false); setEditor(false);
   }
@@ -81,7 +99,7 @@ export function ScheduleView(p: Props) {
   return <Screen title={t("mobile.crewSchedule.schedule")} subtitle={d ? `${d.job.reference} · ${d.job.title}` : undefined}
     navigation={{ kind: "back", label: t("mobile.crewSchedule.back"), onPress: p.onBack }}
     dock={d && !agreed ? <Dock context={context} primary={{ label: revised ? t("mobile.crewSchedule.newVisit") : proposed.length ? t("mobile.crewSchedule.sendWindowCount", { count: proposed.length }) : t("mobile.crewSchedule.sendWindows"), live: !!revised, onPress: p.onSend, disabled, busy: p.busy && !p.checking }} /> : undefined}>
-    {(p.status === "idle" || p.status === "loading") && <Copy>{t("mobile.crewSchedule.loading")}</Copy>}
+    {!d && (p.status === "idle" || p.status === "loading") && <Copy>{t("mobile.crewSchedule.loading")}</Copy>}
     {p.status === "error" && <StatusBanner state="not-sent" label={t("mobile.crewSchedule.error")} action={{ label: t("mobile.crewSchedule.retry"), onPress: p.onRetry }} />}
     {p.status === "offline" && <StatusBanner state="offline" label={t("mobile.crewSchedule.offline")} />}
     {d && <>
@@ -116,7 +134,7 @@ export function ScheduleView(p: Props) {
                 const ink = active ? color.onBrand : color.ink;
                 return <Target key={day.date} accessibilityRole="button" accessibilityState={{ selected: active }}
                   accessibilityLabel={hasWindow ? t("mobile.crewSchedule.dayWithWindow", { day: fullDay.format(at) }) : fullDay.format(at)}
-                  onPress={() => setDate(day.date)}
+                  onPress={() => chooseDate(day.date)}
                   style={{ flex: 1, minWidth: fontScale >= 1.25 ? 72 : 44, minHeight: controlMetrics(field).rowMinHeight, paddingVertical: space.grid[1], justifyContent: "center", alignItems: "center", borderRadius: radius.input, borderWidth: currentDay && !active ? 2 : 0, borderColor: color.ink, backgroundColor: active ? color.brand : currentDay ? color.surface : color.subtle }}>
                   <Copy variant="caption" style={{ color: ink }}>{shortDay.format(at)}</Copy>
                   <Copy variant="label" style={{ color: ink }}>{numberDay.format(at)}</Copy>
@@ -148,16 +166,17 @@ export function ScheduleView(p: Props) {
           {revised && d.approvedQuote && <Copy variant="supporting">{t("mobile.crewSchedule.quoteUnchanged", { version: d.approvedQuote.number })}</Copy>}
         </Card>}
         {editor ? <Card dense>
-          <TextField label={t("mobile.crewSchedule.date")} helper={t("mobile.crewSchedule.dateHint")} value={date} onChangeText={setDate} />
-          <NativePicker label={t("mobile.crewSchedule.date")} mode="date" date={date} time={start} zone={d.siteZone} onChange={setDate} />
-          <TextField label={t("mobile.crewSchedule.start")} helper={t("mobile.crewSchedule.timeHint")} value={start} onChangeText={setStart} />
-          <NativePicker label={t("mobile.crewSchedule.start")} mode="time" date={date} time={start} zone={d.siteZone} onChange={setStart} />
-          <TextField label={t("mobile.crewSchedule.end")} helper={t("mobile.crewSchedule.timeHint")} value={end} onChangeText={setEnd} />
-          <NativePicker label={t("mobile.crewSchedule.end")} mode="time" date={date} time={end} zone={d.siteZone} onChange={setEnd} />
+          <DateField label={t("mobile.crewSchedule.date")} value={date} onChange={chooseDate} min={min} today={today} />
+          <TimeField label={t("mobile.crewSchedule.start")} value={start} times={starts} date={date} zone={zone} onChange={next => {
+            setStart(next); setInvalid(false);
+            if (end !== null && !spanFits(next, end, { after: now })) setEnd(null);
+          }} />
+          <TimeField label={t("mobile.crewSchedule.end")} value={end} times={ends} date={date} zone={zone} readOnly={start === null}
+            onChange={next => { setEnd(next); setInvalid(false); }} />
           {invalid && <Copy accessibilityRole="alert" style={{ color: color.criticalInk }}>{t("mobile.crewSchedule.invalidTime")}</Copy>}
           <Button variant="neutral" label={t("mobile.crewSchedule.addWindow")} onPress={add} />
           <Button variant="quiet" label={t("mobile.crewSchedule.cancel")} onPress={() => { setEditor(false); setInvalid(false); }} />
-        </Card> : <View style={{ alignItems: "flex-start" }}><Button variant="quiet" glyph="+" label={t("mobile.crewSchedule.addWindow")} onPress={() => { setDate(selected?.date ?? today); setEditor(true); }} /></View>}
+        </Card> : <View style={{ alignItems: "flex-start" }}><Button variant="quiet" glyph="+" label={t("mobile.crewSchedule.addWindow")} onPress={() => { chooseDate(selected && selected.date > min ? selected.date : min); setEditor(true); }} /></View>}
       </>}
       {p.checking && <Copy accessibilityLiveRegion="polite">{t("mobile.crewSchedule.checking")}</Copy>}
       {p.failed && !p.checking && <StatusBanner state="not-sent" label={t("mobile.crewSchedule.saveFailed")} />}

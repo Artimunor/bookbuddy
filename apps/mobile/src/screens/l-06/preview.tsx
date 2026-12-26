@@ -51,6 +51,10 @@ export const previews: ScreenPreview[] = [
   { id: "L-06", state: "accepted", render: () => view(gap, [released, { ...lucia, state: "proposed", cover: { status: "accepted", expiresAt: now + 10 * minute, repliedAt: now } }], "coordinator") },
   { id: "L-06", state: "slot-editor", render: () => {
     const detail = providerSessionDetailSchema.parse({ ...model, roster });
-    return <SlotEditor version={detail.version!} slot={detail.slots[0]} busy={false} onBack={back} onDirectory={stay} onSave={async () => "invalidated"} />;
+    return <SlotEditor version={detail.version!} slot={detail.slots[0]} now={now} busy={false} onBack={back} onDirectory={stay} onSave={async () => "invalidated"} />;
+  } },
+  { id: "L-06", state: "new-slot", render: () => {
+    const detail = providerSessionDetailSchema.parse({ ...model, roster });
+    return <SlotEditor version={detail.version!} now={now} busy={false} onBack={back} onDirectory={stay} onSave={async () => "invalidated"} />;
   } },
 ];

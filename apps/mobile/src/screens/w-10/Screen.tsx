@@ -2,34 +2,24 @@ import { visitTripRange } from "@plannearby/domain";
 import { nextTripEdge, tripOffer } from "./share";
 import { uuid } from "expo";
 import { useRouter, type Href } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Linking, Platform, Pressable, View, useWindowDimensions } from "react-native";
 import { useFormat, useT } from "../../i18n";
 import { useAttendanceStatus } from "../../repository/hooks";
 import { useSession } from "../../session";
 import { initialShare, rememberShare, useOffScreenNote, useTrip } from "../../system/trip";
 import type { Departure } from "../../system/trip/controller";
-import { Button, Card, Dock, Sheet, SwitchRow, TextField } from "../../ui/controls";
+import { Button, Card, Dock, Sheet, SwitchRow, TimeField } from "../../ui/controls";
+import { dayTimes, siteDate } from "../../ui/controls/calendar";
 import { Copy } from "../../ui/controls/shared";
 import { BeaconThemeProvider, useBeaconTheme } from "../../ui/theme";
 import { siteWindow } from "../c-01/clock";
-import { wallInstant } from "../w-08/Screen";
-import { NativePicker } from "../w-08/NativePicker";
 import { LiveShiftView, useFieldShift, type FieldShift } from "../w-04/Screen";
 
 const shareByDefault = true;
 
 type Band = { startsAt: number; endsAt: number };
-const dayFormatters = new Map<string, Intl.DateTimeFormat>();
-function formatIsoDay(instant: number, zone: string) {
-  let formatter = dayFormatters.get(zone);
-  if (!formatter) {
-    formatter = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" });
-    dayFormatters.set(zone, formatter);
-  }
-  const parts = Object.fromEntries(formatter.formatToParts(instant).map(part => [part.type, part.value]));
-  return `${parts.year}-${parts.month}-${parts.day}`;
-}
+
 export default function DepartScreen() { return <BeaconThemeProvider field><DepartRoute /></BeaconThemeProvider>; }
 function DepartRoute() {
   const f = useFieldShift(); const router = useRouter(); const attendance = useAttendanceStatus(f.assignmentId);
@@ -77,14 +67,15 @@ function DepartRoute() {
 const open = (departure: Departure | null) => departure?.state === "sending" || departure?.state === "unanswered";
 export function DepartSheet({ data, offline, arrived, departure, share, shareRefused, notificationsOff, sharing, onShareChange, onSend, onRetry, onClose, now, viewerZone }: { data: FieldShift | null; offline: boolean; arrived: boolean; departure: Departure | null; share: boolean | null; shareRefused: boolean; notificationsOff: boolean; sharing: boolean; onShareChange: (share: boolean) => void; onSend: (band: Band, shared: boolean) => void; onRetry: () => void; onClose: () => void; now: number; viewerZone?: string }) {
   const t = useT(); const offScreenNote = useOffScreenNote(); const format = useFormat(); const { color, radius, space } = useBeaconTheme(); const { fontScale } = useWindowDimensions();
-  const [minutes, setMinutes] = useState(15); const [other, setOther] = useState(false); const [custom, setCustom] = useState("");
+  const [minutes, setMinutes] = useState(15); const [other, setOther] = useState(false); const [custom, setCustom] = useState<number | null>(null);
   const [base, setBase] = useState(() => Math.floor(now / 300000) * 300000);
   useEffect(() => {
     const bucket = Math.floor(now / 300000) * 300000;
     if (bucket !== base && (now - base >= 300000 || now < base)) setBase(bucket);
   }, [now, base]);
   const zone = data?.siteZone ?? "UTC";
-  const date = formatIsoDay(now, zone); const customAt = other ? wallInstant(date, custom, zone) : null; const center = other ? customAt : base + minutes * 60000;
+  const date = siteDate(now, zone); const today = useMemo(() => dayTimes(date, zone), [date, zone]);
+  const center = other ? custom : base + minutes * 60000;
   const band = center === null ? null : { startsAt: center - 5 * 60000, endsAt: center + 5 * 60000 };
   const clock = (window: Band) => siteWindow(format, window.startsAt, window.endsAt, zone, viewerZone);
   const estimate = band && clock(band);
@@ -93,7 +84,7 @@ export function DepartSheet({ data, offline, arrived, departure, share, shareRef
   const busy = departure?.state === "sending"; const unanswered = departure?.state === "unanswered"; const receipt = departure?.state === "recorded" ? departure : null; const sent = !!receipt;
   const fixed = busy || unanswered || sent;
   const tooLate = !!data && now >= visitTripRange(data.bookedWindow).closesAt;
-  const eligible = !!data && !tooLate && share !== null && data.state === "confirmed" && !offline && !arrived && !fixed && !!band && band.endsAt > now && (!other || (customAt !== null && customAt > now));
+  const eligible = !!data && !tooLate && share !== null && data.state === "confirmed" && !offline && !arrived && !fixed && !!band && band.endsAt > now && (!other || (custom !== null && custom > now));
   const { shareable, starts } = data ? tripOffer(data.bookedWindow, now, share, sharing) : { shareable: false, starts: false };
   const action = data?.estimate ? starts ? t("mobile.briefing.sendUpdateShare") : t("mobile.briefing.sendUpdate")
     : starts ? t("mobile.briefing.sendWayShare") : t("mobile.briefing.sendWay");
@@ -134,7 +125,10 @@ export function DepartSheet({ data, offline, arrived, departure, share, shareRef
         <Button variant="quiet" label={t("mobile.briefing.otherTime")} onPress={() => setOther(value => !value)} disabled={fixed} />
         {booked && <Copy variant="supporting" style={{ color: color.muted }}>{booked.zone}</Copy>}
       </View>
-    {other && <><TextField label={t("mobile.briefing.enterTime")} value={custom} onChangeText={setCustom} /><NativePicker label={t("mobile.briefing.enterTime")} mode="time" date={date} time={custom} zone={zone} onChange={setCustom} />{(!customAt || customAt <= now) && <Copy>{t("mobile.briefing.invalidTime")}</Copy>}</>}
+    {other && <>
+      <TimeField label={t("mobile.briefing.enterTime")} value={custom} onChange={setCustom} times={today.filter(at => at > now)} date={date} zone={zone} readOnly={fixed} />
+      {custom !== null && custom <= now && !fixed && <Copy accessibilityRole="alert" style={{ color: color.criticalInk }}>{t("mobile.briefing.invalidTime")}</Copy>}
+    </>}
     {estimate && <Card dense><Copy>{!shareable ? t("mobile.briefing.internalQuiet", { name: data.foremanName }) : data.isLead ? t("mobile.briefing.customer", { name: data.foremanName, band: `${estimate.time} · ${estimate.zone}` }) : t("mobile.briefing.internal", { name: data.foremanName })}</Copy>{estimate.viewer && <Copy variant="supporting">{estimate.viewer}</Copy>}</Card>}
     {shareable && !sharing && <Copy variant="supporting" style={{ color: color.muted }}>{notificationsOff ? t("mobile.liveMap.shareToggleHint") : `${t("mobile.liveMap.shareToggleHint")} ${offScreenNote}`}</Copy>}
     {notificationsOff && (starts || sharing) && <Card dense>
