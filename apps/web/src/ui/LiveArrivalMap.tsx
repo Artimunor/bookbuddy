@@ -14,12 +14,13 @@ import {
   type MapViewport,
 } from "@plannearby/domain";
 import { useCallback, useMemo, useState } from "react";
+import { Badge } from "./cards";
+import { Button } from "./controls";
 import { Glyph } from "./glyph";
 import { MAP_TILE_URLS, useMapScheme } from "./map-tiles";
 
 export interface WebLiveArrivalMapCopy {
   title: string;
-  enRoute: (count: number) => string;
   you: string;
   crew: string;
   worker: string;
@@ -37,7 +38,6 @@ export interface WebLiveArrivalMapCopy {
   updatedAgo: (minutes: number) => string;
   noSignalSince: (at: number) => string;
   notShared: string;
-  estimate: (band: ArrivalEstimate) => string;
   mayArriveLater: string;
   distance: (distance: ReturnType<typeof roundDistance>) => string;
 }
@@ -48,7 +48,7 @@ export interface WebLiveArrivalMapProps {
   map: ArrivalMap | null | undefined;
   /** Server time: it decides how old each point is. */
   now: number;
-  /** The estimates published to this viewer, by marker. */
+  /** The estimates published to this viewer, by marker. The page states them; the map only warns when one looks late. */
   estimates?: Readonly<Record<string, ArrivalEstimate | undefined>>;
   tileUrlTemplate?: string;
   sharing?: boolean;
@@ -94,12 +94,13 @@ export function LiveArrivalMap({
   const [loadedTiles, setLoadedTiles] = useState<Record<string, boolean>>({});
   const isSharing = sharing ?? map?.viewerSharing ?? false;
 
-  // The stage mounts only once somebody shares, so it is measured when it appears.
+  // The stage mounts only once somebody shares, so it is measured when it appears. Its styles give it its size.
   const stageRef = useCallback((el: HTMLDivElement | null) => {
     if (!el || typeof ResizeObserver === "undefined") return;
     const obs = new ResizeObserver((entries) => {
-      const w = Math.round(entries[0]?.contentRect.width ?? 0);
-      if (w > 120) setSize((prev) => (Math.abs(prev.width - w) > 2 ? { width: w, height: prev.height } : prev));
+      const width = Math.round(entries[0]?.contentRect.width ?? 0);
+      const height = Math.round(entries[0]?.contentRect.height ?? 0);
+      if (width > 120 && height > 120) setSize((prev) => (Math.abs(prev.width - width) > 2 || Math.abs(prev.height - height) > 2 ? { width, height } : prev));
     });
     obs.observe(el);
     return () => obs.disconnect();
@@ -134,41 +135,37 @@ export function LiveArrivalMap({
       : marker.role === "customer" ? "rgba(200,64,44,0.22)" : "rgba(14,107,125,0.20)",
   }));
 
+  const footer = onToggleShare && (
+    <div className="bb-map-footer">
+      <div className="bb-map-share-row">
+        <Button variant="secondary" disabled={busy} onClick={() => onToggleShare(!isSharing)}>
+          <Glyph name={isSharing ? "cancel" : "pin"} />{isSharing ? copy.stop : copy.share}
+        </Button>
+        {!error && positioned.some(({ marker, step }) => marker.isViewer && step === "live") && <Badge label={copy.sharing} tone="success" />}
+      </div>
+      {error && <p className="text-supporting text-critical-ink" role="alert">{error}</p>}
+      <p className="text-supporting text-muted">{copy.privacyNote}</p>
+    </div>
+  );
+
   if (!map || map.travelers.length === 0) {
-    if (!onToggleShare) return null;
+    if (!footer) return null;
     return (
       <section className="bb-card bb-arrival-map" aria-label={copy.title}>
         <div className="bb-map-header">
           <span className="bb-map-beacon" aria-hidden="true"><Glyph name="pin" /></span>
           <div className="bb-map-heading">
-            <h3 className="text-label text-ink">{copy.title}</h3>
-            <p className="text-supporting text-muted">{copy.sharePrompt}</p>
+            <h2 className="text-section-title">{copy.title}</h2>
+            <p>{copy.sharePrompt}</p>
           </div>
         </div>
-        <div className="bb-map-footer">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => onToggleShare(!isSharing)}
-            className={`bb-button bb-map-share-btn ${isSharing ? "bb-map-share-btn--stop" : ""}`}
-            data-variant={isSharing ? "secondary" : "primary"}
-          >
-            <Glyph name={isSharing ? "cancel" : "pin"} />
-            <span>{isSharing ? copy.stop : copy.share}</span>
-          </button>
-          <p className="text-caption text-muted">{copy.privacyNote}</p>
-        </div>
-        {error ? <p className="text-caption text-critical-ink" role="alert">{error}</p> : null}
+        {footer}
       </section>
     );
   }
 
   const { width: w, height: h, centerWorldX, centerWorldY } = viewport;
   const destPt = projectToViewport(map.destination, viewport);
-  const anyLive = positioned.some(({ step }) => step === "live");
-  // A grey or silent marker is not someone known to be on the way, so only a point under five minutes old is counted.
-  const withSignal = positioned.filter(({ step }) => step === "live" || step === "late").length;
-  const ownLive = positioned.some(({ marker, step }) => marker.isViewer && step === "live");
   // A new view replaces its markers. Within one view a moved marker glides.
   const view = `${viewport.zoom}/${centerWorldX}/${centerWorldY}/${w}`;
   const ox = -(((centerWorldX % 72) + 72) % 72);
@@ -176,16 +173,7 @@ export function LiveArrivalMap({
 
   return (
     <section className="bb-card bb-arrival-map" aria-label={copy.title}>
-      <div className="bb-map-header">
-        <span className="bb-map-live-pill" data-live={anyLive} aria-hidden="true"><span className="bb-map-live-dot" /></span>
-        <div className="bb-map-heading">
-          <h3 className="text-label text-ink">{copy.title}</h3>
-          <p className="text-caption text-muted">{map.destination.label}</p>
-        </div>
-        {withSignal > 0 && <span className="bb-badge bb-tone" data-tone="info">{copy.enRoute(withSignal)}</span>}
-      </div>
-
-      <div ref={stageRef} className="bb-map-stage" style={{ height: `${size.height}px` }}>
+      <div ref={stageRef} className="bb-map-stage">
         {/* Real Web Mercator OSM/CARTO street tiles */}
         <div className="bb-map-tiles" aria-hidden="true">
           {tiles.map((tile) => (
@@ -370,52 +358,22 @@ export function LiveArrivalMap({
             <li key={marker.id} className="bb-map-legend-row" data-role={marker.role} data-step={step}>
               <span className="bb-map-legend-dot" aria-hidden="true" />
               <div className="bb-map-legend-copy">
-                <strong className="text-supporting text-ink">{marker.label}</strong>
-                <span className="text-caption text-muted">{marker.isViewer ? copy.you : copy[marker.role]}</span>
+                <p className="text-label">{marker.label}</p>
+                <p className="text-supporting text-muted bb-tabular">
+                  {step === "live" ? copy.distance(roundDistance(haversineMeters(marker, map.destination))) : marker.isViewer ? copy.you : copy[marker.role]}
+                </p>
+                {estimate && mayArriveLater(marker, map.destination, estimate.endsAt, now) && <p className="bb-map-later text-supporting">{copy.mayArriveLater}</p>}
               </div>
-              <span className="bb-badge bb-tone bb-tabular" data-tone={step === "live" ? "success" : step === "late" ? "attention" : "neutral"}>
-                {step === "live" ? copy.live
+              <Badge glyph={step === "live" ? "pin" : "clock"} tone={step === "live" ? "success" : step === "late" ? "attention" : "neutral"}
+                label={step === "live" ? copy.live
                   : step === "late" ? copy.updatedAgo(livePointMinutes(marker.updatedAt, now))
-                    : step === "lost" ? copy.noSignalSince(marker.updatedAt) : copy.notShared}
-              </span>
-              {(estimate || step === "live") && (
-                <div className="bb-map-legend-arrival">
-                  {estimate && <p className="text-label text-ink bb-tabular">{copy.estimate(estimate)}</p>}
-                  {estimate && mayArriveLater(marker, map.destination, estimate.endsAt, now) && (
-                    <p className="bb-map-later text-supporting">{copy.mayArriveLater}</p>
-                  )}
-                  {step === "live" && (
-                    <p className="text-supporting text-muted bb-tabular">{copy.distance(roundDistance(haversineMeters(marker, map.destination)))}</p>
-                  )}
-                </div>
-              )}
+                    : step === "lost" ? copy.noSignalSince(marker.updatedAt) : copy.notShared} />
             </li>
           );
         })}
       </ul>
 
-      {/* 2-way customer opt-in footer */}
-      {onToggleShare ? (
-        <div className="bb-map-footer">
-          <div className="bb-map-share-row">
-            {isSharing && ownLive && !error ? (
-              <span className="bb-badge bb-tone" data-tone="success">{copy.sharing}</span>
-            ) : null}
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => onToggleShare(!isSharing)}
-              className="bb-button bb-map-share-btn"
-              data-variant={isSharing ? "secondary" : "primary"}
-            >
-              <Glyph name={isSharing ? "cancel" : "pin"} />
-              <span>{isSharing ? copy.stop : copy.share}</span>
-            </button>
-          </div>
-          <p className="text-caption text-muted">{copy.privacyNote}</p>
-          {error ? <p className="text-caption text-critical-ink" role="alert">{error}</p> : null}
-        </div>
-      ) : null}
+      {footer}
     </section>
   );
 }

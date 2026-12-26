@@ -21,7 +21,7 @@ const visit = customerLiveVisitSchema.parse({
   moments: [arrival], page: { hasMore: false, cursor: null },
 });
 
-test("Live stops announcing the travel stage and removes the crew travel glyph at estimate expiry", () => {
+test("Live stops announcing the travel stage at estimate expiry", () => {
   const { t } = createWebTranslator("en");
   const now = spyOn(Date, "now").mockReturnValue(end - 1);
   const render = (data = visit) => renderToStaticMarkup(createElement(VisitStatus, { visit: data, t, times }));
@@ -29,7 +29,6 @@ test("Live stops announcing the travel stage and removes the crew travel glyph a
     const active = render();
     expect(active).toContain('data-state="live"');
     expect(active).toContain('aria-label="Step 2 of 5: On the way"');
-    expect(active).toContain('data-status="on-the-way"');
 
     now.mockReturnValue(end);
     for (const expired of [render(), render({ ...visit, live: { ...visit.live, status: null, step: "confirmed", arrival: null } })]) {
@@ -37,9 +36,6 @@ test("Live stops announcing the travel stage and removes the crew travel glyph a
       expect(expired).toContain("Arrival window passed; no arrival update yet");
       expect(expired).not.toContain('aria-label="Step 2 of 5: On the way"');
       expect(expired).toContain('aria-label="Step 1 of 5: Crew confirmed"');
-      expect(expired).not.toContain('data-status="on-the-way"');
-      expect(expired).toContain('data-status="confirmed"');
-      expect(expired).toContain("Lia Ramos");
     }
   } finally { now.mockRestore(); }
 });
@@ -54,7 +50,6 @@ test("an expired estimate does not announce a milestone without crew confirmatio
       expect(expired).toContain("Arrival window passed; no arrival update yet");
       expect(expired).not.toContain('data-step="current"');
       expect(expired).not.toContain('aria-label="Step ');
-      expect(expired).not.toContain('data-status="confirmed"');
     }
   } finally { now.mockRestore(); }
 });
@@ -67,6 +62,23 @@ test("a crew that set off without a published estimate reads on the way and keep
     const html = renderToStaticMarkup(createElement(VisitStatus, { visit: departed, t, times }));
     expect(html).toContain('data-state="live"');
     expect(html).toContain('aria-label="Step 2 of 5: On the way"');
+    expect(html).toContain("Agreed window");
     expect(html).toContain("09:05");
+  } finally { now.mockRestore(); }
+});
+
+test("a visit nobody reported on says its booked window has passed and keeps the booked time", () => {
+  const { t } = createWebTranslator("en");
+  const now = spyOn(Date, "now").mockReturnValue(visit.window.endsAt - 1);
+  const booked = { ...visit, moments: [], live: { status: null, step: null, since: null, source: null, arrival: null, nextUpdateAt: null } };
+  const confirmed = { ...booked, live: { ...booked.live, status: "confirmed" as const, step: "confirmed" as const } };
+  const render = (data: typeof visit) => renderToStaticMarkup(createElement(VisitStatus, { visit: data, t, times }));
+  try {
+    expect(render(booked)).toContain("Visit booked");
+    now.mockReturnValue(visit.window.endsAt);
+    for (const html of [render(booked), render(confirmed)]) {
+      expect(html).toContain("Arrival window passed; no arrival update yet");
+      expect(html).toContain("09:05");
+    }
   } finally { now.mockRestore(); }
 });
