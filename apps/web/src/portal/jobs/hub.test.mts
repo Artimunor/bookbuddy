@@ -90,6 +90,9 @@ test("the visit times page, and with it contract withdrawal, stays reachable fro
   expect(visitTimesPath(withJob({ nextVisit }))).toBe(path);
   expect(visitTimesPath(withJob({ quote: full.quote }))).toBe(path);
   expect(visitTimesPath(withJob({ ...full, state: "closed" }))).toBe(path);
+  const cancelled = { state: "cancelled", journey: { step: "booked", cancelled: true, complete: false } };
+  expect(visitTimesPath(withJob({ ...full, ...cancelled }))).toBe(path);
+  expect(visitTimesPath(withJob({ ...cancelled, nextVisit }))).toBeNull();
   expect(visitTimesPath(withJob({ quote: { ...full.quote, state: "issued" } }))).toBeNull();
   expect(visitTimesPath(base)).toBeNull();
 });

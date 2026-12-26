@@ -101,10 +101,10 @@ export function leadVisit(job: WholeJob, now: number): { to: string; window?: No
 
 /**
  * The visit times page, which is also the way to withdraw from the contract. That right starts with the approval and can
- * outlive the visit and the job, so the page stays linked when no visit is ahead.
+ * outlive the visit and the job, even a cancelled one, so an approved quote alone keeps the page linked.
  */
 export function visitTimesPath(job: WholeJob): string | null {
-  return !job.journey.cancelled && (job.nextVisit || job.quote?.state === "approved") ? `${root(job.jobId)}/windows` : null;
+  return job.quote?.state === "approved" || (!job.journey.cancelled && job.nextVisit) ? `${root(job.jobId)}/windows` : null;
 }
 
 export function calendarVisit(job: WholeJob, now: number) {

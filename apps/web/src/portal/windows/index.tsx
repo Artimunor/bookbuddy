@@ -34,7 +34,7 @@ export function Windows() {
     ...(data.foremanName ? [{ label: t("web.portal.work.crew"), value: data.foremanName }] : []),
     ...(data.approvedQuote ? [{ label: t("web.portal.work.approvedQuote"), value: <>{t("web.portal.work.version", {version:data.approvedQuote.number})} · <bdi>{money(locale,data.approvedQuote.totalMinor,data.approvedQuote.currency)}</bdi></> }] : []),
   ];
-  return <Frame title={booked && !proposed ? t("web.portal.schedule.yourVisit") : t("web.portal.schedule.windows")} back={{ to: `/portal/jobs/${encodeURIComponent(id)}`, label: t("web.portal.closeout.back") }}
+  return <Frame title={(booked && !proposed) || visit?.state === "cancelled" ? t("web.portal.schedule.yourVisit") : t("web.portal.schedule.windows")} back={{ to: `/portal/jobs/${encodeURIComponent(id)}`, label: t("web.portal.closeout.back") }}
     context={data && `${jobTitle(t,data.job.title,data.job.reference)} · ${data.job.reference}`}
     status={!booked ? undefined : booked.crewAvailability === "no_crew_available" ? { label: t("web.portal.schedule.noCrew"), tone: "critical" }
       : proposed ? undefined : { label: t("web.portal.work.eventVisitBooked"), tone: "success", glyph: "calendar" }}
@@ -66,7 +66,8 @@ export function Windows() {
       </div>}
       {gone && <EmptyState glyph="clock" title={t("web.portal.schedule.taken")} action={(current?.offeredWindows.length || (current?.bookedWindow && current.state === "booked"))
         ? <ActionLink to={`/portal/jobs/${encodeURIComponent(id)}/windows`}>{current.offeredWindows.some(w => w.confirmationMode) ? t("web.portal.schedule.choose") : t("web.portal.schedule.yourVisit")}</ActionLink> : undefined} />}
-      {!gone && !proposed && !booked && <EmptyState glyph="calendar" title={t("web.portal.schedule.none")} />}
+      {visit?.state === "cancelled" && <StatusBanner title={t("web.portal.schedule.cancelledDone")} {...(visit.cancellation ? { detail: times.text(visit.cancellation.at, data.siteZone) } : {})} />}
+      {!gone && !proposed && !booked && visit?.state !== "cancelled" && <EmptyState glyph="calendar" title={t("web.portal.schedule.none")} />}
       {exit === "manage" && <RowList><Row lead="replace" to={manage} title={t("web.portal.schedule.manage")} /></RowList>}
       {exit === "withdrawal" && <RowList><Row lead="decision" to={`/portal/jobs/${encodeURIComponent(id)}/withdrawal`} title={t("web.portal.schedule.withdrawal")} detail={t("web.portal.schedule.withdrawalExplain")} /></RowList>}
       <Dialog open={dialog} onOpenChange={setDialog} title={action} closeLabel={t("web.portal.work.close")} footer={<Button disabled={!selected || !visit || busy} onClick={() => { if (selected && visit) command.start({windowId:selected.id, operationId:crypto.randomUUID(),expectedRevision:visit.revision,approvedQuoteVersionId:data.approvedQuote?.id ?? null}); }}>{action}</Button>}>
