@@ -70,7 +70,6 @@ function ChangeView({ id, version }: { id: string; version: string }) {
           ...(change.decision ? [] : [{ label: t("web.portal.work.validUntil"), value: <PortalClock at={change.expiresAt} zone={change.job.siteZone} /> }]),
           ...(change.viewerIsNamedApprover ? [] : [{ label: t("web.portal.ps.namedApprover"), value: change.job.namedApproverDisplayName }]),
         ]} />}
-        <p className="decision-line"><bdi>{change.job.providerDisplayName}</bdi> · {t("web.portal.work.sent",{name:change.publisherDisplayName,date:times.text(change.issuedAt,change.job.siteZone)})}</p>
       </section>
       {change.replacedBy && <ActionLink variant={open ? "secondary" : "primary"} to={`/portal/jobs/${encodeURIComponent(id)}/change/${encodeURIComponent(change.replacedBy.id)}`}>{t("web.portal.work.viewCurrentChange")}</ActionLink>}
     </div>}
@@ -83,7 +82,10 @@ function ChangeView({ id, version }: { id: string; version: string }) {
     {!change && !failed && <LoadingState label={t("web.portal.work.loading")} />}
     {change && base && <div className="decision-sections">
       {noted && <MachineNote t={t} locale={locale} language={machineLanguage} />}
-      <Section title={t("web.portal.schedule.whatChanges")}><AgreedText original={{text:change.originalText,lang:change.originalLocale}} view={textView} labels={labels} noted={noted} /></Section>
+      <Section title={t("web.portal.schedule.whatChanges")}>
+        <AgreedText original={{text:change.originalText,lang:change.originalLocale}} view={textView} labels={labels} noted={noted} />
+        <p className="decision-line"><bdi>{change.job.providerDisplayName}</bdi> · {t("web.portal.work.sent",{name:change.publisherDisplayName,date:times.text(change.issuedAt,change.job.siteZone)})}</p>
+      </Section>
       <div className="bb-section">
         {!noted && machineLine?.kind === "machine" && <MachineNote t={t} locale={locale} language={machineLine.passage.lang} />}
         <QuoteTable caption={t("web.portal.work.items")} labels={{ item: t("web.portal.work.item"), quantity: t("web.portal.work.quantity"), amount: t("web.portal.work.amount") }} lines={lines.map(({ item, view }) => ({
