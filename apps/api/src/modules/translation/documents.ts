@@ -57,10 +57,13 @@ const fields: Record<DocumentKind, string> = {
   terms: `'text', ${field("text")}, 'consent', ${field("consent")}`,
 };
 
+const readerLocale = (account: string) =>
+  `(SELECT reader_language.reading_locale FROM account_preferences reader_language WHERE reader_language.account_id = ${account})`;
+
 // JSON for the contract's `translation` field, or SQL NULL when nothing was requested in the reader's language.
 // `id` and `account` must be table-qualified, or they resolve to this fragment's own columns. Needs the `clock` CTE.
 export function documentTranslation(kind: DocumentKind, id: string, account: string): string {
-  const locale = `(SELECT reader_language.reading_locale FROM account_preferences reader_language WHERE reader_language.account_id = ${account})`;
+  const locale = readerLocale(account);
   return `json(coalesce((SELECT json_object('status', 'ready', 'language', machine_text.target_locale, ${fields[kind]})
       FROM document_translations machine_text WHERE machine_text.subject_kind = '${kind}' AND machine_text.subject_id = ${id}
         AND machine_text.target_locale = ${locale} COLLATE NOCASE),
@@ -70,3 +73,11 @@ export function documentTranslation(kind: DocumentKind, id: string, account: str
     ? `${attemptsOf("machine_work", kind, id, locale)} ORDER BY machine_work.rowid DESC LIMIT 1`
     : `machine_work.dedupe_key = ${workKey(kind, id, locale)}`})))`;
 }
+
+// One text of a stored translation as a `reading`, or SQL NULL. `kind`, `id` and `name` are scalar expressions, with the same
+// qualification rule. It never says 'pending': work on a version stops when that version is approved.
+export const storedReading = (kind: string, id: string, name: string, account: string) => `(SELECT json_object('status', 'ready',
+    'language', stored.target_locale, 'text', stored.text) FROM (
+    SELECT machine_text.target_locale, machine_text.content ->> ('$."' || ${name} || '"') AS text
+    FROM document_translations machine_text WHERE machine_text.subject_kind = ${kind} AND machine_text.subject_id = ${id}
+      AND machine_text.target_locale = ${readerLocale(account)} COLLATE NOCASE) stored WHERE stored.text IS NOT NULL)`;

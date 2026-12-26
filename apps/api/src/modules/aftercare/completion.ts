@@ -13,6 +13,7 @@ import { customer, foreman } from "../commercial/policy";
 import { readyPhotoSql } from "../field/attendance";
 import { currentMembership } from "../jobs/projections";
 import { createLinkedNotifications } from "../links/notifications";
+import { storedReading } from "../translation/documents";
 import { casePacket, casePacketExists, caseProviderGrant } from "./case-policy";
 import { approvedInvoice, billHintGrant, billReferenceReserved, billSignals, issuedBillNotice, liveBillHintIssuer } from "./invoice";
 
@@ -51,8 +52,8 @@ export const aftercareJobValue = `json_object('jobId', j.id, 'reference', j.refe
   'placeAlias', j.alias, 'siteZone', j.site_zone, 'providerDisplayName', j.public_name)`;
 
 export const nameOf = (account: string) => `(SELECT ${displayName("a")} FROM accounts a WHERE a.id = ${account})`;
-export const authored = (text: string, language: string) =>
-  `CASE WHEN ${text} IS NOT NULL THEN json_object('original', json_object('language', ${language}, 'text', ${text}), 'reading', NULL) END`;
+export const authored = (text: string, language: string, reading = "NULL") =>
+  `CASE WHEN ${text} IS NOT NULL THEN json_object('original', json_object('language', ${language}, 'text', ${text}), 'reading', json(${reading})) END`;
 const flag = (condition: string) => `json(CASE WHEN (${condition}) THEN 'true' ELSE 'false' END)`;
 const stamp = (time: string, account: string) => `json_object('at', ${time}, 'actorDisplayName', ${nameOf(account)})`;
 const scopeRef = (item: string) => `CASE WHEN ${item}.quote_version_id IS NOT NULL THEN json_object('kind', 'quote',
@@ -123,6 +124,10 @@ const completionStamp = (alias: string, receiptState?: "submitted" | "returned")
 // Correlates to the already scoped job and viewer. History never exposes staff-only hints to a customer.
 export function completionValue(scope: string, version: string, receiptState?: "submitted" | "returned"): string {
   const customerView = `${scope}.role = 'customer'`;
+  const reading = (kind: string, id: string, name: string) =>
+    `CASE WHEN ${customerView} THEN ${storedReading(kind, id, name, `${scope}.account_id`)} END`;
+  const lineReading = reading("CASE WHEN line.quote_version_id IS NULL THEN 'change' ELSE 'quote' END",
+    "coalesce(line.quote_version_id, line.change_version_id)", "'item:' || line.line_no");
   const submitted = `json_set(${completionStamp("chosen", receiptState)}, '$.items', json((SELECT json_group_array(json(value)) FROM (
     SELECT ${itemProjection} AS value FROM completion_items i WHERE i.completion_id = chosen.id
     ORDER BY i.quote_version_id IS NULL, i.change_version_id, i.line_no))))`;
@@ -139,10 +144,10 @@ export function completionValue(scope: string, version: string, receiptState?: "
       'approvedScope', json_object('quoteVersionId', base.id, 'version', base.no, 'termsHash', base.hash,
         'totalMinor', base.total_minor + coalesce((SELECT sum(delta_minor) FROM (SELECT delta_minor FROM approved_lines
           WHERE change_version_id IS NOT NULL GROUP BY change_version_id)), 0),
-        'currency', base.currency, 'scope', json(${authored("base.scope", "base.original_locale")}),
-        'exclusions', json(${authored("nullif(base.exclusions, '')", "base.original_locale")}),
+        'currency', base.currency, 'scope', json(${authored("base.scope", "base.original_locale", reading("'quote'", "base.id", "'scope'"))}),
+        'exclusions', json(${authored("nullif(base.exclusions, '')", "base.original_locale", reading("'quote'", "base.id", "'exclusions'"))}),
         'lines', json((SELECT json_group_array(json(value)) FROM (SELECT json_object('ref', json(${scopeRef("line")}),
-          'label', json(${authored("line.original_label", "line.original_locale")}), 'evidenceRule', line.evidence_rule,
+          'label', json(${authored("line.original_label", "line.original_locale", lineReading)}), 'evidenceRule', line.evidence_rule,
           'evidenceAlternative', line.evidence_alternative) AS value FROM approved_lines line
           ORDER BY line.change_at, line.change_version_id, line.line_no)))),
       'namedApproverDisplayName', ${nameOf("j.named_approver_id")}, 'history', json((SELECT json_group_array(json(value)) FROM (

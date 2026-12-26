@@ -12,6 +12,7 @@ import type { SessionAccess } from "../auth/session";
 import { currentMembership } from "../jobs/projections";
 import { registerLinkResolver } from "../links";
 import type { LinkResolver } from "../links";
+import { storedReading } from "../translation/documents";
 import { mayReadCase, mayUseCasePacket } from "./cases";
 import { aftercareAccess, aftercareJobValue, aftercareReceipt, calendarDeadline, jobSource, nameOf, withAftercareSiteClock } from "./completion";
 import { approvedInvoice, billReferenceReserved, billSignals, customerBillReader, foremanBillReader, invoiceLine, invoiceLines, issuedBillNotice, paymentHead, providerBillReader } from "./invoice";
@@ -101,7 +102,10 @@ function billValue(s: string, selection: string): string {
         '$.affectedLineNos', json(d.affected_line_nos), '$.release', json(CASE WHEN d.released_at IS NOT NULL THEN json_object(
           'at', d.released_at, 'actorDisplayName', ${nameOf("d.released_by")}, 'disposition', d.disposition) END)) AS value
         FROM bill_deferrals d WHERE d.bill_id = b.id ORDER BY d.at, d.id`)} ELSE '[]' END))
-    ELSE json_set(b.core, '$.lines', json(${rows(`SELECT json_set(${invoiceLine("line.value")}, '$.lineNo', line.key + 1, '$.labelReading', NULL) AS value
+    ELSE json_set(b.core, '$.lines', json(${rows(`SELECT json_set(${invoiceLine("line.value")}, '$.lineNo', line.key + 1, '$.labelReading', json(${storedReading(
+        "CASE WHEN line.value ->> '$.scope.quoteVersionId' IS NULL THEN 'change' ELSE 'quote' END",
+        "coalesce(line.value ->> '$.scope.quoteVersionId', line.value ->> '$.scope.changeVersionId')",
+        "'item:' || (line.value ->> '$.scope.lineNo')", `${s}.account_id`)})) AS value
       FROM json_each(b.line_items) line ORDER BY line.key`)}), '$.documentUrl', NULL,
       '$.matchesApprovedScope', ${flag(`b.line_items = json_extract((${approvedInvoice("b.issued_at")}), '$.lines')`)},
       '$.paymentInstructions', json(CASE WHEN b.state = 'issued' AND (b.head_kind IS NULL OR b.head_kind = 'no_funds_received')

@@ -277,6 +277,43 @@ test("requires the current named online approver, immutable version and terms; r
   } finally { f.db.close(); clock.mockRestore(); }
 });
 
+test("sign-off and bill show a customer the stored translations of what was approved, and staff only the original", async () => {
+  const clock = spyOn(Date, "now").mockReturnValue(now);
+  const f = await fixture();
+  try {
+    await grantForemanIssuance(f.db, 1);
+    const translated = (kind: string, id: string, locale: string, content: object) => f.db.prepare(`INSERT INTO document_translations
+      (subject_kind, subject_id, target_locale, source_locale, content, provider, model, produced_at)
+      VALUES (?, ?, ?, 'es', ?, 'google', 'nmt', 1)`).bind(kind, id, locale, JSON.stringify(content));
+    await f.db.batch([
+      f.db.prepare("INSERT INTO account_preferences (account_id, reading_locale) VALUES ('customer', 'en-gb'), ('foreman', 'en-GB'), ('guest', 'fr')"),
+      translated("quote", "quote-v1", "en-GB", { scope: "Door and latch", "item:1": "Door" }),
+      translated("change", "change-v1", "en-GB", { text: "Rail", "item:1": "Rail" }),
+      translated("quote", "quote-v1", "de", { scope: "Tür und Riegel", "item:1": "Tür", "item:2": "Riegel" }),
+    ]);
+    expect((await f.submit({ ...submission("translated"), billReference: "RR-0415", billAmountMinor: 25_200 })).status).toBe(200);
+    const ready = (text: string) => ({ status: "ready", language: "en-GB", text } as const);
+    const readings = async (user: Person) => {
+      const page = resultSchema(getJobCompletionRoute.output).parse((await f.request(completionPath, user)).body);
+      if (!page.ok) throw new Error(page.error.code);
+      const { approvedScope: { scope, lines }, submission: sent } = page.data;
+      return { scope: scope.reading, lines: lines.map(({ label }) => label.reading),
+        notes: sent!.items.map((item) => (item.outcome === "done" ? item.result : item.reason).reading) };
+    };
+    const originals = { scope: null, lines: [null, null, null], notes: [null, null, null] };
+    expect(await readings("customer")).toEqual({ ...originals, scope: ready("Door and latch"), lines: [ready("Door"), null, ready("Rail")] });
+    expect(await readings("guest")).toEqual(originals);
+    expect(await readings("foreman")).toEqual(originals);
+
+    expect(await f.signOff("translated", "translated-ok")).toMatchObject({ status: 200, body: { data: {
+      approvedScope: { scope: { reading: ready("Door and latch") } } } } });
+    const bill = resultSchema(getJobBillRoute.output).parse((await f.request("/jobs/job/bill", "customer")).body);
+    if (!bill.ok || bill.data.audience !== "customer") throw new Error("Expected the customer's bill");
+    expect(bill.data.bill!.lines.map(({ originalLabel, originalLanguage, labelReading }) => [originalLabel, originalLanguage, labelReading]))
+      .toEqual([["Puerta", "es", ready("Door")], ["Pestillo", "es", null], ["Carril", "es", ready("Rail")]]);
+  } finally { f.db.close(); clock.mockRestore(); }
+});
+
 test("sweeps one site-calendar reminder and one accountable follow-up, with durable links and no device dependency", async () => {
   const clock = spyOn(Date, "now").mockReturnValue(now);
   const f = await fixture();
