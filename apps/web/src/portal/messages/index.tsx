@@ -2,7 +2,7 @@ import { appendThreadEntriesRoute, getThreadEntriesRoute, listThreadsRoute, mark
 import { useEffect, useLayoutEffect, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import { Link, useParams } from "react-router";
-import { ActionLink, Button, EmptyState, ErrorState, Glyph, LoadingState, Row, RowList, Section, StatusBanner, TextField } from "../../ui";
+import { ActionLink, Button, EmptyState, ErrorState, Glyph, LoadingState, Row, RowList, Section, Sheet, StatusBanner, TextField } from "../../ui";
 import { Frame, jobTitle, type T } from "../now/common";
 import { CommandState, useCloseout, useScopeKey } from "../completion/common";
 import { initials } from "../live/status";
@@ -101,6 +101,7 @@ function ThreadPage({ id }: { id: string }) {
   const [sent, setSent] = useState<SentMessage[]>([]);
   const [loading, setLoading] = useState(false);
   const [notSent, setNotSent] = useState(false);
+  const [showPeople, setShowPeople] = useState(false);
   const offline = useOffline();
   const unread = useUnreadFeed();
   const details = page?.thread?.audience === "job" ? page.thread : null;
@@ -172,8 +173,10 @@ function ThreadPage({ id }: { id: string }) {
     } else setError(true);
     setLoading(false);
   }
-  const contact = details?.members.find(member => member.isContact && !member.isViewer);
-  const others = details?.members.filter(member => !member.isViewer && member !== contact) ?? [];
+  const readers = details?.members.filter(member => !member.isViewer) ?? [];
+  const lead = (readers.find(member => member.isContact) ?? readers[0])?.displayName;
+  // The heading counts everyone else who reads along, so a shared conversation never looks like a private one.
+  const title = !lead ? t("web.portal.closeout.jobChat") : readers.length > 1 ? t("web.portal.closeout.withOthers", { name: lead, count: readers.length - 1 }) : lead;
   const jobPath = details && `/portal/jobs/${encodeURIComponent(details.job.id)}`;
   const noMessages = page && !page.entries.length && !sent.length;
   const empty = noMessages && !page.stamps.length;
@@ -181,10 +184,10 @@ function ThreadPage({ id }: { id: string }) {
     <CommandState status={command.state} check={command.check} />
     {notSent && offline && <StatusBanner tone="attention" announce="assertive" title={t("web.portal.closeout.failed")} detail={t("web.portal.closeout.offline")} />}
   </>;
-  return <Frame current="messages" title={contact?.displayName ?? t("web.portal.closeout.jobChat")} back={{ to: "/portal/messages", label: t("web.portal.closeout.messages") }}
+  return <Frame current="messages" title={title} back={{ to: "/portal/messages", label: t("web.portal.closeout.messages") }}
     context={details && jobPath && <span className="chat-context">
       <Link className="chat-job" to={jobPath}><span className="chat-trade">{jobTitle(t, details.job.title, details.job.reference)}</span><span className="chat-reference"> · <bdi>{details.job.reference}</bdi></span></Link>
-      {others.length > 0 && <span className="chat-others"> · <bdi>{others.map(member => member.displayName).join(", ")}</bdi></span>}
+      <button type="button" className="chat-people" aria-label={t("web.portal.closeout.people")} aria-haspopup="dialog" onClick={() => setShowPeople(true)}><Glyph name="crew" /></button>
     </span>}
     aside={details && <Members details={details} hint={details.canSend && !noMessages} t={t} />}>
     {!details && <>
@@ -193,6 +196,7 @@ function ThreadPage({ id }: { id: string }) {
         : <ConversationLoading label={t("web.portal.closeout.loading")} />}
     </>}
     {page && details && jobPath && <>
+      <Sheet open={showPeople} onOpenChange={setShowPeople} title={t("web.portal.closeout.people")} closeLabel={t("web.portal.closeout.close")}><MemberRows members={details.members} t={t} /></Sheet>
       {error && <ErrorState title={t("web.portal.closeout.unavailable")} retryLabel={t("web.portal.closeout.retry")} onRetry={() => void more()} />}
       {page.page.cursor && !error && <div className="chat-earlier"><Button variant="text" disabled={loading} onClick={() => void more()}>{t("web.portal.closeout.earlier")}</Button></div>}
       <Conversation page={page} sent={sent} zone={details.job.siteZone} viewerName={details.members.find(member => member.isViewer)?.displayName ?? ""} />
@@ -225,12 +229,16 @@ function ThreadPage({ id }: { id: string }) {
 function Members({ details: { members }, hint, t }: { details: JobThreadDetails; hint: boolean; t: T }) {
   return <div className="chat-members">
     <Section title={t("web.portal.closeout.people")}>
-      <RowList>
-        {members.map((member, index) => <Row key={index} lead={{ initials: initials(member.displayName), tone: member.isViewer ? "a" : "b" }} title={member.displayName} detail={roleLabel(member.role, t)} />)}
-      </RowList>
+      <MemberRows members={members} t={t} />
     </Section>
     {hint && <p className="bb-note"><Glyph name="message" />{t("web.portal.closeout.writeHint")}</p>}
   </div>;
+}
+
+function MemberRows({ members, t }: { members: JobThreadDetails["members"]; t: T }) {
+  return <RowList>
+    {members.map((member, index) => <Row key={index} lead={{ initials: initials(member.displayName), tone: member.isViewer ? "a" : "b" }} title={member.displayName} detail={roleLabel(member.role, t)} />)}
+  </RowList>;
 }
 
 function roleLabel(role: JobThreadDetails["members"][number]["role"], t: T) {

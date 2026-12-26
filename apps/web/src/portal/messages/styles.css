@@ -48,7 +48,7 @@
 
 /* A conversation opens at its newest message, so on a phone who it is with, the job and the way back stay in view. */
 @media (width < 60rem) {
-  html:has(.chat) { scroll-padding-block: 5rem 6rem; }
+  html:has(.chat) { scroll-padding-block: 6.5rem 6rem; }
   .bb-page:has(.chat, .chat-skeleton) > .bb-page-header {
     position: sticky;
     inset-block-start: 0;
@@ -64,13 +64,31 @@
   }
   .bb-page:has(.chat, .chat-skeleton) > .bb-page-header > .bb-page-back { justify-content: center; inline-size: 2.75rem; max-inline-size: none; margin-inline-start: -0.75rem; }
   .bb-page:has(.chat, .chat-skeleton) > .bb-page-header > .bb-page-back > bdi { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .bb-page:has(.chat, .chat-skeleton) > .bb-page-header .bb-page-heading { gap: 0; }
-  .bb-page:has(.chat, .chat-skeleton) > .bb-page-header h1 { overflow: hidden; font-size: 1.125rem; line-height: 1.5rem; text-overflow: ellipsis; white-space: nowrap; }
+  .bb-page:has(.chat, .chat-skeleton) > .bb-page-header .bb-page-heading { gap: 0; padding-inline-end: 3rem; }
+  .bb-page:has(.chat, .chat-skeleton) > .bb-page-header h1 { font-size: 1.125rem; line-height: 1.5rem; }
   .chat-context { display: flex; min-inline-size: 0; white-space: pre; }
   .chat-job { display: flex; min-inline-size: 0; }
-  .chat-trade, .chat-others { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
+  .chat-trade { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
   .chat-reference { flex: none; }
-  .chat-others { flex: 0 1000 auto; }
+  .chat-people {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: calc(var(--spacing-content-inset) - 0.625rem);
+    display: grid;
+    place-items: center;
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+    margin-block: auto;
+    border-radius: var(--radius-small-tile);
+    color: var(--beacon-color-brand-ink);
+    cursor: pointer;
+  }
+  .chat-people:is(:hover, :active) { background: var(--beacon-color-subtle); }
+  .chat-people:focus-visible { outline: var(--beacon-focus-ring-width) solid var(--beacon-color-focus-ring); }
+}
+@media (width >= 60rem) {
+  /* The side column lists them already. */
+  .chat-people { display: none; }
 }
 
 .bb-page-main:has(> .chat) { overflow-anchor: none; }
@@ -171,7 +189,7 @@
 
 .chat-members { display: grid; gap: 1.25rem; }
 @media (width < 60rem) {
-  /* The header names the people here; a side column below the composer would hide the end of the conversation. */
+  /* The header opens this list as a sheet; a side column below the composer would hide the end of the conversation. */
   .bb-page-aside:has(> .chat-members) { display: none; }
 }
 @media (width >= 44rem) {
