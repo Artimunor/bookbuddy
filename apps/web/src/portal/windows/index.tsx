@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router";
-import { Button, Card, ChoiceGroup, Dialog, Dock, ErrorState, LoadingState, Row, RowList, StatusBanner } from "../../ui";
-import { jobTitle, Frame, money, PortalClock, usePortal } from "../now/common";
+import { Button, Card, ChoiceGroup, Dialog, EmptyState, ErrorState, FactList, LoadingState, Row, RowList, StatusBanner, TwoClock } from "../../ui";
+import { jobTitle, Frame, money, PortalClock, usePortal, useTimes } from "../now/common";
+import "../quote/styles.css";
 import { usePendingOperation } from "../session/pending-operation";
 import { PendingReceiptNotice } from "../session/pending-receipt";
 import { currentVisit, useWindows } from "./common";
 
 export function Windows() {
-  const { id = "" } = useParams(); const [search] = useSearchParams(); const { t, locale } = usePortal();
+  const { id = "" } = useParams(); const [search] = useSearchParams(); const { t, locale } = usePortal(); const times = useTimes();
   const { data, setData, schedule, failed, refresh } = useWindows(id); const visit = currentVisit(data, search.get("visit"));
   const [selection, setSelection] = useState<string | null>(null); const [taken, setTaken] = useState(false); const [dialog, setDialog] = useState(false);
   const command = usePendingOperation(`window:${id}`, (p: { windowId: string; operationId: string; expectedRevision: number; approvedQuoteVersionId: string | null }) => schedule.confirmVisitWindow(p.windowId, { operationId: p.operationId, expectedRevision: p.expectedRevision, payload: { approvedQuoteVersionId: p.approvedQuoteVersionId } }), value => { setData(old => old ? { ...old, visits: old.visits.map(v => v.id === value.visit.id ? value.visit : v) } : old); setSelection(null); setDialog(false); }, code => { if (["CONFLICT", "STALE_REVISION", "NOT_FOUND"].includes(code)) { setTaken(true); setSelection(null); void refresh(); } }, {
@@ -18,24 +19,51 @@ export function Windows() {
   const windows = visit?.offeredWindows ?? []; const selected = windows.find(w => w.id === selection); const booked = visit?.bookedWindow; const busy = command.state === "sending" || command.state === "checking";
   const action = booked ? t("web.portal.schedule.acceptWindow") : t("web.portal.schedule.confirmWindow");
   const manage = `/portal/jobs/${encodeURIComponent(id)}/cancel${visit ? `?visit=${encodeURIComponent(visit.id)}` : ""}`;
-  return <Frame width="form" title={t("web.portal.schedule.windows")} back={{ to: `/portal/jobs/${encodeURIComponent(id)}`, label: t("web.portal.closeout.back") }}
-    context={data && `${jobTitle(t,data.job.title,data.job.reference)} · ${data.job.reference}`}>
-    {failed && <ErrorState title={t("web.portal.work.failed")} retryLabel={t("web.portal.work.retry")} onRetry={() => void refresh()} />}{!data && !failed && <LoadingState label={t("web.portal.work.loading")} />}
-    {taken && <p role="alert">{t("web.portal.schedule.taken")}</p>}{command.state === "checking" && <StatusBanner title={t("web.portal.work.checking")} action={<Button variant="secondary" onClick={command.check}>{t("web.portal.work.checkAgain")}</Button>} />}{command.state === "failed" && !taken && <p role="alert">{t("web.portal.work.notRecorded")}</p>}
+  const proposed = windows.length > 0; const requested = visit?.rescheduleRequest?.state === "requested" ? visit.rescheduleRequest : null;
+  const facts = data && [
+    ...(data.foremanName ? [{ label: t("web.portal.work.crew"), value: data.foremanName }] : []),
+    ...(data.approvedQuote ? [{ label: t("web.portal.work.approvedQuote"), value: <>{t("web.portal.work.version", {version:data.approvedQuote.number})} · <bdi>{money(locale,data.approvedQuote.totalMinor,data.approvedQuote.currency)}</bdi></> }] : []),
+  ];
+  return <Frame title={booked && !proposed ? t("web.portal.schedule.yourVisit") : t("web.portal.schedule.windows")} back={{ to: `/portal/jobs/${encodeURIComponent(id)}`, label: t("web.portal.closeout.back") }}
+    context={data && `${jobTitle(t,data.job.title,data.job.reference)} · ${data.job.reference}`}
+    status={!booked ? undefined : booked.crewAvailability === "no_crew_available" ? { label: t("web.portal.schedule.noCrew"), tone: "critical" }
+      : proposed ? undefined : { label: t("web.portal.work.eventVisitBooked"), tone: "success", glyph: "calendar" }}
+    asideFirst={!!booked && proposed}
+    aside={facts && ((booked && proposed) || facts.length > 0) && <section className="bb-card decision-panel decision-facts" aria-label={t("web.portal.hub.details")}>
+      <FactList items={[...(booked && proposed ? [{ label: t("web.portal.schedule.current"), value: <PortalClock at={booked.startsAt} end={booked.endsAt} zone={data!.siteZone} /> }] : []), ...facts]} />
+    </section>}
+    actions={proposed ? { primary: { label: action, disabled: !selected?.confirmationMode || busy, onClick: () => setDialog(true) } } : undefined}>
+    {failed && <ErrorState title={t("web.portal.work.failed")} retryLabel={t("web.portal.work.retry")} onRetry={() => void refresh()} />}
+    {!data && !failed && <LoadingState label={t("web.portal.work.loading")} />}
+    {taken && <StatusBanner tone="attention" announce="assertive" title={t("web.portal.schedule.taken")} />}
+    {command.state === "checking" && <StatusBanner tone="attention" title={t("web.portal.work.checking")} action={<Button variant="secondary" onClick={command.check}>{t("web.portal.work.checkAgain")}</Button>} />}
+    {command.state === "failed" && !taken && <StatusBanner tone="critical" announce="assertive" title={t("web.portal.work.notRecorded")} />}
     <PendingReceiptNotice state={command.state} />
-    {data && <>{data.approvedQuote && <p>{t("web.portal.work.approved")} · {t("web.portal.work.version", {version:data.approvedQuote.number})} · {money(locale,data.approvedQuote.totalMinor,data.approvedQuote.currency)}</p>}
-    {booked && <Card title={booked.crewAvailability === "no_crew_available" ? t("web.portal.schedule.agreedNoCrew") : t("web.portal.schedule.current")}><PortalClock at={booked.startsAt} end={booked.endsAt} zone={data.siteZone} /></Card>}
-    {windows.length ? <>
-      <h2 className="text-section-title">{t("web.portal.schedule.proposed")}</h2>
-      <p className="text-supporting text-muted">{t("web.portal.schedule.clockRule")}</p>
-      <ChoiceGroup label={t("web.portal.schedule.choose")} value={selection} disabled={busy} onValueChange={value => { setSelection(value); setTaken(false); }}
-        options={[...windows].sort((a,b)=>a.startsAt-b.startsAt).map(w => ({
-          value:w.id, disabled:!w.confirmationMode, label:<PortalClock at={w.startsAt} end={w.endsAt} zone={data.siteZone} />,
-        }))} />
-    </> : !booked && <Card><p>{t("web.portal.schedule.none")}</p></Card>}
-    {booked && <p className="text-supporting text-muted">{t("web.portal.schedule.keep")}</p>}
-    <RowList><Row to={manage} title={t("web.portal.schedule.manage")} /></RowList>
-    {windows.length > 0 && <Dock note={t("web.portal.schedule.arrivalNote")} primary={{ label: action, disabled: !selected?.confirmationMode || busy, onClick: () => setDialog(true) }} />}
-    <Dialog open={dialog} onOpenChange={setDialog} title={action} closeLabel={t("web.portal.work.close")} footer={<Button disabled={!selected || !visit || busy} onClick={() => { if (selected && visit) command.start({windowId:selected.id, operationId:crypto.randomUUID(),expectedRevision:visit.revision,approvedQuoteVersionId:data.approvedQuote?.id ?? null}); }}>{action}</Button>}><p>{data.job.reference} · {jobTitle(t,data.job.title,data.job.reference)}</p>{selected && <PortalClock at={selected.startsAt} end={selected.endsAt} zone={data.siteZone} />}<p>{t("web.portal.schedule.keep")}</p></Dialog></>}
+    {data && <>
+      {booked && !proposed && <Card>
+        <p className="decision-when"><TwoClock {...times.clock(booked.startsAt, data.siteZone, { end: booked.endsAt })} size="display" /></p>
+        <p className="mt-2">{t("web.portal.schedule.arrivalNote")}</p>
+      </Card>}
+      {requested && <StatusBanner title={t("web.portal.schedule.requested")} detail={t("web.portal.schedule.replyBy", { time: times.text(requested.replyBy, data.siteZone) })} />}
+      {proposed && <div className="decision-times">
+        <ChoiceGroup label={t("web.portal.schedule.arriveWhen")} value={selection} disabled={busy} onValueChange={value => { setSelection(value); setTaken(false); }}
+          options={[...windows].sort((a,b)=>a.startsAt-b.startsAt).map(w => ({
+            value:w.id, disabled:!w.confirmationMode, label:<PortalClock at={w.startsAt} end={w.endsAt} zone={data.siteZone} />,
+          }))} />
+        {booked && <p className="decision-line">{t("web.portal.schedule.keep")}</p>}
+      </div>}
+      {!proposed && !booked && <EmptyState glyph="calendar" title={t("web.portal.schedule.none")} />}
+      <RowList><Row lead="replace" to={manage} title={t("web.portal.schedule.manage")} /></RowList>
+      <Dialog open={dialog} onOpenChange={setDialog} title={action} closeLabel={t("web.portal.work.close")} footer={<Button disabled={!selected || !visit || busy} onClick={() => { if (selected && visit) command.start({windowId:selected.id, operationId:crypto.randomUUID(),expectedRevision:visit.revision,approvedQuoteVersionId:data.approvedQuote?.id ?? null}); }}>{action}</Button>}>
+        <div className="space-y-4">
+          <div>
+            {selected && <p className="decision-when"><PortalClock at={selected.startsAt} end={selected.endsAt} zone={data.siteZone} /></p>}
+            <p className="mt-1">{t("web.portal.schedule.arrivalNote")}</p>
+          </div>
+          {booked && <p>{t("web.portal.schedule.keep")}</p>}
+          <p className="decision-line">{data.job.reference} · {jobTitle(t,data.job.title,data.job.reference)}</p>
+        </div>
+      </Dialog>
+    </>}
   </Frame>;
 }
