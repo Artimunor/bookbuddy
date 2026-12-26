@@ -7,7 +7,7 @@ import { Dotted } from "../now/header";
 import { useArrivalExpired } from "../live/arrival";
 import { jobHomeVisitLinks, liveVisitPath } from "../live/navigation";
 import { VisitSummaryCard } from "../live/summary";
-import { takeCheckedOpening } from "../notifications/handoff";
+import { takeChecked } from "../notifications/handoff";
 import { usePendingOperation } from "../session/pending-operation";
 import { PendingReceiptNotice } from "../session/pending-receipt";
 import { visitCalendar } from "./calendar";
@@ -140,8 +140,9 @@ export function JobHome() {
     (input: { operationId: string }) => jobs.withdrawRequest(id, { operationId: input.operationId, payload: {} }),
     leave, () => setGeneration((n) => n + 1), { onCommitted: leave });
   useEffect(() => {
-    const checked = generation === 0 ? takeCheckedOpening(location.state, bootstrap?.sessionId, activeContext?.contextId ?? null) : null;
-    if (checked?.kind === "job" && checked.record.audience === "customer" && checked.record.job.view === "whole" && checked.record.job.jobId === id) { setJob(checked.record.job); setFailed(false); return; }
+    const handed = generation === 0 ? takeChecked(location.state, bootstrap?.sessionId, activeContext?.contextId ?? null) : null;
+    const checked = handed?.opening;
+    if (checked?.kind === "job" && checked.record.audience === "customer" && checked.record.job.view === "whole" && checked.record.job.jobId === id) { setJob(checked.record.job); setServerAhead(handed!.serverAhead); setFailed(false); return; }
     const controller = new AbortController(); setJob(null); setFailed(false);
     void jobs.getJob(id, { view: "whole" }, { signal: controller.signal }).then((result) => {
       if (controller.signal.aborted) return;

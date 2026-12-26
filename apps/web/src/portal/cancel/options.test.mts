@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { chosenOption, manageOptions } from "./options";
+import { chosenOption, manageOptions, refusal } from "./options";
 
 type Visit = NonNullable<Parameters<typeof manageOptions>[0]>;
 const visit = (canCancelFeeFree: boolean, canRequestReschedule: boolean, patch: object = {}) =>
@@ -25,4 +25,14 @@ test("cancelling is never preselected, and a choice the server withdrew does not
   expect(chosenOption(["cancel"], null)).toBeNull();
   expect(chosenOption(["cancel"], "request")).toBeNull();
   expect(chosenOption(["request", "cancel"], "cancel")).toBe("cancel");
+});
+
+test("when nothing can be done the page gives the reason the visit itself shows", () => {
+  const reason = (patch: object, now = 50, allowed = false) => refusal(visit(allowed, false, { state: "booked", bookedWindow: { id: "window", startsAt: 100 }, ...patch }) as Parameters<typeof refusal>[0], now);
+  expect(reason({})).toBe("rights");
+  expect(reason({}, 100)).toBe("started");
+  expect(reason({ state: "finished" })).toBe("started");
+  expect(reason({ state: "planned", bookedWindow: null })).toBe("unbooked");
+  expect(reason({}, 50, true)).toBeNull();
+  expect(reason({ state: "cancelled", bookedWindow: null })).toBeNull();
 });

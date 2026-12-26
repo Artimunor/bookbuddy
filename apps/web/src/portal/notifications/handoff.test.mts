@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { linkOpeningSchema } from "@plannearby/api-contract";
-import { customerJobPath, linkProblem, requiresNativeApp } from "./handoff";
+import { customerJobPath, linkProblem, requiresNativeApp, storeCheckedOpening, takeChecked, takeCheckedOpening } from "./handoff";
 
 const shift = {
   id: "shift-1", visitId: "visit-1", job: { id: "job-1", reference: "BB-1001", title: "Door repair" },
@@ -35,4 +35,14 @@ test.each([
 ] as const)("a link closed as %s is explained as %s", (reason, problem) => {
   const opening = linkOpeningSchema.parse({ kind: "unavailable", status: "unavailable", reason, supportReference: null });
   expect(linkProblem(opening)).toBe(problem);
+});
+
+test("a record opened from a notification brings the server's clock along, once and only for its own session", () => {
+  const opening = linkOpeningSchema.parse({ kind: "unavailable", status: "unavailable", reason: "removed", supportReference: null });
+  const store = () => ({ checkedNonce: storeCheckedOpening(opening, "session", "context", 90_000) });
+  const state = store();
+  expect(takeChecked(state, "session", "context")).toEqual({ opening, serverAhead: 90_000 });
+  expect(takeChecked(state, "session", "context")).toBeNull();
+  expect(takeChecked(store(), "session", "another")).toBeNull();
+  expect(takeCheckedOpening(store(), "session", "context")).toEqual(opening);
 });

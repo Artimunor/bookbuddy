@@ -1,7 +1,7 @@
 import type { InvitationOpening, LinkOpening } from "@plannearby/api-contract";
 import { liveVisitPath } from "../live/navigation";
 
-const handoffs = new Map<string, { opening: LinkOpening; sessionId: string; contextId: string | null }>();
+const handoffs = new Map<string, { opening: LinkOpening; serverAhead: number; sessionId: string; contextId: string | null }>();
 
 export function customerJobPath({ audience, job }: Extract<LinkOpening, { kind: "job" }>["record"]): string | null {
   if (audience !== "customer") return null;
@@ -27,15 +27,19 @@ export function requiresNativeApp(opening: LinkOpening, customerContext: boolean
 }
 
 export function clearCheckedOpenings() { handoffs.clear(); }
-export function storeCheckedOpening(opening: LinkOpening, sessionId: string, contextId: string | null): string {
+/** `serverAhead` is how far the server's clock ran ahead of this device's when the record was read. */
+export function storeCheckedOpening(opening: LinkOpening, sessionId: string, contextId: string | null, serverAhead: number): string {
   handoffs.clear();
   const nonce = crypto.randomUUID();
-  handoffs.set(nonce, { opening, sessionId, contextId });
+  handoffs.set(nonce, { opening, serverAhead, sessionId, contextId });
   return nonce;
 }
-export function takeCheckedOpening(state: unknown, sessionId: string | undefined, contextId: string | null): LinkOpening | null {
+export function takeChecked(state: unknown, sessionId: string | undefined, contextId: string | null): { opening: LinkOpening; serverAhead: number } | null {
   if (!state || typeof state !== "object" || !("checkedNonce" in state) || typeof state.checkedNonce !== "string") return null;
   const item = handoffs.get(state.checkedNonce);
   handoffs.delete(state.checkedNonce);
-  return item && item.sessionId === sessionId && item.contextId === contextId ? item.opening : null;
+  return item && item.sessionId === sessionId && item.contextId === contextId ? { opening: item.opening, serverAhead: item.serverAhead } : null;
+}
+export function takeCheckedOpening(...args: Parameters<typeof takeChecked>): LinkOpening | null {
+  return takeChecked(...args)?.opening ?? null;
 }

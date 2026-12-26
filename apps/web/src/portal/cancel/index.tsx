@@ -6,11 +6,11 @@ import "../quote/styles.css";
 import { usePendingOperation } from "../session/pending-operation";
 import { PendingReceiptNotice } from "../session/pending-receipt";
 import { currentVisit, useWindows } from "../windows/common";
-import { chosenOption, manageOptions, type ManageOption } from "./options";
+import { chosenOption, manageOptions, refusal, type ManageOption } from "./options";
 
 type Operation = { kind: "cancel" | "request"; visitId: string; operationId: string; expectedRevision: number; bookedWindowId: string | null; requestId: string };
 export function Cancel() {
-  const { id = "" } = useParams(); const [search] = useSearchParams(); const { t } = usePortal(); const times = useTimes(); const { data, setData, schedule, failed, refresh } = useWindows(id);
+  const { id = "" } = useParams(); const [search] = useSearchParams(); const { t } = usePortal(); const times = useTimes(); const { data, setData, serverAhead, schedule, failed, refresh } = useWindows(id);
   // Without this, cancelling the only booked visit would switch the page to an older one and hide the result.
   const opened = useRef<{ job: string; visit: string } | null>(null);
   const visit = currentVisit(data, search.get("visit") ?? (opened.current?.job === id ? opened.current.visit : null));
@@ -24,6 +24,7 @@ export function Cancel() {
   function send(kind: Operation["kind"]) { if (!visit || busy || (kind === "cancel" && !visit.bookedWindow)) return; command.start({kind,visitId:visit.id,operationId:crypto.randomUUID(),expectedRevision:visit.revision,bookedWindowId:visit.bookedWindow?.id ?? null,requestId:crypto.randomUUID()}); }
   const booked = cancelled ? null : visit?.bookedWindow;
   const options = manageOptions(visit); const chosen = chosenOption(options, choice);
+  const refused = visit && refusal(visit, Date.now() + serverAhead);
   return <Frame title={t("web.portal.schedule.manage")} back={{ to: `/portal/jobs/${encodeURIComponent(id)}`, label: t("web.portal.closeout.back") }}
     context={data && `${jobTitle(t,data.job.title,data.job.reference)} · ${data.job.reference}`}
     asideFirst
@@ -46,7 +47,7 @@ export function Cancel() {
     {data && <>
       {requested && <StatusBanner announce="polite" title={t("web.portal.schedule.requested")} {...(visit?.rescheduleRequest ? { detail: t("web.portal.schedule.replyBy", { time: times.text(visit.rescheduleRequest.replyBy, data.siteZone) }) } : {})} />}
       {cancelled && <StatusBanner announce="polite" tone="success" title={t("web.portal.schedule.cancelledDone")} {...(visit?.cancellation ? { detail: times.text(visit.cancellation.at, data.siteZone) } : {})} />}
-      {visit && !cancelled && !options.length && <StatusBanner tone="neutral" title={t("web.portal.schedule.manageNone")} />}
+      {refused && <StatusBanner tone="neutral" title={refused === "started" ? t("web.portal.schedule.manageStarted") : refused === "unbooked" ? t("web.portal.schedule.manageUnbooked") : t("web.portal.schedule.manageRights")} />}
       {!visit && <EmptyState glyph="calendar" title={t("web.portal.schedule.none")} />}
       <div className="decision-options">
         {options.length > 0 && <ChoiceGroup label={t("web.portal.schedule.options")} value={chosen} onValueChange={setChoice} options={options.map(value => {

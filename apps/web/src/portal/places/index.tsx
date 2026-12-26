@@ -171,7 +171,7 @@ function PlaceDetailPage({ id }: { id: string }) {
         setAlias(value.alias); setAddress(value.address ?? ""); setNote(value.safeArrivalNote ?? ""); setEditing(false);
       }
       if (input.kind === "create") {
-        const checkedNonce = bootstrap ? storeCheckedOpening({ kind: "place", place: value }, bootstrap.sessionId, activeContext?.contextId ?? null) : null;
+        const checkedNonce = bootstrap ? storeCheckedOpening({ kind: "place", place: value }, bootstrap.sessionId, activeContext?.contextId ?? null, 0) : null;
         const destination = location.pathname.startsWith("/portal/new/") ? "/portal/new/place" : `/portal/places/${encodeURIComponent(value.id)}`;
         navigate(destination, { replace: true, state: { checkedNonce } });
       }
