@@ -60,9 +60,9 @@ export function customerStampSql(stamp: string, providerName: string): string {
 export const latestStamp = (kinds: string, current = "1") => `(SELECT cu.id FROM customer_updates cu WHERE cu.visit_id = v.id AND cu.kind IN (${kinds})
   AND (cu.booked_window_id IS NULL OR cu.booked_window_id = booked.id) AND ${current}
   AND ${publishedCustomerUpdate("cu")} ORDER BY cu.recorded_at DESC, cu.rowid DESC LIMIT 1)`;
-// A visit keeps its stamps when it is moved, and what was said of the journey to the old booking is not true of the new one.
-export const latestTravel = latestStamp("'on_the_way', 'arrival_revised', 'arrival_withdrawn', 'cover_arranging', 'no_crew_available'",
-  "cu.recorded_at >= booked.confirmed_at");
+// A visit keeps its stamps when it is moved, which releases its crew. What was said of the crew or its journey is not true of the new booking.
+const ofBooking = "cu.recorded_at >= booked.confirmed_at";
+export const latestTravel = latestStamp("'on_the_way', 'arrival_revised', 'arrival_withdrawn', 'cover_arranging', 'no_crew_available'", ofBooking);
 const beforeOnSite = `NOT EXISTS (SELECT 1 FROM customer_updates cu WHERE cu.visit_id = v.id
   AND cu.kind IN ('on_site', 'working', 'finished') AND cu.recorded_at <= ${at}) AND NOT (${onSite})`;
 const travelCurrent = (idSql: string) => `EXISTS (SELECT 1 FROM customer_updates prior
@@ -95,7 +95,7 @@ const readUnderway: VisitUnderway = { departedAt: crewDepartedAt("v", "booked"),
 const customerLiveSelection = (arrivalSql: string, projection: string, { departedAt, present } = readUnderway) => scalar(`WITH stamps AS MATERIALIZED (
   SELECT ${latestStamp("'on_site', 'working', 'finished'")} AS step_id,
     ${latestTravel} AS arrival_id,
-    ${latestStamp("'crew_confirmed', 'crew_updated', 'cover_arranging'")} AS crew_id,
+    ${latestStamp("'crew_confirmed', 'crew_updated', 'cover_arranging'", ofBooking)} AS crew_id,
     ${latestStamp("'on_site', 'working', 'paused', 'finished', 'cover_arranging'")} AS status_id,
     ${currentNoCrewStamp("v.id", "booked")} AS shortage_id,
     ${departedAt} AS departed_at, ${present} AS present

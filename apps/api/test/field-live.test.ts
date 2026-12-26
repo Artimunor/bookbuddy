@@ -952,6 +952,9 @@ const twoTripsRead: Screens = { customer: "next on_the_way", customerJob: "next 
 
 const announce = async (f: Field, startsAt: number, endsAt: number, revision = 0) => expect((await f.rawCall("foreman", "POST", updatePath,
   operation(`announce-${revision}`, { id: `announced-${revision}`, kind: "on_the_way", band: { startsAt, endsAt } }, revision), `announce-${revision}`)).status).toBe(200);
+const crewStamp = (f: Field, kind: "cover_arranging" | "crew_confirmed") => f.db.prepare(`INSERT INTO customer_updates
+  (id, visit_id, actor_id, kind, next_update_at, recorded_at) VALUES (?1, 'visit', 'foreman', ?1, ?2, ?3)`)
+  .bind(kind, kind === "cover_arranging" ? start : null, Date.now()).run();
 /** The customer agrees to half an hour later, which releases the crew. */
 const moveVisit = (f: Field) => f.db.batch([
   f.db.prepare("UPDATE visit_windows SET state = 'superseded' WHERE id = 'window'"),
@@ -989,7 +992,15 @@ const states: [state: string, arrange: (f: Field, at: Clock) => Promise<void>, e
   }, { customer: "visit confirmed", customerJob: "visit confirmed", foreman: "visit confirmed", foremanJob: "visit", worker: "visit departed view_shift" }],
   ["announced by its foreman, then moved within the same trip", async (f, at) => {
     at(start - 60 * minute); await announce(f, start - 5 * minute, start + 5 * minute); at(start - 50 * minute); await moveVisit(f); at(start - 40 * minute);
+  }, { customer: "visit later", customerJob: "visit", foreman: "visit later", foremanJob: "visit", worker: "-" }],
+  ["looking for cover, then moved", async (f, at) => {
+    at(start - 60 * minute); await crewStamp(f, "cover_arranging"); at(start - 50 * minute); await moveVisit(f); at(start - 40 * minute);
+  }, { customer: "visit later", customerJob: "visit", foreman: "visit later", foremanJob: "visit", worker: "-" }],
+  ["looking for cover, moved, then given a crew", async (f, at) => {
+    at(start - 60 * minute); await crewStamp(f, "cover_arranging"); at(start - 50 * minute); await moveVisit(f); at(start - 40 * minute); await crewStamp(f, "crew_confirmed");
   }, { customer: "visit later", customerJob: "visit confirmed", foreman: "visit later", foremanJob: "visit", worker: "-" }],
+  ["looking for cover", async (f, at) => { at(start - 60 * minute); await crewStamp(f, "cover_arranging"); },
+    { customer: "visit later", customerJob: "visit cover_arranging", foreman: "visit later", foremanJob: "visit", worker: "visit confirmed view_shift" }],
   ["announced by its foreman, moved, then announced again", async (f, at) => {
     at(start - 60 * minute); await announce(f, start - 5 * minute, start + 5 * minute); at(start - 50 * minute); await moveVisit(f);
     at(start - 40 * minute); await announce(f, start + 25 * minute, start + 35 * minute, 1);
