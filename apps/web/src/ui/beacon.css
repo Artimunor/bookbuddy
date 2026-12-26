@@ -378,6 +378,20 @@
     background: var(--beacon-color-raised);
   }
 
+  /* The native clear button is a fixed blue that no theme token reaches. */
+  .bb-picker-search input::-webkit-search-cancel-button {
+    appearance: none;
+    inline-size: 0.875rem;
+    block-size: 0.875rem;
+    background: var(--beacon-color-muted);
+    clip-path: polygon(12% 0, 50% 38%, 88% 0, 100% 12%, 62% 50%, 100% 88%, 88% 100%, 50% 62%, 12% 100%, 0 88%, 38% 50%, 0 12%);
+    cursor: pointer;
+  }
+
+  .bb-picker-search input::-webkit-search-cancel-button:hover {
+    background: var(--beacon-color-ink);
+  }
+
   .bb-picker-empty:not(:empty) {
     padding: 0.5rem 0.375rem;
     color: var(--beacon-color-muted);
