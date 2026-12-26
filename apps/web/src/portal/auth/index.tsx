@@ -6,7 +6,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { localizedPath } from "../../entry/public-paths";
 import { BrandLockup } from "../../public/brand";
 import { appLanguages } from "../../public/languages";
-import { ActionLink, Button, Card, CodeField, Dock, ErrorState, LoadingState, Picker, SwitchRow, TextField, TwoClock } from "../../ui";
+import { ActionLink, Button, CodeField, ErrorState, Glyph, LoadingState, Picker, StatusBanner, SwitchRow, TextField, TwoClock } from "../../ui";
 import { useClock } from "../clock";
 import { useOffline } from "../offline";
 import { usePortalAuth, useSession } from "../session";
@@ -22,16 +22,11 @@ function useDestination() {
   const next = sanitizeNextTarget(params.get("next"));
   return { next, query: `?next=${encodeURIComponent(next)}` };
 }
-function Frame({ step, children }: { step: 1 | 2 | 3; children: ReactNode }) {
+function Frame({ step, title, documentTitle = title, children }: { step: 1 | 2 | 3; title: string; documentTitle?: string; children: ReactNode }) {
   const { locale, setGuestLocale, bootstrap } = useSession();
   const { t } = createWebTranslator(locale);
-  const steps = [
-    { num: 1, label: t("web.portal.auth.step1") },
-    { num: 2, label: t("web.portal.auth.step2") },
-    { num: 3, label: t("web.portal.auth.step3") },
-  ] as const;
-  const stepLabel = steps[step - 1]!.label;
-  useEffect(() => { document.title = `${stepLabel} · Plan Nearby`; }, [stepLabel]);
+  const steps = [t("web.portal.auth.step1"), t("web.portal.auth.step2"), t("web.portal.auth.step3")];
+  useEffect(() => { document.title = `${documentTitle} · Plan Nearby`; }, [documentTitle]);
 
   return (
     <div className="auth-page">
@@ -58,36 +53,26 @@ function Frame({ step, children }: { step: 1 | 2 | 3; children: ReactNode }) {
 
       <main id="main" className="auth-shell">
         <div className="auth-grid">
-          <aside className="auth-aside">
-            <div className="space-y-4">
-              <span className="pn-eyebrow pn-eyebrow--night">
-                <span className="pn-live-dot" aria-hidden="true" />
-                {t("web.portal.auth.eyebrow")}
-              </span>
-              <p className="auth-aside-title">{t("web.portal.auth.asideTitle")}</p>
-              <p className="auth-aside-lead">{t("web.portal.auth.asideLead")}</p>
+          <section className="auth-panel">
+            <h1>{title}</h1>
+            {children}
+          </section>
 
-              <ol className="auth-steps" aria-label={t("web.portal.auth.modeLabel")}>
-                {steps.map((item) => {
-                  const state = item.num < step ? "done" : item.num === step ? "current" : "next";
-                  return (
-                    <li key={item.num} className="auth-step" data-state={state} aria-current={state === "current" ? "step" : undefined}>
-                      <span className="auth-step-num">0{item.num}</span>
-                      <span>{item.label}</span>
-                    </li>
-                  );
-                })}
-              </ol>
-            </div>
-
-            <ul className="auth-aside-list">
-              <li>{t("web.portal.auth.asideBullet1")}</li>
-              <li>{t("web.portal.auth.asideBullet2")}</li>
-              <li>{t("web.portal.auth.asideBullet3")}</li>
-            </ul>
+          <aside className="auth-aside" data-step={step}>
+            <p className="auth-aside-title">{t("web.portal.auth.asideTitle")}</p>
+            <ol className="auth-steps">
+              {steps.map((label, index) => (
+                <li key={label} data-done={index + 1 < step || undefined} aria-current={index + 1 === step ? "step" : undefined}>
+                  <span className="auth-step-mark" aria-hidden="true">{index + 1 < step ? <Glyph name="check" /> : index + 1}</span>
+                  {label}
+                </li>
+              ))}
+            </ol>
+            {step === 1 && <ul className="auth-roles">
+              <li><Glyph name="home" />{t("web.portal.auth.asideBullet1")}</li>
+              <li><Glyph name="crew" />{t("web.portal.auth.asideBullet2")}</li>
+            </ul>}
           </aside>
-
-          <section className="auth-panel">{children}</section>
         </div>
       </main>
     </div>
@@ -150,10 +135,9 @@ function EmailAuthForm({ mode }: { mode: "sign-in" | "register" }) {
   if (status === "authenticated" && bootstrap) {
     const identity = bootstrap.account.displayName || bootstrap.account.email;
     return (
-      <Frame step={1}>
-        <h1>{t("web.portal.auth.alreadySignedInTitle")}</h1>
-        <p className="text-muted">{t("web.portal.auth.alreadySignedInAs", { identity })}</p>
-        <div className="flex flex-wrap gap-3 pt-2">
+      <Frame step={1} title={t("web.portal.auth.alreadySignedInTitle")}>
+        <p>{t("web.portal.auth.alreadySignedInAs", { identity })}</p>
+        <div className="flex flex-wrap gap-3">
           <ActionLink to={bootstrap.setup === "required" ? `/portal/setup${query}` : next}>
             {t("web.portal.auth.openWorkspace")}
           </ActionLink>
@@ -161,13 +145,15 @@ function EmailAuthForm({ mode }: { mode: "sign-in" | "register" }) {
             {t("web.portal.auth.signOut")}
           </Button>
         </div>
-        {signOutStatus === "failed" && <p role="alert">{t("web.portal.auth.signOutFailed")}</p>}
+        {signOutStatus === "failed" && <StatusBanner tone="critical" announce="assertive" title={t("web.portal.auth.signOutFailed")} />}
       </Frame>
     );
   }
 
   return (
-    <Frame step={1}>
+    <Frame step={1} title={isRegister ? t("web.portal.auth.registerHeading") : t("web.portal.auth.signInHeading")}
+      documentTitle={isRegister ? t("web.portal.auth.tabRegister") : t("web.portal.auth.tabSignIn")}>
+      <p>{t("web.portal.auth.signInLead")}</p>
       <nav className="auth-mode-tabs" aria-label={t("web.portal.auth.modeLabel")}>
         <Link to={`/portal/sign-in${query}`} className="auth-mode-tab" aria-current={!isRegister ? "page" : undefined}>
           {t("web.portal.auth.tabSignIn")}
@@ -177,30 +163,9 @@ function EmailAuthForm({ mode }: { mode: "sign-in" | "register" }) {
         </Link>
       </nav>
 
-      <div className="space-y-1.5">
-        <h1>{isRegister ? t("web.portal.auth.registerHeading") : t("web.portal.auth.signInHeading")}</h1>
-        <p className="text-supporting text-muted">
-          {isRegister ? t("web.portal.auth.registerLead") : t("web.portal.auth.signInLead")}
-        </p>
-      </div>
-
       <form onSubmit={send} noValidate aria-label={t("web.portal.auth.emailTitle")}>
-        {isRegister && (
-          <TextField
-            label={t("web.portal.auth.registerNameOptional")}
-            hint={t("web.portal.auth.registerNameHint")}
-            type="text"
-            autoComplete="name"
-            maxLength={100}
-            value={displayName}
-            readOnly={!!pending.current}
-            onChange={(event) => { setDisplayName(event.target.value); authDraft.displayName = event.target.value; }}
-          />
-        )}
-
         <TextField
           label={t("web.portal.auth.email")}
-          hint={t("web.portal.auth.emailHint")}
           error={error === "invalid" ? t("web.portal.auth.invalidEmail") : undefined}
           type="email"
           autoComplete="email"
@@ -210,31 +175,34 @@ function EmailAuthForm({ mode }: { mode: "sign-in" | "register" }) {
           onChange={(event) => { setEmail(event.target.value); authDraft.email = event.target.value; setError(null); }}
         />
 
-        <Card>{t("web.portal.auth.roles")}</Card>
-        {offline && <p role="status">{t("web.portal.auth.offline")}</p>}
-        {remaining > 0 && <p role="status">{t("web.portal.auth.rate", { time: viewerTime(locale, retryAt) })}</p>}
-        {error === "uncertain" && <p role="alert">{t("web.portal.auth.uncertain")}</p>}
-        {error === "unavailable" && <p role="alert">{t("web.portal.auth.unavailable")}</p>}
+        {isRegister && (
+          <TextField
+            label={t("web.portal.auth.registerNameOptional")}
+            hint={t("web.portal.auth.nameHint")}
+            type="text"
+            autoComplete="name"
+            maxLength={100}
+            value={displayName}
+            readOnly={!!pending.current}
+            onChange={(event) => { setDisplayName(event.target.value); authDraft.displayName = event.target.value; }}
+          />
+        )}
 
-        <Dock
-          primary={{
-            type: "submit",
-            label: pending.current
-              ? t("web.portal.auth.check")
-              : isRegister
-                ? t("web.portal.auth.registerSubmit")
-                : t("web.portal.auth.send"),
-            disabled: busy || offline || remaining > 0 || status === "loading",
-          }}
-        />
+        {offline && <StatusBanner tone="attention" announce="polite" title={t("web.portal.auth.offline")} />}
+        {remaining > 0 && <StatusBanner tone="attention" announce="polite" title={t("web.portal.auth.rate", { time: viewerTime(locale, retryAt) })} />}
+        {error === "uncertain" && <StatusBanner tone="attention" announce="assertive" title={t("web.portal.auth.uncertain")} />}
+        {error === "unavailable" && <StatusBanner tone="critical" announce="assertive" title={t("web.portal.auth.unavailable")} />}
+
+        <Button type="submit" disabled={busy || offline || remaining > 0 || status === "loading"}>
+          {pending.current
+            ? t("web.portal.auth.check")
+            : isRegister
+              ? t("web.portal.auth.registerSubmit")
+              : t("web.portal.auth.send")}
+        </Button>
       </form>
 
-      <div className="auth-footer-switch">
-        <Link to={isRegister ? `/portal/sign-in${query}` : `/portal/register${query}`}>
-          {isRegister ? t("web.portal.auth.switchToSignIn") : t("web.portal.auth.switchToRegister")}
-        </Link>
-        <Link to={`/portal/help${query}`}>{t("web.portal.auth.help")}</Link>
-      </div>
+      <p className="auth-links"><Link to={`/portal/help${query}`}>{t("web.portal.auth.help")}</Link></p>
     </Frame>
   );
 }
@@ -312,35 +280,40 @@ export function Verify() {
       else { pending.current = null; setIssue("unavailable"); }
     } finally { inFlight.current = false; setBusy(false); }
   }
-  return <Frame step={2}><form className="flex flex-1 flex-col gap-4" onSubmit={(event) => { event.preventDefault(); if (!busy && !offline && !locked && !expired && !pending.current && code.length === 6) void run("verify"); }}>
-    <h1>{t("web.portal.auth.verifyTitle")}</h1>
-    <p className="text-muted">{t("web.portal.auth.sentTo", { email: current.device.email })}</p>
-    <span className="auth-email-pill" dir="ltr">{current.device.email}</span>
-    {locked ? <><div className="auth-critical" role="alert">{t("web.portal.auth.locked", { time: viewerTime(locale, current.attempt.retryAt!) })}</div><Card>{t("web.portal.auth.unchanged")}</Card></> : <>
-      <div ref={field} aria-live="polite"><CodeField label={t("web.portal.auth.code")} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
-        error={wrong !== null ? t("web.portal.auth.wrong", { count: wrong }) : expired ? t("web.portal.auth.expired") : undefined} disabled={busy || !!pending.current || expired} /></div>
-      <p className="text-supporting text-muted">{left > 0 ? t("web.portal.auth.resendIn", { seconds: Math.ceil(left / 1000) }) : t("web.portal.auth.spam")}</p>
-      <Button variant="text" className="self-start" disabled={busy || offline || left > 0 || !!pending.current} onClick={() => void run("resend")}>{t("web.portal.auth.resend")}</Button>
-    </>}
-    {issue && <p role="alert">{issue === "uncertain" ? t("web.portal.auth.uncertain") : t("web.portal.auth.unavailable")}</p>}
-    {offline && <p role="status">{t("web.portal.auth.offline")}</p>}
-    <div className="auth-footer-switch">
+  const [before, after] = t("web.portal.auth.sentTo", { email: current.device.email }).split(current.device.email);
+  const resendable = !busy && !offline && left <= 0 && !pending.current;
+  const resend = (disabled: boolean) => <Button disabled={disabled} onClick={() => void run("resend")}>{t("web.portal.auth.resend")}</Button>;
+  return <Frame step={2} title={t("web.portal.auth.verifyTitle")}>
+    <p>{before}<bdi dir="ltr" className="font-bold">{current.device.email}</bdi>{after}</p>
+    <form onSubmit={(event) => { event.preventDefault(); if (!busy && !offline && !locked && !expired && !pending.current && code.length === 6) void run("verify"); }}>
+      {locked
+        ? <StatusBanner tone="critical" announce="assertive" title={t("web.portal.auth.locked", { time: viewerTime(locale, current.attempt.retryAt!) })} detail={t("web.portal.auth.unchanged")} />
+        : <div ref={field} aria-live="polite"><CodeField label={t("web.portal.auth.code")} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+          error={wrong !== null ? t("web.portal.auth.wrong", { count: wrong }) : expired ? t("web.portal.auth.expired") : undefined} disabled={busy || !!pending.current || expired} /></div>}
+      {issue && <StatusBanner tone={issue === "uncertain" ? "attention" : "critical"} announce="assertive" title={issue === "uncertain" ? t("web.portal.auth.uncertain") : t("web.portal.auth.unavailable")} />}
+      {offline && <StatusBanner tone="attention" announce="polite" title={t("web.portal.auth.offline")} />}
+      {pending.current ? <Button disabled={busy || offline} onClick={() => void run("check")}>{t("web.portal.auth.check")}</Button>
+        : locked || current.attempt.state === "locked" ? resend(busy || offline || locked)
+          : expired ? resend(!resendable)
+            : <Button type="submit" disabled={busy || offline || code.length !== 6}>{t("web.portal.auth.verify")}</Button>}
+      {!locked && <div className="auth-resend">
+        <p>{left > 0 ? t("web.portal.auth.resendIn", { seconds: Math.ceil(left / 1000) }) : t("web.portal.auth.spam")}</p>
+        {left <= 0 && !expired && current.attempt.state !== "locked" && <Button variant="text" disabled={!resendable} onClick={() => void run("resend")}>{t("web.portal.auth.resend")}</Button>}
+      </div>}
+    </form>
+    <p className="auth-links">
       <Link to={`/portal/sign-in${query}`} onClick={() => { authDraft.challenge = null; }}>{t("web.portal.auth.changeEmail")}</Link>
       <Link to={`/portal/help${query}`}>{t("web.portal.auth.help")}</Link>
-    </div>
-    {pending.current ? <Dock primary={{ label:t("web.portal.auth.check"), disabled:busy || offline, onClick:()=>void run("check") }} />
-      : locked || current.attempt.state === "locked" ? <Dock primary={{ label:t("web.portal.auth.resend"), disabled:busy || offline || locked, onClick:()=>void run("resend") }} />
-        : <Dock note={code.length !== 6 && !expired ? t("web.portal.auth.enterSix") : undefined}
-          primary={{ label:t("web.portal.auth.verify"), type:"submit", disabled:busy || offline || expired || code.length !== 6 }} />}
-  </form></Frame>;
+    </p>
+  </Frame>;
 }
 
 export function Setup() {
   const { bootstrap, status, locale, acceptBootstrap, reload } = useSession();
   const { t } = createWebTranslator(locale);
   const { next, query } = useDestination();
-  if (status === "loading") return <Frame step={3}><LoadingState label={t("web.portal.auth.loading")} /></Frame>;
-  if (status === "error") return <Frame step={3}><ErrorState title={t("web.portal.auth.unavailable")} retryLabel={t("web.portal.auth.retry")} onRetry={reload} /></Frame>;
+  if (status === "loading") return <Frame step={3} title={t("web.portal.auth.setupTitle")}><LoadingState label={t("web.portal.auth.loading")} /></Frame>;
+  if (status === "error") return <Frame step={3} title={t("web.portal.auth.setupTitle")}><ErrorState title={t("web.portal.auth.unavailable")} retryLabel={t("web.portal.auth.retry")} onRetry={reload} /></Frame>;
   if (!bootstrap) return <Navigate replace to={`/portal/sign-in${query}`} />;
   if (bootstrap.setup === "complete") return <Navigate replace to={next} />;
   return <SetupForm key={bootstrap.sessionId} session={bootstrap} next={next} accept={acceptBootstrap} locale={locale} />;
@@ -374,17 +347,18 @@ function SetupForm({ session, next, accept, locale }: { session: SessionBootstra
       payload: { displayName: name.trim(), readingLocale: reading || null, twoClock, displayZone: twoClock ? viewerZone ?? null : null } });
   }
   const example = portalClock(Date.UTC(2026, 10, 24, 8), "Europe/Madrid", locale, twoClock ? viewerZone : undefined, { end: Date.UTC(2026, 10, 24, 9) });
-  return <Frame step={3}><h1>{t("web.portal.auth.setupTitle")}</h1><form onSubmit={save}>
-    <TextField label={t("web.portal.auth.name")} hint={t("web.portal.auth.nameHint")} value={name} maxLength={100} readOnly={checking || busy} onChange={(event) => setName(event.target.value)} />
+  return <Frame step={3} title={t("web.portal.auth.setupTitle")}><form onSubmit={save}>
+    <TextField label={t("web.portal.auth.name")} hint={t("web.portal.auth.nameHint")} value={name} maxLength={100} autoComplete="name" readOnly={checking || busy} onChange={(event) => setName(event.target.value)} />
     <Picker grid label={t("web.portal.auth.reading")} hint={t("web.portal.auth.originalHint")} value={reading}
       options={readingLanguageOptions(locale, t("web.portal.auth.original"))} disabled={checking || busy} onSelect={setReading} />
-    <Card><div className="space-y-3">
+    <div className="auth-time">
       <SwitchRow label={t("web.portal.auth.twoClock")} description={t("web.portal.auth.twoClockHint")} checked={twoClock} disabled={checking || busy} onCheckedChange={setTwoClock} />
-      <TwoClock {...example} />
-    </div></Card>
-    <p className="text-supporting text-muted">{t("web.portal.auth.permissions")}</p>{offline && <p role="status">{t("web.portal.auth.offline")}</p>}
-    {checking && <p role="status">{t("web.portal.auth.uncertain")}</p>}{command.state === "failed" && <p role="alert">{t("web.portal.auth.notSaved")}</p>}
+      <div className="auth-example"><Glyph name="calendar" /><TwoClock {...example} /></div>
+    </div>
+    {offline && <StatusBanner tone="attention" announce="polite" title={t("web.portal.auth.offline")} />}
+    {checking && <StatusBanner tone="attention" announce="polite" title={t("web.portal.auth.uncertain")} />}
+    {command.state === "failed" && <StatusBanner tone="critical" announce="assertive" title={t("web.portal.auth.notSaved")} />}
     <PendingReceiptNotice state={command.state} />
-    <Dock primary={{ type:"submit", label:checking ? t("web.portal.auth.check") : t("web.portal.auth.continue"), disabled:busy || offline || (!checking && !name.trim()) }} />
+    <Button type="submit" disabled={busy || offline || (!checking && !name.trim())}>{checking ? t("web.portal.auth.check") : t("web.portal.auth.continue")}</Button>
   </form></Frame>;
 }
