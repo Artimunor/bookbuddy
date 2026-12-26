@@ -1,9 +1,8 @@
 import type { AccountSettingsPatch } from "@plannearby/api-contract";
-import type { LocaleTag } from "@plannearby/i18n/locales";
 import { Link } from "react-router";
 import { saveLocalePreference } from "../../public/locale";
-import { appLanguages, LocaleDropdown } from "../../public/LocaleDropdown";
-import { Button, Card, Glyph, SegmentedControl, SwitchRow } from "../../ui";
+import { appLanguages } from "../../public/languages";
+import { Button, Card, Glyph, Picker, SegmentedControl, SwitchRow } from "../../ui";
 import { Frame, SignOutControl, usePortal } from "../now/common";
 import { readingLanguageOptions } from "../reading-languages";
 import { usePortalAuth } from "../session";
@@ -23,15 +22,11 @@ export function Settings() {
   }
   const readingLanguage = preferences.readingLocale ?? "";
   return <Frame current="settings" title={t("web.portal.ps.languageDisplay")}><h1 className="text-page-title">{t("web.portal.ps.languageDisplay")}</h1>
-    <Card><LocaleDropdown<LocaleTag> field label={t("web.portal.ps.appLanguage")} value={locale} options={appLanguages} disabled={disabled} onSelect={next => {
-      if (next !== locale) {
-        saveLocalePreference(next);
-        void save({ uiLocale: next });
-      }
+    <Card><Picker grid label={t("web.portal.ps.appLanguage")} value={locale} options={appLanguages} disabled={disabled} onSelect={next => {
+      saveLocalePreference(next);
+      void save({ uiLocale: next });
     }} /></Card>
-    <Card><LocaleDropdown field label={t("web.portal.auth.reading")} hint={t("web.portal.auth.originalHint")} value={readingLanguage} options={readingLanguageOptions(locale, t("web.portal.auth.original"))} disabled={disabled} onSelect={next => {
-      if (next !== readingLanguage) void save({ readingLocale: next || null });
-    }} /></Card>
+    <Card><Picker grid label={t("web.portal.auth.reading")} hint={t("web.portal.auth.originalHint")} value={readingLanguage} options={readingLanguageOptions(locale, t("web.portal.auth.original"))} disabled={disabled} onSelect={next => void save({ readingLocale: next || null })} /></Card>
     <Card>
       <SwitchRow label={t("web.portal.auth.twoClock")} description={t("web.portal.auth.twoClockHint")} checked={preferences.twoClock} disabled={disabled} onCheckedChange={twoClock=>void save({twoClock, displayZone: twoClock ? Intl.DateTimeFormat().resolvedOptions().timeZone : null})}/>
       <SegmentedControl label={t("web.portal.ps.appearance")} value={preferences.theme} disabled={disabled} options={[{value:"system",label:t("web.portal.ps.system")},{value:"light",label:t("web.portal.ps.light")},{value:"dark",label:t("web.portal.ps.dark")}]} onValueChange={theme=>{ if(theme !== preferences.theme) void save({theme}); }}/>

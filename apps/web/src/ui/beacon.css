@@ -150,6 +150,299 @@
   }
   .bb-input[aria-invalid="true"] { border-color: var(--beacon-color-critical-ink); }
   .bb-input:is(:read-only, :disabled) { background: var(--beacon-color-subtle); }
+
+  .bb-picker {
+    anchor-scope: --bb-picker;
+  }
+
+  .bb-picker:not(.bb-field) {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .bb-picker > button {
+    anchor-name: --bb-picker;
+  }
+
+  .bb-picker > button .bb-picker-name {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .bb-picker-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    block-size: 2.65rem;
+    padding-inline: 0.65rem 0.52rem;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--beacon-color-separator);
+    background: var(--beacon-color-surface);
+    color: var(--beacon-color-ink);
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease;
+  }
+
+  .bb-picker-trigger:is(:hover, :active),
+  .bb-picker[data-open="true"] .bb-picker-trigger {
+    background: var(--beacon-color-subtle);
+    border-color: var(--beacon-color-outline);
+  }
+
+  .bb-picker-field {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    text-align: start;
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease;
+  }
+
+  /* `.bb-input:read-only` matches every button, so the enabled fill has to be restated. */
+  .bb-picker-field.bb-input:not([aria-disabled], :disabled) {
+    background: var(--beacon-color-surface);
+  }
+
+  .bb-picker-field.bb-input:not([aria-disabled], :disabled):is(:hover, :active),
+  .bb-picker[data-open="true"] .bb-picker-field {
+    background: var(--beacon-color-subtle);
+    border-color: var(--beacon-color-brand-ink);
+  }
+
+  .bb-picker-field:is([aria-disabled="true"], :disabled) {
+    color: var(--beacon-color-muted);
+    cursor: not-allowed;
+  }
+
+  .bb-picker > .bb-picker-field.bb-input[aria-invalid="true"] {
+    border-color: var(--beacon-color-critical-ink);
+  }
+
+  .bb-picker-trigger:focus-visible {
+    outline: var(--beacon-focus-ring-width) solid var(--beacon-color-focus-ring);
+    outline-offset: var(--beacon-focus-ring-gap);
+  }
+
+  .bb-picker > button .pn-flag {
+    inline-size: 1.45rem;
+    block-size: 1.0875rem;
+  }
+
+  .bb-picker-chevron {
+    inline-size: 0.85rem;
+    block-size: 0.85rem;
+    color: var(--beacon-color-muted);
+    flex: none;
+    transition: transform 160ms ease, color 140ms ease;
+  }
+
+  .bb-picker[data-open="true"] .bb-picker-chevron {
+    transform: rotate(180deg);
+    color: var(--beacon-color-ink);
+  }
+
+  /* A popover, so the top layer keeps it clear of cards and sticky bars: a bottom sheet on a
+     phone, hung from its trigger where there is room and anchor positioning exists. */
+  .bb-picker-panel {
+    --bb-picker-entry-offset: 0.75rem;
+    --bb-picker-fade: 3.5rem;
+    position: fixed;
+    inset: auto 0 0;
+    margin: 0 auto;
+    inline-size: min(38rem, 100%);
+    max-block-size: min(44rem, 100dvh - env(safe-area-inset-top) - 4.5rem);
+    padding: 1.25rem max(0.75rem, env(safe-area-inset-right)) 0 max(0.75rem, env(safe-area-inset-left));
+    overflow: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: 0.75rem calc(var(--bb-picker-fade) + env(safe-area-inset-bottom) + 0.25rem);
+    border: 1px solid var(--beacon-color-separator);
+    border-radius: var(--radius-card) var(--radius-card) 0 0;
+    background: var(--beacon-color-raised);
+    color: var(--beacon-color-ink);
+    box-shadow: 0 22px 48px -14px rgba(9, 29, 23, 0.26), 0 4px 12px -4px rgba(9, 29, 23, 0.12);
+  }
+
+  /* The bottom padding, and the sign of more rows below: it sticks over them while the list
+     scrolls, and at the end comes to rest after the last row with nothing to cover. */
+  .bb-picker-panel::after {
+    content: "";
+    display: block;
+    position: sticky;
+    inset-block-end: 0;
+    block-size: calc(var(--bb-picker-fade) + env(safe-area-inset-bottom));
+    background: linear-gradient(transparent, color-mix(in srgb, var(--beacon-color-raised) 85%, transparent));
+    pointer-events: none;
+  }
+
+  [data-theme="dark"] .bb-picker-panel {
+    border-color: var(--beacon-color-outline);
+    box-shadow: 0 26px 56px -14px rgba(0, 0, 0, 0.65), 0 4px 16px -4px rgba(0, 0, 0, 0.45);
+  }
+
+  .bb-picker-panel[data-search] {
+    block-size: min(44rem, 100dvh - env(safe-area-inset-top) - 4.5rem);
+    scroll-padding-block-start: 5rem;
+  }
+
+  /* A short list fits a phone, so it needs only the ordinary bottom space. */
+  .bb-picker-panel:not(:has(.bb-picker-option:nth-child(9))) {
+    --bb-picker-fade: 1rem;
+  }
+
+  @supports (top: anchor(bottom)) and (position-anchor: --bb-picker) {
+    @media (width >= 600px) {
+      .bb-picker-panel {
+        --bb-picker-entry-offset: 0px;
+        --bb-picker-fade: 1rem;
+        --left: max(1rem, env(safe-area-inset-left));
+        --right: max(1rem, env(safe-area-inset-right));
+        --bottom: max(1rem, env(safe-area-inset-bottom));
+        --width: min(38rem, 100% - var(--left) - var(--right));
+        position-anchor: --bb-picker;
+        left: clamp(var(--left), anchor(right) - var(--width), 100% - var(--width) - var(--right));
+        right: auto;
+        top: clamp(max(0.5rem, env(safe-area-inset-top)), anchor(bottom) + 0.5rem, 100% - var(--bottom) - min(12rem, 50dvh));
+        bottom: var(--bottom);
+        inline-size: var(--width);
+        block-size: auto;
+        max-block-size: max-content;
+        margin: 0;
+        padding: 1.25rem 0.75rem 0;
+        border-radius: 1.15rem;
+      }
+
+      .bb-picker-panel[data-search] {
+        block-size: auto;
+        max-block-size: 28rem;
+      }
+
+      .bb-field > .bb-picker-panel {
+        left: anchor(left);
+        inline-size: anchor-size(width);
+      }
+
+      /* The panel covers the hint or the label beside the field; its rounded corners would leave slivers of them. */
+      .bb-field:has(> .bb-picker-panel[data-side="below"]) > p,
+      .bb-field:has(> .bb-picker-panel[data-side="above"]) > label {
+        visibility: hidden;
+      }
+
+      .bb-picker-panel[data-side="above"] {
+        top: max(0.5rem, env(safe-area-inset-top));
+        bottom: calc(anchor(top) + 0.5rem);
+        margin-block-start: auto;
+      }
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .bb-picker-panel:popover-open {
+      animation: bb-picker-enter 160ms ease;
+    }
+  }
+
+  @keyframes bb-picker-enter {
+    from { opacity: 0; translate: 0 var(--bb-picker-entry-offset); }
+  }
+
+  .bb-picker-heading {
+    padding: 0 0.375rem 0.5rem;
+    font-size: 1rem;
+    font-weight: 800;
+  }
+
+  .bb-picker-menu {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+
+  /* Equal rows only for short names: one long label would stretch a whole list. */
+  .bb-picker-menu[data-grid] {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+    grid-auto-rows: 1fr;
+  }
+
+  .bb-picker-menu[data-grid][data-roomy] {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  }
+
+  .bb-picker-search {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+    padding-block: 0.25rem 0.5rem;
+    background: var(--beacon-color-raised);
+  }
+
+  .bb-picker-empty:not(:empty) {
+    padding: 0.5rem 0.375rem;
+    color: var(--beacon-color-muted);
+  }
+
+  .bb-picker-more {
+    justify-content: center;
+    color: var(--beacon-color-brand-ink);
+  }
+
+  .bb-picker-option {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-inline-size: 0;
+    min-block-size: 2.75rem;
+    padding: 0.5rem 0.375rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-small-tile);
+    background: transparent;
+    color: var(--beacon-color-ink);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.4;
+    text-align: start;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 120ms ease, color 120ms ease;
+  }
+
+  .bb-picker-option[aria-checked="true"] {
+    border-color: currentColor;
+    background: var(--beacon-color-brand-soft);
+    color: var(--beacon-color-brand-ink);
+  }
+
+  .bb-picker-option:is(:hover, :active) {
+    background: var(--beacon-color-subtle);
+    color: var(--beacon-color-brand-ink);
+  }
+
+  .bb-picker-option:focus-visible {
+    position: relative;
+    z-index: 1;
+    outline: var(--beacon-focus-ring-width) solid var(--beacon-color-focus-ring);
+    outline-offset: -3px;
+  }
+
+  .bb-picker-option .pn-flag {
+    inline-size: 1.35rem;
+    block-size: 1.0125rem;
+  }
+
+  .bb-picker-name {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .bb-picker-check {
+    inline-size: 0.9rem;
+    block-size: 0.9rem;
+    flex: none;
+  }
+
   .bb-select { position: relative; }
   .bb-select select { appearance: none; padding-inline-end: 3rem; }
   .bb-select select:not(:disabled) { background: var(--beacon-color-surface); }

@@ -3,8 +3,7 @@ import { attachmentIdSchema, operationIdSchema, type PlaceDetails, type PlaceLis
 import { looksLikeAccessCode, MAX_UNCLAIMED_REQUESTS_PER_REQUESTER } from "@plannearby/domain";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, Outlet, useLocation, useNavigate, useOutletContext } from "react-router";
-import { LocaleDropdown } from "../../public/LocaleDropdown";
-import { ActionLink, Button, Card, Dialog, Dock, ErrorState, LoadingState, SegmentedControl, Select, TextField } from "../../ui";
+import { ActionLink, Button, Card, Dialog, Dock, ErrorState, LoadingState, Picker, SegmentedControl, Select, TextField } from "../../ui";
 import { Frame, usePortal, viewerTime } from "../now/common";
 import { takeCheckedOpening } from "../notifications/handoff";
 import { languageFlag } from "../reading-languages";
@@ -85,11 +84,10 @@ export function Describe() {
     <header className="space-y-1"><p className="text-supporting text-muted">{t("web.portal.ps.requestProgress", { step: 1 })}</p><h1 className="text-page-title">{t("web.portal.ps.describe")}</h1></header>
     <Card><div className="space-y-3">
       <label className="bb-field"><span className="text-label">{t("web.portal.ps.description")}</span><textarea className="bb-input" dir="auto" rows={7} maxLength={16000} value={draft.text} onChange={e=>setDraft({...draft,text:e.target.value})}/></label>
-      <LocaleDropdown field label={t("web.portal.ps.sourceLanguage")} value={language ?? languageUnsure}
+      <Picker grid label={t("web.portal.ps.sourceLanguage")} value={language ?? languageUnsure}
         options={[{ value: languageUnsure, name: t("web.portal.ps.languageUnsure") },
           ...sourceLanguageOptions(locale,language).map(({ tag, label }) => ({ value: tag, name: label, flag: languageFlag(tag) }))]}
-        // Picking the language already shown leaves the draft following its default.
-        onSelect={next=>{ if (next !== (language ?? languageUnsure)) setDraft({...draft,language:next}); }} />
+        onSelect={next=>setDraft({...draft,language:next})} />
       <p className="text-supporting text-muted">{t("web.portal.ps.anyLanguage")}</p>
       <p className="text-supporting text-muted">{t("web.portal.ps.translationNotice")}</p>
     </div></Card>

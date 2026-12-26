@@ -5,7 +5,8 @@ import { Link, Outlet, useLoaderData, useLocation } from "react-router";
 import { localizedPath, type PublicPath } from "../entry/public-paths";
 import { BrandLockup } from "./brand";
 import { FlagIcon } from "./flags";
-import { appLanguages, LocaleDropdown } from "./LocaleDropdown";
+import { Picker } from "../ui/picker";
+import { appLanguages } from "./languages";
 import {
   applyPublicTheme,
   publicPageMeta,
@@ -122,7 +123,9 @@ export function PublicLayout() {
           </nav>
 
           <div className="pn-header-actions">
-            <LocaleDropdown
+            <Picker
+              compact
+              grid
               value={locale.tag}
               label={t("web.public.nav.language")}
               options={appLanguages}

@@ -5,8 +5,8 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { localizedPath } from "../../entry/public-paths";
 import { BrandLockup } from "../../public/brand";
-import { appLanguages, LocaleDropdown } from "../../public/LocaleDropdown";
-import { ActionLink, Button, Card, CodeField, Dock, ErrorState, LoadingState, SwitchRow, TextField, TwoClock } from "../../ui";
+import { appLanguages } from "../../public/languages";
+import { ActionLink, Button, Card, CodeField, Dock, ErrorState, LoadingState, Picker, SwitchRow, TextField, TwoClock } from "../../ui";
 import { useClock } from "../clock";
 import { useOffline } from "../offline";
 import { usePortalAuth, useSession } from "../session";
@@ -43,7 +43,9 @@ function Frame({ step, children }: { step: 1 | 2 | 3; children: ReactNode }) {
               {t("web.portal.auth.backToSite")}
             </Link>
             {!bootstrap && (
-              <LocaleDropdown
+              <Picker
+                compact
+                grid
                 value={locale}
                 label={t("web.public.nav.language")}
                 options={appLanguages}
@@ -375,7 +377,7 @@ function SetupForm({ session, next, accept, locale }: { session: SessionBootstra
   const example = formatPortalClock(Date.UTC(2026, 10, 24, 8), "Europe/Madrid", locale, twoClock ? viewerZone : undefined, Date.UTC(2026, 10, 24, 9));
   return <Frame step={3}><h1>{t("web.portal.auth.setupTitle")}</h1><form onSubmit={save}>
     <TextField label={t("web.portal.auth.name")} hint={t("web.portal.auth.nameHint")} value={name} maxLength={100} readOnly={checking || busy} onChange={(event) => setName(event.target.value)} />
-    <LocaleDropdown field label={t("web.portal.auth.reading")} hint={t("web.portal.auth.originalHint")} value={reading}
+    <Picker grid label={t("web.portal.auth.reading")} hint={t("web.portal.auth.originalHint")} value={reading}
       options={readingLanguageOptions(locale, t("web.portal.auth.original"))} disabled={checking || busy} onSelect={setReading} />
     <Card><div className="space-y-3">
       <SwitchRow label={t("web.portal.auth.twoClock")} description={t("web.portal.auth.twoClockHint")} checked={twoClock} disabled={checking || busy} onCheckedChange={setTwoClock} />
