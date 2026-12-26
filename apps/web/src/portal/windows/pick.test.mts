@@ -1,20 +1,36 @@
 import { expect, test } from "bun:test";
 import type { JobWindows } from "@plannearby/api-contract";
-import { visitOfWindow } from "./pick";
+import { pickVisit, replyDeadlines } from "./pick";
 
-type Visit = JobWindows["visits"][number];
-const visit = (id: string, booked: string | null, offered: string[]) => ({
-  id, bookedWindow: booked ? { id: booked } : null, offeredWindows: offered.map(window => ({ id: window })),
-}) as unknown as Visit;
-const visits = [visit("first", null, ["a", "b"]), visit("second", "booked", ["c"])];
+type Offer = JobWindows["visits"][number]["offeredWindows"][number];
+const offer = (id: string, expiresAt = 1, confirmationMode: Offer["confirmationMode"] = "booking") => ({ id, expiresAt, confirmationMode }) as unknown as Offer;
+const visit = (id: string, booked: string | null, offeredWindows: Offer[]) => ({ id, state: booked ? "booked" : "planned", bookedWindow: booked ? { id: booked } : null, offeredWindows });
+const data = { visits: [visit("first", null, [offer("a")]), visit("second", "booked", [offer("c")])] } as unknown as JobWindows;
+const picked = (visitId: string | null, windowId: string | null) => {
+  const { visit, gone } = pickVisit(data, visitId, windowId);
+  return [visit?.id ?? null, gone];
+};
 
-test("a proposal link opens the visit that window belongs to, not the first one with proposals", () => {
-  expect(visitOfWindow(visits, "c")).toBe("second");
-  expect(visitOfWindow(visits, "booked")).toBe("second");
-  expect(visitOfWindow(visits, "b")).toBe("first");
+test("a proposal link opens the visit its window belongs to, on offer or booked by now", () => {
+  expect(picked(null, "c")).toEqual(["second", false]);
+  expect(picked(null, "booked")).toEqual(["second", false]);
 });
 
-test("a window that is gone, or no window at all, leaves the choice to the page", () => {
-  expect(visitOfWindow(visits, "expired")).toBeNull();
-  expect(visitOfWindow(visits, null)).toBeNull();
+test("a linked window that is gone opens no other visit", () => {
+  expect(picked(null, "expired")).toEqual([null, true]);
+});
+
+test("the visit already open stays after its linked window is gone, and a plain address takes the default", () => {
+  expect(picked("second", "expired")).toEqual(["second", false]);
+  expect(picked(null, null)).toEqual(["first", false]);
+});
+
+test("a link is not called gone before the visits have loaded", () => {
+  expect(pickVisit(null, null, "c")).toEqual({ visit: null, gone: false });
+});
+
+test("a deadline is given only for windows the reader can confirm", () => {
+  expect(replyDeadlines([offer("a", 5, null), offer("b", 5, null)])).toEqual({ shared: null, each: new Map() });
+  expect(replyDeadlines([offer("a", 5), offer("b", 5), offer("c", 9, null)])).toEqual({ shared: 5, each: new Map() });
+  expect(replyDeadlines([offer("a", 5), offer("b", 9), offer("c", 7, null)])).toEqual({ shared: null, each: new Map([["a", 5], ["b", 9]]) });
 });
