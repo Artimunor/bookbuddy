@@ -35,9 +35,8 @@ export function Withdrawal() {
       <FactList stacked items={[
         { label: t("web.portal.work.provider"), value: <>{!named && <span className="block">{ready.job.providerDisplayName}</span>}<span className="bb-passage block" lang={ready.terms.contractLocale} dir="auto">{legal}</span></> },
         { label: t("web.portal.ps.namedApprover"), value: ready.job.namedApproverDisplayName },
-        { label: t("web.portal.work.quote"), value: <>{t("web.portal.work.version",{version:ready.no})} · <bdi>{money(locale,ready.totalMinor,ready.currency)}</bdi></> },
+        { label: t("web.portal.work.quote"), value: <>{ready.job.reference} · {t("web.portal.work.version",{version:ready.no})} · <bdi>{money(locale,ready.totalMinor,ready.currency)}</bdi></> },
       ]} />
-      <p className="decision-line">{t("web.portal.schedule.contractRef",{reference:ready.id})}</p>
     </section>}
     actions={ready ? { primary: { label: t("web.portal.schedule.submitNotice"), variant: "destructive", disabled: busy, onClick: () => setDialog(true) } } : undefined}>
     {failed && <ErrorState title={t("web.portal.work.failed")} retryLabel={t("web.portal.work.retry")} onRetry={()=>void refresh()} />}
@@ -48,6 +47,8 @@ export function Withdrawal() {
     {!received && <p className="decision-lead">{t("web.portal.schedule.withdrawalExplain")}</p>}
     {data && <>{received ? receipts.map(item=>{
       const storedNotice=withdrawalNotices.find(n=>n.id===item.id); const notice=storedNotice?.noticeText ? {text:storedNotice.noticeText,locale:storedNotice.noticeLocale} : item.id===receipt?.id ? sentNotice : null;
+      // The names the emailed copy uses too. The approved quote stays on the job after a withdrawal, the withdrawable one does not.
+      const contract=[data.job.reference, data.approvedQuote?.id===item.quoteVersionId && t("web.portal.work.version",{version:data.approvedQuote.number})].filter(Boolean).join(" · ");
       return <Card key={item.id} title={t("web.portal.schedule.received")}><div className="decision-receipt">
         <div className="space-y-5">
           {notice && <div><h3 className="decision-line">{t("web.portal.schedule.noticeLabel")}</h3><p className="decision-statement" lang={notice.locale ?? undefined} dir="auto">{notice.text}</p></div>}
@@ -60,8 +61,7 @@ export function Withdrawal() {
           </div>
           <p>{storedNotice?.deliveryState==="delivered" ? t("web.portal.schedule.emailDelivered") : !storedNotice && receipt || storedNotice?.deliveryState==="pending" || storedNotice?.deliveryState==="claimed" ? t("web.portal.schedule.emailCopy") : t("web.portal.schedule.emailUnknown")}</p>
           <div className="decision-line">
-            {quote && quote.id===item.quoteVersionId && <p>{t("web.portal.work.version",{version:quote.no})}</p>}
-            <p>{t("web.portal.schedule.receipt",{contract:item.quoteVersionId,notice:item.id})}</p>
+            <p>{t("web.portal.schedule.receipt",{contract,notice:item.id})}</p>
             <p>{t("web.portal.schedule.termsHash",{hash:item.termsHash})}</p>
           </div>
         </div>
