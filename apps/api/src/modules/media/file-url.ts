@@ -13,6 +13,7 @@ export interface MediaFileUrl {
   bytes: number;
 }
 
+export type OpenedFileUrl = MediaFileUrl & { expiresAt: number };
 export type FileSigner = (file: MediaFileUrl, expiresAt: number) => Promise<string>;
 
 export async function createFileSigner(origin: string, secret?: string): Promise<FileSigner | null> {
@@ -25,13 +26,14 @@ export async function createFileSigner(origin: string, secret?: string): Promise
   };
 }
 
-export async function openFileUrl({ method, url }: Request, signingKey: CryptoKey): Promise<MediaFileUrl | null> {
+export async function openFileUrl({ method, url }: Request, signingKey: CryptoKey): Promise<OpenedFileUrl | null> {
   if (method !== "GET" && method !== "PUT") return null;
   const { pathname, search } = new URL(url);
   const [, key, mime, bytes, expiry, signature] = fileUrl.exec(pathname + search) ?? [];
-  if (!key || !mime || !bytes || !expiry || !signature || Number(expiry) * 1_000 <= Date.now()) return null;
+  const expiresAt = Number(expiry) * 1_000;
+  if (!key || !mime || !bytes || !expiry || !signature || expiresAt <= Date.now()) return null;
   if (!await verifyMac(signingKey, signature, purpose, method, key, mime, bytes, expiry)) return null;
-  return { method, key, mime: mime as MediaFile["mime"], bytes: Number(bytes) };
+  return { method, key, mime: mime as MediaFile["mime"], bytes: Number(bytes), expiresAt };
 }
 
 // Null asks for the whole file: that is also the answer to a header this does not understand.

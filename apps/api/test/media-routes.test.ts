@@ -371,7 +371,7 @@ test("retention expires unattached uploads and a withdrawn request's released fi
     f.db.prepare("INSERT INTO retention_holds (id, record_kind, record_id, reason, review_at) VALUES ('hold', 'attachment', 'held', 'case', ?)").bind(now + expiry),
   ]);
   const before = { ...f.db.calls };
-  await sweepMediaRetention(f.env, now + expiry);
+  await sweepMediaRetention(f.env, now + expiry + 30 * 60_000);
   expect(f.db.calls.batch - before.batch).toBe(2);
   expect(f.db.calls.query - before.query).toBe(0);
   expect(f.r2.deletions).toHaveLength(1);
@@ -381,7 +381,7 @@ test("retention expires unattached uploads and a withdrawn request's released fi
   expect(result.results).toEqual([{ id: "held", state: "ready" }, { id: "kept", state: "ready" },
     { id: "released", state: "expired" }, { id: "scheduled", state: "ready" }, { id: "unlinked", state: "expired" }]);
   const passes = f.db.calls.batch;
-  await sweepMediaRetention(f.env, now + expiry);
+  await sweepMediaRetention(f.env, now + expiry + 30 * 60_000);
   expect(f.db.calls.batch - passes).toBe(1);
   expect(f.r2.deletions).toHaveLength(1);
 }));
@@ -404,11 +404,59 @@ test("the hourly run deletes an abandoned upload and one a withdrawal released, 
   await run(now + 60 * 60_000);
   expect(await states()).toEqual({ abandoned: "uploading", withdrawn: "expired", linked: "ready" });
   await run(now + expiry);
+  expect(await states()).toEqual({ abandoned: "uploading", withdrawn: "expired", linked: "ready" });
+  await run(now + expiry + 60 * 60_000);
   expect(await states()).toEqual({ abandoned: "expired", withdrawn: "expired", linked: "ready" });
   expect(f.r2.deletions.map((keys) => keys.length)).toEqual([1, 1]);
   const read = readResult.parse((await f.call("/read-grants", { scope: { caller: "request", parentScopeId: "job" }, attachmentIds: ["linked"] }, 1)).json);
   if (!read.ok || read.data.grants[0]?.state !== "ready") throw new Error("No read grant");
   expect((await f.send(read.data.grants[0].url)).status).toBe(200);
+}));
+
+test("a withdrawn file goes for good only once no upload URL for it can still store anything", () => withFixture(async (f) => {
+  const minute = 60_000;
+  const grant = await firstGrant(f, "withdrawn");
+  expect((await f.upload(grant)).status).toBe(200);
+  await f.call("/settle", { stageId: "draft", files: [settling("withdrawn")] }, 2, ["head"]);
+  await f.db.prepare("INSERT INTO request_attachments VALUES ('job', 'withdrawn')").run();
+  await f.db.batch([
+    f.db.prepare("DELETE FROM request_attachments"),
+    f.db.prepare("UPDATE attachments SET delete_after = ? WHERE id = 'withdrawn'").bind(now),
+  ]);
+  const read = { scope: { caller: "request", parentScopeId: "job" }, attachmentIds: ["withdrawn"] };
+  expect((await f.call("/read-grants", read, 1)).json).toMatchObject({ data: { grants: [{ state: "unavailable" }] } });
+  expect((await f.call("/grants", { stageId: "draft", scope, files: [attachment("withdrawn")] }, 1)).json)
+    .toMatchObject({ data: { grants: [{ state: "expired" }] } });
+
+  for (const wait of [0, 10, 29]) {
+    await sweepMediaRetention(f.env, now + wait * minute);
+    expect(f.r2.objects.size).toBe(1);
+  }
+  f.clock.mockReturnValue(grant.expiresAt - 1);
+  expect((await f.upload(grant)).status).toBe(412);
+  await sweepMediaRetention(f.env, now + 30 * minute);
+  expect(f.r2.objects.size).toBe(0);
+  f.clock.mockReturnValue(now + 30 * minute);
+  expect((await f.upload(grant)).status).toBe(403);
+}));
+
+test("an upload that ends long after its URL expired stores nothing", () => withFixture(async (f) => {
+  const grant = await firstGrant(f, "slow");
+  const slowly = async (end: number) => {
+    const body = new ReadableStream({
+      pull(controller) {
+        f.clock.mockReturnValue(end);
+        controller.enqueue(new Uint8Array(bytes));
+        controller.close();
+      },
+    }, { highWaterMark: 0 });
+    f.clock.mockReturnValue(grant.expiresAt - 1);
+    return (await f.send(grant.url, { method: "PUT", body, headers: { ...grant.headers, "Content-Length": String(bytes) } })).status;
+  };
+  expect(await slowly(grant.expiresAt + 20 * 60_000 + 1)).toBe(403);
+  expect(f.r2.objects.size).toBe(0);
+  expect(await slowly(grant.expiresAt + 20 * 60_000)).toBe(200);
+  expect(f.r2.objects.size).toBe(1);
 }));
 
 test("without a bucket binding, every media route and the sweep answer without spending a D1 call", () => withFixture(async (f) => {

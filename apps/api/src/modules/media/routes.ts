@@ -10,8 +10,9 @@ import { loadOtpKey } from "../auth/crypto";
 import { resolveSession } from "../auth/session";
 import type { SessionAccess } from "../auth/session";
 import { boundedBody, transportFailure, transportSuccess } from "../sync/http";
+import { uploadGrace } from "./deadlines";
 import { byteRange, createFileSigner, openFileUrl } from "./file-url";
-import type { FileSigner, MediaFileUrl } from "./file-url";
+import type { FileSigner, MediaFileUrl, OpenedFileUrl } from "./file-url";
 import { readMedia } from "./read";
 import { grantMedia, recoverMedia, settleMedia } from "./transfer";
 import type { MediaFailure } from "./transfer";
@@ -69,7 +70,7 @@ mediaRoutes.all("/media/evidence/:name", async (c) => {
   return file.method === "PUT" ? storeFile(c, bucket, file) : sendFile(c, bucket, file);
 });
 
-async function storeFile(c: Context<ApiEnv>, bucket: R2Bucket, { key, mime, bytes }: MediaFileUrl) {
+async function storeFile(c: Context<ApiEnv>, bucket: R2Bucket, { key, mime, bytes, expiresAt }: OpenedFileUrl) {
   const { body, headers } = c.req.raw;
   if (!body || headers.get("Content-Type") !== mime || headers.get("Content-Length") !== String(bytes)) return c.body(null, 403);
   const limited = await c.env.MEDIA_UPLOAD_LIMIT?.limit({ key });
@@ -78,6 +79,10 @@ async function storeFile(c: Context<ApiEnv>, bucket: R2Bucket, { key, mime, byte
     const stored = await bucket.put(key, body, {
       onlyIf: { etagDoesNotMatch: "*" }, httpMetadata: { contentType: mime, cacheControl: PRIVATE_CACHE_CONTROL },
     });
+    if (stored && Date.now() > expiresAt + uploadGrace) {
+      await bucket.delete([key]);
+      return c.body(null, 403);
+    }
     return c.body(null, stored ? 200 : 412);
   } catch {
     return c.body(null, 503); // The bytes may be stored; both clients then ask to recover.

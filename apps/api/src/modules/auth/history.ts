@@ -139,7 +139,7 @@ function deletions(access: SessionAccess, group: HistoryGroup, guard: CommandSta
     ];
     case "notices": return [run("DELETE FROM notifications WHERE id")];
     case "posts": return [run("DELETE FROM market_listings WHERE id")];
-    // The minute's retention sweep removes the files; the rows are what lets it retry a failed removal.
+    // The retention sweep removes the files; the rows are what lets it retry a failed removal.
     case "uploads": return [run(`UPDATE attachments SET delete_after = ${at} WHERE id`)];
     case "availability": return [run(`DELETE FROM availability_intervals AS a WHERE NOT EXISTS (SELECT 1 FROM availability_intervals part
       WHERE part.membership_id = a.membership_id AND part.week_day_or_date = a.week_day_or_date AND part.source = 'worker'

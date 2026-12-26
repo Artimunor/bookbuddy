@@ -422,7 +422,7 @@ test("the retention sweep removes the files of deleted uploads and no other", as
   const seen = await f.history("claire");
   await data(await f.erase("claire", await f.code("claire"), seen, ["uploads"]), deleteHistoryRoute.output);
   const removed: string[] = [];
-  await sweepMediaRetention({ DB: f.db, EVIDENCE: { delete: async (keys: string[]) => { removed.push(...keys); } } } as unknown as Bindings, now);
+  await sweepMediaRetention({ DB: f.db, EVIDENCE: { delete: async (keys: string[]) => { removed.push(...keys); } } } as unknown as Bindings, now + 60 * minute);
   expect(removed).toEqual(["claire-loose"]);
 });
 

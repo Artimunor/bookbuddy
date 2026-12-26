@@ -4,11 +4,11 @@ import type { Bindings } from "../../bindings";
 import { PRIVATE_CACHE_CONTROL } from "../../config";
 import type { RequestScope } from "../../db/scope";
 import type { SessionAccess } from "../auth/session";
+import { uploadLifetime } from "./deadlines";
 import type { FileSigner } from "./file-url";
 import { claim, reserve, saveResults, stageAccess } from "./storage";
 import type { AttachmentRow, GrantInput, MediaResult, RecoverInput, SettleInput } from "./storage";
 
-const uploadLifetime = 10 * 60_000;
 export const readLifetime = 5 * 60_000;
 
 type Grant = RouteResponse<typeof createMediaGrantsRoute.output>["grants"][number];

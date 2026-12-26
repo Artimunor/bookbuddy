@@ -411,7 +411,7 @@ test("the requester withdraws an unclaimed request once: its offers and files ar
       (SELECT count(*) FROM notifications WHERE event_key = 'job_request_offered:' || ?1 AND read_at IS NULL) AS unread`)
       .bind(open.jobId).first()).toEqual({ open: 0, files: 0, deleteAfter: friday, unread: 0 });
     const deleted: string[] = [];
-    await sweepMediaRetention({ DB: f.db, EVIDENCE: { delete: async (keys: string[]) => { deleted.push(...keys); } } as unknown as R2Bucket }, friday);
+    await sweepMediaRetention({ DB: f.db, EVIDENCE: { delete: async (keys: string[]) => { deleted.push(...keys); } } as unknown as R2Bucket }, friday + hour);
     expect(await f.db.prepare("SELECT state FROM attachments WHERE id = 'photo'").first("state")).toBe("expired");
     expect(deleted).toHaveLength(1);
     expect(await translated()).toEqual([{ subject_id: taken.jobId }]);
