@@ -12,12 +12,13 @@ type Drop = (id: string, notice: "removed" | "unavailable") => void;
 type ListingProps = {
   view: Pick<MemberView, "t" | "dates" | "countries">;
   listing: MarketListing;
+  market?: MarketQuery["market"];
   onSelect: (action: Selection["action"]) => void;
 };
 
-export function MemberListingCard({ view, listing, onSelect }: ListingProps) {
+export function MemberListingCard({ view, listing, market, onSelect }: ListingProps) {
   const { t } = view;
-  return <ListingCard view={view} listing={listing} name={listing.displayName} hidden={!listing.visible}>
+  return <ListingCard view={view} listing={listing} name={listing.displayName} hidden={!listing.visible} market={market}>
     {titleId => <>
       {listing.visible && <Button variant="secondary" aria-describedby={titleId} onClick={() => onSelect("contact")}>
         <Glyph name="message" />{t("shared.market.contact")}
@@ -64,7 +65,7 @@ function ContactDialog({ view, listing, onClose, drop }: ContactProps) {
         <a className="bb-button bb-button--primary" href={emailLink(contact.replyEmail)}>{t("shared.market.sendEmail")}</a>
       </> : contact === "limited" ? <StatusBanner title={t("shared.market.contactLimited")} tone="attention" announce="assertive" />
       : contact === "failed" ? <StatusBanner title={t("shared.market.contactError")} tone="critical" announce="assertive" action={
-        <Button onClick={() => setContact("loading")}>{t("shared.action.retry")}</Button>
+        <Button variant="secondary" onClick={() => setContact("loading")}>{t("shared.action.retry")}</Button>
       } /> : <LoadingState label={t("shared.market.loading")} />}
     </div>
   </Dialog>;
@@ -87,7 +88,7 @@ export function MemberFeed({ view, query, onNotice }: FeedProps) {
   }, [onNotice, selection]);
   return <>
     <Feed view={view} query={query} load={view.client.listMarketListings} onUnauthenticated={markUnauthenticated}>
-      {(listing, drop) => <MemberListingCard view={view} listing={listing} onSelect={action => setSelection({ action, listing, drop })} />}
+      {(listing, drop) => <MemberListingCard view={view} listing={listing} market={query.market} onSelect={action => setSelection({ action, listing, drop })} />}
     </Feed>
     {selection?.action === "contact" && <ContactDialog key={selection.listing.id} view={view} listing={selection.listing} onClose={() => setSelection(undefined)} drop={drop} />}
     {selection?.action === "remove" && <RemoveDialog view={view} listing={selection.listing} onClose={() => setSelection(undefined)}

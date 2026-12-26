@@ -42,7 +42,7 @@ export function countryChoices(countries: Intl.DisplayNames) {
 export function LocationFields(props: LocationProps) {
   const { view: { countries, t }, area, place, onChange, invalid } = props;
   const options = useMemo(() => countryChoices(countries), [countries]);
-  return <div className="grid min-w-0 gap-3 sm:grid-cols-2 [&_.bb-field]:min-w-0">
+  return <div className="market-location">
     <Picker label={t("shared.market.country")} name="countryCode" invalid={invalid === "countryCode"}
       placeholder={t("shared.market.chooseCountry")} value={place.countryCode} options={options}
       search={{ label: t("shared.market.findCountry"), empty: t("shared.market.noMatches"), find: query => matchingPlaces(options, query) }}
@@ -92,7 +92,7 @@ function CountryFields({ view, area, place, onChange, invalid }: LocationProps) 
     };
   }, [client, locations, countryCode, data]);
 
-  if (data === null) return <div className="sm:col-span-2">
+  if (data === null) return <div className="col-span-full">
     <StatusBanner title={t("shared.market.locationsError")} tone="critical" announce="assertive" action={
       <Button variant="secondary" onClick={() => setData(undefined)}>{t("shared.action.retry")}</Button>
     } />
@@ -132,7 +132,7 @@ function CityField({ t, data, place, onChange, invalid }: Pick<LocationProps, "p
 
 export function LocationCredit({ t }: Pick<MarketView, "t">) {
   const { sourceUrl, licenseUrl, date } = marketGeoAttribution;
-  return <p className="text-caption text-muted">
+  return <p className="market-credit">
     <a href={sourceUrl} target="_blank" rel="noreferrer">{t("shared.market.geoCredit", { date })}</a>
     {" · "}<a href={licenseUrl} target="_blank" rel="noreferrer">{t("shared.market.geoLicense")}</a>
   </p>;

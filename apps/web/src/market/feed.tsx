@@ -1,7 +1,7 @@
 import type { ApiResult, RequestOptions } from "@plannearby/api-client";
 import type { MarketQuery, PublicMarketList, PublicMarketListing } from "@plannearby/api-contract";
 import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
-import { Badge, Button, Card, Glyph, StatusBanner } from "../ui";
+import { Badge, Button, EmptyState, ErrorState, Glyph, LoadingState } from "../ui";
 import type { MarketView } from "./model";
 
 type ListingProps = {
@@ -9,39 +9,40 @@ type ListingProps = {
   listing: PublicMarketListing;
   name?: string;
   hidden?: boolean;
+  /** The list it stands in; in a list of work ads the kind would only repeat the tab. */
+  market?: MarketQuery["market"];
   children?: (titleId: string) => ReactNode;
 };
 
-export function ListingCard({ view, listing, name, hidden, children }: ListingProps) {
+export function ListingCard({ view, listing, name, hidden, market, children }: ListingProps) {
   const { t, countries, dates } = view;
   const { kind, location, distanceMeters, description } = listing;
   const titleId = useId();
   const label = kind === "work" ? t("shared.market.work") : kind === "team" ? t("shared.market.team") : t("shared.market.individual");
   const address = [location.cityName, location.regionName, countries.of(location.countryCode) ?? location.countryCode].filter(Boolean).join(" · ");
   const descriptionText = <p className="whitespace-pre-line" dir="auto">{description}</p>;
-  return <article className="bb-card" aria-labelledby={titleId}>
-    <div className="flex flex-wrap items-center gap-2">
-      <Badge label={label} glyph={kind === "work" ? "decision" : "crew"} tone={kind === "work" ? "info" : "neutral"} />
-      {hidden && <Badge label={t("shared.market.hidden")} tone="attention" />}
-      <time className="ms-auto text-caption text-muted" dateTime={new Date(listing.publishedAt).toISOString()}>
-        {dates.format(listing.publishedAt)}
-      </time>
+  return <article className="bb-card market-ad" aria-labelledby={titleId}>
+    <div className="market-ad-copy">
+      <div className="market-ad-head">
+        <h2 className="text-section-title" id={titleId} dir="auto">{listing.service}</h2>
+        <time dateTime={new Date(listing.publishedAt).toISOString()}>{dates.format(listing.publishedAt)}</time>
+      </div>
+      {(name || market !== "work" || hidden) && <div className="market-ad-who">
+        {name && <span className="text-label" dir="auto">{name}</span>}
+        {market !== "work" && <Badge label={label} glyph={kind === "work" ? "decision" : "crew"} tone={kind === "work" ? "info" : "neutral"} />}
+        {hidden && <Badge label={t("shared.market.hidden")} tone="attention" />}
+      </div>}
+      <p className="market-ad-where"><Glyph name="pin" /><span><bdi>{address}</bdi>
+        {distanceMeters !== null && <> · {t("shared.market.distance", { km: Math.round(distanceMeters) / 1000 })}</>}
+      </span></p>
+      {description.length > 240 || /^(?:[^\n]*\n){3}/.test(description) ? <details className="group">
+        <summary className="cursor-pointer text-supporting">
+          <span className="underline underline-offset-4">{t("shared.market.description")}</span>
+          <span dir="auto" className="mt-1 line-clamp-2 text-body group-open:hidden">{description}</span>
+        </summary>
+        {descriptionText}
+      </details> : descriptionText}
     </div>
-    <div>
-      <h2 className="text-section-title" id={titleId} dir="auto">{listing.service}</h2>
-      {name && <p className="mt-1 text-label" dir="auto">{name}</p>}
-      <p className="mt-1 flex items-center gap-2 text-supporting text-muted"><Glyph name="pin" /><bdi>{address}</bdi></p>
-      {distanceMeters !== null && <p className="mt-1 text-supporting text-muted">
-        {t("shared.market.distance", { km: Math.round(distanceMeters) / 1000 })}
-      </p>}
-    </div>
-    {description.length > 240 || /^(?:[^\n]*\n){3}/.test(description) ? <details className="group">
-      <summary className="cursor-pointer text-supporting">
-        <span className="underline underline-offset-4">{t("shared.market.description")}</span>
-        <span dir="auto" className="mt-1 line-clamp-2 text-body group-open:hidden">{description}</span>
-      </summary>
-      {descriptionText}
-    </details> : descriptionText}
     {children && <div className="bb-card-footer">{children(titleId)}</div>}
   </article>;
 }
@@ -84,15 +85,15 @@ export function Feed<Query extends MarketQuery, Item extends PublicMarketListing
   }, []);
   const cursor = page?.page.cursor;
   return <>
-    {page && (page.items.length ? <ul className="space-y-4">
+    {page && (page.items.length ? <ul className="market-ads">
       {page.items.map(listing => <li key={listing.id}>
-        {children ? children(listing, drop) : <ListingCard view={view} listing={listing} />}
+        {children ? children(listing, drop) : <ListingCard view={view} listing={listing} market={query.market} />}
       </li>)}
-    </ul> : !cursor && <Card><p role="status">{query.market === "mine" ? t("shared.market.emptyMine") : t("shared.market.empty")}</p></Card>)}
-    {failed && request ? <StatusBanner title={t("shared.market.loadError")} announce="assertive" tone="critical" action={
-      <Button variant="secondary" onClick={() => { setFailed(false); setRequest({ ...request }); }}>{t("shared.action.retry")}</Button>
-    } /> : cursor ? <Button variant="secondary" pending={!!request} onClick={() => setRequest({ ...query, cursor })}>
-      {t("shared.market.more")}
-    </Button> : request && <p role="status">{t("shared.market.loading")}</p>}
+    </ul> : !cursor && <div role="status"><EmptyState glyph={query.market === "work" ? "decision" : "crew"}
+      title={query.market === "mine" ? t("shared.market.emptyMine") : t("shared.market.empty")} /></div>)}
+    {failed && request ? <ErrorState title={t("shared.market.loadError")} retryLabel={t("shared.action.retry")}
+      onRetry={() => { setFailed(false); setRequest({ ...request }); }} />
+      : cursor ? <div><Button variant="secondary" pending={!!request} onClick={() => setRequest({ ...query, cursor })}>{t("shared.market.more")}</Button></div>
+        : request && <LoadingState shape="list" label={t("shared.market.loading")} />}
   </>;
 }
