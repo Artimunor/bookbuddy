@@ -37,6 +37,25 @@ export const enabledLocales = Object.freeze((Object.keys(config.enabledLocales) 
   });
 }));
 
+const languageNames = new Map<string, Intl.DisplayNames>();
+
+/** Undefined when the language cannot be named: no Intl.DisplayNames, or a tag it does not know or accept. */
+export function languageName(tag: string, uiLocale: string): string | undefined {
+  if (typeof Intl.DisplayNames !== "function") return;
+  try {
+    let names = languageNames.get(uiLocale);
+    if (!names) {
+      // "standard" names de-CH by language and country instead of "Swiss High German".
+      names = new Intl.DisplayNames(uiLocale, { type: "language", languageDisplay: "standard", fallback: "none" });
+      languageNames.set(uiLocale, names);
+    }
+    // European Portuguese is just "Portuguese" to readers in Europe.
+    return names.of(tag.toLowerCase() === "pt-pt" ? "pt" : tag);
+  } catch {
+    return undefined;
+  }
+}
+
 export function resolveLocale(requested: readonly string[]): LocaleTag {
   for (const request of requested) {
     let tag: string | undefined;

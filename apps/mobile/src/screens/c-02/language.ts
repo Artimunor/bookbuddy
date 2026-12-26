@@ -1,12 +1,7 @@
-import { enabledLocales } from "@plannearby/i18n/locales";
+import { enabledLocales, languageName } from "@plannearby/i18n/locales";
 
 export function originalLanguageName(language: string, uiLocale: string): string | undefined {
-  if (!language.trim() || typeof Intl.DisplayNames !== "function") return;
-  try {
-    return new Intl.DisplayNames(uiLocale, { type: "language", fallback: "none" }).of(language.trim());
-  } catch {
-    return undefined;
-  }
+  return languageName(language.trim(), uiLocale);
 }
 
 // Reading languages the account settings offer that no UI catalog covers.

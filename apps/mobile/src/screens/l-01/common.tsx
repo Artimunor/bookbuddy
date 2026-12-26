@@ -1,4 +1,5 @@
 import type { CustomerSessionDetail, SessionHoldProjection } from "@plannearby/api-contract";
+import { languageName } from "@plannearby/i18n/locales";
 import { useRouter, type Href } from "expo-router";
 import type { ReactNode } from "react";
 import { View } from "react-native";
@@ -56,8 +57,7 @@ export function useSessionDisplay(viewerZone?: string) {
       return new Intl.DateTimeFormat(locale, { weekday: "short", month: "short", day: "numeric", timeZone: zone }).format(at);
     },
     language(tag: string) {
-      try { return new Intl.DisplayNames(locale, { type: "language" }).of(tag) ?? tag; }
-      catch { return tag; }
+      return languageName(tag, locale) ?? tag;
     },
     price(price: Agreement["version"]["price"]) {
       const amount = format.money(price.unitMinor, price.currency);

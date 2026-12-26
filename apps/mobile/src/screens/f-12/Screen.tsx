@@ -1,4 +1,5 @@
 import { confirmCoverRoute, getCoverRoute, type ForemanCover } from "@plannearby/api-contract";
+import { languageName } from "@plannearby/i18n/locales";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
@@ -49,10 +50,7 @@ export function ConfirmCoverView({ data, status, outcome, commandState = "idle",
   const validUntil = held?.fit.eligibility.validUntil;
   const eligibilityDate = validUntil != null && siteZone ? new Intl.DateTimeFormat(locale, { timeZone: siteZone, year: "numeric", month: "short", day: "numeric" }).format(validUntil) : null;
   let language = t("mobile.foremanHome.unknownLanguage");
-  if (data && typeof Intl.DisplayNames === "function") {
-    try { language = new Intl.DisplayNames(locale, { type: "language", fallback: "none" }).of(data.shift.briefingLanguage) ?? language; }
-    catch { /* Leave the catalog fallback on unrecognised tags. */ }
-  }
+  if (data) language = languageName(data.shift.briefingLanguage, locale) ?? language;
   const context = status === "offline" && !invalid && !completed ? t("mobile.cover.connectConfirm") : ready ? t("mobile.cover.travel") : undefined;
   return <><Screen title={t("mobile.cover.title")} subtitle={data ? `${data.shift.reference} · ${data.shift.task}` : undefined}><></></Screen>
     <Sheet visible title={t("mobile.cover.confirmTitle")} subtitle={subtitle} closeLabel={t("mobile.cover.close")} onClose={onClose} dock={<Dock primary={

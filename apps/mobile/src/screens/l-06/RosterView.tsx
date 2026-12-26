@@ -1,4 +1,5 @@
 import type { BusinessPeople, ProviderSessionDetail, ProviderSessionRoster } from "@plannearby/api-contract";
+import { languageName } from "@plannearby/i18n/locales";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import type { RemoteStatus } from "../../api";
@@ -57,10 +58,7 @@ export function RosterView({ detail, roster, slot, role, status, busy, checking,
   const stamp = (at: number) => format.siteTime(at, zone);
   const absolute = (at: number) => format.lines(at, zone)?.site ?? zone;
   const time = (at: number) => { const value = stamp(at); return value.kind === "available" ? value.site.time : zone; };
-  const language = (tag: string) => {
-    try { return new Intl.DisplayNames(locale, { type: "language" }).of(tag) ?? tag; }
-    catch { return tag; }
-  };
+  const language = (tag: string) => languageName(tag, locale) ?? tag;
   const title = detail?.actions.publish ? t("mobile.sessionSetup.title") : t("mobile.sessionSetup.roster");
   const navigation = { kind: "back" as const, label: t("shared.action.back"), onPress: onBack };
   const allowed = status === "ready" && !busy;

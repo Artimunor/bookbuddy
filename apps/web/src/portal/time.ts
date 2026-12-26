@@ -1,5 +1,5 @@
 import { formatSiteDateTime, formatTwoClock, formatZoneName, type ClockParts } from "@plannearby/domain";
-import { resolveLocale } from "@plannearby/i18n/locales";
+import { languageName, resolveLocale } from "@plannearby/i18n/locales";
 import { createWebTranslator } from "@plannearby/i18n/web";
 
 const regions: Record<string, string> = {
@@ -9,26 +9,21 @@ const regions: Record<string, string> = {
 };
 
 const regionNames = new Map<string, Intl.DisplayNames | null>();
-const languageNames = new Map<string, Intl.DisplayNames | null>();
 
-function getDisplayNames(cache: Map<string, Intl.DisplayNames | null>, locale: string, type: "region" | "language"): Intl.DisplayNames | null {
-  const existing = cache.get(locale);
+function getRegionNames(locale: string): Intl.DisplayNames | null {
+  const existing = regionNames.get(locale);
   if (existing !== undefined) return existing;
   let created: Intl.DisplayNames | null = null;
   if (typeof Intl.DisplayNames === "function") {
-    try { created = new Intl.DisplayNames(locale, { type }); } catch { created = null; }
+    try { created = new Intl.DisplayNames(locale, { type: "region" }); } catch { created = null; }
   }
-  cache.set(locale, created);
+  regionNames.set(locale, created);
   return created;
 }
 
 export function languageLabel(tag: string | null | undefined, locale: string): string {
   if (!tag) return "";
-  try {
-    return getDisplayNames(languageNames, locale, "language")?.of(tag) ?? tag;
-  } catch {
-    return tag;
-  }
+  return languageName(tag, locale) ?? tag;
 }
 
 export function zoneLabel(zone: string | null | undefined, parts: ClockParts, locale: string): string {
@@ -39,7 +34,7 @@ export function zoneLabel(zone: string | null | undefined, parts: ClockParts, lo
 export function siteZoneLabel(zone: string | null | undefined, locale: string, name?: string | null): string {
   const region = zone ? regions[zone] : undefined;
   if (region) {
-    const country = getDisplayNames(regionNames, locale, "region")?.of(region);
+    const country = getRegionNames(locale)?.of(region);
     if (country) return createWebTranslator(resolveLocale([locale])).t("shared.time.siteZone", { country, region });
   }
   return (name === undefined ? formatZoneName(Date.now(), zone, locale) : name) ?? "";
