@@ -237,7 +237,8 @@ test("before a claim a seat sees the request text, files and a rounded position,
       .toEqual([{ id: "photo", retention_class: "ordinary" }, { id: "voice", retention_class: "ordinary" }]);
 
     const customer = resultSchema(getJobRoute.output).parse((await f.call(`/jobs/${jobId}`, "customer")).body);
-    expect(customer).toMatchObject({ ok: true, data: { job: { attachmentIds: ["photo", "voice"] } } });
+    expect(customer).toMatchObject({ ok: true, data: { job: { attachmentIds: ["photo", "voice"],
+      requestMedia: [{ attachmentId: "photo", kind: "photo" }, { attachmentId: "voice", kind: "voice" }] } } });
     const detail = resultSchema(getOpenRequestRoute.output).parse((await f.call(`/requests/${jobId}`, "rival")).body);
     expect(detail).toMatchObject({ ok: true, data: { audience: "foreman", job: {
       view: "open", siteZone: "Europe/Lisbon", approximatePin: { latitude: 40.42, longitude: -3.7 },
@@ -307,6 +308,7 @@ test("before a claim the customer's list, home and detail show the request waiti
     expect((await f.call("/jobs", "other")).body).toMatchObject({ data: { items: [waiting] } });
     const shared = await f.call(`/jobs/${jobId}`, "other");
     expect(shared.body).toMatchObject({ data: { job: { ...waiting, requestText: null } } });
+    expect(shared.body).not.toHaveProperty("data.job.requestMedia");
     expect(JSON.stringify(shared.body)).not.toContain(requestPayload.originalText.trim());
 
     expect((await f.call(`/requests/${jobId}/claim`, "rival", command("claim"))).status).toBe(200);

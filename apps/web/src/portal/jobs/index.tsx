@@ -7,6 +7,7 @@ import { Dotted } from "../now/header";
 import { useArrivalExpired } from "../live/arrival";
 import { jobHomeVisitLinks, liveVisitPath } from "../live/navigation";
 import { VisitSummaryCard } from "../live/summary";
+import { AttachmentThumb } from "../media";
 import { takeChecked } from "../notifications/handoff";
 import { usePendingOperation } from "../session/pending-operation";
 import { PendingReceiptNotice } from "../session/pending-receipt";
@@ -232,7 +233,10 @@ export function JobHome() {
       {rows.length > 0 && <div className="amount-rows"><Section title={t("web.portal.hub.records")}><RowList>
         {rows.map((row) => <RecordLine key={row.kind === "case" ? row.item.caseId : row.kind} row={row} locale={locale} t={t} />)}
       </RowList></Section></div>}
-      {job.requestText && <Section title={t("web.portal.hub.request")}><RequestText {...job.requestText} /></Section>}
+      {(job.requestText || !!job.requestMedia?.length) && <Section title={t("web.portal.hub.request")}>
+        {job.requestText && <RequestText {...job.requestText} />}
+        <AttachmentThumb caller="request" parentScopeId={job.jobId} attachments={(job.requestMedia ?? []).map(({ attachmentId, kind }) => ({ attachmentId, available: true, photo: kind === "photo" }))} />
+      </Section>}
     </>}
   </Frame>;
 }

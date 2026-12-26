@@ -243,6 +243,7 @@ export const jobRatingStateSchema = z.enum(["open", "submitted"]);
 const siteAddress = displayText.nullable().optional();
 // Only the requester sees their own words again; language is null when the request recorded none.
 export const jobRequestTextSchema = z.object({ text: displayText, language: localeTagSchema.nullable() });
+const jobRequestMedia = z.array(z.object({ attachmentId: attachmentIdSchema, kind: z.enum(["photo", "voice"]) })).max(10);
 
 const customerLiveState = customerLiveVisitSchema.shape.live.shape;
 const customerJobVisit = z.strictObject({
@@ -270,6 +271,7 @@ export const jobDetailSchema = z.discriminatedUnion("audience", [
       cases: z.array(jobCaseSummarySchema).max(20).optional(),
       rating: jobRatingStateSchema.nullable().optional(),
       requestText: jobRequestTextSchema.nullable().optional(),
+      requestMedia: jobRequestMedia.optional(),
       canReport: z.boolean().optional(),
       siteAddress,
       history: historyPage,

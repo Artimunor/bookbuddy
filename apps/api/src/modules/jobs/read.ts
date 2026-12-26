@@ -286,12 +286,14 @@ function jobPacket(mode: ReadMode, linked = false): string {
       SELECT 1 FROM bills bill WHERE ${effectiveBill} AND NOT ${paymentRecorded}) ELSE 0 END` : ""}
     ${mode === "list" || mode === "whole" ? `, 'readyToBill', j.ready_bill_completion_id IS NOT NULL` : ""}
     ${mode === "list" || mode === "whole" ? `, 'providerInvoice', json(CASE WHEN s.role = 'provider_admin' THEN ${providerInvoice} END)` : ""}
-    ${mode === "whole" ? `, 'attachmentIds', json(CASE WHEN s.role = 'customer' THEN (
-      SELECT json_group_array(attachment_id) FROM (SELECT attachment_id FROM (
-        SELECT link.attachment_id FROM request_attachments link JOIN attachments a ON a.id = link.attachment_id
+    ${mode === "whole" ? `, 'isRequester', s.role = 'customer' AND j.requester_id = s.account_id,
+      'media', json(CASE WHEN s.role = 'customer' THEN (
+      SELECT json_group_array(json_object('attachmentId', attachment_id, 'kind', kind)) FROM (SELECT attachment_id, kind FROM (
+        SELECT link.attachment_id, iif(a.duration_ms IS NULL, 'photo', 'voice') AS kind FROM request_attachments link JOIN attachments a ON a.id = link.attachment_id
         WHERE link.job_id = j.id AND ${readyAttachmentSql("a")}
         UNION ALL
-        SELECT link.attachment_id FROM open_request_attachments link JOIN attachments a ON a.id = link.attachment_id
+        SELECT link.attachment_id, iif(a.duration_ms IS NULL, 'photo', 'voice') FROM open_request_attachments link
+          JOIN attachments a ON a.id = link.attachment_id
         WHERE link.request_id = j.id AND ${readyAttachmentSql("a")}
       ) ORDER BY attachment_id)) END),
       'crew', json(CASE WHEN s.role = 'customer' AND j.state <> 'cancelled' THEN ${customerCrew} END),
@@ -683,7 +685,7 @@ interface Job extends Heading, JourneyRow {
   change: (Published & { state: ChangeVersionState }) | null; proposal: Proposed | null;
   approver: string | null; writeQuote: number; openChange: number; today?: DetailedVisit[];
   crewGap?: number; openProblem?: number; unpaidBill?: number;
-  attachmentIds?: string[] | null;
+  isRequester?: number; media?: { attachmentId: string; kind: "photo" | "voice" }[] | null;
   crew?: { leadName: string | null; count: number } | null; cancellation?: Stamp | null;
   signOff?: { completionId: string; submittedAt: number; by: string | null } | null;
   customerBill?: { billId: string; minor: number; issuedAt: number; dueAt: number; status: BillPaymentStatus } | null;
@@ -973,7 +975,8 @@ export function projectJob(rows: ReadRows, view: View, now: number, exactVisit =
       return { audience, job: { ...customerCard(job, now), view, revision: job.revision, hasTodayView: !!today,
         ...(today?.opening ? { todayVisitId: today.visitId, ...trip } : {}), ...otherLiveVisits,
         ...(today?.opening?.summary ? { visit: { visitId: today.visitId, ...today.opening.summary } } : {}),
-        attachmentIds: job.attachmentIds ?? [],
+        attachmentIds: job.media?.map(({ attachmentId }) => attachmentId) ?? [],
+        ...(job.isRequester && job.media ? { requestMedia: job.media } : {}),
         quote: quote && { versionId: quote.versionId, version: quote.version, state: quote.state, total: { minor: quote.minor, currency: "EUR" },
           sent: { at: quote.issuedAt, by: quote.by }, approved: quote.approved ?? null },
         change: change && { versionId: change.versionId, state: change.state, delta: { minor: change.minor, currency: "EUR" } },
