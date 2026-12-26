@@ -1,5 +1,5 @@
 import { native } from "@plannearby/design-tokens";
-import { useContext, useEffect, useId, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from "react";
+import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from "react";
 import { AccessibilityInfo, Keyboard, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBeaconTheme } from "../theme";
@@ -18,7 +18,11 @@ export type OverlayProps = {
   returnFocusRef?: RefObject<ComponentRef<typeof View> | null>;
 };
 
-export type SheetProps = OverlayProps & { dock?: ReactNode };
+export type SheetProps = OverlayProps & {
+  dock?: ReactNode;
+  /** The control to open at, in place of the title: scrolled into view and focused. The title row then stays above the scrolling content. */
+  initialRef?: RefObject<ComponentRef<typeof View> | null>;
+};
 
 export function Sheet({ dock, ...props }: SheetProps) {
   return <Overlay {...props} kind="sheet" footer={dock} />;
@@ -53,7 +57,7 @@ export function Dialog({ cancel, confirm, actionOrder = "cancel-first", ...props
   );
 }
 
-function Overlay({ visible, title, subtitle, closeLabel, onClose, children, returnFocusRef, kind, footer }: Omit<OverlayProps, "closeLabel"> & {
+function Overlay({ visible, title, subtitle, closeLabel, onClose, children, returnFocusRef, initialRef, kind, footer }: Omit<SheetProps, "closeLabel" | "dock"> & {
   closeLabel?: string;
   kind: "sheet" | "dialog";
   footer?: ReactNode;
@@ -68,7 +72,10 @@ function Overlay({ visible, title, subtitle, closeLabel, onClose, children, retu
   const insets = useSafeAreaInsets();
   const titleId = useId();
   const titleRef = useRef<ComponentRef<typeof View>>(null);
+  const contentRef = useRef<ComponentRef<typeof View>>(null);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const wasVisible = useRef(false);
+  const [shows, setShows] = useState(0);
   const focusTrigger = () => {
     if (returnFocusRef?.current) AccessibilityInfo.sendAccessibilityEvent(returnFocusRef.current, "focus");
   };
@@ -85,6 +92,27 @@ function Overlay({ visible, title, subtitle, closeLabel, onClose, children, retu
     }
   }, [returnFocusRef, visible]);
 
+  // Before the paint that shows the sheet, so its content never jumps.
+  useLayoutEffect(() => {
+    const control = initialRef?.current, content = contentRef.current, scroller = scrollRef.current;
+    if (!shows || !control || !content || !scroller) return;
+    const row = control.getBoundingClientRect(), all = content.getBoundingClientRect();
+    // iOS scrolls past the end when told to.
+    const furthest = all.height - scroller.getBoundingClientRect().height;
+    scroller.scrollTo({ y: Math.max(0, Math.min(row.top - all.top - 2 * row.height, furthest)), animated: false });
+  }, [shows, initialRef]);
+
+  // Not in `onShow`: in a browser the sheet below still holds the focus then, and would take it back.
+  useEffect(() => {
+    if (!shows) return;
+    const control = initialRef?.current;
+    if (Platform.OS === "web") (control as { focus: (options: { preventScroll: boolean }) => void } | null | undefined)?.focus({ preventScroll: true });
+    else {
+      const target = control ?? titleRef.current;
+      if (target) AccessibilityInfo.sendAccessibilityEvent(target, "focus");
+    }
+  }, [shows, initialRef]);
+
   function requestClose() {
     if (Platform.OS !== "web" && Keyboard.isVisible()) {
       Keyboard.dismiss();
@@ -94,6 +122,20 @@ function Overlay({ visible, title, subtitle, closeLabel, onClose, children, retu
   }
 
   const sheet = kind === "sheet";
+  const heading = (
+    <View style={{ paddingHorizontal: space.contentInset, paddingTop: space.grid[3], paddingBottom: space.grid[4], gap: space.grid[3] }}>
+      {sheet && <View style={[styles.handle, { backgroundColor: color.separator, borderRadius: radius.pill }]} />}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: space.grid[2] }}>
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <View ref={titleRef} accessible accessibilityRole="header" accessibilityLabel={title} nativeID={titleId}>
+            <Copy variant="sectionTitle">{title}</Copy>
+          </View>
+          {!!subtitle && <Copy variant="supporting" style={{ color: color.muted }}>{subtitle}</Copy>}
+        </View>
+        {!!closeLabel && <Button label={closeLabel} onPress={onClose} variant="neutral" glyph="close" iconOnly />}
+      </View>
+    </View>
+  );
   return (
     <Modal
       visible={visible}
@@ -102,9 +144,7 @@ function Overlay({ visible, title, subtitle, closeLabel, onClose, children, retu
       {...(Platform.OS === "web" ? { "aria-labelledby": titleId } : undefined)}
       onRequestClose={requestClose}
       onDismiss={Platform.OS === "ios" ? focusTrigger : undefined}
-      onShow={() => {
-        if (Platform.OS !== "web" && titleRef.current) AccessibilityInfo.sendAccessibilityEvent(titleRef.current, "focus");
-      }}
+      onShow={() => setShows((count) => count + 1)}
     >
       <SafeAreaView edges={sheet ? ["top", "left", "right"] : undefined} style={[styles.fill, { backgroundColor: native.scrim[scheme] }]}>
         <KeyboardAvoidingView
@@ -122,22 +162,12 @@ function Overlay({ visible, title, subtitle, closeLabel, onClose, children, retu
               borderBottomEndRadius: sheet ? 0 : radius.sheetTop,
               borderColor: color.separator,
               borderWidth: 1,
-            }, !sheet && styles.dialog]}
+            }, !sheet && styles.dialog, !!initialRef && styles.picker, !!initialRef && height >= 640 && styles.partial]}
           >
-            <ScrollView style={styles.body} keyboardShouldPersistTaps="handled">
-              <View style={{ paddingHorizontal: space.contentInset, paddingTop: space.grid[3], paddingBottom: space.grid[4], gap: space.grid[3] }}>
-                {sheet && <View style={[styles.handle, { backgroundColor: color.separator, borderRadius: radius.pill }]} />}
-                <View style={{ flexDirection: "row", alignItems: "center", gap: space.grid[2] }}>
-                  <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                    <View ref={titleRef} accessible accessibilityRole="header" accessibilityLabel={title} nativeID={titleId}>
-                      <Copy variant="sectionTitle">{title}</Copy>
-                    </View>
-                    {!!subtitle && <Copy variant="supporting" style={{ color: color.muted }}>{subtitle}</Copy>}
-                  </View>
-                  {!!closeLabel && <Button label={closeLabel} onPress={onClose} variant="neutral" glyph="close" iconOnly />}
-                </View>
-              </View>
-              <View style={{ paddingHorizontal: space.contentInset, paddingBottom: space.contentInset, gap: controlMetrics(field).controlGap }}>
+            {initialRef && heading}
+            <ScrollView ref={scrollRef} style={styles.body} keyboardShouldPersistTaps="handled">
+              {!initialRef && heading}
+              <View ref={contentRef} style={{ paddingHorizontal: space.contentInset, paddingBottom: space.contentInset, gap: controlMetrics(field).controlGap }}>
                 {children}
               </View>
               {scrollFooter && measuredFooter}
@@ -157,6 +187,9 @@ const styles = StyleSheet.create({
   sheetPosition: { justifyContent: "flex-end", alignItems: "stretch" },
   dialogPosition: { justifyContent: "center", alignItems: "center" },
   panel: { maxHeight: "100%", flexShrink: 1 },
+  picker: { width: "100%", maxWidth: 460, alignSelf: "center" },
+  // The dimmed screen stays in view above a long list, which otherwise reads as another screen.
+  partial: { maxHeight: "85%" },
   dialog: { width: "100%", maxWidth: 480, overflow: "hidden" },
   handle: { height: 4, width: 38, alignSelf: "center" },
   body: { flexGrow: 0, flexShrink: 1 },

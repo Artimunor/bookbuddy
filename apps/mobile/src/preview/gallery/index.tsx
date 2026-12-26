@@ -3,9 +3,10 @@ import { useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import {
-  Badge, BookingCard, Button, Card, CodeField, Dialog, Dock, EmptyState, IdentityChip, ListRow,
-  NeedsYouCard, Screen, SegmentedControl, SettingsRow, Sheet, StatusBanner, SwitchRow, TextField, TwinCard,
+  Badge, BookingCard, Button, Card, CodeField, DateField, Dialog, Dock, EmptyState, IdentityChip, ListRow,
+  NeedsYouCard, Screen, SegmentedControl, SettingsRow, Sheet, StatusBanner, SwitchRow, TextField, TimeField, TwinCard,
 } from "../../ui/controls";
+import { dayTimes } from "../../ui/controls/calendar";
 import { BeaconThemeProvider, useBeaconTheme } from "../../ui/theme";
 import { LiveGallery } from "../../ui/live/Gallery";
 import { JobLine } from "../../ui/live/JobLine";
@@ -19,6 +20,10 @@ export default function PreviewGallery() {
     </SafeAreaProvider>
   );
 }
+
+// The day the clocks go back, with a saved time between two steps.
+const clockChange = "2026-10-25";
+const clockChangeTimes = dayTimes(clockChange, "Europe/Zurich");
 
 const modes = [
   { title: "Light", scheme: "light", field: false, description: "Botanical pine & daylight glow · standard controls" },
@@ -63,6 +68,8 @@ function ControlExamples({ title, description }: { title: string; description: s
   const [code, setCode] = useState("");
   const [preference, setPreference] = useState<"site" | "both">("site");
   const [updates, setUpdates] = useState(true);
+  const [date, setDate] = useState(clockChange);
+  const [time, setTime] = useState(Date.UTC(2026, 9, 25, 0, 37));
   const [arrivalNote, setArrivalNote] = useState("We’ll be there between 09:10 and 09:20.");
   const [sheet, setSheet] = useState<"booking" | "identity" | "notifications" | null>(null);
   const [dialog, setDialog] = useState(false);
@@ -143,6 +150,9 @@ function ControlExamples({ title, description }: { title: string; description: s
           error={email && !email.includes("@") ? "Enter an email address with an @ sign." : undefined}
         />
         <CodeField label="Six-digit code" value={code} onChangeText={setCode} placeholder="000000" helper="You can paste the whole code." />
+        <DateField label="Date" value={date} onChange={setDate} min="2026-10-20" today="2026-10-23" />
+        <TimeField label="Start time" value={time} onChange={setTime} times={clockChangeTimes} date={clockChange} zone="Europe/Zurich" />
+        <TimeField label="End time" value={null} onChange={setTime} times={[]} date={clockChange} zone="Europe/Zurich" readOnly />
         <SegmentedControl
           label="Visit time"
           options={[{ value: "site", label: "Site time" }, { value: "both", label: "Both clocks" }]}

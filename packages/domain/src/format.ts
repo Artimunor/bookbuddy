@@ -120,6 +120,11 @@ function formatSiteClock(
   };
 }
 
+/** The time of day alone, for a zone already known to be valid. */
+export function formatSiteTime(instantMs: number, siteZone: string, locale: string, options?: ClockFormatOptions): string {
+  return getClockFormatter(locale, siteZone, options?.showOffset ? "offsetTime" : "time").format(instantMs);
+}
+
 /** Missing or unrecognised site data is never interpreted in the device zone. */
 export function formatSiteDateTime(
   instantMs: number,
