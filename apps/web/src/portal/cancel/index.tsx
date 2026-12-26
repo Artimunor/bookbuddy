@@ -13,7 +13,7 @@ export function Cancel() {
   // Without this, cancelling the only booked visit would switch the page to an older one and hide the result.
   const opened = useRef<{ job: string; visit: string } | null>(null);
   const visit = currentVisit(data, search.get("visit") ?? (opened.current?.job === id ? opened.current.visit : null));
-  if (visit && opened.current?.job !== id) opened.current = { job: id, visit: visit.id };
+  if (visit && data?.job.id === id && opened.current?.job !== id) opened.current = { job: id, visit: visit.id };
   const [choice, setChoice] = useState<"reschedule" | "cancel">("reschedule"); const [dialog,setDialog] = useState(false);
   const command = usePendingOperation(`manage:${id}`, (p: Operation) => p.kind === "cancel" && p.bookedWindowId ? schedule.cancelVisit(p.visitId, {operationId:p.operationId, expectedRevision:p.expectedRevision, payload:{bookedWindowId:p.bookedWindowId}}) : schedule.requestVisitReschedule(p.visitId, {operationId:p.operationId, expectedRevision:p.expectedRevision, payload:{id:p.requestId,bookedWindowId:p.bookedWindowId}}), value => {setData(old => old ? {...old,visits:old.visits.map(v=>v.id===value.visit.id ? value.visit : v)} : old);setDialog(false);}, () => {void refresh();}, {
     onCommitted: () => { setData(null); setDialog(false); void refresh(); },

@@ -1,15 +1,20 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router";
-import { Button, Card, ChoiceGroup, Dialog, EmptyState, ErrorState, FactList, LoadingState, Row, RowList, StatusBanner, TwoClock } from "../../ui";
+import { Button, Card, ChoiceGroup, Dialog, EmptyState, ErrorState, FactList, Glyph, LoadingState, Row, RowList, StatusBanner, TwoClock } from "../../ui";
 import { jobTitle, Frame, money, PortalClock, usePortal, useTimes } from "../now/common";
 import "../quote/styles.css";
 import { usePendingOperation } from "../session/pending-operation";
 import { PendingReceiptNotice } from "../session/pending-receipt";
 import { currentVisit, useWindows } from "./common";
+import { visitOfWindow } from "./pick";
 
 export function Windows() {
   const { id = "" } = useParams(); const [search] = useSearchParams(); const { t, locale } = usePortal(); const times = useTimes();
-  const { data, setData, schedule, failed, refresh } = useWindows(id); const visit = currentVisit(data, search.get("visit"));
+  const { data, setData, schedule, failed, refresh } = useWindows(id);
+  // Once a window is confirmed its link no longer matches an offer, so the visit found first stays: the page must not jump to another one.
+  const opened = useRef<{ link: string; visit: string } | null>(null); const link = `${id}?${search}`;
+  const visit = currentVisit(data, search.get("visit") ?? (opened.current?.link === link ? opened.current.visit : visitOfWindow(data?.visits ?? [], search.get("window"))));
+  if (visit && data?.job.id === id && opened.current?.link !== link) opened.current = { link, visit: visit.id };
   const [selection, setSelection] = useState<string | null>(null); const [taken, setTaken] = useState(false); const [dialog, setDialog] = useState(false);
   const command = usePendingOperation(`window:${id}`, (p: { windowId: string; operationId: string; expectedRevision: number; approvedQuoteVersionId: string | null }) => schedule.confirmVisitWindow(p.windowId, { operationId: p.operationId, expectedRevision: p.expectedRevision, payload: { approvedQuoteVersionId: p.approvedQuoteVersionId } }), value => { setData(old => old ? { ...old, visits: old.visits.map(v => v.id === value.visit.id ? value.visit : v) } : old); setSelection(null); setDialog(false); }, code => { if (["CONFLICT", "STALE_REVISION", "NOT_FOUND"].includes(code)) { setTaken(true); setSelection(null); void refresh(); } }, {
     onCommitted: () => { setData(null); setSelection(null); setDialog(false); void refresh(); },
@@ -20,6 +25,9 @@ export function Windows() {
   const action = booked ? t("web.portal.schedule.acceptWindow") : t("web.portal.schedule.confirmWindow");
   const manage = `/portal/jobs/${encodeURIComponent(id)}/cancel${visit ? `?visit=${encodeURIComponent(visit.id)}` : ""}`;
   const proposed = windows.length > 0; const requested = visit?.rescheduleRequest?.state === "requested" ? visit.rescheduleRequest : null;
+  const chooseBy = (at: number) => t("web.portal.work.chooseBy", { time: times.text(at, data?.siteZone ?? null) });
+  // Windows sent together usually share one deadline, which then needs saying only once.
+  const deadline = windows[0] && windows.every(w => w.expiresAt === windows[0]!.expiresAt) ? windows[0].expiresAt : null;
   const facts = data && [
     ...(data.foremanName ? [{ label: t("web.portal.work.crew"), value: data.foremanName }] : []),
     ...(data.approvedQuote ? [{ label: t("web.portal.work.approvedQuote"), value: <>{t("web.portal.work.version", {version:data.approvedQuote.number})} · <bdi>{money(locale,data.approvedQuote.totalMinor,data.approvedQuote.currency)}</bdi></> }] : []),
@@ -49,7 +57,9 @@ export function Windows() {
         <ChoiceGroup label={t("web.portal.schedule.arriveWhen")} value={selection} disabled={busy} onValueChange={value => { setSelection(value); setTaken(false); }}
           options={[...windows].sort((a,b)=>a.startsAt-b.startsAt).map(w => ({
             value:w.id, disabled:!w.confirmationMode, label:<PortalClock at={w.startsAt} end={w.endsAt} zone={data.siteZone} />,
+            ...(deadline === null ? { detail: chooseBy(w.expiresAt) } : {}),
           }))} />
+        {deadline !== null && <p className="decision-check"><Glyph name="clock" />{chooseBy(deadline)}</p>}
         {booked && <p className="decision-line">{t("web.portal.schedule.keep")}</p>}
       </div>}
       {!proposed && !booked && <EmptyState glyph="calendar" title={t("web.portal.schedule.none")} />}
