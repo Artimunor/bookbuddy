@@ -1,10 +1,12 @@
 import { uuid } from "expo";
 import { Directory, File, Paths } from "expo-file-system";
 import { authenticateAsync, getEnrolledLevelAsync, SecurityLevel } from "expo-local-authentication";
-import { AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY, getItemAsync, setItemAsync } from "expo-secure-store";
+import { AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY } from "expo-secure-store";
 import { deleteDatabaseAsync, openDatabaseAsync } from "expo-sqlite";
 import { Platform } from "react-native";
 import { clearEphemeralStagedFiles, eraseStagedFile, listStagedFiles } from "../media/files.native";
+import { saveSecurely } from "../session/secure-items";
+import { secureItems } from "../session/storage.native";
 import { createMemoryExecutor } from "./memory";
 import { createRepositoryAccess } from "./open-policy";
 import { MobileRepository } from "./repository";
@@ -22,8 +24,8 @@ async function open(replaceUnreadable: boolean): Promise<MobileRepository> {
   const directory = new Directory(Paths.document, "PlanNearbyOffline");
   const path = decodeURIComponent(new URL(directory.uri).pathname);
   if (Platform.OS === "ios" && !new File(directory, ".no-backup").exists) throw new Error("Offline storage is not excluded from backup");
-  const keychain = { keychainAccessible: AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY };
-  let key = await getItemAsync(keyName, keychain);
+  const items = secureItems({ keychainAccessible: AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY });
+  let key = await items.get(keyName);
   if (key === null) {
     if (new File(directory, databaseName).exists) {
       if (!replaceUnreadable) throw new Error("Offline storage key is unavailable");
@@ -33,7 +35,7 @@ async function open(replaceUnreadable: boolean): Promise<MobileRepository> {
     const randomHex = [uuid.v4(), uuid.v4(), uuid.v4()].map((id) => id.replaceAll("-", ""))
       .map((hex) => hex.slice(0, 12) + hex.slice(13, 16) + hex.slice(17)).join("");
     key = randomHex.slice(0, 64);
-    await setItemAsync(keyName, key, keychain);
+    await saveSecurely(items, keyName, key);
   }
   if (!/^[0-9a-f]{64}$/.test(key)) throw new Error("Invalid offline storage key");
   const db = await openDatabaseAsync(databaseName, { useNewConnection: true }, path);
