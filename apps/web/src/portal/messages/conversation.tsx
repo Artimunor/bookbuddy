@@ -32,13 +32,14 @@ export const Conversation = memo(function Conversation({ page, sent, viewerName,
           <Glyph name={momentGlyph(update.kind)} />
           <span><strong>{momentLabel(t, update.kind)}</strong> · <TimeOfDay at={at} zone={zone} /></span>
         </li>)}</ul>
-        : <section key={block.messages[0]!.id} className="chat-run" data-own={block.author.own || undefined} aria-label={block.author.name}>
-          {!block.author.own && <p className="chat-author"><bdi>{block.author.name}</bdi></p>}
-          {block.messages.map(message => <article key={message.id} id={messageElementId(message.id)} className="chat-bubble">
-            <Body message={message} t={t} locale={locale} />
-            <p className="chat-time"><TimeOfDay at={message.at} zone={zone} />{message === last && message.author.own && <> · {t("web.portal.closeout.sent")}</>}</p>
-          </article>)}
-        </section>)}
+        : <article key={block.message.id} className="chat-message" data-own={block.message.author.own || undefined} data-first={block.first || undefined} data-last={block.last || undefined}
+          aria-label={block.message.author.name}>
+          {block.first && !block.message.author.own && <p className="chat-author"><bdi>{block.message.author.name}</bdi></p>}
+          <div id={messageElementId(block.message.id)} className="chat-bubble">
+            <Body message={block.message} t={t} locale={locale} />
+            <p className="chat-time"><TimeOfDay at={block.message.at} zone={zone} />{block.message === last && block.message.author.own && <> · {t("web.portal.closeout.sent")}</>}</p>
+          </div>
+        </article>)}
     </section>)}
   </div>;
 });
@@ -57,6 +58,7 @@ function reading({ preferredTranslation: translation, sourceLanguage }: ChatEntr
   switch (translation?.state) {
     case "ready": return {
       state: "translated", passage: { text: translation.text, lang: translation.targetLocale },
+      translationLabel: t("web.portal.closeout.translation", { language: languageLabel(translation.targetLocale, locale) }),
       originalLabel: sourceLanguage ? t("web.portal.closeout.original", { language: languageLabel(sourceLanguage, locale) }) : t("web.portal.auth.original"),
     };
     case "pending": return { state: "pending", label: t("web.portal.closeout.pendingTranslation") };

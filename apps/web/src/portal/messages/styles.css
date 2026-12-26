@@ -1,13 +1,14 @@
 .inbox > li + li { border-block-start: 1px solid var(--beacon-color-separator); }
 
 .inbox-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.125rem 0.75rem; }
-.inbox-row > .bb-avatar { grid-row: 1 / span 2; }
+.inbox-row > .bb-avatar { grid-row: 1 / span 3; }
 .inbox-line { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; min-inline-size: 0; }
-.inbox-who { display: flex; align-items: baseline; gap: 0.5rem; min-inline-size: 0; }
-.inbox-name { flex: none; max-inline-size: 70%; font-weight: 700; }
+.inbox-name { font-weight: 700; }
 .inbox-text { flex: 1; color: var(--beacon-color-muted); text-align: start; }
-.inbox-name, .inbox-job, .inbox-text { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.inbox-job, .inbox-time { color: var(--beacon-color-muted); font-size: var(--text-supporting); line-height: var(--text-supporting--line-height); }
+.inbox-name, .inbox-text { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inbox-meta, .inbox-time { color: var(--beacon-color-muted); font-size: var(--text-supporting); line-height: var(--text-supporting--line-height); }
+.inbox-meta { flex-wrap: wrap; justify-content: start; gap: 0 0.75rem; }
+.inbox-translation { font-size: var(--text-caption); }
 .inbox-time { flex: none; font-variant-numeric: tabular-nums; }
 .inbox-count {
   flex: none;
@@ -25,16 +26,19 @@
 .inbox-row[data-unread] .inbox-text { color: var(--beacon-color-ink); font-weight: 600; }
 .inbox-row[data-unread] .inbox-time { color: var(--beacon-color-brand-ink); font-weight: 700; }
 
-@media (width < 60rem) {
-  .inbox-reference { display: none; }
-}
 @media (width >= 60rem) {
-  .inbox-row { grid-template: "avatar who text count time" / auto 15rem minmax(0, 1fr) auto minmax(5.5rem, auto); gap: 1.25rem; min-block-size: 4.5rem; }
+  .inbox-row {
+    grid-template: "avatar name text count time" auto "avatar job note count time" auto / auto 15rem minmax(0, 1fr) auto minmax(5.5rem, auto);
+    align-content: center;
+    column-gap: 1.25rem;
+    min-block-size: 4.5rem;
+  }
   .inbox-row > .bb-avatar { grid-area: avatar; }
   .inbox-line { display: contents; }
-  .inbox-who { grid-area: who; display: grid; gap: 0.125rem; }
-  .inbox-name { max-inline-size: 100%; }
+  .inbox-name { grid-area: name; }
   .inbox-text { grid-area: text; }
+  .inbox-job { grid-area: job; }
+  .inbox-translation { grid-area: note; }
   .inbox-count { grid-area: count; }
   .inbox-time { grid-area: time; text-align: end; }
 }
@@ -52,8 +56,10 @@
 .chat-date { display: flex; align-items: center; gap: 0.75rem; color: var(--beacon-color-muted); font-size: var(--text-supporting); font-weight: 600; line-height: var(--text-supporting--line-height); }
 .chat-date::before, .chat-date::after { content: ""; flex: 1; border-block-start: 1px solid var(--beacon-color-separator); }
 
-.chat-run { display: grid; justify-items: start; gap: 0.25rem; }
-.chat-run[data-own] { justify-items: end; }
+.chat-message { display: grid; justify-items: start; gap: 0.25rem; }
+.chat-message[data-own] { justify-items: end; }
+/* Takes back most of the day's gap, so the messages of one run stand together. */
+.chat-message:not([data-first]) { margin-block-start: -0.75rem; }
 .chat-author { padding-inline-start: 1rem; font-size: var(--text-supporting); font-weight: 700; line-height: var(--text-supporting--line-height); }
 
 .chat-bubble {
@@ -67,9 +73,9 @@
   border-radius: var(--radius-card);
   background: var(--beacon-color-surface);
 }
-.chat-run:not([data-own]) > .chat-bubble:last-child { border-end-start-radius: 0.375rem; }
-.chat-run[data-own] > .chat-bubble:last-child { border-end-end-radius: 0.375rem; }
-.chat-run[data-own] > .chat-bubble {
+.chat-message[data-last]:not([data-own]) > .chat-bubble { border-end-start-radius: 0.375rem; }
+.chat-message[data-last][data-own] > .chat-bubble { border-end-end-radius: 0.375rem; }
+.chat-message[data-own] > .chat-bubble {
   --bb-supporting: currentColor;
   --beacon-color-muted: var(--beacon-color-on-brand);
   border-color: transparent;

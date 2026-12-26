@@ -9,6 +9,7 @@ import { initials } from "../live/status";
 import { useOffline } from "../offline";
 import { usePendingOperation } from "../session/pending-operation";
 import { useUnreadFeed } from "../session/unread";
+import { languageLabel } from "../time";
 import { Conversation, messageElementId, type JobPage, type SentMessage } from "./conversation";
 import "./styles.css";
 
@@ -21,7 +22,7 @@ const searchFrom = 6;
 
 export function Messages() { const scope = useScopeKey(); return <MessagesPage key={scope} />; }
 function MessagesPage() {
-  const { api, t, times } = useCloseout();
+  const { api, t, locale, times } = useCloseout();
   const [threads, setThreads] = useState<JobThread[] | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -57,27 +58,35 @@ function MessagesPage() {
       ? <EmptyState title={t("web.portal.closeout.noMatch")} glyph="message" />
       : <EmptyState title={t("web.portal.closeout.emptyMessages")} detail={t("web.portal.closeout.emptyMessagesDetail")} glyph="message"
         action={<ActionLink variant="secondary" to="/portal/bookings">{t("web.portal.work.bookings")}</ActionLink>} />)}
-    {shown && shown.length > 0 && <ul className="inbox">{shown.map(thread => <InboxRow key={thread.id} thread={thread} t={t}
+    {shown && shown.length > 0 && <ul className="inbox">{shown.map(thread => <InboxRow key={thread.id} thread={thread} t={t} locale={locale}
       time={thread.latest ? times.text(thread.latest.receivedAt, thread.job.siteZone, { show: "short" }) : ""} />)}</ul>}
     {threads && error && <ErrorState title={t("web.portal.closeout.unavailable")} retryLabel={t("web.portal.closeout.retry")} onRetry={() => void more()} />}
     {cursor && !error && <Button variant="secondary" disabled={loading} onClick={() => void more()}>{t("web.portal.closeout.more")}</Button>}
   </Frame>;
 }
 
-function InboxRow({ thread: { id, contact, job, latest, unreadCount }, time, t }: { thread: JobThread; time: string; t: T }) {
+function InboxRow({ thread: { id, contact, job, latest, unreadCount }, time, t, locale }: { thread: JobThread; time: string; t: T; locale: string }) {
   const title = jobTitle(t, job.title, job.reference);
   const name = contact?.displayName;
-  const text = latest && ((latest.preferredTranslation?.state === "ready" ? latest.preferredTranslation.text : latest.originalText)
+  const translation = latest?.preferredTranslation;
+  const translationNote = translation?.state === "ready" ? t("web.portal.closeout.translation", { language: languageLabel(translation.targetLocale, locale) })
+    : translation?.state === "pending" ? t("web.portal.closeout.pendingTranslation")
+      : translation?.state === "unavailable" ? t("web.portal.closeout.unavailableTranslation") : null;
+  const text = latest && ((translation?.state === "ready" ? translation.text : latest.originalText)
     ?? (latest.attachmentKind === "photo" ? t("web.portal.media.photo") : latest.attachmentKind === "voice" ? t("web.portal.media.voice") : t("web.portal.closeout.attachment")));
   return <li><Link to={`/portal/messages/${encodeURIComponent(id)}`} className="bb-row inbox-row" data-unread={unreadCount > 0 || undefined}>
     <span className="bb-avatar" data-tone="b" aria-hidden="true"><bdi>{initials(name ?? title)}</bdi></span>
     <span className="inbox-line">
-      <span className="inbox-who"><bdi className="inbox-name">{name ?? title}</bdi><span className="inbox-job">{name && <>{title}<span className="inbox-reference"> · </span></>}<bdi className={name ? "inbox-reference" : undefined}>{job.reference}</bdi></span></span>
+      <bdi className="inbox-name">{name ?? title}</bdi>
       <span className="inbox-time">{time}</span>
     </span>
     <span className="inbox-line">
       <span className="inbox-text" dir="auto">{text === null ? t("web.portal.closeout.emptyThread") : latest?.author.isViewer ? t("web.portal.closeout.lastFromYou", { text }) : text}</span>
       {unreadCount > 0 && <span className="inbox-count"><span aria-hidden="true">{unreadCount}</span><span className="sr-only">{t("web.portal.closeout.unread", { count: unreadCount })}</span></span>}
+    </span>
+    <span className="inbox-line inbox-meta">
+      <span className="inbox-job"><bdi>{name ? `${title} · ${job.reference}` : job.reference}</bdi></span>
+      {translationNote && <span className="inbox-translation">{translationNote}</span>}
     </span>
   </Link></li>;
 }
