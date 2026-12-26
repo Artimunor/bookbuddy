@@ -950,6 +950,9 @@ const twoTrips = async (f: Field, at: Clock) => {
 const twoTripsRead: Screens = { customer: "next on_the_way", customerJob: "next on_the_way map, visit on_the_way map",
   foreman: "next on_the_way", foremanJob: "next map, visit map", worker: "next on_the_way check_in" };
 
+const announce = async (f: Field, startsAt: number, endsAt: number) => expect((await f.rawCall("foreman", "POST", updatePath,
+  operation("announce", { id: "announced", kind: "on_the_way", band: { startsAt, endsAt } }, 0), "announce")).status).toBe(200);
+
 const states: [state: string, arrange: (f: Field, at: Clock) => Promise<void>, expected: Screens][] = [
   ["confirmed", async (_, at) => { at(start - 60 * minute); },
     { customer: "visit later", customerJob: "visit confirmed", foreman: "visit later", foremanJob: "visit", worker: "visit confirmed view_shift" }],
@@ -964,6 +967,18 @@ const states: [state: string, arrange: (f: Field, at: Clock) => Promise<void>, e
   ["late, on the way after the booked end", async (f, at) => {
     at(end + 10 * minute); await f.setOff("worker", "assignment", "crew_and_customer"); await share(f, "worker", "visit");
   }, { customer: "visit on_the_way", customerJob: "visit on_the_way map", foreman: "visit on_the_way", foremanJob: "visit map", worker: "visit on_the_way check_in" }],
+  ["announced by its foreman, with nobody recorded as set off", async (f, at) => {
+    at(start - 60 * minute); await announce(f, start - 5 * minute, start + 5 * minute); at(start);
+  }, { customer: "visit on_the_way", customerJob: "visit on_the_way", foreman: "visit on_the_way", foremanJob: "visit", worker: "visit confirmed check_in" }],
+  ["announced by its foreman for a time that has passed", async (f, at) => {
+    at(start - 60 * minute); await announce(f, start - 50 * minute, start - 40 * minute); at(start - 40 * minute);
+  }, { customer: "visit later", customerJob: "visit", foreman: "visit later", foremanJob: "visit", worker: "visit confirmed view_shift" }],
+  ["announced by its foreman before its trip opens", async (f, at) => {
+    at(start - trip - 10 * minute); await announce(f, start - 5 * minute, start + 5 * minute); at(start - trip - 1);
+  }, { customer: "visit later", customerJob: "visit confirmed", foreman: "visit later", foremanJob: "-", worker: "visit confirmed view_shift" }],
+  ["announced by its foreman, then left by everyone within the estimate", async (f, at) => {
+    at(start - 60 * minute); await announce(f, start - 5 * minute, end); await inAndOut(f, at);
+  }, { customer: "visit confirmed", customerJob: "visit confirmed", foreman: "visit confirmed", foremanJob: "visit", worker: "visit departed view_shift" }],
   ["on site before the booked start", async (f, at) => {
     at(start - 25 * minute); await f.setOff("worker", "assignment", "crew_and_customer"); at(start - 20 * minute); await attend(f, "worker", "assignment", "arrival");
   }, { customer: "visit on_site", customerJob: "visit on_site", foreman: "visit on_site", foremanJob: "visit", worker: "visit on_site check_out" }],

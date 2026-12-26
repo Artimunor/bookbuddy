@@ -57,7 +57,7 @@ export function customerStampSql(stamp: string, providerName: string): string {
           WHERE linked.update_id = ${stamp}.id ORDER BY media.id LIMIT 1`)}
         ELSE value END FROM stamp_base`)} END`;
 }
-const travelKinds = "'on_the_way', 'arrival_revised', 'arrival_withdrawn', 'cover_arranging', 'no_crew_available'";
+export const travelKinds = "'on_the_way', 'arrival_revised', 'arrival_withdrawn', 'cover_arranging', 'no_crew_available'";
 export const latestStamp = (kinds: string) => `(SELECT cu.id FROM customer_updates cu WHERE cu.visit_id = v.id AND cu.kind IN (${kinds})
   AND (cu.booked_window_id IS NULL OR cu.booked_window_id = booked.id)
   AND ${publishedCustomerUpdate("cu")} ORDER BY cu.recorded_at DESC, cu.rowid DESC LIMIT 1)`;
@@ -77,9 +77,12 @@ const confirmedNames = `(SELECT json_group_array(name) FROM (SELECT DISTINCT wor
 // Only facts the customer may know feed the capsule: published stamps, and that the crew set off (the customer is told so).
 // Expiry quiets an estimate; it never suggests a check-in.
 const isEstimate = "arrival.kind IN ('on_the_way', 'arrival_revised')";
+export const sentWithDeparture = (stamp: string) => `EXISTS (SELECT 1 FROM visit_activity_events trip
+  WHERE trip.visit_id = v.id AND trip.customer_update_id = ${stamp}.id)`;
 // An estimate sent with a departure lapses with it, or it would tell of a check-in under review; the foreman's own lapses at arrival.
-const estimateLapsed = `(${isEstimate} AND CASE WHEN EXISTS (SELECT 1 FROM visit_activity_events trip
-  WHERE trip.visit_id = v.id AND trip.customer_update_id = arrival.id) THEN stamps.departed_at IS NULL ELSE stamps.step_id IS NOT NULL END)`;
+// Neither tells of anybody on the way outside the trip of the visit.
+const estimateLapsed = `(${isEstimate} AND (NOT (${withinTrip(at)}) OR CASE WHEN ${sentWithDeparture("arrival")}
+  THEN stamps.departed_at IS NULL ELSE stamps.step_id IS NOT NULL END))`;
 // Once everybody has left, unfinished work says nothing about now.
 const stepHolds = "(step.kind = 'finished' OR (step.id IS NOT NULL AND stamps.present))";
 const departed = `(stamps.shortage_id IS NULL AND step.id IS NULL AND (${isEstimate}) IS NOT TRUE AND stamps.departed_at IS NOT NULL)`;

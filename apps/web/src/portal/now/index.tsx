@@ -31,7 +31,7 @@ export function Now() {
     for (const group of [data.liveVisits, data.decisions, data.upcoming]) {
       for (const item of group) {
         if (item.siteZone) zones.set(item.jobId, item.siteZone);
-        const where = "place" in item ? item.place.alias : item.reference;
+        const where = item.place?.alias ?? item.reference;
         names.set(item.jobId, [jobTitle(t, item.title, item.reference), where].join(" · "));
       }
     }

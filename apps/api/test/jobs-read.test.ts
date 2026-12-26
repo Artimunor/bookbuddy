@@ -1,4 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
+import type { HomeProjection } from "@plannearby/api-contract";
 import { getBusinessOverviewRoute, getHandoffRoute, getHomeRoute, getJobRequestRoute, getJobRoute, getJobsRoute, getVisitLiveRoute, notificationsRoute, resultSchema, syncRoute } from "@plannearby/api-contract";
 import { createApp } from "../src/app";
 import type { Bindings } from "../src/bindings";
@@ -151,61 +152,113 @@ test("customer pages honor current place access and history, publish only issued
   } finally { f.db.close(); date.mockRestore(); }
 });
 
-test("implicit customer home prioritizes only readable booked visits without changing explicit place scope", async () => {
+/** Another active place with one job, requested by its owner and booked for the given window. */
+const bookAt = (db: TestD1, { place, owner, job, reference, submittedAt = old, startsAt, endsAt }:
+  { place: string; owner: User; job: string; reference: string; submittedAt?: number; startsAt: number; endsAt: number }) => db.batch([
+  db.prepare("INSERT INTO places(id,owner_id,alias,normalized_address,state) VALUES (?,?,?,?,'pending_location')").bind(place, owner, `Alias ${place}`, `Street ${place}`),
+  db.prepare("INSERT INTO place_people(place_id,account_id,verified_from,history_from) VALUES (?,?,1,1)").bind(place, owner),
+  db.prepare(`UPDATE places SET state='active', named_approver_id=owner_id, pin='{"latitude":0,"longitude":0}' WHERE id=?`).bind(place),
+  db.prepare("INSERT INTO place_grants(id,place_id,account_id,capability,issuer_id,valid_from) VALUES (?,?,?,'approve',?,1)").bind(`${place}-approve`, place, owner, owner),
+  db.prepare("INSERT INTO jobs(id,reference,business_id,place_id,requester_id,origin,state) VALUES (?,?,'business',?,?,'plannearby','open')").bind(job, reference, place, owner),
+  db.prepare("INSERT INTO requests(job_id,original_text,original_language,arrival_arrangement,submitted_at) VALUES (?,'Repair','en','requester',?)").bind(job, submittedAt),
+  db.prepare("INSERT INTO visits(id,job_id,kind,state) VALUES (?,?,'assessment','booked')").bind(`${job}-visit`, job),
+  db.prepare(`INSERT INTO visit_windows(id,visit_id,starts_at,ends_at,expires_at,provider_authorized,proposed_at,proposed_by,
+    confirmed_at,confirmed_by,state) VALUES (?,?,?,?,?,1,?,'foreman',?,?,'confirmed')`)
+    .bind(`${job}-window`, `${job}-visit`, startsAt, endsAt, startsAt, old + minute, old + 2 * minute, owner),
+  db.prepare("INSERT INTO quotes VALUES (?,?)").bind(`${job}-quote`, job),
+  db.prepare(`INSERT INTO quote_versions(id,quote_id,job_id,business_id,no,author_id,terms_id,original_locale,scope,exclusions,
+    net_minor,tax_minor,total_minor,currency,state) VALUES (?,?,?,'business',1,'foreman','terms','en','Scope','',100,20,120,'EUR','draft')`)
+    .bind(`${job}-issued`, `${job}-quote`, job),
+  db.prepare("UPDATE quote_versions SET state='issued', publisher_id='admin', issued_at=?, expires_at=? WHERE id=?").bind(old + 6, expiry + minute, `${job}-issued`),
+]);
+
+test("Now without a place covers every place of its reader, and a requested place still narrows it", async () => {
   const date = spyOn(Date, "now").mockReturnValue(now);
   const f = await fixture();
   try {
-    await f.db.batch([
-      f.db.prepare(`INSERT INTO places(id,owner_id,alias,normalized_address,state) VALUES
-        ('a-idle','owner','Alternate','Alternate Street','pending_location'),
-        ('b-history','owner','History cutoff','History Street','pending_location')`),
-      f.db.prepare(`INSERT INTO place_people(place_id,account_id,verified_from,history_from) VALUES
-        ('a-idle','owner',1,1), ('b-history','owner',1,?), ('b-history','other',1,1)`).bind(now - minute),
-      f.db.prepare(`UPDATE places SET state='active', named_approver_id=owner_id, pin='{"latitude":0,"longitude":0}' WHERE id IN ('a-idle','b-history')`),
-      f.db.prepare(`INSERT INTO jobs(id,reference,business_id,place_id,requester_id,origin,state) VALUES
-        ('alternate','BB-5','business','a-idle','owner','plannearby','open'),
-        ('before-access','BB-6','business','b-history','other','plannearby','open')`),
-      f.db.prepare(`INSERT INTO requests(job_id,original_text,original_language,arrival_arrangement,submitted_at) VALUES
-        ('alternate','Later visit','en','requester',?), ('before-access','Earlier requester','en','requester',?)`).bind(old, old),
-      f.db.prepare(`INSERT INTO visits(id,job_id,kind,state) VALUES
-        ('alt-visit','alternate','assessment','booked'), ('old-visit','before-access','assessment','booked'),
-        ('outside-visit','not-mine','assessment','booked')`),
-      f.db.prepare(`INSERT INTO visit_windows(id,visit_id,starts_at,ends_at,expires_at,provider_authorized,proposed_at,proposed_by,
-        confirmed_at,confirmed_by,state) VALUES
-        ('alt-window','alt-visit',?,?,?,1,?,'foreman',?,'owner','confirmed'),
-        ('old-window','old-visit',?,?,?,1,?,'foreman',?,'owner','confirmed'),
-        ('outside-window','outside-visit',?,?,?,1,?,'foreman',?,'other','confirmed')`).bind(
-        now + 10 * minute, now + 30 * minute, now, old + minute, old + 2 * minute,
-        now - minute, now + minute, now - minute, old + minute, old + 2 * minute,
-        now - minute, now + minute, now - minute, old + minute, old + 2 * minute,
-      ),
-    ]);
-    const home = async (path = "/home") => resultSchema(getHomeRoute.output).parse((await f.request(path, "owner")).body);
-    expect(await home()).toMatchObject({ data: {
-      place: { placeId: "place" }, liveVisits: [], upcoming: [{ jobId: "mine" }],
-    } });
-    expect(await home("/home?placeId=a-idle")).toMatchObject({ data: { place: { placeId: "a-idle" }, upcoming: [{ jobId: "alternate" }] } });
-    expect(await home("/home?placeId=b-history")).toMatchObject({ data: { place: { placeId: "b-history" }, liveVisits: [], upcoming: [], recent: [] } });
-    expect(await f.request("/home?placeId=elsewhere", "owner")).toMatchObject({ status: 404, body: noAccess });
+    await bookAt(f.db, { place: "a-idle", owner: "owner", job: "alternate", reference: "BB-5", startsAt: now + 10 * minute, endsAt: now + 30 * minute });
+    const home = async (path = "/home") => {
+      const { data } = resultSchema(getHomeRoute.output).parse((await f.request(path, "owner")).body) as { data?: HomeProjection };
+      if (data?.audience !== "customer") throw new Error("Expected the customer home");
+      return { place: data.place?.placeId, live: data.liveVisits.map(({ jobId, place }) => [jobId, place?.alias]),
+        decisions: data.decisions.map(({ jobId, place }) => [jobId, place.alias]), upcoming: data.upcoming.map(({ jobId }) => jobId),
+        recent: [...new Set(data.recent.map(({ jobId }) => jobId))].sort() };
+    };
+    const mine = ["mine", "Private alias"], alternate = ["alternate", "Alias a-idle"];
+    const decisions = [["unassigned", "Private alias"], alternate], recent = ["alternate", "mine", "unassigned"];
+    expect(await home()).toEqual({ place: "place", live: [], decisions, upcoming: ["mine", "alternate"], recent });
     date.mockReturnValue(now + 6 * minute);
-    expect(await home()).toMatchObject({ data: { place: { placeId: "place" }, liveVisits: [{ jobId: "mine" }] } });
+    expect(await home()).toEqual({ place: "place", live: [mine], decisions, upcoming: ["alternate"], recent });
+    expect(await home("/home?placeId=place")).toEqual({ place: "place", live: [mine], decisions: [decisions[0]], upcoming: [], recent: ["mine", "unassigned"] });
+    expect(await home("/home?placeId=a-idle")).toEqual({ place: "a-idle", live: [], decisions: [alternate], upcoming: ["alternate"], recent: ["alternate"] });
     date.mockReturnValue(now + 11 * minute);
-    expect(await home()).toMatchObject({ data: { place: { placeId: "a-idle" }, liveVisits: [{ jobId: "alternate" }] } });
+    expect(await home()).toMatchObject({ place: "place", live: [mine, alternate], upcoming: [] });
     date.mockReturnValue(now + 46 * minute);
-    expect(await home()).toMatchObject({ data: { place: { placeId: "a-idle" }, liveVisits: [], upcoming: [] } });
-    // A crew on the way decides the place, also past the booked end and before a visit elsewhere that has started.
+    expect(await home()).toEqual({ place: "a-idle", live: [], decisions: [], upcoming: [], recent });
+    // A crew on the way comes first, also past the booked end and before a visit elsewhere that has started.
     await f.db.batch([
-      f.db.prepare("INSERT INTO shifts (id, visit_id, starts_at, ends_at, skill, briefing_language, state) VALUES ('shift', 'visit', ?, ?, 'carpentry', 'es', 'planned')").bind(now + 5 * minute, now + 45 * minute),
+      f.db.prepare("INSERT INTO shifts (id, visit_id, starts_at, ends_at, skill, briefing_language, state) VALUES ('shift', 'alternate-visit', ?, ?, 'carpentry', 'es', 'planned')").bind(now + 10 * minute, now + 30 * minute),
       f.db.prepare("INSERT INTO shift_slots (id, shift_id, number, is_lead) VALUES ('slot', 'shift', 1, 0)"),
       f.db.prepare(`INSERT INTO assignments (id, slot_id, worker_membership_id, source, state, confirmed_by, confirmed_at, starts_at, ends_at)
-        VALUES ('assignment', 'slot', 'worker-member', 'ordinary', 'confirmed', 'foreman', 3, ?, ?)`).bind(now + 5 * minute, now + 45 * minute),
+        VALUES ('assignment', 'slot', 'worker-member', 'ordinary', 'confirmed', 'foreman', 3, ?, ?)`).bind(now + 10 * minute, now + 30 * minute),
       f.db.prepare(`INSERT INTO visit_activity_events (id, visit_id, assignment_id, actor_id, kind, at, band_start, band_end)
-        VALUES ('off', 'visit', 'assignment', 'worker', 'setting_off', ?1, ?1, ?2)`).bind(now + minute, now + 11 * minute),
+        VALUES ('off', 'alternate-visit', 'assignment', 'worker', 'setting_off', ?1, ?1, ?2)`).bind(now + minute, now + 11 * minute),
     ]);
-    for (const moment of [now + 11 * minute, now + 46 * minute]) {
-      date.mockReturnValue(moment);
-      expect(await home()).toMatchObject({ data: { place: { placeId: "place" }, liveVisits: [{ jobId: "mine", visit: { status: "on_the_way" } }] } });
-    }
+    date.mockReturnValue(now + 11 * minute);
+    expect(await home()).toMatchObject({ place: "a-idle", live: [alternate, mine] });
+    date.mockReturnValue(now + 46 * minute);
+    expect(await home()).toMatchObject({ place: "a-idle", live: [alternate] });
+  } finally { f.db.close(); date.mockRestore(); }
+});
+
+test("Now without a place never shows another account's place, one whose access has ended, or what a limited reader may not see", async () => {
+  const date = spyOn(Date, "now").mockReturnValue(now);
+  const f = await fixture();
+  try {
+    const live = { startsAt: now - 5 * minute, endsAt: now + 45 * minute };
+    await bookAt(f.db, { place: "foreign", owner: "other", job: "foreign-job", reference: "BB-6", ...live });
+    await bookAt(f.db, { place: "shared", owner: "other", job: "shared-job", reference: "BB-7", ...live });
+    await f.db.batch([
+      f.db.prepare("INSERT INTO place_people(place_id,account_id,verified_from,history_from) VALUES ('shared','viewer',1,1), ('shared','owner',1,?)").bind(now),
+      f.db.prepare(`INSERT INTO place_grants(id,place_id,account_id,capability,issuer_id,valid_from) VALUES
+        ('shared-viewer','shared','viewer','view','other',1), ('shared-owner','shared','owner','view','other',1)`),
+    ]);
+    const home = async (user: User) => {
+      const { body } = await f.request("/home", user);
+      const { data } = resultSchema(getHomeRoute.output).parse(body) as { data?: HomeProjection };
+      if (data?.audience !== "customer") throw new Error("Expected the customer home");
+      return { text: JSON.stringify(body), place: data.place?.placeId, live: data.liveVisits.map(({ jobId }) => jobId), upcoming: data.upcoming.map(({ jobId }) => jobId),
+        decisions: data.decisions.map(({ jobId }) => jobId), recent: [...new Set(data.recent.map(({ jobId }) => jobId))].sort() };
+    };
+    const hidden = /foreign|not-mine|other-provider|Elsewhere|Alias foreign/;
+
+    // A viewer decides nothing, and reads no job from before their access: 'mine' at the first place.
+    const viewer = await home("viewer");
+    expect(viewer).toMatchObject({ place: "shared", live: ["shared-job"], upcoming: [], decisions: [], recent: ["shared-job", "unassigned"] });
+    expect(viewer.text).not.toMatch(hidden);
+    expect(viewer.text).not.toMatch(/"mine"|BB-1"/);
+    // The owner of one place was let into the shared one after its job was requested.
+    const owner = await home("owner");
+    expect(owner).toMatchObject({ place: "place", live: [], upcoming: ["mine"], decisions: ["unassigned"], recent: ["mine", "unassigned"] });
+    expect(owner.text).not.toMatch(hidden);
+    expect(owner.text).not.toMatch(/shared/);
+
+    const without = { place: "place", live: [], upcoming: [], decisions: [], recent: ["unassigned"] };
+    const ended = async () => {
+      const read = await home("viewer");
+      expect(read).toMatchObject(without);
+      expect(read.text).not.toMatch(/shared|BB-7/);
+      expect(await f.request("/home?placeId=shared", "viewer")).toMatchObject({ status: 404, body: noAccess });
+    };
+    await f.db.prepare("UPDATE place_grants SET valid_until = ? WHERE id = 'shared-viewer'").bind(now).run();
+    await ended();
+    await f.db.prepare("UPDATE place_grants SET valid_until = NULL WHERE id = 'shared-viewer'").run();
+    expect(await home("viewer")).toMatchObject({ live: ["shared-job"] });
+    await f.db.prepare("UPDATE place_grants SET revoked_at = ? WHERE id = 'shared-viewer'").bind(now).run();
+    await ended();
+
+    await f.db.prepare("UPDATE place_grants SET revoked_at = ? WHERE id = 'viewer-view'").bind(now).run();
+    expect(await home("viewer")).toMatchObject({ place: undefined, live: [], upcoming: [], decisions: [], recent: [] });
   } finally { f.db.close(); date.mockRestore(); }
 });
 
@@ -224,6 +277,8 @@ test("whole-job visit summary selects the site-day visit and is only visible to 
     const mine = await f.request("/jobs/mine", "owner");
     expect(mine.body).toMatchObject({ data: { audience: "customer", job: { view: "whole", hasTodayView: true, visit: summary } } });
     expect(resultSchema(getJobRoute.output).parse(mine.body)).toMatchObject({ data: { job: { visit: summary } } });
+    expect((await f.request("/home", "owner")).body).toMatchObject({ data: { upcoming: [], liveVisits: [{ jobId: "mine",
+      visit: { status: summary.status, step: summary.step, arrival: null, source: { at: summary.source.at, by: null } } }] } });
     const viewer = await f.request("/jobs/mine", "viewer");
     expect(viewer.body).toMatchObject({ data: { audience: "customer", job: { view: "whole", hasTodayView: true, todayVisitId: "visit" } } });
     expect(viewer.body).not.toHaveProperty("data.job.visit");
@@ -234,6 +289,7 @@ test("whole-job visit summary selects the site-day visit and is only visible to 
     expect((await f.request("/jobs/mine", "owner")).body).toMatchObject({ data: { job: {
       visit: { status: null, step: null, arrivalWindow: null, source: summary.source },
     } } });
+    expect((await f.request("/home", "owner")).body).toMatchObject({ data: { liveVisits: [{ jobId: "mine", visit: { status: "confirmed", step: null } }] } });
     date.mockReturnValue(now - 2 * 60 * minute);
     const earlier = await f.request("/jobs/mine", "owner");
     expect(earlier.body).toMatchObject({ data: { job: { hasTodayView: false } } });
@@ -788,7 +844,7 @@ test("the customer hub gives each record only to the person who holds its grant,
       cases: [], openCase: null, rating: null, requestText: null };
     const viewer = await hub(f, "viewer");
     expect(viewer).toMatchObject(none);
-    expect(viewer.nextStep).not.toMatchObject({ kind: expect.stringMatching(/sign_off|see_bill/) });
+    expect(viewer.nextStep).toBeNull();
     expect(JSON.stringify(viewer)).not.toMatch(/mine-thread|crew-thread|INV-1|:"bill"|owner-case|BB-CASE|Door needs repair/);
     for (const staff of ["foreman", "admin"] as const) {
       expect(JSON.stringify((await f.request("/jobs/mine", staff)).body)).not.toMatch(/requestText|Door needs repair|owner-case|BB-CASE|canSignOff/);
@@ -828,11 +884,43 @@ test("the customer hub gives each record only to the person who holds its grant,
     for (const user of ["owner", "viewer"] as const) {
       const revoked = await hub(f, user);
       expect(revoked).toMatchObject({ chatThreadId: null, bill: null, completion: { completionId: "done", canSignOff: false } });
-      expect(revoked.nextStep).not.toMatchObject({ kind: expect.stringMatching(/sign_off|see_bill/) });
+      expect(revoked.nextStep).toBeNull();
       expect(JSON.stringify(revoked)).not.toMatch(/mine-thread|:"bill"/);
     }
     expect(await home("owner")).toMatchObject({ data: { decisions: [{ jobId: "unassigned", kind: "review_quote" }] } });
     expect(await f.request("/jobs/mine", "other")).toMatchObject({ status: 404, body: noAccess });
+  } finally { f.db.close(); date.mockRestore(); }
+});
+
+const wrapUp = (db: TestD1) => db.prepare(`INSERT INTO completions (id, job_id, base_quote_version_id, no, submitter_id, finished_at, submitted_at, state)
+  VALUES ('done', 'mine', 'mine-base', 1, 'foreman', ?, ?, 'submitted')`).bind(finished, old + 7);
+const finishedWork: [string, (db: TestD1) => D1PreparedStatement[], { kind: string } | null][] = [
+  ["still to be planned further", () => [], { kind: "wait_for_windows" }],
+  ["submitted", (db) => [wrapUp(db)], null],
+  ["returned by the customer", (db) => [wrapUp(db), db.prepare("UPDATE completions SET state = 'returned' WHERE id = 'done'")], { kind: "wait_for_windows" }],
+  ["signed off", (db) => [wrapUp(db), db.prepare(`INSERT INTO completion_items (id, completion_id, quote_version_id, line_no, outcome, original_language, result_note)
+    VALUES ('done-door', 'done', 'mine-base', 1, 'done', 'en', 'Door closes')`), db.prepare(`INSERT INTO place_grants (id, place_id, account_id, capability, issuer_id, valid_from)
+    VALUES ('owner-sign', 'place', 'owner', 'sign_off', 'owner', 1)`), signMine(db)], null],
+  ["billed", (db) => [
+    db.prepare("INSERT INTO place_grants (id, place_id, account_id, capability, issuer_id, valid_from) VALUES ('owner-bill', 'place', 'owner', 'bill_view', 'owner', 1)"),
+    db.prepare(`INSERT INTO bills (id, job_id, business_id, number, version, net_minor, tax_minor, total_minor, currency, line_items,
+      issued_at, due_at, state) VALUES ('bill', 'mine', 'business', 'INV-1', 1, 100, 20, 120, 'EUR',
+      '[{"originalLabel":"Door","originalLanguage":"en","netMinor":100,"taxMinor":20}]', ?, ?, 'issued')`).bind(old + 8, expiry),
+    db.prepare(`INSERT INTO business_grants (id, business_id, membership_id, capability, issuer_id, valid_from)
+      VALUES ('records-payment', 'business', 'admin-member', 'record_paid', 'admin', 1)`),
+    pay(db, "checking", "checking", null, old + 11)], null],
+];
+test.each(finishedWork)("work %s asks for visit windows only while more visits can follow, in the job as in the list", async (_state, arrange, nextStep) => {
+  const date = spyOn(Date, "now").mockReturnValue(now);
+  const f = await fixture();
+  try {
+    await approveMine(f.db);
+    await f.db.batch([f.db.prepare("UPDATE visits SET state = 'finished' WHERE id = 'visit'"), ...arrange(f.db)]);
+    const { data } = resultSchema(getJobsRoute.output).parse((await f.request("/jobs", "owner")).body) as { data?: { items: { jobId: string; nextStep: unknown }[] } };
+    for (const step of [(await hub(f, "owner")).nextStep, data!.items.find(({ jobId }) => jobId === "mine")!.nextStep]) {
+      if (nextStep) expect(step).toMatchObject(nextStep);
+      else expect(step).toBeNull();
+    }
   } finally { f.db.close(); date.mockRestore(); }
 });
 
@@ -847,7 +935,7 @@ test("sign-off, payment and closing move the next step; only the signer is asked
     await pay(f.db, "checking", "checking", null, old + 11).run();
     const checking = await hub(f, "owner");
     expect(checking).toMatchObject({ bill: { ...bill, status: "checking" } });
-    expect(checking.nextStep).not.toMatchObject({ kind: "see_bill" });
+    expect(checking.nextStep).toBeNull();
     expect((await f.request("/home?placeId=place", "owner")).body).toMatchObject({ data: { decisions: [{ jobId: "unassigned" }] } });
 
     await f.db.batch([pay(f.db, "matched", "matched", "checking", old + 12),

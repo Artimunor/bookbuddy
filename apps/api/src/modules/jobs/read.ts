@@ -11,7 +11,7 @@ import { approvedInvoice, customerBillReader, invoiceLines, paymentHead } from "
 import { visibleThreadFor } from "../chat/links";
 import { routedReviewer } from "../commercial/policy";
 import { crewDepartedAt, crewUnderway, withinTrip } from "../field/customer-visit";
-import { customerJobVisitOpeningSql, latestStamp, onSite } from "../field/live";
+import { customerJobVisitOpeningSql, latestStamp, onSite, sentWithDeparture, travelKinds } from "../field/live";
 import { readyAttachmentSql } from "../media/policy";
 import { unreadCounts } from "../notifications/unread";
 import type { UnreadCounts } from "../notifications/unread";
@@ -31,18 +31,22 @@ import { openRequestIds } from "./open-requests";
 const pageSize = 50;
 const visitDayMargin = 26 * 60 * 60 * 1000;
 // What makes a visit current is read once per statement into `visit_state`; readers join it as `vs` on the visit. Somebody is
-// there, or else set off, and only while the trip is open: a crew that never checks out must not stay "On site" for good.
-// Without a status somebody is still there after that. A foreman, unlike a customer, may be told of one crew member
-// travelling after another came and left. Expects the jobs as `j`.
-const visitState = (jobs: string, foreman: string) => `SELECT visit_id, CASE WHEN trip_open THEN coalesce(step, 'on_the_way') END AS status,
-    CASE WHEN trip_open THEN coalesce(step_at, departed_at) END AS at FROM (
+// there, or else set off or was announced, and only while the trip is open: a crew that never checks out must not stay
+// "On site" for good. Without a status somebody is still there after that. A foreman, unlike a customer, may be told of one
+// crew member travelling after another came and left. An estimate sent with a departure adds nothing to it. The estimate's
+// conditions stay on its join: nested in a subquery they exceed D1's expression depth.
+const visitState = `SELECT visit_id, CASE WHEN trip_open THEN coalesce(step, 'on_the_way') END AS status,
+    CASE WHEN trip_open THEN coalesce(step_at, estimate_at, departed_at) END AS at FROM (
     SELECT v.id AS visit_id, ${withinTrip(at)} AS trip_open, stamp.kind AS step, coalesce(stamp.occurred_at, stamp.recorded_at) AS step_at,
-      ${crewDepartedAt("v", "booked", `(${foreman} OR ${crewUnderway("v.id")})`)} AS departed_at
-    FROM ${jobs} JOIN visits v ON v.job_id = j.id AND v.state = 'booked'
+      estimate.recorded_at AS estimate_at, ${crewDepartedAt("v", "booked", `(s.role = 'foreman' OR ${crewUnderway("v.id")})`)} AS departed_at
+    FROM visible_jobs j JOIN reader s ON s.role IN ('customer', 'foreman') JOIN visits v ON v.job_id = j.id AND v.state = 'booked'
     JOIN visit_windows booked ON booked.visit_id = v.id AND booked.state = 'confirmed'
     LEFT JOIN customer_updates stamp ON stamp.id = ${latestStamp("'on_site', 'working'")} AND ${onSite}
+    LEFT JOIN customer_updates estimate ON estimate.id = ${latestStamp(travelKinds)}
+      AND estimate.kind IN ('on_the_way', 'arrival_revised') AND estimate.band_end > ${at} AND ${withinTrip(at)}
+      AND ${latestStamp("'on_site', 'working', 'finished'")} IS NULL AND NOT ${sentWithDeparture("estimate")}
     WHERE j.state = 'open' AND ${at} >= booked.starts_at - ${VISIT_TRIP_LEAD_MS} AND ${at} < booked.ends_at + ${visitDayMargin}
-  ) WHERE step IS NOT NULL OR departed_at IS NOT NULL`;
+  ) WHERE step IS NOT NULL OR estimate_at IS NOT NULL OR departed_at IS NOT NULL`;
 const liveState = "CASE WHEN vs.visit_id IS NOT NULL THEN json_object('status', vs.status, 'at', vs.at) END";
 const visitUnderway = { departedAt: "CASE WHEN vs.status = 'on_the_way' THEN vs.at END", present: "vs.status IN ('on_site', 'working')" };
 const joinVisitState = "LEFT JOIN visit_state vs ON vs.visit_id = v.id";
@@ -210,7 +214,6 @@ const customerCompletion = `(SELECT json_object('completionId', c.id, 'state', c
 const reportedCases = `FROM problem_cases pc WHERE pc.job_id = j.id AND pc.reporter_id = s.account_id AND pc.opened_at <= ${at}`;
 const newestCase = "ORDER BY pc.opened_at DESC, pc.id DESC LIMIT";
 const customerRecords = `'chatThreadId', CASE WHEN s.role = 'customer' THEN ${customerThread} END,
-  'completion', json(CASE WHEN s.role = 'customer' THEN ${customerCompletion} END),
   'cases', json(CASE WHEN s.role = 'customer' THEN ${jsonRows("json_object('caseId', pc.id, 'reference', pc.reference, 'state', pc.state)",
     `${reportedCases} ${newestCase} ${casesShown}`)} END),
   'openCase', json(CASE WHEN s.role = 'customer' THEN (SELECT json_object('caseId', pc.id, 'state', pc.state)
@@ -278,7 +281,8 @@ function jobPacket(mode: ReadMode, linked = false): string {
     ${foremanCards ? `, 'crewGap', CASE WHEN s.role = 'foreman' THEN ${crewGap} ELSE 0 END,
       'openProblem', CASE WHEN s.role = 'foreman' THEN ${openProblem} ELSE 0 END` : ""}
     ${customerSteps ? `, 'signOff', json(${signOffPacket}), 'customerBill', json(${customerBillPacket}),
-      'rating', CASE WHEN s.role = 'customer' THEN ${customerRating} END` : ""}
+      'rating', CASE WHEN s.role = 'customer' THEN ${customerRating} END,
+      'completion', json(CASE WHEN s.role = 'customer' THEN ${customerCompletion} END)` : ""}
     ${mode === "list" || mode === "home" ? `, 'unpaidBill', CASE WHEN s.role = 'foreman' THEN EXISTS (
       SELECT 1 FROM bills bill WHERE ${effectiveBill} AND NOT ${paymentRecorded}) ELSE 0 END` : ""}
     ${mode === "list" || mode === "whole" ? `, 'readyToBill', j.ready_bill_completion_id IS NOT NULL` : ""}
@@ -428,24 +432,7 @@ const overviewPacket = `json_object(
     WHERE j.state = 'open' AND j.handoff_stuck ORDER BY coalesce(h.ended_at, h.expires_at), j.id LIMIT ${pageSize}`)}))`;
 
 // D1 allows a statement 50,000 cursors and SQLite compiles a CTE's body, with every CTE under it, again at each reference,
-// MATERIALIZED or not. The place is therefore read once for the jobs and kept out of `reader`, which everything references.
-const chosenPlace = (implicitHome: boolean) => `${implicitHome ? `${homePlace}, ` : ""}chosen_place AS MATERIALIZED (
-  SELECT p.* FROM job_places p CROSS JOIN input i${implicitHome ? " LEFT JOIN home_place" : ""}
-  WHERE i.place_id IS NULL OR p.id = i.place_id
-  ORDER BY ${implicitHome ? "p.id = home_place.place_id DESC, " : ""}p.owned DESC, p.id LIMIT 1)`;
-const visitStateFor = (jobs: string, scope: string) => `visit_state AS MATERIALIZED (${
-  visitState(`${jobs} j JOIN ${scope} s ON s.role IN ('customer', 'foreman')`, "s.role = 'foreman'")})`;
-// Home without a place opens on that of the current visit, so it needs the state of every open job before it knows its scope. D1
-// takes neither this nested in the scope's expression, for its depth, nor the state read twice, for its memory.
-const homePlace = `open_jobs AS MATERIALIZED (SELECT j.id, j.state, j.place_id, j.business_id FROM (
-    ${scopedJobIds("live_scope", "job_places", at, "s.role IN ('customer', 'foreman') AND j.state = 'open'")}) visible
-    JOIN jobs j ON j.id = visible.resource_id
-  ), ${visitStateFor("open_jobs", "live_scope")},
-  home_place AS MATERIALIZED (SELECT j.place_id FROM live_scope s JOIN open_jobs j ON s.role = 'customer' AND EXISTS (SELECT 1 FROM job_places LIMIT 1 OFFSET 1)
-  JOIN visit_windows w ON w.id = (${nextVisitId("j", at, true)}) LEFT JOIN visit_state vs ON vs.visit_id = w.visit_id
-  ORDER BY ${underwayFirst}, w.starts_at > ${at}, CASE WHEN w.starts_at <= ${at} THEN w.ends_at ELSE w.starts_at END, j.place_id, j.id
-  LIMIT 1)`;
-
+// MATERIALIZED or not, so `reader`, which everything references, holds only what everything needs.
 const readScope = `reader AS MATERIALIZED (
   SELECT s.*, ${currentMembership("s", at)} AS membership_id,
     b.public_name AS business_name, b.state AS business_state, area.name AS area_name, area.site_zone
@@ -463,12 +450,10 @@ function read(access: SessionAccess, mode: ReadMode, options: {
   const { placeId = null, id = null, businessId = null, segment = "active", position: cursor = { rank: -1, time: 0, id: "" }, link } = options;
   const detail = mode === "whole" || mode === "today" || mode === "intake";
   const history = mode === "home" || mode === "whole";
-  const implicitHome = mode === "home" && placeId === null;
   const customerSteps = mode !== "intake" && mode !== "overview";
   const isOverview = mode === "home" || mode === "overview";
-  const places = mode === "home" ? "chosen_place" : "job_places";
   const jobFilter = detail ? "j.id = (SELECT job_id FROM input)"
-    : placeId && mode !== "home" ? "j.place_id = (SELECT place_id FROM input)" : "1";
+    : placeId ? "j.place_id = (SELECT place_id FROM input)" : "1";
   const intakeFilter = mode === "intake" ? "j.id = (SELECT job_id FROM input)"
     : mode === "list" || mode === "home" ? "1" : "0";
   const openFilter = mode === "home" ? "1" : mode === "list" && segment === "incoming"
@@ -493,20 +478,20 @@ function read(access: SessionAccess, mode: ReadMode, options: {
 
   return scopedStatement(access, `,
     input(place_id, job_id, business_id, rank, time, cursor_id, visit_id) AS (${input}),
-    job_places AS MATERIALIZED (${customerPlaces("live_scope", at)}), ${mode === "home" ? `${chosenPlace(implicitHome)}, ` : ""}${readScope},
+    job_places AS MATERIALIZED (${customerPlaces("live_scope", at)}), ${readScope},
     visible_jobs AS MATERIALIZED (
       SELECT j.id, j.reference, j.business_id, j.place_id, j.requester_id, j.request_operation_id,
         j.accountable_foreman_membership_id, j.trade, j.origin, j.state, j.revision, j.closed_at,
         j.site_alias, j.site_address
-      FROM (${scopedJobIds("reader", places, at, jobFilter)}) k JOIN jobs j ON j.id = k.resource_id
+      FROM (${scopedJobIds("reader", "job_places", at, jobFilter)}) k JOIN jobs j ON j.id = k.resource_id
       ${mode === "home" || mode === "list" ? `CROSS JOIN reader s WHERE NOT ${hiddenPastJob("s", at)}` : ""}
       UNION ALL
       SELECT j.id, j.reference, NULL, j.place_id, j.requester_id, j.request_operation_id, NULL, j.trade, 'plannearby', 'open', 0, NULL,
         p.alias, NULL
-      FROM reader s JOIN ${places} p ON s.role = 'customer' JOIN open_requests j ON j.place_id = p.id
+      FROM reader s JOIN job_places p ON s.role = 'customer' JOIN open_requests j ON j.place_id = p.id
       WHERE (${jobFilter}) AND (j.requester_id = s.account_id OR j.submitted_at >= p.history_from)
     ),
-    ${implicitHome ? "" : `${visitStateFor("visible_jobs", "reader")},`}
+    visit_state AS MATERIALIZED (${visitState}),
     request_rows AS MATERIALIZED (
       SELECT r.job_id, r.original_text, r.original_language, r.arrival_arrangement, r.arrival_contact_name, r.safe_note, r.submitted_at
       FROM visible_jobs j JOIN requests r ON r.job_id = j.id WHERE j.business_id IS NOT NULL
@@ -572,7 +557,8 @@ function read(access: SessionAccess, mode: ReadMode, options: {
     )${history ? `, ${historySql(mode === "whole")}` : ""}
     SELECT (SELECT json_object(
       'audience', s.role, 'businessName', s.business_name, 'siteZone', s.site_zone,
-      'place', json(${mode === "home" ? `(SELECT ${placePacket("p")} FROM chosen_place p)` : "null"}),
+      'place', json(${mode === "home" ? `(SELECT ${placePacket("p")} FROM job_places p
+        WHERE ${placeId ? "p.id = (SELECT place_id FROM input)" : "1"} ORDER BY p.owned DESC, p.id LIMIT 1)` : "null"}),
       'unread', json(${mode === "home" || mode === "list" ? unreadCounts("s.context_id") : "null"}),
       'offers', json(${mode === "home" ? `CASE WHEN s.role = 'worker'
         THEN ${workerHomeOffers("s.membership_id", "s.business_id")} ELSE '[]' END` : "'[]'"}),
@@ -788,7 +774,7 @@ function customerStep(job: Job, now: number) {
     ? action("review_quote", quote.versionId, quote.expiresAt) : action("wait_for_approver", null, null, approver);
   if (next) return action("visit", next.visitId, next.startsAt);
   if (proposal?.canBook) return action("pick_window", proposal.id, proposal.expiresAt);
-  if (quote?.state === "approved") return action("wait_for_windows");
+  if (quote?.state === "approved") return job.signedOff || customerBill || job.completion?.state === "submitted" ? null : action("wait_for_windows");
   return action("wait_for_quote");
 }
 
@@ -839,7 +825,7 @@ function providerLive(job: Job, now: number) {
   return { ...overviewHeading(job), step: "confirmed", since: next.at, sharedBy: null,
     accountableForeman: job.foreman?.displayName ?? null, crewSize: 0 };
 }
-const customerLive = (job: Job, visit: VisitRow) => ({ ...heading(job), providerName: job.providerName, journey: journey(job),
+const customerLive = (job: Job, visit: VisitRow) => ({ ...heading(job), place: job.place, providerName: job.providerName, journey: journey(job),
   crewName: null, visit: projectBooking(visit) });
 const foremanLive = (job: Job, visit: VisitRow) => ({ ...heading(job), place: job.place, customerStatus: null, crew: [], visit: projectBooking(visit) });
 const incomingCard = (row: Intake | OpenIntake) => row.source === "open"
@@ -869,13 +855,18 @@ export function projectHome(rows: ReadRows, now: number) {
   const { audience, businessName, siteZone, jobs, incoming, counts } = rows;
   const unread = unreadFields(rows.unread!);
   switch (audience) {
-    case "customer": return { audience, ...unread, place: rows.place,
-      liveVisits: liveJobs(jobs, now).map((job) => customerLive(job, job.next!)),
-      decisions: jobs.flatMap((job) => customerDecisions(job, now)).sort((a, b) =>
-        (a.dueAt ?? Number.MAX_SAFE_INTEGER) - (b.dueAt ?? Number.MAX_SAFE_INTEGER) || a.sent.at - b.sent.at),
-      upcoming: jobs.filter((job) => job.next && job.next.startsAt > now && !isLive(job.next, now)).map((job) => customerCard(job, now)),
-      recent: rows.history.slice(0, pageSize).map(moment),
-    };
+    case "customer": {
+      const live = liveJobs(jobs, now);
+      const upcoming = jobs.filter((job) => job.next && job.next.startsAt > now && !isLive(job.next, now));
+      // Installed apps head Now with this place and do not name the one of a live visit.
+      return { audience, ...unread, place: live[0]?.place ?? upcoming[0]?.place ?? rows.place,
+        liveVisits: live.map((job) => customerLive(job, job.next!)),
+        decisions: jobs.flatMap((job) => customerDecisions(job, now)).sort((a, b) =>
+          (a.dueAt ?? Number.MAX_SAFE_INTEGER) - (b.dueAt ?? Number.MAX_SAFE_INTEGER) || a.sent.at - b.sent.at),
+        upcoming: upcoming.map((job) => customerCard(job, now)),
+        recent: rows.history.slice(0, pageSize).map(moment),
+      };
+    }
     case "foreman": {
       const future = jobs.filter((job) => job.next && job.next.startsAt > now && !isLive(job.next, now));
       // Only a claimed job has visits, and every claimed job has its business's zone.

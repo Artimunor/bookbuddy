@@ -89,6 +89,8 @@ const customerCard = jobCard.extend({
 });
 const customerLive = jobHeading.extend({
   journey: jobJourneySchema, providerName: displayText, crewName: displayText.nullable(), visit,
+  // Optional so a response from an API that predates it keeps validating.
+  place: place.optional(),
 });
 const customerDecision = jobHeading.extend({
   journey: jobJourneySchema, place,

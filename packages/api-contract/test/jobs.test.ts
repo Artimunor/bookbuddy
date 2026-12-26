@@ -51,6 +51,15 @@ test("home and job lists accept the unread message counts and parse without them
   }
 });
 
+test("a live visit parses with its place, and without one from an API that predates it", () => {
+  const { jobId, reference, title, siteZone, place } = card;
+  const live = { jobId, reference, title, siteZone, journey, providerName: "Provider", crewName: null, visit: {
+    visitId: "visit-1", window: { startsAt: 1, endsAt: 2 }, step: null, status: "confirmed", arrival: null, nextUpdateAt: null, source: { at: 1, by: null } } };
+  const home = (visit: object) => getHomeRoute.output.parse({ audience: "customer", unreadCount: 0, place, liveVisits: [visit], decisions: [], upcoming: [], recent: [] });
+  expect(home(live)).not.toHaveProperty("liveVisits.0.place");
+  expect(home({ ...live, place })).toMatchObject({ liveVisits: [{ place }] });
+});
+
 const legacyRow = { id: "n-1", kind: "quote_ready", linkToken: "token-1", createdAt: 1, readAt: null };
 
 test("an inbox row without a subject still parses, and a subject needs the job it names", () => {
