@@ -2,11 +2,10 @@ import { app } from "../src/app";
 import type { Bindings } from "../src/bindings";
 import { localMailDelivery } from "../src/config";
 import { runEffectBatch } from "../src/effects";
-import { isSyntheticMailbox } from "../src/providers/mail";
-import type { MailDelivery } from "../src/providers/mail";
 import { TestD1 } from "../test/d1";
 import { fixtureBindings, hostname, localRequest, port } from "./config";
 import { openBunDatabase } from "./db";
+import { createFixtureMail } from "./mail";
 import { marketGeoAssets } from "./market-geo";
 
 const [path, ...extra] = Bun.argv.slice(2);
@@ -22,23 +21,7 @@ const live = {
   getByName: () => ({ async publishInvalidation() {}, async closeSession() {} }),
 } as unknown as Bindings["LIVE"];
 const delivery = { metadata: { get metrics() { return unavailable("Queue metrics"); } } };
-const fixtureMail: MailDelivery = {
-  async send(message) {
-    if (config.OTP_DEV_LOG_CODE === "true" && message.syntheticOtp && isSyntheticMailbox(message.to)) {
-      console.info(`[local-mail] OTP for ${message.to}: ${message.syntheticOtp}`);
-    } else if (config.OTP_DEV_LOG_CODE === "true") {
-      const match = message.text.match(/\b(\d{6})\b/);
-      if (match) {
-        console.info(`[local-mail] OTP for ${message.to}: ${match[1]}`);
-      } else {
-        console.info(`[local-mail] Delivered to ${message.to}: ${message.subject}`);
-      }
-    } else {
-      console.info("plannearby.mail.dev_delivery");
-    }
-    return { state: "delivered" };
-  },
-};
+const fixtureMail = createFixtureMail(config.OTP_DEV_LOG_CODE === "true");
 const noVendorFetch = async () => unavailable("Push provider HTTP");
 let drain = Promise.resolve();
 

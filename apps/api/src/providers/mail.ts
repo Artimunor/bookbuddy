@@ -8,6 +8,7 @@ export interface MailMessage {
   readonly replyTo?: string;
   readonly subject: string;
   readonly text: string;
+  readonly carriesCode?: true;
   // Only the isolated local fixture supplies a code here, never generated OTPs.
   readonly syntheticOtp?: string;
 }

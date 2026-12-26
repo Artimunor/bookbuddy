@@ -50,6 +50,7 @@ export const otpEmailEffect: EffectHandler = {
     if (!isOtpMessage(value)) return null;
     return {
       to: value.email,
+      carriesCode: true,
       ...mailText(value),
       ...(value.synthetic && isSyntheticMailbox(value.email) ? { syntheticOtp: value.code } : {}),
     };
