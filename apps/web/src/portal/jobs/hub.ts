@@ -29,7 +29,8 @@ export function nextAction(job: WholeJob): NextAction | null {
       return job.quote ? { id: "reviewQuote", to: `${home}/quote/${encodeURIComponent(job.quote.versionId)}` } : null;
     case "pick_window": case "review_revised_visit": {
       const to = jobHomeVisitLinks(job).windows;
-      return to ? { id: "chooseTime", to } : null;
+      const windowId = job.nextStep.recordId;
+      return to ? { id: "chooseTime", to: windowId ? `${to}?window=${encodeURIComponent(windowId)}` : to } : null;
     }
     case "review_change":
       return job.change ? { id: "reviewChange", to: `${home}/change/${encodeURIComponent(job.change.versionId)}` } : null;

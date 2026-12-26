@@ -60,6 +60,7 @@ test("a legacy claimed job without a thread id opens the inbox", () => {
 test("the next action follows the server's step and needs its record where the link does", () => {
   const step = (kind: string) => withJob({ ...full, nextStep: { kind, recordId: null, at: null, waitingOn: null } });
   expect(nextAction(step("sign_off"))).toEqual({ id: "reviewCompletion", to: "/portal/jobs/job-1/completion" });
+  expect(nextAction(withJob({ nextStep: { kind: "pick_window", recordId: "window-2", at: null, waitingOn: null } }))?.to).toBe("/portal/jobs/job-1/windows?window=window-2");
   expect(nextAction(step("see_bill"))?.to).toBe("/portal/jobs/job-1/bill");
   expect(nextAction(step("review_change"))?.to).toBe("/portal/jobs/job-1/change/change-1");
   expect(nextAction(withJob({ rating: "open", nextStep: { kind: "rate_job", recordId: null, at: null, waitingOn: null } }))?.to).toBe("/portal/jobs/job-1/rating");

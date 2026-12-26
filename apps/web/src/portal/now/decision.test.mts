@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { createWebTranslator } from "@plannearby/i18n/web";
 import { createTimes } from "../time";
-import { decisionDeadline, decisionStatus } from "./decision";
+import { decisionDeadline, decisionPath, decisionStatus } from "./decision";
 
 const { t } = createWebTranslator("en");
 const at = Date.parse("2026-11-26T08:00:00Z");
@@ -15,4 +15,9 @@ test("a deadline gives its date and time on the site's clock, and the reader's o
   expect(decisionDeadline(t, createTimes("en"), "pick_window", at, "Europe/Madrid")).toBe("Choose by Thu 26 Nov, 09:00 Spain time");
   expect(decisionDeadline(t, createTimes("en", "Europe/London"), "review_quote", at, "Europe/Madrid"))
     .toBe("Valid until Thu 26 Nov, 09:00 Spain time · 08:00 your time");
+});
+
+test("a decision about visit times names its window, so a job with several proposals opens the right visit", () => {
+  expect(decisionPath("job-1", "pick_window", "window-2")).toBe("/portal/jobs/job-1/windows?window=window-2");
+  expect(decisionPath("job-1", "review_revised_visit", "window-2")).toBe("/portal/jobs/job-1/windows?window=window-2");
 });

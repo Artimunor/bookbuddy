@@ -18,7 +18,8 @@ export function decisionPath(jobId: string, kind: DecisionKind, recordId: string
   const job = `/portal/jobs/${encodeURIComponent(jobId)}`;
   switch (kind) {
     case "review_quote": return `${job}/quote/${encodeURIComponent(recordId)}`;
-    case "pick_window": case "review_revised_visit": return `${job}/windows`;
+    // A job can have times proposed for several visits; the window says which visit this decision is about.
+    case "pick_window": case "review_revised_visit": return `${job}/windows?window=${encodeURIComponent(recordId)}`;
     case "review_change": return `${job}/change/${encodeURIComponent(recordId)}`;
     case "review_completion": case "sign_off": return `${job}/completion`;
     case "see_bill": return `${job}/bill`;
