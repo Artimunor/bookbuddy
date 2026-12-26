@@ -400,6 +400,7 @@
   "web.portal.ps.languageDisplay": "Språk og visning",
   "web.portal.ps.languageUnsure": "Usikker",
   "web.portal.ps.light": "Lys",
+  "web.portal.ps.linkExpired": "Denne lenken er utløpt.",
   "web.portal.ps.linkUnavailable": "Denne lenken er utilgjengelig, eller du har ikke lenger tilgang.",
   "web.portal.ps.managedFor": "Administrert for {name}",
   "web.portal.ps.markAll": "Merk alle som lest",

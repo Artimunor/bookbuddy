@@ -400,6 +400,7 @@
   "web.portal.ps.languageDisplay": "Lingwa u wiri",
   "web.portal.ps.languageUnsure": "Mhux ċert",
   "web.portal.ps.light": "Ċar",
+  "web.portal.ps.linkExpired": "Dan il-link skada.",
   "web.portal.ps.linkUnavailable": "Din il-link mhijiex disponibbli jew m’għadx għandek aċċess.",
   "web.portal.ps.managedFor": "Immaniġġjat għal {name}",
   "web.portal.ps.markAll": "Immarka kollox bħala moqri",

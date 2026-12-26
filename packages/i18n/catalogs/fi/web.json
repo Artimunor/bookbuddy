@@ -400,6 +400,7 @@
   "web.portal.ps.languageDisplay": "Kieli ja näyttö",
   "web.portal.ps.languageUnsure": "En ole varma",
   "web.portal.ps.light": "Vaalea",
+  "web.portal.ps.linkExpired": "Tämä linkki on vanhentunut.",
   "web.portal.ps.linkUnavailable": "Tämä linkki ei ole käytettävissä tai sinulla ei enää ole siihen oikeutta.",
   "web.portal.ps.managedFor": "Hallinnoidaan käyttäjälle {name}",
   "web.portal.ps.markAll": "Merkitse kaikki luetuiksi",

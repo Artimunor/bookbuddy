@@ -400,6 +400,7 @@
   "web.portal.ps.languageDisplay": "Nyelv és megjelenítés",
   "web.portal.ps.languageUnsure": "Nem tudom",
   "web.portal.ps.light": "Világos",
+  "web.portal.ps.linkExpired": "Ez a hivatkozás lejárt.",
   "web.portal.ps.linkUnavailable": "Ez a hivatkozás nem érhető el, vagy már nincs hozzáférésed.",
   "web.portal.ps.managedFor": "{name} részére kezelve",
   "web.portal.ps.markAll": "Összes megjelölése olvasottként",

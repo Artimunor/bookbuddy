@@ -400,6 +400,7 @@
   "web.portal.ps.languageDisplay": "Valoda un attēlojums",
   "web.portal.ps.languageUnsure": "Nezinu",
   "web.portal.ps.light": "Gaišais",
+  "web.portal.ps.linkExpired": "Šīs saites derīgums ir beidzies.",
   "web.portal.ps.linkUnavailable": "Šī saite nav pieejama vai jums vairs nav piekļuves.",
   "web.portal.ps.managedFor": "Pārvaldīts klientam {name}",
   "web.portal.ps.markAll": "Atzīmēt visu kā lasītu",

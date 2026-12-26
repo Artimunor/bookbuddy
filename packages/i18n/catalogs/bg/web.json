@@ -400,6 +400,7 @@
   "web.portal.ps.languageDisplay": "Език и показване",
   "web.portal.ps.languageUnsure": "Не знам",
   "web.portal.ps.light": "Светъл",
+  "web.portal.ps.linkExpired": "Тази връзка е изтекла.",
   "web.portal.ps.linkUnavailable": "Тази връзка не е налична или вече нямате достъп.",
   "web.portal.ps.managedFor": "Управлява се за {name}",
   "web.portal.ps.markAll": "Отбележи всички като прочетени",

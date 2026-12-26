@@ -400,6 +400,7 @@
   "web.portal.ps.languageDisplay": "Kalba ir rodymas",
   "web.portal.ps.languageUnsure": "Nežinau",
   "web.portal.ps.light": "Šviesi",
+  "web.portal.ps.linkExpired": "Ši nuoroda nebegalioja.",
   "web.portal.ps.linkUnavailable": "Ši nuoroda nepasiekiama arba nebeturite prieigos.",
   "web.portal.ps.managedFor": "Valdoma asmeniui {name}",
   "web.portal.ps.markAll": "Pažymėti visus kaip skaitytus",

@@ -400,6 +400,7 @@
   "web.portal.ps.languageDisplay": "Idioma y pantalla",
   "web.portal.ps.languageUnsure": "No lo sé",
   "web.portal.ps.light": "Claro",
+  "web.portal.ps.linkExpired": "Este enlace ha caducado.",
   "web.portal.ps.linkUnavailable": "Este enlace no está disponible o ya no tienes acceso.",
   "web.portal.ps.managedFor": "Gestionado para {name}",
   "web.portal.ps.markAll": "Marcar todas como leídas",

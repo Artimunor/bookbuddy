@@ -400,6 +400,7 @@
   "web.portal.ps.languageDisplay": "Jazyk a zobrazení",
   "web.portal.ps.languageUnsure": "Nevím",
   "web.portal.ps.light": "Světlý",
+  "web.portal.ps.linkExpired": "Platnost tohoto odkazu vypršela.",
   "web.portal.ps.linkUnavailable": "Tento odkaz není k dispozici nebo k němu již nemáte přístup.",
   "web.portal.ps.managedFor": "Spravováno pro {name}",
   "web.portal.ps.markAll": "Označit vše jako přečtené",

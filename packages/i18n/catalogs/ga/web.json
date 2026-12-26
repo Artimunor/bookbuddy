@@ -400,6 +400,7 @@
   "web.portal.ps.languageDisplay": "Teanga agus taispeáint",
   "web.portal.ps.languageUnsure": "Níl mé cinnte",
   "web.portal.ps.light": "Geal",
+  "web.portal.ps.linkExpired": "Tá an nasc seo imithe as feidhm.",
   "web.portal.ps.linkUnavailable": "Níl an nasc seo ar fáil nó níl rochtain agat a thuilleadh.",
   "web.portal.ps.managedFor": "Bainistithe do {name}",
   "web.portal.ps.markAll": "Marcáil gach ceann mar léite",

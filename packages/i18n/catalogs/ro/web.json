@@ -400,6 +400,7 @@
   "web.portal.ps.languageDisplay": "Limbă și afișare",
   "web.portal.ps.languageUnsure": "Nu știu",
   "web.portal.ps.light": "Luminos",
+  "web.portal.ps.linkExpired": "Acest link a expirat.",
   "web.portal.ps.linkUnavailable": "Acest link este indisponibil sau nu mai ai acces.",
   "web.portal.ps.managedFor": "Gestionată pentru {name}",
   "web.portal.ps.markAll": "Marchează tot ca citit",

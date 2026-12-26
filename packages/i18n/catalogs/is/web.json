@@ -400,6 +400,7 @@
   "web.portal.ps.languageDisplay": "Tungumál og birting",
   "web.portal.ps.languageUnsure": "Ég er ekki viss",
   "web.portal.ps.light": "Ljóst",
+  "web.portal.ps.linkExpired": "Þessi tengill er útrunninn.",
   "web.portal.ps.linkUnavailable": "Þessi tengill er ekki tiltækur eða þú hefur ekki lengur aðgang.",
   "web.portal.ps.managedFor": "Umsjón fyrir {name}",
   "web.portal.ps.markAll": "Merkja allt sem lesið",

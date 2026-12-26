@@ -400,6 +400,7 @@
   "web.portal.ps.languageDisplay": "Keel ja kuva",
   "web.portal.ps.languageUnsure": "Pole kindel",
   "web.portal.ps.light": "Hele",
+  "web.portal.ps.linkExpired": "See link on aegunud.",
   "web.portal.ps.linkUnavailable": "See link ei ole saadaval või sul pole enam juurdepääsu.",
   "web.portal.ps.managedFor": "Hallatakse isiku {name} jaoks",
   "web.portal.ps.markAll": "Märgi kõik loetuks",

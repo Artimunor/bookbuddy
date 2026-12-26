@@ -400,6 +400,7 @@
   "web.portal.ps.languageDisplay": "Taal en weergave",
   "web.portal.ps.languageUnsure": "Weet ik niet",
   "web.portal.ps.light": "Licht",
+  "web.portal.ps.linkExpired": "Deze link is verlopen.",
   "web.portal.ps.linkUnavailable": "Deze link is niet beschikbaar of je hebt geen toegang meer.",
   "web.portal.ps.managedFor": "Beheerd voor {name}",
   "web.portal.ps.markAll": "Alles als gelezen markeren",

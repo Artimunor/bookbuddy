@@ -400,6 +400,7 @@
   "web.portal.ps.languageDisplay": "Γλώσσα και εμφάνιση",
   "web.portal.ps.languageUnsure": "Δεν ξέρω",
   "web.portal.ps.light": "Φωτεινό",
+  "web.portal.ps.linkExpired": "Αυτός ο σύνδεσμος έληξε.",
   "web.portal.ps.linkUnavailable": "Αυτός ο σύνδεσμος δεν είναι διαθέσιμος ή δεν έχετε πλέον πρόσβαση.",
   "web.portal.ps.managedFor": "Υπό διαχείριση για {name}",
   "web.portal.ps.markAll": "Σήμανση όλων ως αναγνωσμένων",

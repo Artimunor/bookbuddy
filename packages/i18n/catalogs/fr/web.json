@@ -400,6 +400,7 @@
   "web.portal.ps.languageDisplay": "Langue et affichage",
   "web.portal.ps.languageUnsure": "Je ne sais pas",
   "web.portal.ps.light": "Clair",
+  "web.portal.ps.linkExpired": "Ce lien a expiré.",
   "web.portal.ps.linkUnavailable": "Ce lien n’est pas disponible ou vous n’y avez plus accès.",
   "web.portal.ps.managedFor": "Géré pour {name}",
   "web.portal.ps.markAll": "Tout marquer comme lu",

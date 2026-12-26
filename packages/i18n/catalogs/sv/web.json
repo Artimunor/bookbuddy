@@ -400,6 +400,7 @@
   "web.portal.ps.languageDisplay": "Språk och visning",
   "web.portal.ps.languageUnsure": "Inte säker",
   "web.portal.ps.light": "Ljust",
+  "web.portal.ps.linkExpired": "Den här länken har gått ut.",
   "web.portal.ps.linkUnavailable": "Den här länken är inte tillgänglig eller så har du inte längre åtkomst.",
   "web.portal.ps.managedFor": "Hanteras åt {name}",
   "web.portal.ps.markAll": "Markera alla som lästa",

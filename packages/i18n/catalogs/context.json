@@ -2968,6 +2968,7 @@
   "web.portal.ps.languageDisplay": "Settings title",
   "web.portal.ps.languageUnsure": "First option of the web request form's description language picker: the person does not know or cannot say which language they wrote in.",
   "web.portal.ps.light": "Light appearance",
+  "web.portal.ps.linkExpired": "Page heading for an expired link of any kind (job notice, bill, invitation).",
   "web.portal.ps.linkUnavailable": "Safe link failure",
   "web.portal.ps.managedFor": "Delegated place",
   "web.portal.ps.markAll": "Mark notifications read",

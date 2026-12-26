@@ -400,6 +400,7 @@
   "web.portal.ps.languageDisplay": "Jezik i prikaz",
   "web.portal.ps.languageUnsure": "Ne znam",
   "web.portal.ps.light": "Svijetli",
+  "web.portal.ps.linkExpired": "Ova je poveznica istekla.",
   "web.portal.ps.linkUnavailable": "Ova poveznica nije dostupna ili više nemate pristup.",
   "web.portal.ps.managedFor": "Upravlja se za {name}",
   "web.portal.ps.markAll": "Označi sve kao pročitano",
