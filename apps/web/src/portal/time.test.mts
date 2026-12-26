@@ -38,6 +38,15 @@ test("a list edge shows the time today, the date otherwise, and the zone only wh
   expect(clockText(portalClock(at - 48 * hour, "Europe/Madrid", "en", "UTC", short))).toBe("21 Nov");
 });
 
+test("a day alone names the zone only when the reader is on another day", () => {
+  const date = { show: "date" } as const;
+  expect(portalClock(at, "Europe/Madrid", "en", "UTC", date)).toMatchObject({ main: { value: "Mon 23 Nov", zoneLabel: "" } });
+  const late = portalClock(Date.UTC(2026, 10, 23, 23, 30), "Europe/Madrid", "en", "UTC", date);
+  expect(late.main).toMatchObject({ value: "Tue 24 Nov", zoneLabel: "Spain time" });
+  expect(late.own).toBeUndefined();
+  expect(portalClock(Date.UTC(2025, 10, 23, 7, 36), "Europe/Madrid", "en", "UTC", date).main.value).toBe("Sun 23 Nov 2025");
+});
+
 test("without a usable site zone the reader's clock stands alone and says whose it is", () => {
   expect(clockText(portalClock(at, null, "en", "Asia/Tokyo"))).toBe("Mon 23 Nov, 16:36 your time");
   expect(clockText(portalClock(at, "Not/AZone", "en", "Asia/Tokyo"))).toBe("Mon 23 Nov, 16:36 your time");

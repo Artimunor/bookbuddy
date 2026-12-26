@@ -47,8 +47,8 @@ export function siteZoneLabel(zone: string | null | undefined, locale: string, n
 
 export type TimeOptions = {
   end?: number;
-  /** `time` leaves the date out when the end is on the same day; `short` is for the edge of a list row. */
-  show?: "full" | "time" | "short";
+  /** `time` leaves the date out when the end is on the same day; `short` is for the edge of a list row; `date` is the day of `at` alone. */
+  show?: "full" | "time" | "short" | "date";
 };
 
 const dateParts = {
@@ -103,13 +103,13 @@ export function portalClock(at: number, zone: string | null, locale: string, vie
     return `${dated ? `${from.date}, ` : ""}${from.time}${to ? `–${to.time}` : ""}`;
   }
 
-  if (show === "short") {
-    const edge = (value: Reading, last: Reading | null, today: boolean) => today ? range(value, last, false) : value.short;
+  if (show === "short" || show === "date") {
+    const edge = (value: Reading, last: Reading | null, today: boolean) => show === "date" ? value.date : today ? range(value, last, false) : value.short;
     const today = main.day === dateFormatter("en", mainZone, "day").format(now);
     const value = edge(main, until, today);
     const readerZone = viewerZone ?? device();
     const reader = siteZone ? read(at, readerZone, locale, now) : null;
-    // The reader's clock decides whether a bare time could be misread, even when they have not asked to see it.
+    // The reader's clock decides whether a bare time or day could be misread, even when they have not asked to see it.
     const differs = !!reader && edge(reader, end === undefined ? null : read(end, readerZone, locale, now), today) !== value;
     return { main: reading(value, differs ? mainLabel : "") };
   }
