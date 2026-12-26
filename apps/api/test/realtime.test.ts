@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
+import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import { operationIdHeader, parseLiveFrame } from "@plannearby/api-contract";
 import { createApp } from "../src/app";
 import type { Bindings } from "../src/bindings";
@@ -6,15 +6,11 @@ import { randomToken } from "../src/modules/auth/crypto";
 import { hashSessionCredential, sessionCookieName } from "../src/modules/auth/session";
 import type { LiveAttachment, LivePositionDelivery } from "../src/realtime/live-topic";
 import { createTestD1 } from "./d1";
+import { replaceWorkersModule } from "./workers";
 
 // Bun supplies SQLite but not the Workers socket upgrade/hibernation primitives.
 // Exercise the real Worker route, DO class and SQL against transport-shaped fakes.
-mock.module("cloudflare:workers", () => ({
-  DurableObject: class {
-    constructor(protected readonly ctx: DurableObjectState, protected readonly env: Bindings) {}
-  },
-}));
-// Load the Workers-only class after its Bun module replacement is registered.
+replaceWorkersModule();
 const { LiveTopic, liveBusinessSocketCap, liveCustomerSocketCap, liveSessionSocketCap, liveSocketCap } = await import("../src/realtime/live-topic");
 
 class TestSocket {

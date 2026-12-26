@@ -8,6 +8,10 @@ import { sweepMediaRetention } from "../src/modules/media/retention";
 import { createTestD1 } from "./d1";
 import type { TestD1 } from "./d1";
 import { MemoryR2 } from "./r2";
+import { replaceWorkersModule } from "./workers";
+
+replaceWorkersModule();
+const { default: worker } = await import("../src/index");
 
 const now = Date.parse("2026-11-24T12:00:00Z");
 const expiry = 7 * 86_400_000;
@@ -344,6 +348,31 @@ test("retention expires unattached uploads and a withdrawn request's released fi
   await sweepMediaRetention(f.env, now + expiry);
   expect(f.db.calls.batch - passes).toBe(1);
   expect(f.r2.deletions).toHaveLength(1);
+}));
+
+test("the hourly run deletes an abandoned upload and one a withdrawal released, and a linked photo stays readable", () => withFixture(async (f) => {
+  for (const id of ["abandoned", "withdrawn", "linked"]) await f.upload(await firstGrant(f, id));
+  await f.call("/settle", { stageId: "draft", files: ["withdrawn", "linked"].map(settling) }, 2, ["head", "head"]);
+  await f.db.batch([
+    f.db.prepare("INSERT INTO request_attachments VALUES ('job', 'linked')"),
+    f.db.prepare("UPDATE attachments SET delete_after = ? WHERE id = 'withdrawn'").bind(now),
+  ]);
+  const states = async () => Object.fromEntries((await f.db.prepare("SELECT id, state FROM attachments").all<{ id: string; state: string }>())
+    .results.map(({ id, state }) => [id, state]));
+  const run = async (time: number) => {
+    f.clock.mockReturnValue(time);
+    await worker.scheduled({ scheduledTime: time, cron: "* * * * *", noRetry() {} }, f.env);
+  };
+  await run(now + 59 * 60_000);
+  expect(f.r2.deletions).toEqual([]);
+  await run(now + 60 * 60_000);
+  expect(await states()).toEqual({ abandoned: "uploading", withdrawn: "expired", linked: "ready" });
+  await run(now + expiry);
+  expect(await states()).toEqual({ abandoned: "expired", withdrawn: "expired", linked: "ready" });
+  expect(f.r2.deletions.map((keys) => keys.length)).toEqual([1, 1]);
+  const read = readResult.parse((await f.call("/read-grants", { scope: { caller: "request", parentScopeId: "job" }, attachmentIds: ["linked"] }, 1)).json);
+  if (!read.ok || read.data.grants[0]?.state !== "ready") throw new Error("No read grant");
+  expect((await f.send(read.data.grants[0].url)).status).toBe(200);
 }));
 
 test("without a bucket binding, every media route and the sweep answer without spending a D1 call", () => withFixture(async (f) => {

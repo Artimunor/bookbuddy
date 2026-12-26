@@ -10,6 +10,8 @@ export default {
   fetch: app.fetch,
   queue: consumeEffects,
   async scheduled(controller, env) {
-    await Promise.all([sweepDueWork(controller, env), sweepMediaRetention(env)]);
+    // Each media sweep reads every old upload, kept ones too, and D1 bills each row; access to a file ends without it.
+    const hourly = new Date(controller.scheduledTime).getUTCMinutes() === 0;
+    await Promise.all([sweepDueWork(controller, env), hourly && sweepMediaRetention(env)]);
   },
 } satisfies Required<Pick<ExportedHandler<Bindings, EffectsWake>, "fetch" | "queue" | "scheduled">>;
