@@ -54,7 +54,8 @@ test("the form-field picker is named by its label and choice, and stays shut whi
   );
   const trigger = /<button [^>]*>/.exec(html)![0];
   expect(trigger).toContain('aria-label="App language: Deutsch"');
-  expect(trigger).toContain('disabled=""');
+  expect(trigger).toContain('aria-disabled="true"');
+  expect(trigger).not.toMatch(/popovertarget/i);
   expect(html).toContain(`<label for="${/ id="([^"]+)"/.exec(trigger)![1]}"`);
   expect(html).toContain(`<p id="${/aria-describedby="([^"]+)"/.exec(trigger)![1]}"`);
 });

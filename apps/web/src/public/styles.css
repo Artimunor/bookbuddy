@@ -341,17 +341,17 @@
   }
 
   /* `.bb-input:read-only` matches every button, so the enabled fill has to be restated. */
-  .pn-locale-field.bb-input:enabled {
+  .pn-locale-field.bb-input:not([aria-disabled]) {
     background: var(--beacon-color-surface);
   }
 
-  .pn-locale-field.bb-input:enabled:is(:hover, :active),
+  .pn-locale-field.bb-input:not([aria-disabled]):is(:hover, :active),
   .pn-locale-dropdown[data-open="true"] .pn-locale-field {
     background: var(--beacon-color-subtle);
     border-color: var(--beacon-color-brand-ink);
   }
 
-  .pn-locale-field:disabled {
+  .pn-locale-field[aria-disabled="true"] {
     color: var(--beacon-color-muted);
     cursor: not-allowed;
   }
@@ -383,35 +383,54 @@
      phone, hung from its trigger where there is room and anchor positioning exists. */
   .pn-locale-panel {
     --pn-entry-offset: 0.75rem;
+    --pn-fade: 3.5rem;
     position: fixed;
     inset: auto 0 0;
     margin: 0 auto;
-    inline-size: min(34rem, 100%);
+    inline-size: min(38rem, 100%);
     max-block-size: min(44rem, 100dvh - env(safe-area-inset-top) - 4.5rem);
-    padding: 1.25rem max(1rem, env(safe-area-inset-right)) calc(1rem + env(safe-area-inset-bottom))
-      max(1rem, env(safe-area-inset-left));
+    padding: 1.25rem max(0.75rem, env(safe-area-inset-right)) 0 max(0.75rem, env(safe-area-inset-left));
     overflow: auto;
     overscroll-behavior: contain;
-    scroll-padding-block: 0.75rem;
+    scroll-padding-block: 0.75rem calc(var(--pn-fade) + env(safe-area-inset-bottom) + 0.25rem);
     border: 1px solid var(--beacon-color-separator);
     border-radius: var(--radius-card) var(--radius-card) 0 0;
-    background: var(--beacon-color-surface);
+    background: var(--beacon-color-raised);
     color: var(--beacon-color-ink);
     box-shadow: 0 22px 48px -14px rgba(9, 29, 23, 0.26), 0 4px 12px -4px rgba(9, 29, 23, 0.12);
   }
 
+  /* The bottom padding, and the sign of more rows below: it sticks over them while the list
+     scrolls, and at the end comes to rest after the last row with nothing to cover. */
+  .pn-locale-panel::after {
+    content: "";
+    display: block;
+    position: sticky;
+    inset-block-end: 0;
+    block-size: calc(var(--pn-fade) + env(safe-area-inset-bottom));
+    background: linear-gradient(transparent, color-mix(in srgb, var(--beacon-color-raised) 85%, transparent));
+    pointer-events: none;
+  }
+
   [data-theme="dark"] .pn-locale-panel {
+    border-color: var(--beacon-color-outline);
     box-shadow: 0 26px 56px -14px rgba(0, 0, 0, 0.65), 0 4px 16px -4px rgba(0, 0, 0, 0.45);
+  }
+
+  /* A short list fits a phone, so it needs only the ordinary bottom space. */
+  .pn-locale-panel:not(:has(.pn-locale-option:nth-child(9))) {
+    --pn-fade: 1rem;
   }
 
   @supports (top: anchor(bottom)) and (position-anchor: --pn-locale) {
     @media (width >= 600px) {
       .pn-locale-panel {
         --pn-entry-offset: 0px;
+        --pn-fade: 1rem;
         --left: max(1rem, env(safe-area-inset-left));
         --right: max(1rem, env(safe-area-inset-right));
         --bottom: max(1rem, env(safe-area-inset-bottom));
-        --width: min(34rem, 100% - var(--left) - var(--right));
+        --width: min(38rem, 100% - var(--left) - var(--right));
         position-anchor: --pn-locale;
         left: clamp(var(--left), anchor(right) - var(--width), 100% - var(--width) - var(--right));
         right: auto;
@@ -421,12 +440,25 @@
         block-size: auto;
         max-block-size: max-content;
         margin: 0;
-        padding: 1.25rem 1rem 1rem;
+        padding: 1.25rem 0.75rem 0;
         border-radius: 1.15rem;
       }
 
       .bb-field > .pn-locale-panel {
-        left: clamp(var(--left), anchor(left), 100% - var(--width) - var(--right));
+        left: anchor(left);
+        inline-size: anchor-size(width);
+      }
+
+      /* The panel covers the hint or the label beside the field; its rounded corners would leave slivers of them. */
+      .bb-field:has(> .pn-locale-panel[data-side="below"]) > p,
+      .bb-field:has(> .pn-locale-panel[data-side="above"]) > label {
+        visibility: hidden;
+      }
+
+      .pn-locale-panel[data-side="above"] {
+        top: max(0.5rem, env(safe-area-inset-top));
+        bottom: calc(anchor(top) + 0.5rem);
+        margin-block-start: auto;
       }
     }
   }
@@ -442,7 +474,7 @@
   }
 
   .pn-locale-heading {
-    padding: 0 0.5rem 0.5rem;
+    padding: 0 0.375rem 0.5rem;
     font-size: 1rem;
     font-weight: 800;
   }
@@ -450,7 +482,12 @@
   .pn-locale-menu {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
-    gap: 0.25rem 0.5rem;
+    grid-auto-rows: 1fr;
+    gap: 0.25rem;
+  }
+
+  .pn-locale-menu[data-roomy] {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
   }
 
   .pn-locale-option {
@@ -459,7 +496,7 @@
     gap: 0.5rem;
     min-inline-size: 0;
     min-block-size: 2.75rem;
-    padding: 0.5rem;
+    padding: 0.5rem 0.375rem;
     border: 1px solid transparent;
     border-radius: var(--radius-small-tile);
     background: transparent;
@@ -485,6 +522,8 @@
   }
 
   .pn-locale-option:focus-visible {
+    position: relative;
+    z-index: 1;
     outline: var(--beacon-focus-ring-width) solid var(--beacon-color-focus-ring);
     outline-offset: -3px;
   }

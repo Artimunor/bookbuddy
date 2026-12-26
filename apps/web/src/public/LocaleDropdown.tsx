@@ -91,7 +91,8 @@ export function LocaleDropdown<T extends string>({
   hrefFor,
   onSelect,
 }: LocaleDropdownProps<T>) {
-  const [open, setOpen] = useState(false);
+  // The side of the trigger an anchored panel opens on, decided once per opening.
+  const [open, setOpen] = useState<false | "above" | "below">(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -101,6 +102,8 @@ export function LocaleDropdown<T extends string>({
   const hintId = `${id}-hint`;
   const selected = options.find((entry) => entry.value === value) ?? options[0]!;
   const name = `${label}: ${selected.name}`;
+  // Short lists and long names get wider columns, so a name stays on one line.
+  const roomy = options.length <= 8 || options.some((entry) => entry.name.length > 17);
 
   function close() {
     panelRef.current?.hidePopover();
@@ -113,7 +116,7 @@ export function LocaleDropdown<T extends string>({
   }
 
   function handleTriggerKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    if (!disabled && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
       event.preventDefault();
       panelRef.current?.togglePopover(true);
     }
@@ -128,6 +131,11 @@ export function LocaleDropdown<T extends string>({
     }
     const menu = menuRef.current;
     if (!menu) return;
+    // Links, unlike buttons, do not take Space themselves.
+    if (event.key === " " && document.activeElement instanceof HTMLAnchorElement) {
+      event.preventDefault();
+      return document.activeElement.click();
+    }
     const items = Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitemradio"]'));
     const count = items.length;
     const active = items.indexOf(document.activeElement as HTMLElement);
@@ -147,19 +155,32 @@ export function LocaleDropdown<T extends string>({
 
   return (
     <div className={field ? "pn-locale-dropdown bb-field" : "pn-locale-dropdown"} data-open={open ? "true" : undefined}>
-      {field && <label htmlFor={triggerId} className="text-label">{label}</label>}
+      {field && (
+        // As with a native select, the label focuses the control; opening would fight light dismiss.
+        <label
+          htmlFor={triggerId}
+          className="text-label"
+          onClick={(event) => {
+            event.preventDefault();
+            triggerRef.current?.focus();
+          }}
+        >
+          {label}
+        </label>
+      )}
       <button
         ref={triggerRef}
         id={triggerId}
         type="button"
         className={field ? "bb-input pn-locale-field" : "pn-locale-trigger"}
-        popoverTarget={panelId}
-        disabled={disabled}
+        popoverTarget={disabled ? undefined : panelId}
+        // Not `disabled`: the trigger keeps focus while the choice it just made is being saved.
+        aria-disabled={disabled || undefined}
         aria-label={name}
         aria-describedby={hint ? hintId : undefined}
         title={field ? undefined : name}
         aria-haspopup="menu"
-        aria-expanded={open}
+        aria-expanded={open !== false}
         aria-controls={panelId}
         onKeyDown={handleTriggerKeyDown}
       >
@@ -174,10 +195,14 @@ export function LocaleDropdown<T extends string>({
         id={panelId}
         popover="auto"
         className="pn-locale-panel"
+        data-side={open || undefined}
         onKeyDown={handlePanelKeyDown}
         onBeforeToggle={(event) => {
           // The panel must have its content before it is shown and positioned.
-          if (event.newState === "open") flushSync(() => setOpen(true));
+          if (event.newState !== "open") return;
+          const trigger = triggerRef.current!.getBoundingClientRect();
+          const below = window.innerHeight - trigger.bottom;
+          flushSync(() => setOpen(below < 384 && trigger.top > below ? "above" : "below"));
         }}
         onToggle={(event) => {
           if (event.newState === "open") {
@@ -188,7 +213,7 @@ export function LocaleDropdown<T extends string>({
         {open && (
           <>
             <p className="pn-locale-heading" aria-hidden="true">{label}</p>
-            <div ref={menuRef} role="menu" aria-label={label} className="pn-locale-menu">
+            <div ref={menuRef} role="menu" aria-label={label} className="pn-locale-menu" data-roomy={roomy || undefined}>
               {options.map((entry) => {
                 const active = entry === selected;
                 const props = {
