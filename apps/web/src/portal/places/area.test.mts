@@ -1,25 +1,29 @@
 import { expect, test } from "bun:test";
 import { knownArea } from "./area";
 
-const madrid = "Europe/Madrid";
-const middle = (address: string | null, locale = "en", zone = madrid) => knownArea(address, locale, zone)?.center;
+const europe = knownArea(null, "en");
+const spain = knownArea("Dénia, Spain", "en");
 
-test("the country an address ends with wins over the reader's clock", () => {
-  const spain = middle(null);
-  expect(spain).toBeDefined();
-  for (const address of ["Carrer Major 8, 03700 Dénia, Spain", "Carrer Major 8, 03700 Dénia, España", "Carrer Major 8, 03700 Dénia (Spain)", "Calle Mayor 8\nESPANA"]) {
-    expect(middle(address, "en", "Europe/London")).toEqual(spain);
+test("the map opens on the country an address ends with, in the reader's, English or the country's own words", () => {
+  expect(spain).not.toEqual(europe);
+  for (const address of ["Carrer Major 8, 03700 Dénia, España", "Carrer Major 8, 03700 Dénia (Spain)", "Calle Mayor 8\nESPANA"]) {
+    expect(knownArea(address, "en")).toEqual(spain);
   }
-  expect(middle("Carrer Major 8, Dénia, Spanien", "de", "Europe/Berlin")).toEqual(spain);
+  expect(knownArea("Carrer Major 8, Dénia, Spanien", "de")).toEqual(spain);
 });
 
 test("a country name inside a street or a longer word decides nothing", () => {
-  const spain = middle(null);
-  expect(middle("Avenida de Francia 12, 46023 València")).toEqual(spain);
-  expect(middle("12 Newfrance")).toEqual(spain);
+  expect(knownArea("Avenida de Francia 12, 46023 València", "en")).toEqual(europe);
+  expect(knownArea("12 Newfrance", "en")).toEqual(europe);
 });
 
-test("the islands open on themselves and an unlisted zone opens on nothing", () => {
-  expect(middle("Calle Triana 4, Las Palmas", "es", "Atlantic/Canary")).not.toEqual(middle(null));
-  expect(knownArea("12 Main Street", "en", "America/Chicago")).toBeUndefined();
+test("a reader in another time zone does not move the map away from the place", () => {
+  const zone = process.env.TZ;
+  try {
+    process.env.TZ = "Atlantic/Madeira";
+    expect(knownArea("Avinguda del Port 3, 03730 Xàbia", "en")).toEqual(europe);
+    expect(knownArea("Avinguda del Port 3, 03730 Xàbia, Spain", "en")).toEqual(spain);
+  } finally {
+    if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone;
+  }
 });

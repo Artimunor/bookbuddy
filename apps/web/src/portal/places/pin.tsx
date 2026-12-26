@@ -13,10 +13,9 @@ type PinOperation = { operationId: string; expectedRevision: number; pin: GeoCoo
 
 // The one pin step for a place, shared by the place page and request step 2. Confirming activates the place.
 export function PlacePinStep({ place, onPlace, onClose }: { place: PlaceDetails; onPlace: (place: PlaceDetails) => void; onClose?: () => void }) {
-  const { t, api, locale, preferences } = usePortal();
+  const { t, api, locale } = usePortal();
   const places = useMemo(() => createPlacesClient(api), [api]);
-  const startView = useMemo(() => knownArea(place.address, locale, preferences?.displayZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone),
-    [place.address, locale, preferences?.displayZone]);
+  const startView = useMemo(() => knownArea(place.address, locale), [place.address, locale]);
   const [pin, setPin] = useState<GeoCoords | null>(null);
   const [refreshFailed, setRefreshFailed] = useState(false);
   async function refresh() {

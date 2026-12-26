@@ -1,5 +1,4 @@
 import {
-  MAP_PICKER_WORLD_VIEW,
   MAP_PICKER_ZOOM_RANGE,
   buildSlippyTileGrid,
   mapViewportAt,
@@ -29,8 +28,8 @@ export type MapView = { center: GeoCoords; zoom: number };
 
 type MapPickerWebProps = Omit<MapPickerProps, "labels"> & {
   labels: MapPickerProps["labels"] & { keys: string; notLoaded: string; retry: string };
-  /** Where the map opens while the place has no pin; the whole world when nothing is known. */
-  startView?: MapView;
+  /** Where the map opens while the place has no pin. */
+  startView: MapView;
   /** The written address, to compare with the map. */
   address?: string | null;
   /** What can be done next, beside dropping the pin. */
@@ -53,7 +52,7 @@ export function MapPicker({ value, initialCenter, startView, address, actions, o
   const [size, setSize] = useState({ width: 520, height: 320 });
   const [view, setView] = useState<MapView>(() => {
     const center = value ?? initialCenter;
-    return center ? { center, zoom: PIN_ZOOM } : startView ?? MAP_PICKER_WORLD_VIEW;
+    return center ? { center, zoom: PIN_ZOOM } : startView;
   });
   const [dragging, setDragging] = useState(false);
   const pointers = useRef(new Map<number, Point>());
